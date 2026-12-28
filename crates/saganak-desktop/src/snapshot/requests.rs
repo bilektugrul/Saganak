@@ -10,7 +10,6 @@ use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{chord, forced_language, press, save, settle};
-use crate::app::apply_settings;
 use crate::app::requests::{Links, RowTexts, answered_row, request_row};
 use crate::calendar::Names;
 use crate::{AppWindow, RequestsState};
@@ -112,7 +111,7 @@ fn fill(app: &AppWindow) {
 }
 
 fn theme(app: &AppWindow, theme_mode: ThemeMode) {
-    apply_settings(app, &super::desktop(theme_mode));
+    super::dress(app, &super::desktop(theme_mode));
 }
 
 pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {

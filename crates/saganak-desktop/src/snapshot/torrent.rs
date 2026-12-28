@@ -483,11 +483,11 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use std::sync::Arc;
 
     use saganak_domain::download::Status;
-    use saganak_domain::settings::ListColumn;
+    use saganak_domain::settings::{ListColumn, ListDensity, Settings, ThemeMode};
     use saganak_domain::torrent::{LimitHit, SeedStop};
 
+    use crate::SideFilter;
     use crate::list::columns::{self, Facts};
-    use crate::{ExtraColumn, SideFilter, Theme};
 
     let f = formats();
     let stops = [
@@ -506,7 +506,7 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ListColumn::RatioLimit,
         ListColumn::Tracker,
     ];
-    let shown = columns::chosen(&wanted);
+    let shown: Vec<_> = columns::chosen(&wanted).collect();
     let hosts = vec!["tracker.opentrackr.org".to_owned()];
     let rows: Vec<crate::DownloadRow> = (1..)
         .zip(stops)
@@ -555,27 +555,22 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_engine_line("Port 51413 · gelen bağlantı yok · DHT 212 · 80,0 GB boş".into());
     save(window, "sidebar-torrent-filters.png", 2400, 900);
     save(window, "sidebar-torrent-filters-low.png", 2400, 560);
-    let texts = saganak_i18n::Texts::new("tr");
-    let theme = app.global::<Theme>();
-    let density = theme.get_density();
-    theme.set_density(0);
-    let titles: Vec<ExtraColumn> = shown
-        .iter()
-        .map(|&(_, title, width, from)| ExtraColumn {
-            title: texts.get(title, &[]).into(),
-            width: f32::from(width),
-            from: f32::from(from),
-        })
-        .collect();
-    theme.set_extra_columns(ModelRc::new(VecModel::from(titles)));
+    let normal = super::desktop(ThemeMode::Dark);
+    super::dress(
+        app,
+        &Settings {
+            density: ListDensity::Compact,
+            list_columns: wanted.to_vec(),
+            ..normal.clone()
+        },
+    );
     app.set_engine_line("51413 portu kullanımda; torrentler başlayamıyor".into());
     app.set_engine_warns(true);
     save(window, "list-torrent-columns.png", 2400, 900);
     app.set_quit_sharing(3);
     save(window, "torrent-dialog-quit.png", 1180, 800);
     app.set_quit_sharing(0);
-    theme.set_density(density);
-    theme.set_extra_columns(ModelRc::default());
+    super::dress(app, &normal);
     app.set_torrent_filters(ModelRc::default());
     app.set_tracker_filters(ModelRc::default());
     app.set_torrent_filter("".into());

@@ -7,7 +7,7 @@ use saganak_service::{LiveStats, ThreadState, ThreadStats};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::{comma, item, language, open, save, show, tr_units};
-use crate::app::{apply_settings, ui_row};
+use crate::app::ui_row;
 use crate::list::Formats;
 use crate::{AppWindow, DetailState};
 
@@ -75,7 +75,7 @@ fn downloads() -> Vec<(Download, Option<LiveStats>)> {
 }
 
 fn dress(app: &AppWindow, theme_mode: ThemeMode, density: ListDensity) {
-    apply_settings(
+    super::dress(
         app,
         &Settings {
             density,

@@ -15,7 +15,7 @@ use std::rc::Rc;
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
 use saganak_domain::format::DurationUnits;
 use saganak_domain::segments::SegmentState;
-use saganak_domain::settings::{ListColumn, ListDensity, Settings, ThemeMode};
+use saganak_domain::settings::{ListColumn, ListDensity, Settings, SortOrder, ThemeMode};
 use saganak_service::LiveStats;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -24,7 +24,8 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::app::details::fill;
 use crate::app::settings_page::cat;
-use crate::app::{apply_settings, ui_row};
+use crate::app::ui_row;
+use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
 use crate::{AddState, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState};
 
@@ -204,7 +205,14 @@ pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
     crate::menu_keys::install(&app);
+    dress(&app, &desktop(ThemeMode::Dark));
     (window, app)
+}
+
+/// The window with these settings, as the presenter paints it.
+pub(super) fn dress(app: &AppWindow, s: &Settings) {
+    crate::app::apply_settings(app, s);
+    crate::app::table::paint_columns(app, s, &TableLayout::default());
 }
 
 #[test]
@@ -212,7 +220,7 @@ fn renders_the_main_window() {
     let (window, app) = open();
 
     language("tr");
-    apply_settings(&app, &desktop(ThemeMode::Dark));
+    dress(&app, &desktop(ThemeMode::Dark));
     let tr = tr_units();
     show(
         &app,
@@ -223,7 +231,7 @@ fn renders_the_main_window() {
     save(&window, "desktop.png", 1180, 760);
 
     crate::locale::select("en");
-    apply_settings(&app, &desktop(ThemeMode::Light));
+    dress(&app, &desktop(ThemeMode::Light));
     let live = LiveStats {
         downloaded: 1_350 << 20,
         total: Some(4_200 << 20),
@@ -861,8 +869,8 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
         .find(|&x| pixels.iter().skip(x).step_by(1920).filter(|p| near(p)).count() > 900)
         .unwrap();
     assert!(
-        (1002..=1005).contains(&x),
-        "the list and the details share a wide window equally; the divider is at {x}"
+        (1518..=1520).contains(&x),
+        "the details take 400 px of a wide window; the divider is at {x}"
     );
     app.set_list_width(380.0);
     save(window, "layout-split.png", 1180, 760);
@@ -870,10 +878,14 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_details_open(false);
     save(window, "layout-no-details.png", 1180, 760);
     app.set_details_open(true);
-    app.global::<crate::Theme>().set_density(0);
+    let mut compact = Settings {
+        density: ListDensity::Compact,
+        ..desktop(ThemeMode::Dark)
+    };
+    dress(app, &compact);
     save(window, "layout-compact.png", 1180, 760);
-    app.set_sort_order(2);
-    app.set_sort_reversed(true);
+    (compact.sort_order, compact.sort_reversed) = (SortOrder::Name, true);
+    dress(app, &compact);
     app.set_status_line("12 indirme · 3 etkin · 16,0 MB/s".into());
     save(window, "list-table.png", 1500, 760);
     app.set_status_line("".into());
@@ -886,9 +898,7 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_queue_filter(-1);
     app.set_queue_names(ModelRc::default());
     app.set_list_width(0.0);
-    app.set_sort_order(0);
-    app.set_sort_reversed(false);
-    app.global::<crate::Theme>().set_density(1);
+    dress(app, &desktop(ThemeMode::Dark));
     window.set_size(slint::PhysicalSize::new(900, 760));
     app.set_detail_stacked(false);
     save(window, "layout-narrow.png", 900, 760);
@@ -898,39 +908,123 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     window.set_size(slint::PhysicalSize::new(1180, 760));
 }
 
-/// The update and clipboard offers sit in the list above the first download, as wide and as tall as a finished
-/// download's card (about 50 px in the compact list, by the system's font).
+/// The offers are thin bars over the whole list, above its titles.
 fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url("https://example.com/files/archive.zip".into());
-    let pixels = save(window, "list-clipboard.png", 1500, 760);
+    let link = save(window, "list-clipboard.png", 1500, 760);
     app.set_clipboard_url(SharedString::new());
     app.global::<crate::RequestsState>().set_count(3);
     let requests = save(window, "list-requests.png", 1500, 760);
     app.global::<crate::RequestsState>().set_count(0);
-    check_offer_card(&requests, app.global::<crate::Theme>().get_primary_container());
-    check_offer_card(&pixels, app.global::<crate::Theme>().get_tertiary_container());
     app.set_update_version("0.5.1".into());
-    let pixels = save(window, "list-update.png", 1500, 760);
+    let update = save(window, "list-update.png", 1500, 760);
     app.set_update_version(SharedString::new());
-    check_offer_card(&pixels, app.global::<crate::Theme>().get_primary_container());
+    let bar = app.global::<crate::Theme>().get_surface_container();
+    for pixels in [link, requests, update] {
+        check_offer_bar(&pixels, bar);
+    }
 }
 
-fn check_offer_card(pixels: &[Rgb8Pixel], card: slint::Color) {
-    let same = |p: &Rgb8Pixel| p.r == card.red() && p.g == card.green() && p.b == card.blue();
-    let column = |x: usize| pixels.iter().skip(x).step_by(1500).filter(|p| same(p)).count();
-    assert_eq!(column(88 + 100), 0, "the sidebar stays clear");
-    let height = column(88 + 1000 - 12 - 16);
-    assert!((46..=52).contains(&height), "a compact card's height, not {height} px");
-    let top = pixels.iter().skip(1060).step_by(1500).position(same).unwrap();
-    let middle = (top + height / 2) * 1500;
-    let row = &pixels[middle..middle + 88 + 1000];
-    let left = row.iter().position(same).unwrap();
-    let right = row.iter().rposition(same).unwrap();
+fn check_offer_bar(pixels: &[Rgb8Pixel], bar: slint::Color) {
+    let same = |p: &Rgb8Pixel| p.r == bar.red() && p.g == bar.green() && p.b == bar.blue();
+    let from = 88 + 200;
     assert_eq!(
-        (left, right),
-        (88 + 200 + 12, 88 + 1000 - 12 - 1),
-        "the list's width, less a card's margins"
+        column_run(pixels, 1500, from + 2, bar),
+        35,
+        "a bar of 36 px with a line under it"
     );
+    let column = pixels.iter().skip(from as usize + 2).step_by(1500);
+    let top = column.clone().position(same).unwrap();
+    let row = &pixels[(top + 1) * 1500..(top + 1) * 1500 + 88 + 1000];
+    assert_eq!(
+        (row.iter().position(same), row.iter().rposition(same)),
+        (Some(88 + 200), Some(88 + 1000 - 1)),
+        "the list's width"
+    );
+}
+
+/// A click on a title sorts, the line after it changes the width, a right click opens the menu of the columns.
+fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::{Key, PointerEventButton, WindowEvent};
+    let log = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = Rc::clone(&log);
+    app.on_sort_header(move |kind| seen.borrow_mut().push(format!("sort {kind}")));
+    let seen = Rc::clone(&log);
+    app.on_column_resized(move |kind, width, name| seen.borrow_mut().push(format!("{kind}: {width} {name}")));
+    let seen = Rc::clone(&log);
+    app.on_columns_changed(move || seen.borrow_mut().push("keep".into()));
+    let seen = Rc::clone(&log);
+    app.on_reset_column(move |kind| seen.borrow_mut().push(format!("reset {kind}")));
+    let seen = Rc::clone(&log);
+    app.on_column_picked(move |id| seen.borrow_mut().push(id.into()));
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 50);
+    let y = row_at(0) - 30.0;
+    // The name is as narrow as it gets here, and the size's 80 px follow it.
+    let size = 88.0 + 8.0 + 200.0;
+    click(window, size + 40.0, y, 1);
+    let edge = size + 80.0 + 140.0;
+    let at = |x: f32| slint::LogicalPosition::new(x, y);
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(edge) });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: at(edge),
+        button: PointerEventButton::Left,
+    });
+    window.dispatch_event(WindowEvent::PointerMoved {
+        position: at(edge + 30.0),
+    });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: at(edge + 30.0),
+        button: PointerEventButton::Left,
+    });
+    settle(window, 600);
+    assert_eq!(*log.borrow(), ["sort 1", "2: 170 200", "keep"]);
+    log.borrow_mut().clear();
+    click(window, size, y, 2);
+    click(window, size, y, 2);
+    assert!(log.borrow().contains(&"reset 0".to_owned()), "{:?}", log.borrow());
+    settle(window, 600);
+    log.borrow_mut().clear();
+    right_click(window, size + 40.0, y);
+    save(window, "menu-columns.png", 1180, 760);
+    press(window, Key::DownArrow);
+    press(window, Key::Return);
+    assert_eq!(*log.borrow(), ["SIZE"]);
+    #[cfg(feature = "torrent")]
+    {
+        right_click(window, size + 40.0, y);
+        press(window, Key::End);
+        press(window, Key::UpArrow);
+        press(window, Key::RightArrow);
+        save(window, "menu-columns-more.png", 1180, 760);
+        press(window, Key::Return);
+        assert_eq!(*log.borrow(), ["SIZE", "PEERS"]);
+    }
+}
+
+/// The last of ten thousand rows is a jump away.
+fn check_long_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let (rows, present) = (app.get_rows(), app.get_categories_present());
+    let all: Vec<_> = (0..10_000)
+        .map(|i| {
+            (
+                item(i, &format!("file {i}.zip"), Status::Completed, 1 << 20, 1 << 20),
+                None,
+            )
+        })
+        .collect();
+    show(app, &all, comma(), tr_units());
+    let model = app.get_rows();
+    let mut last = model.row_data(9_999).unwrap();
+    last.selected = true;
+    model.set_row_data(9_999, last);
+    app.invoke_ensure_row_visible(9_999);
+    let pixels = save(window, "list-long.png", 1180, 760);
+    let chosen = app.global::<crate::Theme>().get_secondary_container();
+    assert!(column_run(&pixels, 1180, 92, chosen) >= 24, "the last row is on screen");
+    app.invoke_ensure_row_visible(0);
+    app.set_rows(rows);
+    app.set_categories_present(present);
 }
 
 /// Dragging a row onto a queue in the sidebar moves it there.
@@ -946,13 +1040,14 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
         });
         settle(window, 20);
     };
-    at(600.0, 141.0);
+    let row = 119.0;
+    at(600.0, row);
     window.dispatch_event(WindowEvent::PointerPressed {
-        position: slint::LogicalPosition::new(600.0, 141.0),
+        position: slint::LogicalPosition::new(600.0, row),
         button: PointerEventButton::Left,
     });
     for x in [580.0, 500.0, 400.0, 300.0, 200.0] {
-        at(x, 141.0);
+        at(x, row);
     }
     for y in [200.0, 300.0, 400.0, 450.0] {
         at(190.0, y);
@@ -969,9 +1064,9 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
 /// The bar above the list and the first rows of a narrow list, in the Normal density.
 const BAR: f32 = 48.0;
 
-/// The middle of a finished download's row, below the actions, two rows of chips and the header.
+/// The middle of a row, below the actions, two rows of chips and the header.
 pub(super) fn row_at(i: u8) -> f32 {
-    BAR + 40.0 + 2.0 * 36.0 + 28.0 + 8.0 + 25.0 + 58.0 * f32::from(i)
+    BAR + 40.0 + 2.0 * 36.0 + 28.0 + 32.0 * f32::from(i) + 16.0
 }
 
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
@@ -1019,7 +1114,7 @@ fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 100);
     app.set_list_width(0.0);
-    hover(window, 574.0, BAR / 2.0);
+    hover(window, 719.0, BAR / 2.0);
     save(window, "tooltip-icon.png", 1180, 760);
     hover(window, 1000.0, 600.0);
 }
@@ -1226,6 +1321,8 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_list_key(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
     check_list_input(app, window);
     check_menu_keys(app, window);
+    check_table_header(app, window);
+    check_long_list(app, window);
     check_layouts(app, window);
     settle(window, 50);
     calls.borrow_mut().clear();
@@ -1317,12 +1414,12 @@ fn render_compact(app: &AppWindow, window: &MinimalSoftwareWindow) {
         list_columns: ListColumn::ALL.to_vec(),
         ..Settings::default()
     };
-    apply_settings(app, &all(ListDensity::Compact));
+    dress(app, &all(ListDensity::Compact));
     save(window, "list-compact.png", 1180, 760);
     save(window, "list-wide.png", 1920, 900);
-    apply_settings(app, &all(ListDensity::Comfortable));
+    dress(app, &all(ListDensity::Comfortable));
     save(window, "list-roomy.png", 1180, 760);
-    apply_settings(app, &desktop(ThemeMode::Light));
+    dress(app, &desktop(ThemeMode::Light));
     render_deleted(
         app,
         window,
@@ -1469,7 +1566,7 @@ fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
 
 fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     language("tr");
-    apply_settings(app, &desktop(ThemeMode::Dark));
+    dress(app, &desktop(ThemeMode::Dark));
     let a = app.global::<AddState>();
     a.set_text("http://127.0.0.1:8099/master.m3u8".into());
     a.set_link_count(1);
@@ -1854,7 +1951,7 @@ fn render_sources(
 
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
     language("tr");
-    apply_settings(app, &desktop(ThemeMode::Dark));
+    dress(app, &desktop(ThemeMode::Dark));
     let tr = tr_units();
     let f = Formats {
         decimal: comma(),
@@ -2128,7 +2225,7 @@ fn render_stats_light(
     f: &Formats<'_>,
 ) {
     let theme = |theme_mode| {
-        apply_settings(app, &desktop(theme_mode));
+        dress(app, &desktop(theme_mode));
     };
     theme(ThemeMode::Light);
     language("en");
