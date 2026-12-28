@@ -422,6 +422,11 @@ export component AppWindow inherits Window {
                 root.list-step(e.text == Key.UpArrow ? 0 : 1, 1, e.modifiers.shift, e.modifiers.control);
                 return accept;
             }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                pane.focus-list();
+                pane.open-menu-by-keys();
+                return accept;
+            }
             if (e.text == Key.Escape && pane.searching && root.selected-count == 0) { pane.close-search(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }

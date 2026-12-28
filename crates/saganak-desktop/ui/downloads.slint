@@ -798,7 +798,7 @@ export component DownloadsPane inherits Rectangle {
         row-menu.show();
     }
     /// The menu of the row with the keyboard focus, or that of the empty list without one.
-    function open-menu-by-keys() {
+    public function open-menu-by-keys() {
         let x = list.absolute-position.x - root.absolute-position.x + 24px;
         let y = list.absolute-position.y - root.absolute-position.y;
         if (root.focused-row >= 0 && root.focused-row < root.rows.length) {
