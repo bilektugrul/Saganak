@@ -126,8 +126,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         }
         cat::APPEARANCE => {
             s.theme_mode = d.theme_mode;
-            s.density = d.density;
-            s.list_columns = d.list_columns;
+            crate::window_state::desktop_defaults(&mut s);
             s.ui_scale = d.ui_scale;
             s.mini_window = d.mini_window;
             s.corner_radius = d.corner_radius;
@@ -879,6 +878,7 @@ mod tests {
         assert_eq!((s.stats_record, back.stats_record), (false, true));
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
+        assert_eq!(back.density, ListDensity::Normal);
         set_bool(&mut s, "accept-requests", true);
         assert!(s.accept_requests && !reset(cat::REMOTE, s.clone()).accept_requests);
         let deleting = reset(cat::DELETING, s);

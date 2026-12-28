@@ -1,6 +1,8 @@
 //! The main window's size, place and maximized state, kept in the database between runs. Only this machine's;
 //! it isn't part of the settings or a backup.
 
+use saganak_domain::settings::{ListColumn, ListDensity, Settings};
+use saganak_store::Database;
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 
@@ -22,7 +24,7 @@ impl WindowState {
     }
 }
 
-pub fn load(db: &saganak_store::Database) -> Option<WindowState> {
+pub fn load(db: &Database) -> Option<WindowState> {
     let text = db.values().get(KEY).ok()??;
     serde_json::from_str::<WindowState>(&text)
         .ok()
@@ -61,12 +63,12 @@ pub fn read(window: &slint::Window, last: Option<WindowState>) -> WindowState {
 /// Keeps the window's place for the next run: put back now, saved by `remember` when it's closed or the app quits.
 #[derive(Clone)]
 pub struct Placement {
-    db: std::sync::Arc<saganak_store::Database>,
+    db: std::sync::Arc<Database>,
     last: std::rc::Rc<std::cell::Cell<Option<WindowState>>>,
 }
 
 impl Placement {
-    pub fn install(window: &slint::Window, db: std::sync::Arc<saganak_store::Database>) -> Self {
+    pub fn install(window: &slint::Window, db: std::sync::Arc<Database>) -> Self {
         let last = load(&db);
         if let Some(state) = last {
             restore(window, state);
@@ -93,12 +95,41 @@ impl Placement {
     }
 }
 
-pub fn save(db: &saganak_store::Database, state: WindowState) {
+pub fn save(db: &Database, state: WindowState) {
     if state.usable()
         && let Ok(text) = serde_json::to_string(&state)
     {
         let _ = db.values().set(KEY, &text);
     }
+}
+
+const NORMAL_KEY: &str = "desktop.normal_density";
+
+/// The list a new desktop install starts with; the shared defaults are the phone's.
+pub fn desktop_defaults(s: &mut Settings) {
+    s.density = ListDensity::Normal;
+    s.list_columns = vec![
+        ListColumn::Size,
+        ListColumn::Speed,
+        ListColumn::TimeLeft,
+        ListColumn::Upload,
+    ];
+}
+
+/// Switches the list to the Normal density once; a density picked later stays.
+pub fn normal_density_once(db: &Database) -> saganak_store::Result<()> {
+    let values = db.values();
+    if values.get(NORMAL_KEY)?.is_some() {
+        return Ok(());
+    }
+    let mut s = values.settings()?;
+    let columns = s.list_columns.clone();
+    desktop_defaults(&mut s);
+    if columns != Settings::default().list_columns {
+        s.list_columns = columns;
+    }
+    values.save_settings(&s)?;
+    values.set(NORMAL_KEY, "1")
 }
 
 const LAYOUT_KEY: &str = "desktop.layout";
@@ -128,7 +159,7 @@ impl Default for Layout {
 }
 
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
-pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<saganak_store::Database>) {
+pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     let layout = db
         .values()
         .get(LAYOUT_KEY)
@@ -188,7 +219,46 @@ pub fn install_mouse_back(window: &crate::AppWindow) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Layout, WindowState};
+    use saganak_domain::settings::{ListColumn, ListDensity, Settings};
+    use saganak_store::Database;
+
+    use super::{Layout, NORMAL_KEY, WindowState, normal_density_once};
+
+    #[test]
+    fn a_new_install_starts_with_the_normal_density() {
+        let db = Database::open_in_memory().unwrap();
+        normal_density_once(&db).unwrap();
+        let s = db.values().settings().unwrap();
+        assert_eq!(s.density, ListDensity::Normal);
+        assert!(s.list_columns.contains(&ListColumn::Upload));
+        assert_eq!(db.values().get(NORMAL_KEY).unwrap().as_deref(), Some("1"));
+        assert_eq!(Settings::default().density, ListDensity::Comfortable);
+    }
+
+    #[test]
+    fn the_density_switches_once_and_nothing_else_changes() {
+        for density in [ListDensity::Comfortable, ListDensity::Compact] {
+            let db = Database::open_in_memory().unwrap();
+            let before = Settings {
+                density,
+                list_columns: vec![ListColumn::Site],
+                accent: 5,
+                ..Settings::default()
+            };
+            db.values().save_settings(&before).unwrap();
+            normal_density_once(&db).unwrap();
+            let after = db.values().settings().unwrap();
+            let expected = Settings {
+                density: ListDensity::Normal,
+                ..before
+            };
+            assert_eq!(after, expected);
+            let picked = Settings { density, ..after };
+            db.values().save_settings(&picked).unwrap();
+            normal_density_once(&db).unwrap();
+            assert_eq!(db.values().settings().unwrap(), picked);
+        }
+    }
 
     #[test]
     fn an_old_or_empty_layout_shows_the_details() {

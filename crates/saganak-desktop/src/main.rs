@@ -150,6 +150,7 @@ fn run(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let db = Arc::new(Database::open(data.join("saganak.db"))?);
     let _ = db.import_legacy_stats(&data.join("stats.db"));
+    let _ = window_state::normal_density_once(&db);
     let settings = db.values().settings()?;
     let download_dir = match (&settings.storage_kind, &settings.storage_dir) {
         (StorageKind::Path, Some(dir)) => std::path::PathBuf::from(dir),
