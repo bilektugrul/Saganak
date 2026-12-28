@@ -91,6 +91,7 @@ text_enum! {
     pub enum ListDensity {
         #[default]
         Comfortable = "COMFORTABLE",
+        Normal = "NORMAL",
         Compact = "COMPACT",
     }
 }

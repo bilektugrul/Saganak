@@ -4862,13 +4862,18 @@ msgstr "AMOLED"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Comfortable"
-msgstr "Rahat"
+msgid "Compact"
+msgstr "Sıkı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Compact"
-msgstr "Sıkı"
+msgid "Normal"
+msgstr "Normal"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Comfortable"
+msgstr "Rahat"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"

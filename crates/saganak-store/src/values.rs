@@ -82,7 +82,7 @@ impl<'a> Values<'a> {
 
 #[cfg(test)]
 mod tests {
-    use saganak_domain::settings::{ThemeMode, UserAgentPreset};
+    use saganak_domain::settings::{ListDensity, ThemeMode, UserAgentPreset};
 
     use super::*;
 
@@ -128,6 +128,14 @@ mod tests {
         assert_eq!(settings.list_columns, vec![saganak_domain::settings::ListColumn::Speed]);
         assert_eq!(settings.theme_mode, ThemeMode::System);
         assert_eq!(settings.accent, 3);
+        for (saved, density) in [
+            ("NORMAL", ListDensity::Normal),
+            ("COMPACT", ListDensity::Compact),
+            ("ROOMY", ListDensity::Comfortable),
+        ] {
+            values.set(SETTINGS, &format!(r#"{{"density":"{saved}"}}"#)).unwrap();
+            assert_eq!(values.settings().unwrap().density, density);
+        }
     }
 
     #[test]

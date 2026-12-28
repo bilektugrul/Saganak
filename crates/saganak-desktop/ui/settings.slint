@@ -1064,7 +1064,7 @@ component Appearance inherits VerticalLayout {
         anchor: "appearance-list-density";
         title: @tr("List density");
         Segmented {
-            options: [@tr("Comfortable"), @tr("Compact")];
+            options: [@tr("Compact"), @tr("Normal"), @tr("Comfortable")];
             selected: SettingsState.density;
             picked(i) => { SettingsState.set-int("density", i); }
         }

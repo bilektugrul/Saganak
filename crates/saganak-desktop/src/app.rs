@@ -343,7 +343,7 @@ pub fn paint_theme(t: &Theme<'_>, scheme: &theme::Scheme, s: &Settings) {
     t.set_inverse_on_surface(color(scheme.inverse_on_surface));
     t.set_inverse_primary(color(scheme.inverse_primary));
     t.set_radius(f32::from(s.corner_radius));
-    t.set_compact(s.density == saganak_domain::settings::ListDensity::Compact);
+    t.set_density(settings_page::density_index(s.density));
 }
 
 type On = Rc<dyn Fn(&dyn Fn(&Rc<Presenter>))>;

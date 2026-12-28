@@ -19,6 +19,7 @@ use crate::{AgentItem, LibraryItem, SearchEntry, SettingsState};
 const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
+const DENSITIES: [ListDensity; 3] = [ListDensity::Compact, ListDensity::Normal, ListDensity::Comfortable];
 use super::shortcuts::SCALES;
 const DELETED_DAYS: [u16; 4] = [0, 7, 30, 90];
 const COLUMNS: [(&str, ListColumn); 5] = [
@@ -63,6 +64,11 @@ fn index_of<T: PartialEq>(list: &[T], value: &T) -> i32 {
 
 fn pick<T: Copy>(list: &[T], i: i32) -> Option<T> {
     usize::try_from(i).ok().and_then(|i| list.get(i).copied())
+}
+
+/// The density as the interface numbers it: compact, normal, comfortable.
+pub(super) fn density_index(density: ListDensity) -> i32 {
+    index_of(&DENSITIES, &density)
 }
 
 /// Identities are stored line by line, so tabs and line breaks become spaces.
@@ -263,13 +269,7 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
     match key {
         "default-queue" => super::queues_page::set_default(s, v),
         "theme" => s.theme_mode = pick(&THEMES, v).unwrap_or(ThemeMode::System),
-        "density" => {
-            s.density = if v == 1 {
-                ListDensity::Compact
-            } else {
-                ListDensity::Comfortable
-            }
-        }
+        "density" => s.density = pick(&DENSITIES, v).unwrap_or(ListDensity::Normal),
         "corner" => s.corner_radius = small(v),
         "ui-scale" => {
             s.ui_scale = usize::try_from(v)
@@ -356,7 +356,7 @@ fn fill_deleting(st: &SettingsState<'_>, s: &Settings) {
 
 pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
     st.set_theme_mode(index_of(&THEMES, &s.theme_mode));
-    st.set_density(i32::from(s.density == ListDensity::Compact));
+    st.set_density(density_index(s.density));
     st.set_ui_scale(
         SCALES
             .iter()
@@ -867,6 +867,13 @@ mod tests {
             (s.theme_mode, s.language.as_deref(), s.delete_mode),
             (ThemeMode::Dark, Some("tr"), DeleteMode::Files)
         );
+        for (i, density) in DENSITIES.into_iter().enumerate() {
+            set_int(&mut s, "density", i32::try_from(i).unwrap());
+            assert_eq!(
+                (s.density, density_index(density)),
+                (density, i32::try_from(i).unwrap())
+            );
+        }
         set_bool(&mut s, "stats-record", false);
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((s.stats_record, back.stats_record), (false, true));

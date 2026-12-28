@@ -4836,12 +4836,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Comfortable"
+msgid "Compact"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Compact"
+msgid "Normal"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Comfortable"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

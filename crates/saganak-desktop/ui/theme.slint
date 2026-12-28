@@ -48,7 +48,8 @@ export global Theme {
     out property <length> radius-medium: root.radius * 0.7;
     out property <length> radius-large: root.radius;
     out property <length> radius-extra-large: root.radius * 1.4;
-    in-out property <bool> compact;
+    /// The list density: 0 compact, 1 normal, 2 comfortable.
+    in-out property <int> density: 1;
     // The compact list's columns.
     in-out property <bool> col-size: true;
     in-out property <bool> col-speed: true;
@@ -77,11 +78,11 @@ export global Type {
 
 /// Control sizes, smaller with the Compact density.
 export global Metrics {
-    out property <length> icon-button: Theme.compact ? 36px : 48px;
-    out property <length> icon-state: Theme.compact ? 32px : 40px;
-    out property <length> button-h: Theme.compact ? 32px : 40px;
-    out property <length> field-h: Theme.compact ? 40px : 56px;
-    out property <length> field-pad: Theme.compact ? 20px : 32px;
-    out property <length> menu-item: Theme.compact ? 32px : 48px;
-    out property <length> check-h: Theme.compact ? 32px : 40px;
+    out property <length> icon-button: Theme.density < 2 ? 36px : 48px;
+    out property <length> icon-state: Theme.density < 2 ? 32px : 40px;
+    out property <length> button-h: Theme.density < 2 ? 32px : 40px;
+    out property <length> field-h: Theme.density < 2 ? 40px : 56px;
+    out property <length> field-pad: Theme.density < 2 ? 20px : 32px;
+    out property <length> menu-item: Theme.density < 2 ? 32px : 48px;
+    out property <length> check-h: Theme.density < 2 ? 32px : 40px;
 }

@@ -366,7 +366,7 @@ component DownloadCard inherits Rectangle {
     in property <bool> show-focus;
     callback primary-action();
     callback context-menu(length, length);
-    property <bool> compact: Theme.compact;
+    property <bool> compact: Theme.density < 2;
     property <bool> finished: root.item.status == S.completed;
     property <bool> running: Labels.is-running(root.item.status);
     property <bool> can-pause: Labels.can-pause(root.item.status);
@@ -645,7 +645,7 @@ component OfferCard inherits HorizontalLayout {
     padding-left: 12px;
     padding-right: 12px;
     padding-top: 8px;
-    padding-bottom: Theme.compact ? 0 : 2px;
+    padding-bottom: Theme.density < 2 ? 0 : 2px;
     Rectangle {
         height: row.preferred-height;
         border-radius: Theme.radius-large;
@@ -653,17 +653,17 @@ component OfferCard inherits HorizontalLayout {
         row := HorizontalLayout {
             padding-left: 14px;
             padding-right: 14px;
-            padding-top: Theme.compact ? 8px : 14px;
-            padding-bottom: Theme.compact ? 8px : 14px;
+            padding-top: Theme.density < 2 ? 8px : 14px;
+            padding-bottom: Theme.density < 2 ? 8px : 14px;
             spacing: 12px;
             Rectangle {
-                width: Theme.compact ? 34px : 42px;
+                width: Theme.density < 2 ? 34px : 42px;
                 height: self.width;
                 y: (parent.height - self.height) / 2;
                 border-radius: self.width / 2;
                 background: root.ink.with-alpha(0.12);
                 Icon {
-                    size: Theme.compact ? 18px : 22px;
+                    size: Theme.density < 2 ? 18px : 22px;
                     source: root.icon;
                     colorize: root.ink;
                 }
@@ -676,8 +676,8 @@ component OfferCard inherits HorizontalLayout {
                 Text {
                     text: root.title;
                     color: root.ink;
-                    font-size: Theme.compact ? Type.body-medium : Type.title-small;
-                    font-weight: Theme.compact ? 400 : Type.medium;
+                    font-size: Theme.density < 2 ? Type.body-medium : Type.title-small;
+                    font-weight: Theme.density < 2 ? 400 : Type.medium;
                     overflow: elide;
                 }
                 Text {
@@ -963,7 +963,7 @@ export component DownloadsPane inherits Rectangle {
                         clicked => { root.empty-deleted(); }
                     }
                 }
-                if Theme.compact && root.rows.length > 0: Rectangle {
+                if Theme.density < 2 && root.rows.length > 0: Rectangle {
                     height: 28px;
                     HorizontalLayout {
                         padding-left: 12px + 14px + 34px + 12px;
@@ -1155,7 +1155,7 @@ export component DownloadsPane inherits Rectangle {
                         height: parent.height;
                         vertical-stretch: 1;
                         for row[i] in root.rows: Rectangle {
-                                height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
+                                height: card.preferred-height + (Theme.density < 2 ? 6px : 10px) + (i == 0 ? 8px : 0);
                             DragArea {
                                 x: 12px;
                                 y: i == 0 ? 8px : 0;

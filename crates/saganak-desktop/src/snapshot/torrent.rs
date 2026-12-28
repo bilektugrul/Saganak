@@ -557,8 +557,8 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "sidebar-torrent-filters-low.png", 2400, 560);
     let texts = saganak_i18n::Texts::new("tr");
     let theme = app.global::<Theme>();
-    let compact = theme.get_compact();
-    theme.set_compact(true);
+    let density = theme.get_density();
+    theme.set_density(0);
     let titles: Vec<ExtraColumn> = shown
         .iter()
         .map(|&(_, title, width, from)| ExtraColumn {
@@ -574,7 +574,7 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_quit_sharing(3);
     save(window, "torrent-dialog-quit.png", 1180, 800);
     app.set_quit_sharing(0);
-    theme.set_compact(compact);
+    theme.set_density(density);
     theme.set_extra_columns(ModelRc::default());
     app.set_torrent_filters(ModelRc::default());
     app.set_tracker_filters(ModelRc::default());

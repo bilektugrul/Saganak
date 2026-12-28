@@ -94,19 +94,19 @@ component RequestCard inherits Rectangle {
         clicked => { RequestsState.focused = root.item.id; }
     }
     VerticalLayout {
-        padding: Theme.compact ? 10px : 14px;
-        spacing: Theme.compact ? 6px : 10px;
+        padding: Theme.density < 2 ? 10px : 14px;
+        spacing: Theme.density < 2 ? 6px : 10px;
         HorizontalLayout {
             spacing: 12px;
             VerticalLayout {
                 alignment: start;
                 Rectangle {
-                    width: Theme.compact ? 34px : 42px;
+                    width: Theme.density < 2 ? 34px : 42px;
                     height: self.width;
                     border-radius: self.width / 2;
                     background: Theme.primary-container;
                     Icon {
-                        size: Theme.compact ? 18px : 22px;
+                        size: Theme.density < 2 ? 18px : 22px;
                         source: root.item.torrent ? Icons.magnet-o : Labels.category-icon(root.item.category);
                         colorize: Theme.on-primary-container;
                     }
@@ -144,7 +144,7 @@ component RequestCard inherits Rectangle {
                 }
             }
             links := VerticalLayout {
-                padding-left: Theme.compact ? 46px : 54px;
+                padding-left: Theme.density < 2 ? 46px : 54px;
                 spacing: 2px;
                 for link in root.item.links: Text {
                     text: link;
@@ -160,7 +160,7 @@ component RequestCard inherits Rectangle {
             }
         }
         if root.item.cookies || root.item.listed || root.item.local: HorizontalLayout {
-            padding-left: Theme.compact ? 46px : 54px;
+            padding-left: Theme.density < 2 ? 46px : 54px;
             spacing: 6px;
             alignment: start;
             if root.item.local: Pill {
@@ -221,7 +221,7 @@ component AnsweredItem inherits Rectangle {
         if (s == 2) { return @tr("Rejected"); }
         return @tr("Expired");
     }
-    height: Theme.compact ? 40px : 48px;
+    height: Theme.density < 2 ? 40px : 48px;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -265,7 +265,7 @@ component SentItem inherits Rectangle {
         if (error == "version") { return @tr("Not sent: the device has another version of Sağanak"); }
         return @tr("Not sent: the device didn't take it");
     }
-    height: Theme.compact ? 40px : 48px;
+    height: Theme.density < 2 ? 40px : 48px;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -411,7 +411,7 @@ export component RequestsPane inherits Rectangle {
                     padding-right: 24px;
                     padding-top: 4px;
                     padding-bottom: 24px;
-                    spacing: Theme.compact ? 6px : 10px;
+                    spacing: Theme.density < 2 ? 6px : 10px;
                     if RequestsState.count == 0: Text {
                         text: @tr("No requests waiting");
                         color: Theme.on-surface-variant;
