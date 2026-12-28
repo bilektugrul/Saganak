@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner, DialogBox } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, FilterChip, ChipRow, Spinner, DialogBox } from "components.slint";
 
 export struct SegmentRow {
     index: int,
@@ -315,14 +315,12 @@ export component StreamPane inherits Rectangle {
                 }
             }
             Summary { }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                height: 32px;
-                FilterChip { text: @tr("All") + " · " + StreamState.counts[0]; selected: StreamState.filter == 0; clicked => { StreamState.filter-picked(0); } }
-                FilterChip { text: @tr("Downloaded") + " · " + StreamState.counts[1]; selected: StreamState.filter == 1; clicked => { StreamState.filter-picked(1); } }
-                FilterChip { text: @tr("Waiting") + " · " + StreamState.counts[2]; selected: StreamState.filter == 2; clicked => { StreamState.filter-picked(2); } }
-                FilterChip { text: @tr("Failed") + " · " + StreamState.counts[3]; selected: StreamState.filter == 3; clicked => { StreamState.filter-picked(3); } }
+            ChipRow {
+                pad: 0px;
+                FilterChip { y: 4px; text: @tr("All") + " · " + StreamState.counts[0]; selected: StreamState.filter == 0; clicked => { StreamState.filter-picked(0); } }
+                FilterChip { y: 4px; text: @tr("Downloaded") + " · " + StreamState.counts[1]; selected: StreamState.filter == 1; clicked => { StreamState.filter-picked(1); } }
+                FilterChip { y: 4px; text: @tr("Waiting") + " · " + StreamState.counts[2]; selected: StreamState.filter == 2; clicked => { StreamState.filter-picked(2); } }
+                FilterChip { y: 4px; text: @tr("Failed") + " · " + StreamState.counts[3]; selected: StreamState.filter == 3; clicked => { StreamState.filter-picked(3); } }
             }
             Rectangle {
                 vertical-stretch: 1;

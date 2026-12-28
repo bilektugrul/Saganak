@@ -2114,12 +2114,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "Not the same"
+msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "Close"
+msgid "Not the same"
 msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint

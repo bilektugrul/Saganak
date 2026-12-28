@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, SearchField, FilterChip, ContextMenu, MenuEntry, Button, ButtonKind } from "components.slint";
+import { Icon, IconButton, KeyFocus, SearchField, FilterChip, ChipRow, ContextMenu, MenuEntry, Button, ButtonKind } from "components.slint";
 import { DevicesState } from "devices.slint";
 import { Table, TableHeader } from "table.slint";
 import { DownloadRow, DownloadLine, Labels, S } from "download_row.slint";
@@ -156,44 +156,6 @@ component FilterSidebar inherits Rectangle {
             clicked => { root.set-torrent-filter(f.key); }
         }
     }
-    }
-}
-
-// A row of chips that scrolls sideways with the wheel when it is wider than the list.
-component ChipRow inherits Rectangle {
-    // Scrolls to the last chip when it gets chosen.
-    in property <bool> last-chosen;
-    property <length> overflow: max(0px, row.preferred-width - root.width);
-    property <length> offset: root.last-chosen ? root.overflow : 0;
-    height: 36px;
-    clip: true;
-    TouchArea {
-        scroll-event(e) => {
-            if (root.overflow <= 0) {
-                return reject;
-            }
-            root.offset = clamp(root.offset - e.delta-y - e.delta-x, 0px, root.overflow);
-            accept
-        }
-    }
-    row := HorizontalLayout {
-        x: -min(root.offset, root.overflow);
-        width: max(root.width, self.preferred-width);
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 8px;
-        alignment: start;
-        @children
-    }
-    if root.offset < root.overflow: Rectangle {
-        x: root.width - self.width;
-        width: 32px;
-        background: @linear-gradient(90deg, Theme.background.transparentize(1) 0%, Theme.background 100%);
-    }
-    if root.offset > 0: Rectangle {
-        x: 0;
-        width: 32px;
-        background: @linear-gradient(90deg, Theme.background 0%, Theme.background.transparentize(1) 100%);
     }
 }
 

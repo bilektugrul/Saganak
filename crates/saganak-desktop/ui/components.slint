@@ -409,6 +409,45 @@ export component Pill inherits Rectangle {
 }
 
 /// A Material 3 linear progress bar: the filled part, a gap, then the track.
+/// A row of chips that scrolls sideways with the wheel when it is wider than the list.
+export component ChipRow inherits Rectangle {
+    in property <length> pad: 12px;
+    // Scrolls to the last chip when it gets chosen.
+    in property <bool> last-chosen;
+    property <length> overflow: max(0px, row.preferred-width - root.width);
+    property <length> offset: root.last-chosen ? root.overflow : 0;
+    height: 36px;
+    clip: true;
+    TouchArea {
+        scroll-event(e) => {
+            if (root.overflow <= 0) {
+                return reject;
+            }
+            root.offset = clamp(root.offset - e.delta-y - e.delta-x, 0px, root.overflow);
+            accept
+        }
+    }
+    row := HorizontalLayout {
+        x: -min(root.offset, root.overflow);
+        width: max(root.width, self.preferred-width);
+        padding-left: root.pad;
+        padding-right: root.pad;
+        spacing: 8px;
+        alignment: start;
+        @children
+    }
+    if root.offset < root.overflow: Rectangle {
+        x: root.width - self.width;
+        width: 32px;
+        background: @linear-gradient(90deg, Theme.background.transparentize(1) 0%, Theme.background 100%);
+    }
+    if root.offset > 0: Rectangle {
+        x: 0;
+        width: 32px;
+        background: @linear-gradient(90deg, Theme.background 0%, Theme.background.transparentize(1) 100%);
+    }
+}
+
 export component LinearProgress inherits Rectangle {
     in property <float> progress;
     in property <bool> indeterminate;
