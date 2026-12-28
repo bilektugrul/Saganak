@@ -823,6 +823,7 @@ impl Actor {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         drop(session);
+        self.registry.clear();
         if let Some(config) = self.pending.take() {
             self.config = config;
         }

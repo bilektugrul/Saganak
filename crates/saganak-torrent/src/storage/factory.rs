@@ -47,6 +47,10 @@ impl StorageRegistry {
         self.handles.close(key);
     }
 
+    pub(crate) fn clear(&self) {
+        self.map.write().unwrap_or_else(PoisonError::into_inner).clear();
+    }
+
     /// Moves what the parts folder kept for a file the user now wants to its place.
     pub(crate) fn take_over_parts(&self, key: HashKey, p: &TorrentPlacement, file: u32) -> std::io::Result<()> {
         let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
