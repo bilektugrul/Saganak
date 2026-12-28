@@ -159,6 +159,7 @@ component FilesTab inherits VerticalLayout {
                 for r in TorrentDetailState.file-rows: line := FileLine {
                     item: r;
                     show-progress: true;
+                    compact: list.visible-width < 440px;
                     editing: TorrentDetailState.renaming == r.node;
                     renamed(name) => {
                         TorrentDetailState.file-rename(r.node, name);

@@ -66,6 +66,7 @@ export component FileLine inherits Rectangle {
     in property <TorrentFileRow> item;
     in property <bool> editing;
     in property <bool> show-progress;
+    in property <bool> compact;
     in property <bool> show-focus;
     callback toggle(bool);
     callback expand(bool);
@@ -93,7 +94,7 @@ export component FileLine inherits Rectangle {
         double-clicked => { root.activated(); }
     }
     HorizontalLayout {
-        padding-left: 4px + root.item.depth * 20px;
+        padding-left: 4px + root.item.depth * (root.compact ? 12px : 20px);
         padding-right: 8px;
         spacing: 4px;
         if root.item.folder: IconButton {
@@ -103,7 +104,7 @@ export component FileLine inherits Rectangle {
             tab-stop: false;
             clicked => { root.expand(!root.item.expanded); }
         }
-        if !root.item.folder: Rectangle { width: 40px; }
+        if !root.item.folder: Rectangle { width: root.compact ? 16px : 40px; }
         CheckRow {
             width: 40px;
             y: (parent.height - self.height) / 2;
@@ -131,6 +132,11 @@ export component FileLine inherits Rectangle {
                 horizontal-alignment: Locale.start;
                 overflow: elide;
                 vertical-alignment: center;
+            }
+            if root.show-progress && root.compact: LinearProgress {
+                y: parent.height - self.height - 2px;
+                width: parent.width;
+                progress: max(0, root.item.progress);
             }
             if root.editing: Rectangle {
                 width: parent.width;
@@ -164,9 +170,9 @@ export component FileLine inherits Rectangle {
             font-size: Type.small;
             vertical-alignment: center;
             horizontal-alignment: Locale.end;
-            min-width: 72px;
+            min-width: root.compact ? 52px : 72px;
         }
-        if root.show-progress: Rectangle {
+        if root.show-progress && !root.compact: Rectangle {
             width: 64px;
             LinearProgress {
                 y: (parent.height - self.height) / 2;
@@ -175,7 +181,7 @@ export component FileLine inherits Rectangle {
             }
         }
         prio := Rectangle {
-            width: 112px;
+            width: root.compact ? 80px : 112px;
             height: 28px;
             y: (parent.height - self.height) / 2;
             border-radius: Theme.radius-control;
@@ -183,6 +189,8 @@ export component FileLine inherits Rectangle {
             accessible-role: button;
             accessible-label: prio-text.text;
             prio-text := Text {
+                width: parent.width;
+                overflow: elide;
                 text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
                     : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
                 color: root.item.priority == 0 ? Theme.on-surface-variant : Theme.on-surface;
