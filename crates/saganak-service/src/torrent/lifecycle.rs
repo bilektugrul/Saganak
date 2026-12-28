@@ -81,7 +81,7 @@ impl Inner {
     }
 
     pub(crate) async fn shutdown_torrents(&self) {
-        for (_, task) in lock(&self.torrent.lookups).drain() {
+        for (_, (_, task)) in lock(&self.torrent.lookups).drain() {
             task.abort();
         }
         self.flush_torrent_counters();

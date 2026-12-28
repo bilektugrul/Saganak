@@ -8,6 +8,7 @@ use saganak_domain::torrent::magnet::{self, Magnet};
 use saganak_torrent::LeaseKind;
 use saganak_torrent::command::Command;
 use saganak_torrent::lookup::LookupProgress;
+use saganak_torrent::status::HashKey;
 use tokio::sync::{oneshot, watch};
 
 use super::add::TorrentAddError;
@@ -24,6 +25,25 @@ pub struct LookupHandle {
     pub request: u64,
     pub progress: watch::Receiver<LookupProgress>,
     pub result: oneshot::Receiver<Result<Arc<Vec<u8>>, TorrentAddError>>,
+}
+
+/// Forgets a looked-up torrent's trackers when dropped, unless another lookup or the torrent itself uses them.
+struct LookupRoutes {
+    inner: Arc<Inner>,
+    key: HashKey,
+}
+
+impl Drop for LookupRoutes {
+    fn drop(&mut self) {
+        let hub = &self.inner.torrent;
+        let shared = lock(&hub.lookups).values().any(|(key, _)| *key == Some(self.key));
+        if !shared
+            && hub.id_of(&self.key).is_none()
+            && let Some(relay) = hub.relay.get()
+        {
+            relay.forget(self.key);
+        }
+    }
 }
 
 static NEXT_LOOKUP: AtomicU64 = AtomicU64::new(1);
@@ -105,8 +125,12 @@ impl Inner {
         let engine = self.torrent_engine().clone();
         let lease = engine.lease(LeaseKind::Lookup(request));
         let inner = Arc::clone(self);
+        let hash = magnet.hash.v1;
         let task = tokio::spawn(async move {
-            let hash = magnet.hash.v1;
+            let routes = hash.map(|key| LookupRoutes {
+                inner: Arc::clone(&inner),
+                key,
+            });
             let trackers = magnet.trackers.clone();
             let magnet = inner.relayed_magnet(magnet).await;
             let found = engine
@@ -118,10 +142,8 @@ impl Inner {
                 })
                 .await;
             drop(lease);
-            if let (Some(hash), Some(relay)) = (hash, inner.torrent.relay.get()) {
-                relay.forget(hash);
-            }
             lock(&inner.torrent.lookups).remove(&request);
+            drop(routes);
             let answer = found
                 .map(|bytes| super::trackers::with_trackers(&bytes, &trackers))
                 .map_err(|e| TorrentAddError::Lookup(e.to_string()));
@@ -130,7 +152,7 @@ impl Inner {
             }
             let _ = tx.send(answer);
         });
-        lock(&self.torrent.lookups).insert(request, task.abort_handle());
+        lock(&self.torrent.lookups).insert(request, (hash, task.abort_handle()));
         Ok(LookupHandle {
             request,
             progress,
@@ -139,7 +161,7 @@ impl Inner {
     }
 
     pub(crate) async fn cancel_torrent_lookup(self: &Arc<Self>, request: u64) {
-        if let Some(task) = lock(&self.torrent.lookups).remove(&request) {
+        if let Some((_, task)) = lock(&self.torrent.lookups).remove(&request) {
             task.abort();
         }
         self.torrent_engine().send(Command::CancelLookup { request }).await;

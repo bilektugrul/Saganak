@@ -75,7 +75,7 @@ pub(crate) struct TorrentHub {
     pub live: watch::Sender<LiveMap>,
     pub dirty: Dirty,
     pub blobs: Mutex<HashMap<String, Arc<Vec<u8>>>>,
-    pub lookups: Mutex<HashMap<u64, tokio::task::AbortHandle>>,
+    pub lookups: Mutex<HashMap<u64, (Option<HashKey>, tokio::task::AbortHandle)>>,
     pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
     /// Torrents running only to be checked again; an unfinished one is paused afterwards, a finished one
     /// repaired.
