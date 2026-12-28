@@ -182,6 +182,7 @@ pub(crate) fn id(key: HashKey) -> TorrentIdOrHash {
 
 impl Actor {
     async fn run(mut self) {
+        let mut next_tick = Instant::now() + TICK;
         loop {
             self.apply_pauses().await;
             if self.session.is_none() && self.leases.held() > 0 && self.status.borrow().start_error.is_none() {
@@ -199,7 +200,10 @@ impl Actor {
                     None => break,
                 },
                 () = sleep_until(readd), if readd.is_some() => self.apply_changes().await,
-                () = tokio::time::sleep(TICK), if ticking => self.snapshot(false),
+                () = tokio::time::sleep_until(next_tick), if ticking => {
+                    next_tick = Instant::now() + TICK;
+                    self.snapshot(false);
+                }
                 () = sleep_until(deadline), if deadline.is_some() => self.stop().await,
             }
         }
