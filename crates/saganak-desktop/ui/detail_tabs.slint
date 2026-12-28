@@ -154,7 +154,7 @@ component Ends inherits HorizontalLayout {
         color: Locale.rtl ? root.last-tint : root.first-tint;
         font-size: Type.body;
         font-weight: root.strong && !Locale.rtl ? Type.semibold : 400;
-        horizontal-alignment: left;
+        horizontal-alignment: TextHorizontalAlignment.left;
         overflow: elide;
     }
     Text {
@@ -164,7 +164,7 @@ component Ends inherits HorizontalLayout {
         color: Locale.rtl ? root.first-tint : root.last-tint;
         font-size: Type.body;
         font-weight: root.strong && Locale.rtl ? Type.semibold : 400;
-        horizontal-alignment: right;
+        horizontal-alignment: TextHorizontalAlignment.right;
         overflow: elide;
     }
 }
