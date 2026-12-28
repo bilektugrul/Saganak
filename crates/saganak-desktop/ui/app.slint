@@ -749,6 +749,7 @@ export component AppWindow inherits Window {
 
     if root.delete-count > 0: DialogBox {
         title: @tr("Delete download?" | "Delete {n} downloads?" % root.delete-count);
+        box-width: 500px;
         confirm-text: @tr("Delete");
         danger: true;
         accept => {

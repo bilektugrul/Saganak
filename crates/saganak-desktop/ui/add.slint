@@ -937,7 +937,7 @@ export component AddForm inherits Rectangle {
                 if !root.torrent && root.probe == 4: StreamInfo { }
                 if !root.torrent && root.probe == 5: VideoInfo { }
                 if !root.torrent && root.probe == 6: HelperPart { leaving => { links.focus-input(); } }
-                if !root.torrent && root.probe == 7: ListPart { narrow: root.width < 600px; }
+                if !root.torrent && root.probe == 7: ListPart { narrow: root.width < 760px; }
                 if !root.torrent && (root.probe == 5) && !AddState.can-mux: Note { text: @tr("ffmpeg isn't installed, so only qualities with video and sound in one file are offered."); }
                 if !root.torrent && root.probe == 4 && AddState.qualities.length > 1: Dropdown {
                     label: @tr("Quality");
