@@ -978,7 +978,7 @@ component General inherits VerticalLayout {
         PlainRow {
             HorizontalLayout {
                 alignment: start;
-                Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
             }
         }
         ToggleRow {
@@ -997,8 +997,8 @@ component General inherits VerticalLayout {
             HorizontalLayout {
                 alignment: start;
                 spacing: 8px;
-                Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
-                Button { text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
             }
         }
         if SettingsState.backup-message != "": PlainRow {
@@ -1173,7 +1173,7 @@ component Queues inherits VerticalLayout {
             title: q.name;
             description: root.summary(q);
             pressed => { SettingsState.queue-edit(i); }
-            Switch { checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
             IconButton { icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
         }
         SettingRow {
@@ -1264,7 +1264,7 @@ component Files inherits VerticalLayout {
             title: @tr("Default location");
             description: SettingsState.location;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.change-location(); } }
-            if SettingsState.custom-location: Button { text: @tr("Use the default folder"); clicked => { SettingsState.default-location(); } }
+            if SettingsState.custom-location: Button { kind: ButtonKind.outlined; text: @tr("Use the default folder"); clicked => { SettingsState.default-location(); } }
         }
         ToggleRow {
             anchor: "files-category-subfolders";
@@ -1543,16 +1543,19 @@ component HelperStatusCard inherits Rectangle {
                 clicked => { SettingsState.ytdlp-action("update"); }
             }
             if SettingsState.ytdlp-source != 3: Button {
+                kind: ButtonKind.outlined;
                 text: @tr("Check now");
                 enabled: !SettingsState.ytdlp-busy;
                 clicked => { SettingsState.ytdlp-action("check"); }
             }
             if SettingsState.ytdlp-source == 0 && SettingsState.ytdlp-previous != "": Button {
+                kind: ButtonKind.outlined;
                 text: @tr("Go back to {}", SettingsState.ytdlp-previous);
                 enabled: !SettingsState.ytdlp-busy;
                 clicked => { SettingsState.ytdlp-action("rollback"); }
             }
             if SettingsState.ytdlp-source == 0: Button {
+                kind: ButtonKind.outlined;
                 text: @tr("Open folder");
                 clicked => { SettingsState.ytdlp-action("open-folder"); }
             }
@@ -1581,7 +1584,7 @@ component Ytdlp inherits VerticalLayout {
                 spacing: 8px;
                 alignment: start;
                 Button { kind: ButtonKind.filled; text: @tr("Install the older version"); clicked => { SettingsState.ytdlp-action("confirm-downgrade"); } }
-                Button { text: @tr("Keep the current one"); clicked => { SettingsState.ytdlp-action("cancel-downgrade"); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Keep the current one"); clicked => { SettingsState.ytdlp-action("cancel-downgrade"); } }
             }
         }
     }
@@ -1611,6 +1614,7 @@ component Ytdlp inherits VerticalLayout {
             HorizontalLayout {
                 alignment: start;
                 Button {
+                    kind: ButtonKind.outlined;
                     text: SettingsState.ytdlp-versions.length > 0 ? @tr("Pick a version below") : @tr("Stay on a version…");
                     enabled: SettingsState.ytdlp-source == 0 && !SettingsState.ytdlp-busy;
                     clicked => { SettingsState.ytdlp-action("load-versions"); }
@@ -1638,7 +1642,7 @@ component Ytdlp inherits VerticalLayout {
                     vertical-alignment: center;
                     wrap: word-wrap;
                 }
-                Button { text: @tr("Let go"); clicked => { SettingsState.ytdlp-action("unpin"); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Let go"); clicked => { SettingsState.ytdlp-action("unpin"); } }
             }
         }
     }
@@ -1733,12 +1737,14 @@ component Ytdlp inherits VerticalLayout {
                 spacing: 8px;
                 alignment: start;
                 Button {
+                    kind: ButtonKind.outlined;
                     text: SettingsState.node-source == 0 ? @tr("Update Node.js") : @tr("Install Node.js (about 35 MB)");
                     enabled: !SettingsState.node-busy;
                     clicked => { SettingsState.ytdlp-action("node-install"); }
                 }
-                Button { text: @tr("Choose…"); clicked => { SettingsState.ytdlp-action("node-choose"); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Choose…"); clicked => { SettingsState.ytdlp-action("node-choose"); } }
                 if SettingsState.node-source == 0: Button {
+                    kind: ButtonKind.outlined;
                     text: @tr("Remove");
                     enabled: !SettingsState.node-busy;
                     clicked => { SettingsState.ytdlp-action("node-uninstall"); }
@@ -1860,7 +1866,7 @@ component Connection inherits VerticalLayout {
         PlainRow {
             HorizontalLayout {
                 alignment: start;
-                Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
+                Button { kind: ButtonKind.outlined; has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
             }
         }
     }
@@ -1898,6 +1904,7 @@ component Connection inherits VerticalLayout {
             description: SettingsState.firewall-rule == 2 ? @tr("A rule lets peers connect. It stays after uninstalling Sağanak unless you remove it here.")
                 : @tr("No rule lets peers connect yet. Windows asks for permission to add it.");
             Button {
+                kind: ButtonKind.outlined;
                 enabled: !SettingsState.firewall-working;
                 text: SettingsState.firewall-rule == 2 ? @tr("Remove the rule") : @tr("Add the rule");
                 clicked => { SettingsState.firewall-change(SettingsState.firewall-rule != 2); }
@@ -2002,14 +2009,14 @@ component Torrents inherits VerticalLayout {
             title: @tr("Torrent folder");
             description: SettingsState.torrent-dir;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.torrent-change-dir(); } }
-            if SettingsState.torrent-custom-dir: Button { text: @tr("Use the default folder"); clicked => { SettingsState.torrent-default-dir(); } }
+            if SettingsState.torrent-custom-dir: Button { kind: ButtonKind.outlined; text: @tr("Use the default folder"); clicked => { SettingsState.torrent-default-dir(); } }
         }
         SettingRow {
             anchor: "torrents-incomplete";
             title: @tr("Folder for unfinished torrents");
             description: SettingsState.torrent-more.incomplete-dir != "" ? SettingsState.torrent-more.incomplete-dir : @tr("New torrents can wait in another folder and move to their own once they are finished");
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a folder"); clicked => { SettingsState.torrent-incomplete-dir(true); } }
-            if SettingsState.torrent-more.incomplete-dir != "": Button { text: @tr("Don't use one"); clicked => { SettingsState.torrent-incomplete-dir(false); } }
+            if SettingsState.torrent-more.incomplete-dir != "": Button { kind: ButtonKind.outlined; text: @tr("Don't use one"); clicked => { SettingsState.torrent-incomplete-dir(false); } }
         }
         ToggleRow {
             anchor: "torrents-part";
@@ -2191,7 +2198,7 @@ component ListState inherits VerticalLayout {
     if root.error != "": Text { text: root.error; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
     HorizontalLayout {
         alignment: start;
-        Button { text: root.busy ? @tr("Updating…") : @tr("Update now"); enabled: !root.busy; clicked => { root.update(); } }
+        Button { kind: ButtonKind.outlined; text: root.busy ? @tr("Updating…") : @tr("Update now"); enabled: !root.busy; clicked => { root.update(); } }
     }
 }
 
@@ -2334,7 +2341,7 @@ component BitTorrent inherits VerticalLayout {
                 spacing: 8px;
                 alignment: start;
                 Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a file"); clicked => { SettingsState.torrent-filter-file(true); } }
-                if SettingsState.torrent-network.filter-path != "": Button { text: @tr("Remove"); clicked => { SettingsState.torrent-filter-file(false); } }
+                if SettingsState.torrent-network.filter-path != "": Button { kind: ButtonKind.outlined; text: @tr("Remove"); clicked => { SettingsState.torrent-filter-file(false); } }
             }
         }
     }
@@ -2625,7 +2632,7 @@ component BitTorrent inherits VerticalLayout {
             HorizontalLayout {
                 spacing: 8px;
                 Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; overflow: elide; }
-                Button { text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
             }
         }
     }
@@ -3054,7 +3061,7 @@ component SiteRules inherits VerticalLayout {
             title: r.site;
             description: root.summary(r);
             pressed => { SettingsState.rule-edit(i); }
-            Switch { checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
+            Switch { y: (parent.height - self.height) / 2; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
             IconButton { icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
         }
         SettingRow {
@@ -3701,7 +3708,7 @@ export component SettingsDialogs inherits Rectangle {
                 font-size: Type.body;
                 overflow: elide;
             }
-            if SettingsState.rule-folder != "": Button { text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
+            if SettingsState.rule-folder != "": Button { kind: ButtonKind.outlined; text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
             Button { kind: ButtonKind.outlined; text: @tr("Change…"); clicked => { SettingsState.rule-pick-folder(); } }
         }
         ToggleRow {

@@ -1632,6 +1632,8 @@ export component Segmented inherits HorizontalLayout {
         background: i == root.selected ? Theme.secondary-container : transparent;
         HorizontalLayout {
             alignment: center;
+            padding-left: 12px;
+            padding-right: 12px;
             spacing: 6px;
             if i == root.selected: Icon { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.on-secondary-container; }
             Text {
