@@ -1540,9 +1540,10 @@ fn check_add_keys() {
     add.set_list_none_chosen(false);
     check_footer();
     check_number_field(&add, window);
-    check_dropdown_keys(&add, window);
+    check_dropdown_keys(&add, window, &cancelled);
     check_ticks(&add, window);
     check_list_picker_keys(&add, window);
+    cancelled.set(0);
     press(window, Key::Escape);
     assert_eq!(cancelled.get(), 1, "Escape on a ticked row");
     add.set_probe_state(0);
@@ -1623,7 +1624,7 @@ fn check_number_field(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
 }
 
 /// A list of ticks is one Tab stop: Space opens it and ticks, and Escape closes only the list.
-fn check_dropdown_keys(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
+fn check_dropdown_keys(add: &AddState<'_>, window: &MinimalSoftwareWindow, cancelled: &std::cell::Cell<i32>) {
     use slint::platform::Key;
     let picks: Vec<Pick> = ["English", "Deutsch", "Turkish"]
         .map(|t| Pick {
@@ -1653,7 +1654,11 @@ fn check_dropdown_keys(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
     press(window, Key::End);
     press(window, Key::Space);
     assert_eq!(log.borrow()[1..], [(2, true)]);
+    cancelled.set(0);
     press(window, Key::Escape);
+    assert_eq!(cancelled.get(), 0, "Escape closes only the list");
+    press(window, Key::Escape);
+    assert_eq!(cancelled.get(), 1, "the next one closes the window");
     add.set_subtitles(ModelRc::default());
     add.set_advanced(false);
     add.set_probe_state(0);
