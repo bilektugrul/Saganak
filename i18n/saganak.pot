@@ -4875,6 +4875,21 @@ msgid "Site"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Square"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Slightly rounded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Rounded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Queues"
 msgid "Stopped"
 msgstr ""

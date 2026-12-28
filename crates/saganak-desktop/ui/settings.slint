@@ -1089,15 +1089,15 @@ component Appearance inherits VerticalLayout {
         checked: SettingsState.mini-window;
         toggled(v) => { SettingsState.set-bool("mini-window", v); }
     }
-    SliderRow {
+    Group {
         anchor: "appearance-corner-radius";
         title: @tr("Corner radius");
         description: @tr("How round the corners of cards, buttons and windows are");
-        minimum: 0;
-        maximum: 32;
-        value: SettingsState.corner;
-        suffix: " px";
-        changed(v) => { SettingsState.set-int("corner", v); }
+        Segmented {
+            options: [@tr("Square"), @tr("Slightly rounded"), @tr("Rounded")];
+            selected: SettingsState.corner;
+            picked(i) => { SettingsState.set-int("corner", i); }
+        }
     }
 }
 

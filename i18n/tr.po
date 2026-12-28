@@ -4901,6 +4901,21 @@ msgid "Site"
 msgstr "Site"
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Square"
+msgstr "Köşeli"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Slightly rounded"
+msgstr "Az yuvarlak"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Rounded"
+msgstr "Yuvarlak"
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Queues"
 msgid "Stopped"
 msgstr "Durduruldu"

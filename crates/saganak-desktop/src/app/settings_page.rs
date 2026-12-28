@@ -21,6 +21,8 @@ const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAnd
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
 const DENSITIES: [ListDensity; 3] = [ListDensity::Compact, ListDensity::Normal, ListDensity::Comfortable];
 use super::shortcuts::SCALES;
+/// Square, slightly rounded and rounded corners.
+const CORNERS: [u8; 3] = [0, 20, 32];
 const DELETED_DAYS: [u16; 4] = [0, 7, 30, 90];
 const COLUMNS: [(&str, ListColumn); 5] = [
     ("col-size", ListColumn::Size),
@@ -69,6 +71,12 @@ fn pick<T: Copy>(list: &[T], i: i32) -> Option<T> {
 /// The density as the interface numbers it: compact, normal, comfortable.
 pub(super) fn density_index(density: ListDensity) -> i32 {
     index_of(&DENSITIES, &density)
+}
+
+/// The corner style nearest to a radius, which older versions let people set freely.
+fn corner_index(radius: u8) -> i32 {
+    let nearest = CORNERS.iter().min_by_key(|corner| corner.abs_diff(radius));
+    index_of(&CORNERS, nearest.unwrap_or(&CORNERS[1]))
 }
 
 /// Identities are stored line by line, so tabs and line breaks become spaces.
@@ -269,7 +277,11 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
         "default-queue" => super::queues_page::set_default(s, v),
         "theme" => s.theme_mode = pick(&THEMES, v).unwrap_or(ThemeMode::System),
         "density" => s.density = pick(&DENSITIES, v).unwrap_or(ListDensity::Normal),
-        "corner" => s.corner_radius = small(v),
+        "corner" => {
+            if let Some(radius) = pick(&CORNERS, v) {
+                s.corner_radius = radius;
+            }
+        }
         "ui-scale" => {
             s.ui_scale = usize::try_from(v)
                 .ok()
@@ -365,7 +377,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     );
     fill_columns(st, s);
     st.set_mini_window(s.mini_window);
-    st.set_corner(i32::from(s.corner_radius));
+    st.set_corner(corner_index(s.corner_radius));
     st.set_segment_map(s.show_segment_map);
     st.set_bits(s.speed_in_bits);
     st.set_accent(i32::try_from(s.accent).unwrap_or(0));
@@ -873,6 +885,11 @@ mod tests {
                 (density, i32::try_from(i).unwrap())
             );
         }
+        for (radius, style) in [(0, 0), (9, 0), (12, 1), (20, 1), (25, 1), (28, 2), (32, 2)] {
+            assert_eq!(corner_index(radius), style, "{radius}");
+        }
+        set_int(&mut s, "corner", 2);
+        assert_eq!(s.corner_radius, 32);
         set_bool(&mut s, "stats-record", false);
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((s.stats_record, back.stats_record), (false, true));
