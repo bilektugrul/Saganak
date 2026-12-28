@@ -183,6 +183,10 @@ impl TorrentStorage for SaganakStorage {
     }
 
     fn pread_exact(&self, file_id: usize, offset: u64, buf: &mut [u8]) -> anyhow::Result<()> {
+        // librqbit also reads and writes nothing at the end of the file before a piece.
+        if buf.is_empty() {
+            return Ok(());
+        }
         let p = self.current()?;
         if Self::wanted(&p, file_id) {
             let file = self.handle(&p, file_id, false)?;
@@ -194,6 +198,9 @@ impl TorrentStorage for SaganakStorage {
     }
 
     fn pwrite_all(&self, file_id: usize, offset: u64, buf: &[u8]) -> anyhow::Result<()> {
+        if buf.is_empty() {
+            return Ok(());
+        }
         let note = |n| self.registry.notes.push(self.key, n);
         with_space(&self.alive, note, RETRY_EVERY, GIVE_UP_AFTER, || {
             let p = self.current()?;
