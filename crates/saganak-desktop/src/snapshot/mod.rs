@@ -28,7 +28,7 @@ use crate::app::settings_page::cat;
 use crate::app::ui_row;
 use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
-use crate::{AddState, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState};
+use crate::{AddState, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState, TickRow};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -173,6 +173,19 @@ pub(super) fn item(id: i64, name: &str, status: Status, total: u64, downloaded: 
     d.probed = true;
     d.resume_support = ResumeSupport::Supported;
     d
+}
+
+fn tick_row(index: i32, text: &str, second: &str, checked: bool) -> TickRow {
+    TickRow {
+        index,
+        number: (index + 1).to_string().into(),
+        text: text.into(),
+        second: second.into(),
+        available: true,
+        checked,
+        label: format!("{text}, {second}").into(),
+        ..TickRow::default()
+    }
 }
 
 pub(super) fn show(
@@ -1332,6 +1345,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     add.set_video_link(false);
     add.set_list_none_chosen(false);
     check_ticks(&add, window);
+    check_list_picker_keys(&add, window);
     press(window, Key::Escape);
     assert_eq!(cancelled.get(), 1, "Escape on a ticked row");
     add.set_probe_state(0);
@@ -1345,18 +1359,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
 /// A list's row ticked with Space keeps the focus, and its box still follows the list afterwards.
 fn check_ticks(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
-    let rows = |on: bool| -> Vec<crate::ListRow> {
-        (0..3)
-            .map(|i| crate::ListRow {
-                index: i,
-                number: (i + 1).to_string().into(),
-                title: "Video".into(),
-                duration: "1 dk".into(),
-                available: true,
-                checked: on && i == 0,
-            })
-            .collect()
-    };
+    let rows = |on: bool| -> Vec<TickRow> { (0..3).map(|i| tick_row(i, "Video", "1 dk", on && i == 0)).collect() };
     let model = ModelRc::new(VecModel::from(rows(false)));
     add.set_list_rows(model.clone());
     window.set_size(slint::PhysicalSize::new(1180, 1600));
@@ -1387,6 +1390,42 @@ fn check_ticks(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
     assert!(draw() == ticked, "ticked again");
     crate::app::keep_rows(&add.get_list_rows(), rows(false), |_| {});
     assert!(draw() == clear, "the box follows the list");
+}
+
+/// The keys of a playlist's table, which is one Tab stop, and those that turn its pages.
+fn check_list_picker_keys(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let mut rows: Vec<TickRow> = (0..5).map(|i| tick_row(i, "Video", "1 dk", false)).collect();
+    rows[3].available = false;
+    add.set_list_rows(ModelRc::new(VecModel::from(rows)));
+    let log = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = Rc::clone(&log);
+    add.on_list_toggle(move |i, _, shift| seen.borrow_mut().push(format!("{i} {shift}")));
+    let seen = Rc::clone(&log);
+    add.on_list_all(move |on| seen.borrow_mut().push(format!("all {on}")));
+    let seen = Rc::clone(&log);
+    add.on_list_go(move |page| seen.borrow_mut().push(format!("page {page}")));
+    settle(window, 50);
+    press(window, Key::Home);
+    press(window, Key::Space);
+    press(window, Key::DownArrow);
+    chord(window, &[Key::Shift], " ");
+    press(window, Key::DownArrow);
+    press(window, Key::DownArrow);
+    press(window, Key::Space);
+    press(window, Key::End);
+    press(window, Key::Space);
+    assert_eq!(
+        *log.borrow(),
+        ["0 false", "1 true", "4 false"],
+        "the unavailable row can't be ticked"
+    );
+    log.borrow_mut().clear();
+    chord(window, &[Key::Control], "a");
+    chord(window, &[Key::Control], &SharedString::from(Key::PageDown));
+    assert_eq!(*log.borrow(), ["all true", "page 1"]);
+    add.on_list_all(|_| {});
+    add.on_list_go(|_| {});
 }
 
 pub(super) fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
@@ -1594,11 +1633,7 @@ fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
     c.set_counts(ModelRc::new(VecModel::from(vec![5, 1, 0, 1, 2, 1, 0])));
     c.set_picked(2);
     c.set_note("5 bağlantı bulundu, 5 gösteriliyor, 2 seçili".into());
-    let link = |name: &str, detail: &str, checked: bool| crate::CollectedLink {
-        name: name.into(),
-        detail: detail.into(),
-        checked,
-    };
+    let link = |name: &str, detail: &str, checked: bool| tick_row(0, name, detail, checked);
     c.set_links(ModelRc::new(VecModel::from(vec![
         link("setup v2.exe", "Installer (64-bit) · example.com", true),
         link("manual.pdf", "Manual · example.com", false),
@@ -1771,18 +1806,9 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_zip_state(2);
     a.set_zip_note("3 dosyadan 2 tanesi seçili (420 KB); bunlar arşivin adındaki klasöre açılır.".into());
     a.set_zip_entries(ModelRc::new(VecModel::from(vec![
-        Pick {
-            text: "readme.txt · 14,6 KB".into(),
-            checked: true,
-        },
-        Pick {
-            text: "data/big.bin · 400 KB".into(),
-            checked: true,
-        },
-        Pick {
-            text: "data/skip.bin · 300 KB".into(),
-            checked: false,
-        },
+        tick_row(0, "readme.txt", "14,6 KB", true),
+        tick_row(1, "data/big.bin", "400 KB", true),
+        tick_row(2, "data/skip.bin", "300 KB", false),
     ])));
     save(window, "add-zip.png", 640, 1000);
     a.set_zip_available(false);
@@ -1878,15 +1904,22 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
         "[Private video]",
         "A very long title that goes on and on to show how the row cuts it off at the edge of the card",
     ];
-    let rows = |first: usize| -> Vec<crate::ListRow> {
+    let rows = |first: usize| -> Vec<TickRow> {
         (first..first + 50)
-            .map(|n| crate::ListRow {
-                index: i32::try_from(n - 1).unwrap_or(0),
-                number: n.to_string().into(),
-                title: titles[n % titles.len()].into(),
-                duration: format!("{} {} {} {}", n % 20 + 1, pick("dk", "m"), n % 60, pick("sn", "s")).into(),
-                available: n % titles.len() != 4,
-                checked: n % titles.len() != 4 && n % 7 != 0,
+            .map(|n| {
+                let there = n % titles.len() != 4;
+                let length = format!("{} {} {} {}", n % 20 + 1, pick("dk", "m"), n % 60, pick("sn", "s"));
+                TickRow {
+                    number: n.to_string().into(),
+                    third: if there { "" } else { pick("erişilemez", "unavailable") }.into(),
+                    available: there,
+                    ..tick_row(
+                        i32::try_from(n - 1).unwrap_or(0),
+                        titles[n % titles.len()],
+                        &length,
+                        there && n % 7 != 0,
+                    )
+                }
             })
             .collect()
     };

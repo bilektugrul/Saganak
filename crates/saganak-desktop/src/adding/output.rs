@@ -298,14 +298,6 @@ impl AddView {
             self.text_edited(decimal);
         }
     }
-
-    /// Adds the download paused, to start later.
-    pub fn later(&self) {
-        if let Some(w) = self.window.upgrade() {
-            w.global::<AddState>().set_start_paused(true);
-        }
-        self.submit();
-    }
 }
 
 #[cfg(test)]

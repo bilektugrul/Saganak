@@ -11,7 +11,7 @@ use slint::ComponentHandle;
 use super::AddView;
 use super::video::{duration, video_error};
 use crate::app::{keep_rows, later};
-use crate::{AddState, ListNav, ListRow};
+use crate::{AddState, ListNav, TickRow};
 
 /// Heights the quality list offers after "Best"; then comes "Sound only".
 const HEIGHTS: [u32; 6] = [2160, 1440, 1080, 720, 480, 360];
@@ -208,20 +208,29 @@ impl AddView {
         a.set_list_info(info.into());
 
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let rows: Vec<ListRow> = p
+        let rows: Vec<TickRow> = p
             .page_rows()
             .into_iter()
-            .map(|r| ListRow {
-                index: i32::try_from(r.index).unwrap_or(i32::MAX),
-                number: r.number.to_string().into(),
-                title: r.title.into(),
-                duration: r
+            .map(|r| {
+                let length = r
                     .duration
                     .filter(|d| *d > 0.0)
-                    .map_or_default(|d| duration(d.round() as u64))
-                    .into(),
-                available: r.available,
-                checked: r.checked,
+                    .map_or_default(|d| duration(d.round() as u64));
+                let state = if r.available {
+                    String::new()
+                } else {
+                    texts().get("list_unavailable", &[])
+                };
+                TickRow {
+                    index: i32::try_from(r.index).unwrap_or(i32::MAX),
+                    number: r.number.to_string().into(),
+                    label: super::spoken(&[&r.number.to_string(), &r.title, &length, &state]),
+                    text: r.title.into(),
+                    second: length.into(),
+                    third: state.into(),
+                    available: r.available,
+                    checked: r.checked,
+                }
             })
             .collect();
         keep_rows(&a.get_list_rows(), rows, |m| a.set_list_rows(m));

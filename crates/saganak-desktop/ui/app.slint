@@ -3,13 +3,16 @@ import { Palette } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, DialogBox, Snackbar, MenuEntry, MenuKeys, SubMenu } from "components.slint";
+import { RadioList } from "form.slint";
 import { DownloadsPane } from "downloads.slint";
 import { SideBar, SideFilter, SideFolds } from "sidebar.slint";
 import { CommandBar } from "command_bar.slint";
 import { StatusBar } from "status_bar.slint";
 import { DownloadRow, Labels } from "download_row.slint";
 import { Table, TableColumn } from "table.slint";
-import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
+import { AddDialog, AddState, ListNav, ScheduleDialog } from "add.slint";
+import { Pick } from "form.slint";
+import { TickRow } from "tick_table.slint";
 import { TorrentAddState } from "torrent_add.slint";
 import { TorrentFileRow } from "torrent_files.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
@@ -21,7 +24,7 @@ import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
 import { RequestsPane, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
 import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
 import { DeviceDialog, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
-import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
+import { CollectorDialog, CollectorState } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
@@ -30,22 +33,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
-
-export struct DeleteChoice {
-    title: string,
-    description: string,
-}
-
-component Radio inherits Rectangle {
-    in property <bool> checked;
-    width: 40px;
-    height: 40px;
-    Icon {
-        source: root.checked ? Icons.radio-button-checked : Icons.radio-button-unchecked;
-        colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
-    }
-}
+export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";
@@ -756,28 +744,16 @@ export component AppWindow inherits Window {
             root.delete-count = 0;
             root.dialog-dismissed();
         }
-        for choice[i] in [
-            { title: @tr("Download record only"), description: @tr("Removed from the list; the downloaded file stays on the device.") },
-            { title: @tr("Record and files"), description: @tr("Removed from the list and the files are deleted.") },
-            { title: @tr("Files only"), description: @tr("Files are deleted; the record stays in the list so you can download it again.") },
-        ]: Rectangle {
-            height: choice-row.preferred-height;
-            border-radius: Theme.radius-control;
-            background: choice-touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
-            choice-touch := TouchArea {
-                clicked => { root.delete-mode = i; }
-            }
-            choice-row := HorizontalLayout {
-                padding-top: 4px;
-                padding-bottom: 4px;
-                spacing: 4px;
-                Radio { checked: root.delete-mode == i; y: (parent.height - self.height) / 2; }
-                VerticalLayout {
-                    alignment: center;
-                    Text { text: choice.title; color: Theme.on-surface; font-size: Type.body; }
-                    Text { text: choice.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-                }
-            }
+        init => { choices.focus-list(); }
+        choices := RadioList {
+            name: @tr("What to delete");
+            options: [
+                { title: @tr("Download record only"), description: @tr("Removed from the list; the downloaded file stays on the device.") },
+                { title: @tr("Record and files"), description: @tr("Removed from the list and the files are deleted.") },
+                { title: @tr("Files only"), description: @tr("Files are deleted; the record stays in the list so you can download it again.") },
+            ];
+            selected: root.delete-mode;
+            picked(i) => { root.delete-mode = i; }
         }
         if root.delete-spared != "" && root.delete-mode != 0: Text {
             text: @tr("These were there before Sağanak, so they won't be deleted:") + "\n" + root.delete-spared;
@@ -852,6 +828,7 @@ export component AppWindow inherits Window {
     if root.restart-count > 0: DialogBox {
         title: @tr("Restart download?" | "Restart {n} downloads?" % root.restart-count);
         confirm-text: @tr("Restart");
+        danger: root.restart-lost != "";
         accept => {
             root.restart-confirmed();
             root.restart-count = 0;

@@ -1,29 +1,16 @@
 import { Locale, Text } from "locale.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
-import { TorrentStatus, TorrentOptions, TorrentFilesPane, TorrentAddState } from "torrent_add.slint";
-import { Icon, DialogFrame, DialogBox, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress, ContextMenu } from "components.slint";
+import { TorrentStatus, TorrentForm, TorrentAddState } from "torrent_add.slint";
+import { Icon, DialogFrame, DialogBox, IconButton, Button, ButtonKind, KeyFocus, TextField, CheckRow, Dropdown, Segmented, SearchField, LinearProgress, ContextMenu } from "components.slint";
+import { Pick, LabelColumn, FormRow, NumberField, NumberLine, StatusRow, CheckDropdown, Fold } from "form.slint";
+import { TickTable, TickRow } from "tick_table.slint";
+import { Labels } from "download_row.slint";
 import { DevicesState } from "devices.slint";
 
-/// One audio track or subtitle the user can tick.
-export struct Pick {
-    text: string,
-    checked: bool,
-}
-
-/// A row of the list card's current page; `index` is the entry's place in the whole list.
-export struct ListRow {
-    index: int,
-    number: string,
-    title: string,
-    duration: string,
-    available: bool,
-    checked: bool,
-}
-
-/// A button of the list card's page bar; a `page` of -1 is a gap.
+/// A button of a playlist's page bar; a `page` of -1 is a gap.
 export struct ListNav {
     page: int,
     current: bool,
@@ -54,6 +41,8 @@ export global AddState {
     in property <int> resume;
     in property <string> size;
     in property <string> mime;
+    /// Of the file, as the list numbers them.
+    in property <int> category: 6;
     in-out property <bool> accept-no-resume;
     in property <bool> dash;
     in property <string> stream-size;
@@ -66,12 +55,16 @@ export global AddState {
     in property <int> audio-count;
     in property <[Pick]> audio;
     in property <[Pick]> subtitles;
+    in property <string> audio-summary;
+    in property <string> subtitle-summary;
     in property <bool> can-mux;
     in-out property <int> connections: 8;
     // 0 several connections can be used, 1 no ranges, 2 unknown size, 3 compressed.
     in property <int> single-reason;
     in property <string> location;
     in-out property <bool> start-paused;
+    /// The settings add torrents without starting them, so that is what the form offers first.
+    in property <bool> queue-first;
     in property <string> schedule-label;
     in-out property <bool> advanced;
     in-out property <bool> avoid-metered;
@@ -137,12 +130,13 @@ export global AddState {
     in property <bool> video-separate;
     in property <bool> helper-busy;
     in property <string> helper-progress;
+    in property <bool> helper-failed;
     callback video-quality-picked();
     callback install-ytdlp();
     // A playlist or channel (probe-state 7).
     in property <string> list-title;
     in property <string> list-info;
-    in property <[ListRow]> list-rows;
+    in property <[TickRow]> list-rows;
     in property <[ListNav]> list-nav;
     in property <int> list-page;
     in property <string> list-page-label;
@@ -195,1085 +189,867 @@ export global AddState {
     in-out property <bool> cover: true;
     callback format-picked();
     callback clip-edited();
-    callback later();
     // A ZIP's contents: 0 not listed, 1 listing, 2 listed, 3 could not be listed.
     in property <bool> zip-available;
     in property <int> zip-state;
-    in property <[Pick]> zip-entries;
+    in property <[TickRow]> zip-entries;
     in property <string> zip-note;
     callback list-zip();
-    callback toggle-zip(int, bool);
+    callback toggle-zip(int, bool, /* shift */ bool);
     callback zip-all(bool);
     out property <string> same-label: @tr("Same as the source");
     out property <string> auto-label: @tr("Automatic");
 }
 
-component SectionLabel inherits Text {
-    color: Theme.on-surface;
-    font-size: Type.group;
-    font-weight: Type.semibold;
+component Note inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.small;
+    wrap: word-wrap;
 }
 
-component PickRow inherits HorizontalLayout {
-    in property <[Pick]> picks;
-    in property <color> content;
-    callback toggled(int, bool);
-    alignment: start;
-    for p[i] in root.picks: CheckRow {
-        text: p.text;
-        checked: p.checked;
-        controlled: true;
-        content: root.content;
-        toggled(on) => { root.toggled(i, on); }
+/// The size of a file, its type and whether it can be resumed.
+component FileInfo inherits StatusRow {
+    icon: AddState.resume == 1 ? Icons.warning-amber-o : Labels.category-icon(AddState.category);
+    tint: AddState.resume == 1 ? Theme.error : Theme.primary;
+    title: (AddState.size != "" ? AddState.size : @tr("Size unknown")) + (AddState.mime != "" ? " · " + AddState.mime : "");
+    text: AddState.resume == 0 ? @tr("Resuming is supported")
+        : AddState.resume == 1 ? @tr("Resuming is NOT supported") : @tr("Resume support unknown");
+    note: AddState.resume == 0 ? ""
+        : AddState.resume == 1 ? @tr("The server rejects range requests. Only one connection is used; if the connection drops or you pause, the download starts over.")
+        : @tr("The server did not answer clearly. The download will still be attempted.");
+    if AddState.resume == 1: CheckRow {
+        text: @tr("I understand, download anyway");
+        checked <=> AddState.accept-no-resume;
     }
 }
 
-component ProbeCard inherits Rectangle {
-    property <color> container: AddState.resume == 0 ? Theme.primary-container
-        : AddState.resume == 1 ? Theme.error-container : Theme.tertiary-container;
-    property <color> content: AddState.resume == 0 ? Theme.on-primary-container
-        : AddState.resume == 1 ? Theme.on-error-container : Theme.on-tertiary-container;
-    border-radius: Theme.radius-window;
-    background: self.container;
-    VerticalLayout {
-        padding: 16px;
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 10px;
-            Icon {
-                source: AddState.resume == 0 ? Icons.check-circle-o : AddState.resume == 1 ? Icons.warning-amber-o : Icons.help-outline-o;
-                colorize: root.content;
-            }
-            Text {
-                horizontal-stretch: 1;
-                text: AddState.resume == 0 ? @tr("Resuming is supported")
-                    : AddState.resume == 1 ? @tr("Resuming is NOT supported") : @tr("Resume support unknown");
-                color: root.content;
-                font-size: Type.group;
-                font-weight: Type.semibold;
-                vertical-alignment: center;
-            }
-            Text {
-                text: AddState.size != "" ? AddState.size : @tr("Size unknown");
-                color: root.content;
-                font-size: Type.body;
-                font-weight: Type.medium;
-                vertical-alignment: center;
-            }
-        }
-        Text {
-            text: AddState.resume == 0 ? @tr("You can pause and resume, and speed it up with multiple connections.")
-                : AddState.resume == 1 ? @tr("The server rejects range requests. Only one connection is used; if the connection drops or you pause, the download starts over.")
-                : @tr("The server did not answer clearly. The download will still be attempted.");
-            wrap: word-wrap;
-            color: root.content;
-            font-size: Type.small;
-        }
-        if AddState.mime != "": Text { text: AddState.mime; color: root.content; font-size: Type.small; }
-        if AddState.resume == 1: CheckRow {
-            text: @tr("I understand, download anyway");
-            checked <=> AddState.accept-no-resume;
-            content: root.content;
-        }
-    }
-}
-
-component StreamCard inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.primary-container;
-    VerticalLayout {
-        padding: 16px;
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 10px;
-            Icon { source: Icons.check-circle-o; colorize: Theme.on-primary-container; }
-            Text {
-                horizontal-stretch: 1;
-                text: AddState.stream-live ? @tr("Live broadcast") : AddState.dash ? @tr("DASH stream") : @tr("HLS stream");
-                color: Theme.on-primary-container;
-                font-size: Type.group;
-                font-weight: Type.semibold;
-                vertical-alignment: center;
-            }
-            Text {
-                text: AddState.stream-live ? @tr("● LIVE") : AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
-                color: Theme.on-primary-container;
-                font-size: Type.body;
-                font-weight: Type.medium;
-                vertical-alignment: center;
-            }
-        }
-        Text {
-            text: (AddState.stream-resolution != "" ? AddState.stream-resolution + " · " : "")
-                + (AddState.stream-bitrate != "" ? AddState.stream-bitrate + " · " : "")
-                + (AddState.stream-duration != "" ? AddState.stream-duration + " · " : "")
-                + @tr("{n} piece" | "{n} pieces" % AddState.stream-segments) + " · " + AddState.stream-format;
-            color: Theme.on-primary-container;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        Text {
-            text: AddState.stream-live ? @tr("Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording.") : @tr("Resuming is supported; pieces are downloaded over multiple connections.");
-            color: Theme.on-primary-container;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if AddState.audio.length > 1: SectionLabel { text: @tr("Audio tracks"); color: Theme.on-primary-container; }
-        if AddState.audio.length > 1: PickRow {
-            picks: AddState.audio;
-            content: Theme.on-primary-container;
-            toggled(i, on) => { AddState.toggle-audio(i, on); }
-        }
-        if AddState.audio.length <= 1 && AddState.audio-count > 0: Text {
-            text: @tr("{} separate audio tracks; merged with the video after download.", AddState.audio-count);
-            color: Theme.on-primary-container;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if AddState.subtitles.length > 0: SectionLabel { text: @tr("Subtitles (embedded in the video)"); color: Theme.on-primary-container; }
-        if AddState.subtitles.length > 0 && !AddState.can-mux: Text {
-            text: @tr("Embedding subtitles needs ffmpeg.");
-            color: Theme.on-primary-container;
-            font-size: Type.small;
-        }
-        if AddState.subtitles.length > 0 && AddState.can-mux: PickRow {
-            picks: AddState.subtitles;
-            content: Theme.on-primary-container;
-            toggled(i, on) => { AddState.toggle-subtitle(i, on); }
-        }
-    }
+component StreamInfo inherits StatusRow {
+    icon: Icons.movie-o;
+    title: (AddState.stream-live ? @tr("Live broadcast") : AddState.dash ? @tr("DASH stream") : @tr("HLS stream"))
+        + (AddState.stream-live ? "" : " · " + (AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown")));
+    trailing: AddState.stream-live ? @tr("● LIVE") : "";
+    trailing-tint: Theme.error;
+    text: (AddState.stream-resolution != "" ? AddState.stream-resolution + " · " : "")
+        + (AddState.stream-bitrate != "" ? AddState.stream-bitrate + " · " : "")
+        + (AddState.stream-duration != "" ? AddState.stream-duration + " · " : "")
+        + @tr("{n} piece" | "{n} pieces" % AddState.stream-segments) + " · " + AddState.stream-format;
+    note: AddState.stream-live ? @tr("Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording.")
+        : @tr("Resuming is supported; pieces are downloaded over multiple connections.");
 }
 
 /// A video page yt-dlp read: what it is, and what will be downloaded.
-component VideoCard inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.primary-container;
-    height: col.preferred-height;
-    col := VerticalLayout {
-        padding: 16px;
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 10px;
-            Icon { source: Icons.movie-o; colorize: Theme.on-primary-container; y: 2px; }
-            Text {
-                horizontal-stretch: 1;
-                text: AddState.video-title != "" ? AddState.video-title : @tr("Video");
-                color: Theme.on-primary-container;
-                font-size: Type.group;
-                font-weight: Type.semibold;
-                wrap: word-wrap;
-            }
-            if AddState.video-live: Text {
-                text: @tr("● LIVE");
-                color: Theme.on-primary-container;
-                font-size: Type.body;
-                font-weight: Type.medium;
-            }
-        }
-        Text {
-            text: (AddState.video-channel != "" ? AddState.video-channel + " · " : "")
-                + (AddState.video-duration != "" ? AddState.video-duration + " · " : "")
-                + (AddState.video-chapters > 0 ? @tr("{n} chapter" | "{n} chapters" % AddState.video-chapters) + " · " : "")
-                + AddState.video-site;
-            color: Theme.on-primary-container;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        Text {
-            text: AddState.video-separate ? @tr("Video and sound come separately; they are downloaded over multiple connections and put together.")
-                : @tr("Downloaded over multiple connections; pausing and resuming are supported.");
-            color: Theme.on-primary-container;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if !AddState.can-mux: Text {
-            text: @tr("ffmpeg isn't installed, so only qualities with video and sound in one file are offered.");
-            color: Theme.on-primary-container;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if AddState.subtitles.length > 0: SectionLabel { text: @tr("Subtitles (embedded in the video)"); color: Theme.on-primary-container; }
-        if AddState.subtitles.length > 0 && AddState.can-mux: PickRow {
-            picks: AddState.subtitles;
-            content: Theme.on-primary-container;
-            toggled(i, on) => { AddState.toggle-subtitle(i, on); }
-        }
-        if AddState.subtitles.length > 0 && !AddState.can-mux: Text {
-            text: @tr("Embedding subtitles needs ffmpeg.");
-            color: Theme.on-primary-container;
-            font-size: Type.small;
-        }
-    }
+component VideoInfo inherits StatusRow {
+    icon: Icons.movie-o;
+    title: AddState.video-title != "" ? AddState.video-title : @tr("Video");
+    trailing: AddState.video-live ? @tr("● LIVE") : "";
+    trailing-tint: Theme.error;
+    text: (AddState.video-channel != "" ? AddState.video-channel + " · " : "")
+        + (AddState.video-duration != "" ? AddState.video-duration + " · " : "")
+        + (AddState.video-chapters > 0 ? @tr("{n} chapter" | "{n} chapters" % AddState.video-chapters) + " · " : "")
+        + AddState.video-site;
+    note: AddState.video-separate ? @tr("Video and sound come separately; they are downloaded over multiple connections and put together.")
+        : @tr("Downloaded over multiple connections; pausing and resuming are supported.");
 }
 
-/// A playlist or channel: its videos in pages of 50 to tick, how to name them and which quality to take.
-component ListCard inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.primary-container;
-    height: col.preferred-height;
-    forward-focus: keys;
-    keys := FocusScope {
-        key-pressed(event) => {
-            if (event.modifiers.control && event.text == Key.PageDown) {
-                AddState.list-go(AddState.list-page + 1);
-                return accept;
-            }
-            if (event.modifiers.control && event.text == Key.PageUp) {
-                AddState.list-go(max(0, AddState.list-page - 1));
-                return accept;
-            }
-            reject
+/// The link couldn't be read.
+component ErrorPart inherits VerticalLayout {
+    callback leaving();
+    spacing: 8px;
+    vertical-stretch: 0;
+    StatusRow {
+        error: true;
+        icon: Icons.error-outline-o;
+        title: AddState.probe-error-kind == 1 ? @tr("Bot check required")
+            : AddState.probe-error-kind == 2 ? @tr("The link may have expired; refresh the link") + " (HTTP " + AddState.probe-code + ")"
+            : AddState.probe-error-kind == 3 ? @tr("The server returned an error") + " (HTTP " + AddState.probe-code + ")"
+            : AddState.probe-error-kind == 4 ? @tr("The file's download quota on the server is used up; try again later")
+            : AddState.probe-error;
+    }
+    FormRow {
+        Rectangle { horizontal-stretch: 1; }
+        if !AddState.challenge: Button {
+            kind: ButtonKind.outlined;
+            text: @tr("Check connection");
+            clicked => { AddState.diagnose(); }
         }
-        col := VerticalLayout {
-            padding: 16px;
-            spacing: 8px;
-            HorizontalLayout {
-                spacing: 10px;
-                Icon { source: Icons.list; colorize: Theme.on-primary-container; y: 2px; }
-                Text {
-                    horizontal-stretch: 1;
-                    text: AddState.list-title != "" ? AddState.list-title : @tr("Playlist");
-                    color: Theme.on-primary-container;
-                    font-size: Type.group;
-                    font-weight: Type.semibold;
-                    overflow: elide;
-                }
-            }
-            Text {
-                text: AddState.list-info;
-                color: Theme.on-primary-container;
-                font-size: Type.body;
-            }
-            TextField {
-                label: @tr("Search in the list");
-                text <=> AddState.list-filter;
-                edited => { AddState.list-filter-edited(); }
-            }
-            HorizontalLayout {
-                spacing: 4px;
-                alignment: start;
-                CheckRow {
-                    text: @tr("This page");
-                    content: Theme.on-primary-container;
-                    checked: AddState.list-page-check == 2;
-                    controlled: true;
-                    partial: AddState.list-page-check == 1;
-                    toggled(v) => { AddState.list-page-checked(AddState.list-page-check != 2); }
-                }
-                Button { text: AddState.list-all-label; clicked => { AddState.list-all(true); } }
-                Button { text: @tr("None"); clicked => { AddState.list-all(false); } }
-            }
-            CheckRow {
-                text: @tr("Hide unavailable");
-                content: Theme.on-primary-container;
-                checked <=> AddState.list-hide-unavailable;
-                toggled => { AddState.list-hide-edited(); }
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                TextField {
-                    horizontal-stretch: 1;
-                    label: @tr("Pick by number");
-                    placeholder: "1-20, 45, 60-";
-                    text <=> AddState.list-range;
-                    error: AddState.list-range-error != "";
-                    supporting: AddState.list-range-error;
-                    accepted => { AddState.list-range-applied(); }
-                }
-                Button {
-                    y: 4px;
-                    text: @tr("Pick");
-                    clicked => { AddState.list-range-applied(); }
-                }
-            }
-            Rectangle {
-                height: min(12, max(6, AddState.list-rows.length)) * 40px + 4px;
-                border-radius: Theme.radius-control;
-                background: Theme.surface;
-                clip: true;
-                ListView {
-                    for r in AddState.list-rows: HorizontalLayout {
-                        height: 40px;
-                        padding-right: 12px;
-                        spacing: 8px;
-                        CheckRow {
-                            width: 40px;
-                            horizontal-stretch: 0;
-                            checked: r.checked;
-                            controlled: true;
-                            enabled: r.available;
-                            accessible-label: r.number + ". " + r.title + (r.duration != "" ? ", " + r.duration : "") + (r.available ? "" : ", " + @tr("unavailable"));
-                            toggled(v) => { AddState.list-toggle(r.index, v, self.shift); }
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            min-width: 0;
-                            text: r.number + ". " + r.title;
-                            color: r.available ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
-                            font-size: Type.body;
-                            horizontal-alignment: Locale.start;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            accessible-role: none;
-                            TouchArea {
-                                enabled: r.available;
-                                property <bool> shift;
-                                pointer-event(e) => {
-                                    if e.kind == PointerEventKind.down {
-                                        self.shift = e.modifiers.shift;
-                                    }
-                                }
-                                clicked => { AddState.list-toggle(r.index, !r.checked, self.shift); }
-                            }
-                        }
-                        Text {
-                            text: r.duration;
-                            color: Theme.on-surface-variant;
-                            font-size: Type.small;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-                if AddState.list-rows.length == 0: Text {
-                    text: AddState.list-loading ? @tr("Reading the list…") : @tr("No videos");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-            HorizontalLayout {
-                spacing: 2px;
-                IconButton {
-                    icon: Icons.chevron-left;
-                    tooltip: @tr("Previous page");
-                    enabled: AddState.list-page > 0;
-                    tint: Theme.on-primary-container;
-                    clicked => { AddState.list-go(AddState.list-page - 1); }
-                }
-                for n in AddState.list-nav: Rectangle {
-                    width: n.page < 0 ? 20px : 36px;
-                    height: 48px;
-                    accessible-role: button;
-                    accessible-label: n.page < 0 ? "" : @tr("Page {}", n.page + 1);
-                    accessible-checked: n.current;
-                    if n.page < 0: Text {
-                        text: "…";
-                        color: Theme.on-primary-container;
-                        vertical-alignment: center;
-                    }
-                    if n.page >= 0: Rectangle {
-                        width: 32px;
-                        height: 32px;
-                        border-radius: Theme.radius-control;
-                        background: n.current ? Theme.primary : (page-touch.has-hover ? Theme.on-primary-container.with-alpha(0.08) : transparent);
-                        Text {
-                            text: n.page + 1;
-                            color: n.current ? Theme.on-primary : Theme.on-primary-container;
-                            font-size: Type.body;
-                        }
-                        page-touch := TouchArea {
-                            clicked => { AddState.list-go(n.page); }
-                        }
-                    }
-                }
-                IconButton {
-                    icon: Icons.chevron-right;
-                    tooltip: @tr("Next page");
-                    enabled: AddState.list-page + 1 < AddState.list-nav.length && AddState.list-nav[AddState.list-nav.length - 1].page > AddState.list-page;
-                    tint: Theme.on-primary-container;
-                    clicked => { AddState.list-go(AddState.list-page + 1); }
-                }
-                Text {
-                    horizontal-stretch: 1;
-                    text: AddState.list-page-label;
-                    color: Theme.on-primary-container;
-                    font-size: Type.small;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: AddState.list-chosen-text;
-                    color: Theme.on-primary-container;
-                    font-size: Type.body;
-                    font-weight: Type.medium;
-                    vertical-alignment: center;
-                }
-            }
-            if AddState.list-loading: VerticalLayout {
-                spacing: 4px;
-                LinearProgress { indeterminate: true; }
-                Text {
-                    text: AddState.list-loading-text;
-                    color: Theme.on-primary-container;
-                    font-size: Type.small;
-                }
-            }
-            if !AddState.list-loading && AddState.list-more: HorizontalLayout {
-                spacing: 8px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: AddState.list-more-text;
-                    color: Theme.on-primary-container;
-                    font-size: Type.small;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                }
-                Button { text: @tr("Load more"); clicked => { AddState.list-load-more(); } }
-            }
-            if AddState.list-error != "": Text {
-                text: AddState.list-error;
-                color: Theme.error;
-                font-size: Type.small;
-                wrap: word-wrap;
-            }
-            if AddState.list-confirm != "": Rectangle {
-                border-radius: Theme.radius-control;
-                background: Theme.surface;
-                height: confirm.preferred-height;
-                confirm := HorizontalLayout {
-                    padding: 8px;
-                    padding-left: 12px;
-                    spacing: 8px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: AddState.list-confirm;
-                        color: Theme.on-surface;
-                        font-size: Type.body;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
-                    }
-                    Button {
-                        text: AddState.list-confirm-waits ? @tr("Wait for the rest") : @tr("Cancel");
-                        clicked => { AddState.list-confirm-no(); }
-                    }
-                    Button {
-                        kind: ButtonKind.filled;
-                        text: @tr("Add now");
-                        clicked => { AddState.list-confirm-yes(); }
-                    }
-                }
-            }
-            Text {
-                text: @tr("Each video becomes its own download; its quality is chosen when it starts.");
-                color: Theme.on-primary-container;
-                font-size: Type.small;
-                wrap: word-wrap;
+        Button {
+            kind: ButtonKind.outlined;
+            text: AddState.challenge ? @tr("Open the check") : @tr("Retry");
+            clicked => {
+                root.leaving();
+                if (AddState.challenge) { AddState.verify(); } else { AddState.retry(); }
             }
         }
     }
 }
 
 /// A video page, but the program that reads video pages (yt-dlp) isn't installed yet.
-component HelperCard inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.secondary-container;
-    height: col.preferred-height;
-    col := VerticalLayout {
-        padding: 16px;
-        spacing: 8px;
-        HorizontalLayout {
-            spacing: 10px;
-            Icon { source: Icons.movie-o; colorize: Theme.on-secondary-container; y: 2px; }
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("This is a video page");
-                color: Theme.on-secondary-container;
-                font-size: Type.group;
-                font-weight: Type.semibold;
+component HelperPart inherits VerticalLayout {
+    callback leaving();
+    spacing: 8px;
+    vertical-stretch: 0;
+    StatusRow {
+        icon: Icons.movie-o;
+        title: @tr("This is a video page");
+        note: @tr("Reading video pages needs yt-dlp, a free program (about 18 MB). Sağanak downloads it from its official release and checks its signature before using it.");
+    }
+    FormRow {
+        Button {
+            kind: ButtonKind.filled;
+            has-icon: true;
+            icon: Icons.download-o;
+            text: AddState.helper-busy ? @tr("Installing…") : @tr("Install yt-dlp");
+            enabled: !AddState.helper-busy;
+            clicked => {
+                root.leaving();
+                AddState.install-ytdlp();
             }
         }
+        if AddState.helper-busy: Text { text: "⋯"; color: Theme.primary; font-size: Type.body; }
         Text {
-            text: @tr("Reading video pages needs yt-dlp, a free program (about 18 MB). Sağanak downloads it from its official release and checks its signature before using it.");
-            color: Theme.on-secondary-container;
-            font-size: Type.body;
-            wrap: word-wrap;
+            horizontal-stretch: 1;
+            text: AddState.helper-progress;
+            color: AddState.helper-failed ? Theme.error : Theme.on-surface-variant;
+            font-size: Type.small;
+            overflow: elide;
+            accessible-live-region: AddState.helper-failed ? AccessibleLiveness.assertive : AccessibleLiveness.off;
         }
-        HorizontalLayout {
-            spacing: 12px;
-            alignment: start;
-            Button {
+    }
+}
+
+component PageButton inherits Rectangle {
+    in property <int> page;
+    in property <bool> current;
+    width: root.page < 0 ? 20px : max(28px, label.preferred-width + 12px);
+    height: 28px;
+    border-radius: Theme.radius-control;
+    background: root.current ? Theme.secondary-container : touch.has-hover && root.page >= 0 ? Theme.on-surface.with-alpha(0.08) : transparent;
+    accessible-role: root.page < 0 ? AccessibleRole.none : AccessibleRole.button;
+    accessible-label: root.page < 0 ? "" : @tr("Page {}", root.page + 1);
+    accessible-checked: root.current;
+    accessible-action-default => { AddState.list-go(root.page); }
+    label := Text {
+        text: root.page < 0 ? "…" : root.page + 1;
+        color: root.current ? Theme.on-secondary-container : Theme.on-surface;
+        font-size: Type.body;
+    }
+    KeyFocus { enabled: root.page >= 0; radius: root.border-radius; pressed => { AddState.list-go(root.page); } }
+    touch := TouchArea { enabled: root.page >= 0; clicked => { AddState.list-go(root.page); } }
+}
+
+/// A playlist or channel: its videos in pages of 50 to tick.
+component ListPart inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 8px;
+    vertical-stretch: 1;
+    StatusRow {
+        icon: Icons.list;
+        title: AddState.list-title != "" ? AddState.list-title : @tr("Playlist");
+        text: AddState.list-info;
+        note: root.narrow ? "" : @tr("Each video becomes its own download; its quality is chosen when it starts.");
+    }
+    FormRow {
+        SearchField {
+            width: root.narrow ? 190px : 240px;
+            placeholder: @tr("Search in the list");
+            text <=> AddState.list-filter;
+            navigable: AddState.list-filter != "" || self.has-focus;
+            edited => { AddState.list-filter-edited(); table.focus-row(0); }
+            moved(d) => { if (d > 0) { table.focus-table(); } }
+        }
+        CheckRow {
+            text: @tr("Hide unavailable");
+            checked <=> AddState.list-hide-unavailable;
+            toggled => { AddState.list-hide-edited(); table.focus-row(0); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if !root.narrow: Text { text: @tr("Pick by number"); color: Theme.on-surface-variant; font-size: Type.body; }
+        if !root.narrow: TextField {
+            width: 150px;
+            name: @tr("Pick by number");
+            placeholder: "1-20, 45, 60-";
+            text <=> AddState.list-range;
+            error: AddState.list-range-error != "";
+            accepted => { AddState.list-range-applied(); }
+        }
+        if !root.narrow: Button { kind: ButtonKind.outlined; text: @tr("Pick"); clicked => { AddState.list-range-applied(); } }
+    }
+    if root.narrow: FormRow {
+        TextField {
+            width: 190px;
+            name: @tr("Pick by number");
+            placeholder: "1-20, 45, 60-";
+            text <=> AddState.list-range;
+            error: AddState.list-range-error != "";
+            accepted => { AddState.list-range-applied(); }
+        }
+        Button { kind: ButtonKind.outlined; text: @tr("Pick"); clicked => { AddState.list-range-applied(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if AddState.list-range-error != "": Text { text: AddState.list-range-error; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
+    FormRow {
+        Button { kind: ButtonKind.outlined; text: AddState.list-all-label; clicked => { AddState.list-all(true); } }
+        Button { kind: ButtonKind.outlined; text: @tr("None"); clicked => { AddState.list-all(false); } }
+        Text {
+            horizontal-stretch: 1;
+            text: AddState.list-chosen-text;
+            color: Theme.on-surface;
+            font-size: Type.body;
+            font-weight: Type.semibold;
+            horizontal-alignment: Locale.end;
+            overflow: elide;
+        }
+    }
+    table := TickTable {
+        vertical-stretch: 1;
+        preferred-height: Metrics.header + 8 * Metrics.line + 2px;
+        name: AddState.list-title;
+        rows: AddState.list-rows;
+        number-title: @tr("No.");
+        text-title: @tr("Title");
+        second-title: @tr("Length");
+        third-title: @tr("Status");
+        number-width: 44px;
+        second-width: 92px;
+        second-end: true;
+        third-width: root.narrow ? 0px : 90px;
+        all: AddState.list-page-check;
+        all-name: @tr("This page");
+        note: AddState.list-loading ? @tr("Reading the list…") : @tr("No videos");
+        toggled(i, on, shift) => { AddState.list-toggle(i, on, shift); }
+        toggled-all => { AddState.list-page-checked(AddState.list-page-check != 2); }
+        check-all => { AddState.list-all(true); }
+        property <int> page: AddState.list-page;
+        changed page => { self.focus-row(0); }
+    }
+    FormRow {
+        IconButton {
+            width: 28px;
+            icon: Locale.rtl ? Icons.chevron-right : Icons.chevron-left;
+            tooltip: @tr("Previous page");
+            enabled: AddState.list-page > 0;
+            clicked => { AddState.list-go(AddState.list-page - 1); }
+        }
+        for n in AddState.list-nav: PageButton { page: n.page; current: n.current; }
+        IconButton {
+            width: 28px;
+            icon: Locale.rtl ? Icons.chevron-left : Icons.chevron-right;
+            tooltip: @tr("Next page");
+            enabled: AddState.list-nav.length > 0 && AddState.list-nav[AddState.list-nav.length - 1].page > AddState.list-page;
+            clicked => { AddState.list-go(AddState.list-page + 1); }
+        }
+        Text { horizontal-stretch: 1; text: AddState.list-page-label; color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
+        if !AddState.list-loading && AddState.list-more && !root.narrow: Text { text: AddState.list-more-text; color: Theme.on-surface-variant; font-size: Type.small; }
+        if !AddState.list-loading && AddState.list-more: Button { kind: ButtonKind.outlined; text: @tr("Load more"); clicked => { table.focus-table(); AddState.list-load-more(); } }
+    }
+    if AddState.list-loading: LinearProgress { indeterminate: true; }
+    if AddState.list-loading: Note { text: AddState.list-loading-text; }
+    if AddState.list-error != "": Text {
+        text: AddState.list-error;
+        color: Theme.error;
+        font-size: Type.small;
+        wrap: word-wrap;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+    if AddState.list-confirm != "": StatusRow {
+        icon: Icons.help-outline-o;
+        text: AddState.list-confirm;
+        init => { yes.focus-button(); }
+        FormRow {
+            Rectangle { horizontal-stretch: 1; }
+            yes := Button {
                 kind: ButtonKind.filled;
-                has-icon: true;
-                icon: Icons.download-o;
-                text: AddState.helper-busy ? @tr("Installing…") : @tr("Install yt-dlp");
-                enabled: !AddState.helper-busy;
-                clicked => { AddState.install-ytdlp(); }
+                text: @tr("Add now");
+                clicked => {
+                    table.focus-table();
+                    AddState.list-confirm-yes();
+                }
             }
-            if AddState.helper-busy: Spinner { y: (parent.height - self.height) / 2; }
-            Text {
-                text: AddState.helper-progress;
-                color: Theme.on-secondary-container;
-                font-size: Type.small;
-                vertical-alignment: center;
-                wrap: word-wrap;
+            Button {
+                kind: ButtonKind.outlined;
+                text: AddState.list-confirm-waits ? @tr("Wait for the rest") : @tr("Cancel");
+                clicked => {
+                    table.focus-table();
+                    AddState.list-confirm-no();
+                }
             }
         }
     }
 }
 
 /// The files in a ZIP on the server; only the checked ones are downloaded and unpacked.
-component ZipCard inherits Rectangle {
-    border-radius: Theme.radius-window;
-    border-width: 1px;
-    border-color: Theme.outline-variant;
-    height: col.preferred-height;
-    col := VerticalLayout {
-        padding: 16px;
-        spacing: 8px;
-        HorizontalLayout {
-            spacing: 10px;
-            Icon { source: Icons.archive-o; colorize: Theme.on-surface-variant; width: 20px; height: 20px; y: 2px; }
-            Text {
-                text: @tr("Archive contents");
-                color: Theme.on-surface;
-                font-size: Type.group;
-                font-weight: Type.semibold;
-                horizontal-stretch: 1;
-            }
-            if AddState.zip-state == 0 || AddState.zip-state == 3: Button {
-                kind: ButtonKind.tonal;
-                text: @tr("Show the files");
-                clicked => { AddState.list-zip(); }
-            }
-            if AddState.zip-state == 1: Spinner { width: 20px; height: 20px; }
-            if AddState.zip-state == 2: Button {
-                kind: ButtonKind.text;
-                text: @tr("All");
-                clicked => { AddState.zip-all(true); }
-            }
-            if AddState.zip-state == 2: Button {
-                kind: ButtonKind.text;
-                text: @tr("None");
-                clicked => { AddState.zip-all(false); }
-            }
-        }
-        Text {
-            text: AddState.zip-state == 0 ? @tr("Pick files to download only them; Sağanak unpacks them into a folder named after the archive.") : AddState.zip-note;
-            color: AddState.zip-state == 3 ? Theme.error : Theme.on-surface-variant;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if AddState.zip-state == 2: ListView {
-            height: min(AddState.zip-entries.length * 40px, 280px);
-            for e[i] in AddState.zip-entries: CheckRow {
-                text: e.text;
-                checked: e.checked;
-                controlled: true;
-                toggled(on) => { AddState.toggle-zip(i, on); }
-            }
-        }
+component ZipPart inherits VerticalLayout {
+    spacing: 8px;
+    vertical-stretch: 1;
+    FormRow {
+        Text { horizontal-stretch: 1; text: @tr("Archive contents"); color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; }
+        if AddState.zip-state == 1: Note { text: @tr("Reading the list…"); }
+        if AddState.zip-state == 0 || AddState.zip-state == 3: Button { kind: ButtonKind.outlined; text: @tr("Show the files"); clicked => { AddState.list-zip(); } }
+        if AddState.zip-state == 2: Button { text: @tr("All"); clicked => { AddState.zip-all(true); } }
+        if AddState.zip-state == 2: Button { text: @tr("None"); clicked => { AddState.zip-all(false); } }
+    }
+    if AddState.zip-state == 2: TickTable {
+        vertical-stretch: 1;
+        min-height: Metrics.header + min(5, AddState.zip-entries.length) * Metrics.line + 2px;
+        preferred-height: Metrics.header + min(8, AddState.zip-entries.length) * Metrics.line + 2px;
+        name: @tr("Archive contents");
+        rows: AddState.zip-entries;
+        text-title: @tr("Name");
+        second-title: @tr("Size");
+        second-width: 92px;
+        second-end: true;
+        toggled(i, on, shift) => { AddState.toggle-zip(i, on, shift); }
+        check-all => { AddState.zip-all(true); }
+    }
+    Text {
+        text: AddState.zip-state == 0 ? @tr("Pick files to download only them; Sağanak unpacks them into a folder named after the archive.") : AddState.zip-note;
+        color: AddState.zip-state == 3 ? Theme.error : Theme.on-surface-variant;
+        font-size: Type.small;
+        wrap: word-wrap;
     }
 }
 
 /// How the file comes out: container, audio bit rate, a part of the video, subtitles, chapters and a cover.
-component OutputCard inherits Rectangle {
+component OutputPart inherits Rectangle {
+    vertical-stretch: 0;
     border-radius: Theme.radius-window;
     border-width: 1px;
     border-color: Theme.outline-variant;
-    height: col.preferred-height;
-    col := VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-        Text { text: @tr("Output"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-        HorizontalLayout {
-            spacing: 8px;
+    column := LabelColumn { labels: [@tr("Format")]; room: root.width; }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        Text { text: @tr("Output"); color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; }
+        Rectangle { height: 2px; }
+        FormRow {
+            label: @tr("Format");
+            label-width: column.label-width;
             Dropdown {
-                label: @tr("Format");
+                width: 170px;
+                name: @tr("Format");
                 options: AddState.formats;
                 current <=> AddState.format;
                 picked => { AddState.format-picked(); }
             }
+            if AddState.format-lossy: Text { text: @tr("Audio quality"); color: Theme.on-surface-variant; font-size: Type.body; }
             if AddState.format-lossy: Dropdown {
-                label: @tr("Audio quality");
+                width: 130px;
+                name: @tr("Audio quality");
                 options: [AddState.auto-label, "320 kbit/s", "256 kbit/s", "192 kbit/s", "128 kbit/s"];
                 current <=> AddState.bitrate;
             }
+            Rectangle { horizontal-stretch: 1; }
         }
-        if AddState.format-audio: Text {
-            text: @tr("Only the sound is kept; Sağanak converts it with ffmpeg after the download.");
-            color: Theme.on-surface-variant;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        CheckRow {
+        if AddState.format-audio: Note { text: @tr("Only the sound is kept; Sağanak converts it with ffmpeg after the download."); }
+        Tick {
             text: @tr("Download only a part");
             checked <=> AddState.clip-on;
             toggled => { AddState.clip-edited(); }
         }
-        if AddState.clip-on: VerticalLayout {
-            spacing: 8px;
-            HorizontalLayout {
-                spacing: 8px;
-                TextField {
-                    label: @tr("From");
-                    text <=> AddState.clip-start;
-                    placeholder: "0:00";
-                    error: AddState.clip-error;
-                    edited => { AddState.clip-edited(); }
-                }
-                TextField {
-                    label: @tr("To");
-                    text <=> AddState.clip-end;
-                    placeholder: "1:30";
-                    error: AddState.clip-error;
-                    edited => { AddState.clip-edited(); }
-                }
+        if AddState.clip-on: FormRow {
+            label-width: column.label-width;
+            Text { text: @tr("From"); color: Theme.on-surface-variant; font-size: Type.body; }
+            TextField {
+                width: 86px;
+                name: @tr("From");
+                text <=> AddState.clip-start;
+                placeholder: "0:00";
+                error: AddState.clip-error;
+                edited => { AddState.clip-edited(); }
             }
-            if AddState.can-precise && !AddState.format-audio: Segmented {
+            Text { text: @tr("To"); color: Theme.on-surface-variant; font-size: Type.body; }
+            TextField {
+                width: 86px;
+                name: @tr("To");
+                text <=> AddState.clip-end;
+                placeholder: "1:30";
+                error: AddState.clip-error;
+                edited => { AddState.clip-edited(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if AddState.clip-on && AddState.can-precise && !AddState.format-audio: FormRow {
+            label-width: column.label-width;
+            Segmented {
+                width: 280px;
                 options: [@tr("Quick cut"), @tr("Exact cut")];
                 selected: AddState.clip-mode;
                 picked(i) => { AddState.clip-mode = i; }
             }
-            Text {
-                text: AddState.clip-note;
-                color: AddState.clip-error ? Theme.error : Theme.on-surface-variant;
-                font-size: Type.small;
-                wrap: word-wrap;
-            }
-            if !AddState.format-audio: Text {
-                text: AddState.clip-mode == 0
-                    ? @tr("A quick cut keeps the video as it is and starts at the nearest key frame, a few seconds early at most.")
-                    : @tr("An exact cut encodes the video again; it takes longer.");
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                wrap: word-wrap;
-            }
+            Rectangle { horizontal-stretch: 1; }
         }
-        if AddState.subtitles.length > 0 && !AddState.format-audio: CheckRow {
+        if AddState.clip-on: Text {
+            text: AddState.clip-error || AddState.format-audio ? AddState.clip-note : AddState.clip-note + " · " + (AddState.clip-mode == 0
+                ? @tr("A quick cut keeps the video as it is and starts at the nearest key frame, a few seconds early at most.")
+                : @tr("An exact cut encodes the video again; it takes longer."));
+            color: AddState.clip-error ? Theme.error : Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+        if AddState.subtitles.length > 0 && !AddState.format-audio: Tick {
             text: @tr("Put the subtitles in the video (otherwise saved beside it)");
             checked <=> AddState.embed-subs;
         }
-        CheckRow { text: @tr("Leave out chapters"); checked <=> AddState.drop-chapters; }
-        if AddState.has-cover && AddState.format-cover: CheckRow {
+        Tick { text: @tr("Leave out chapters"); checked <=> AddState.drop-chapters; }
+        if AddState.has-cover && AddState.format-cover: Tick {
             text: @tr("Add the page's picture as the cover");
             checked <=> AddState.cover;
         }
     }
+
+    component Tick inherits CheckRow { height: Metrics.line; }
 }
 
 component Advanced inherits VerticalLayout {
-    spacing: 12px;
-    VerticalLayout {
-        SectionLabel { text: @tr("Connection rule for this download"); }
+    in property <length> label-width;
+    /// A plain file has it among the rows above.
+    in property <bool> with-speed;
+    spacing: 8px;
+    vertical-stretch: 0;
+    if root.with-speed: SpeedLine { label-width: root.label-width; }
+    FormRow {
+        label: @tr("Network rule");
+        label-width: root.label-width;
+        CheckRow {
+            text: @tr("Wired");
+            checked <=> AddState.wired;
+            toggled(on) => {
+                if (!on && !AddState.wifi) { AddState.wired = true; }
+                AddState.network-edited();
+            }
+        }
+        CheckRow {
+            text: @tr("Wi-Fi");
+            checked <=> AddState.wifi;
+            toggled(on) => {
+                if (!on && !AddState.wired) { AddState.wifi = true; }
+                AddState.network-edited();
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    FormRow {
+        label-width: root.label-width;
         CheckRow {
             text: @tr("Don't download on metered connections");
             checked <=> AddState.avoid-metered;
             toggled => { AddState.network-edited(); }
         }
-        HorizontalLayout {
-            alignment: start;
-            CheckRow {
-                text: @tr("Wired");
-                checked <=> AddState.wired;
-                toggled(on) => {
-                    if (!on && !AddState.wifi) { AddState.wired = true; }
-                    AddState.network-edited();
-                }
-            }
-            CheckRow {
-                text: @tr("Wi-Fi");
-                checked <=> AddState.wifi;
-                toggled(on) => {
-                    if (!on && !AddState.wired) { AddState.wifi = true; }
-                    AddState.network-edited();
-                }
-            }
-        }
-    }
-    TextField {
-        label: @tr("Speed limit (KB/s)");
-        text <=> AddState.speed-limit;
-        supporting: @tr("Empty or 0 = unlimited");
+        Rectangle { horizontal-stretch: 1; }
     }
     Dropdown {
         label: @tr("User agent");
+        label-width: root.label-width;
         options: AddState.agents;
         current <=> AddState.agent;
         picked => { AddState.options-edited(); }
     }
-    if AddState.agent == AddState.agents.length - 1: TextField {
-        label: @tr("User agent");
-        text <=> AddState.custom-agent;
-        edited => { AddState.options-edited(); }
+    if AddState.agent == AddState.agents.length - 1: FormRow {
+        label-width: root.label-width;
+        TextField {
+            horizontal-stretch: 1;
+            name: @tr("User agent");
+            text <=> AddState.custom-agent;
+            edited => { AddState.options-edited(); }
+        }
     }
-    TextField { label: "Referer"; text <=> AddState.referer; edited => { AddState.options-edited(); } }
-    TextField { label: "Cookie"; text <=> AddState.cookies; multiline: true; edited => { AddState.options-edited(); } }
-    HorizontalLayout {
-        spacing: 8px;
-        TextField { label: @tr("Username"); text <=> AddState.auth-user; edited => { AddState.options-edited(); } }
-        TextField { label: @tr("Password"); text <=> AddState.auth-pass; password: true; edited => { AddState.options-edited(); } }
-    }
+    TextField { label: "Referer"; label-width: root.label-width; text <=> AddState.referer; edited => { AddState.options-edited(); } }
+    TextField { label: "Cookie"; label-width: root.label-width; text <=> AddState.cookies; multiline: true; edited => { AddState.options-edited(); } }
+    TextField { label: @tr("Username"); label-width: root.label-width; text <=> AddState.auth-user; edited => { AddState.options-edited(); } }
+    TextField { label: @tr("Password"); label-width: root.label-width; text <=> AddState.auth-pass; password: true; edited => { AddState.options-edited(); } }
     TextField {
-        label: @tr("Extra headers (Name: value)");
+        label: @tr("Extra headers");
+        label-width: root.label-width;
+        name: @tr("Extra headers (Name: value)");
         text <=> AddState.headers;
         placeholder: "X-Token: abc";
         multiline: true;
         min-lines-height: 44px;
         edited => { AddState.options-edited(); }
     }
-    if AddState.link-count <= 1 && AddState.probe-state != 4 && AddState.probe-state != 5: TextField {
-        label: @tr("Other sources (one link per line)");
+    if AddState.link-count <= 1 && AddState.probe-state != 4 && AddState.probe-state != 5 && AddState.probe-state != 7: TextField {
+        label: @tr("Other sources");
+        label-width: root.label-width;
+        name: @tr("Other sources (one link per line)");
         text <=> AddState.mirrors;
         placeholder: "https://mirror.example/file.iso";
         supporting: @tr("Other addresses of the same file; each is used once it proves to serve the same bytes");
         multiline: true;
         min-lines-height: 44px;
     }
-    if AddState.link-count <= 1: TextField {
-        label: @tr("Expected checksum (MD5/SHA)");
+    if AddState.link-count <= 1 && AddState.probe-state != 7: TextField {
+        label: @tr("Checksum");
+        label-width: root.label-width;
+        name: @tr("Expected checksum (MD5/SHA)");
         text <=> AddState.checksum;
         edited => { AddState.checksum-edited(); }
         supporting: AddState.checksum-kind != "" ? AddState.checksum-kind : @tr("The file is verified against it when done");
     }
 }
 
-/// The add form as a centred window over a scrim.
-export component AddDialog inherits DialogFrame {
-    cancel => { AddState.cancel(); }
-    can-accept: AddState.link-count > 0 && !root.blocked;
-    ctrl-accept: true;
-    accept => { AddState.submit(); }
-    width: 100%;
-    height: 100%;
-    property <bool> blocked: AddState.torrent-mode ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate == 1)
-        : AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
-        || (AddState.video-link && AddState.probe-state <= 2) || (AddState.probe-state == 7 && AddState.list-none-chosen) || root.part-wrong);
-    property <bool> part-wrong: AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available && AddState.clip-on && AddState.clip-error;
-    panel := Rectangle {
-        width: AddState.torrent-mode ? max(min(920px, root.width * 0.94), min(760px, root.width - 16px)) : min(600px, root.width * 0.92);
-        height: AddState.torrent-mode ? max(min(680px, root.height - 48px), min(520px, root.height - 16px))
-            : min(body.preferred-height + footer.preferred-height + 56px, root.height - 48px, 760px);
-        x: (parent.width - self.width) / 2;
+component SpeedLine inherits NumberLine {
+    label: @tr("Speed limit");
+    value: AddState.speed-limit == "" ? 0 : AddState.speed-limit.to-float();
+    maximum: 10000000;
+    step: 100;
+    hint: @tr("KB/s · 0 is unlimited");
+    edited(v) => { AddState.speed-limit = v <= 0 ? "" : "" + v; }
+}
+
+/// Where the downloads go and how they are fetched.
+component AddTarget inherits VerticalLayout {
+    in property <length> label-width;
+    in property <bool> one-row;
+    spacing: 8px;
+    vertical-stretch: 0;
+    FormRow {
+        label: @tr("Location");
+        label-width: root.label-width;
+        Icon { size: 16px; source: Icons.folder-o; colorize: Theme.on-surface-variant; }
+        Text { horizontal-stretch: 1; text: AddState.location; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+        Button { kind: ButtonKind.outlined; text: @tr("Change…"); clicked => { AddState.change-location(); } }
+    }
+    if !root.one-row: FormRow {
+        label-width: root.label-width;
+        CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    FormRow {
+        label: AddState.queues.length > 1 ? @tr("Queue") : @tr("Connections");
+        label-width: root.label-width;
+        if AddState.queues.length > 1: Dropdown {
+            width: 190px;
+            name: @tr("Queue");
+            options: AddState.queues;
+            current <=> AddState.queue;
+        }
+        if AddState.queues.length > 1: Rectangle { width: 4px; }
+        if AddState.queues.length > 1: Text { text: @tr("Connections"); color: Theme.on-surface-variant; font-size: Type.body; }
+        NumberField {
+            width: 72px;
+            name: @tr("Connections");
+            value: AddState.single-reason == 0 ? AddState.connections : 1;
+            minimum: 1;
+            maximum: 32;
+            enabled: AddState.single-reason == 0;
+            edited(v) => { AddState.connections = v; }
+        }
+        if root.one-row: CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if AddState.single-reason != 0: Text {
+        text: @tr("Multi-connection download is not supported") + ". " + (
+            AddState.single-reason == 1 ? @tr("The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection.")
+            : AddState.single-reason == 2 ? @tr("The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.")
+            : @tr("The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."));
+        color: Theme.error;
+        font-size: Type.small;
+        wrap: word-wrap;
+    }
+}
+
+component AddFooter inherits Rectangle {
+    in property <bool> ready;
+    in property <bool> can-send;
+    callback add(/* paused */ bool);
+    property <bool> slim: root.width < 600px;
+    property <bool> torrent: AddState.torrent-mode;
+    height: Metrics.control + 28px;
+    Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+    FormRow {
+        x: 20px;
         y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        drop-shadow-blur: 12px;
-        drop-shadow-color: #00000050;
-        TouchArea { }
+        width: parent.width - 40px;
+        Button {
+            text: AddState.schedule-label != "" ? @tr("Starts: {}", AddState.schedule-label) : @tr("Schedule");
+            has-icon: true;
+            icon: Icons.schedule-o;
+            slim: root.slim;
+            clicked => { AddState.pick-schedule(); }
+        }
+        send := Rectangle {
+            width: DevicesState.targets.length > 0 ? send-button.preferred-width : 0px;
+            height: Metrics.control;
+            visible: DevicesState.targets.length > 0;
+            send-button := Button {
+                enabled: root.can-send && DevicesState.targets.length > 0;
+                text: @tr("Send to device");
+                has-icon: true;
+                icon: Icons.devices-o;
+                slim: root.slim;
+                clicked => { send-menu.show(); }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Button {
+            kind: root.torrent && AddState.queue-first ? ButtonKind.outlined : ButtonKind.filled;
+            enabled: root.ready;
+            text: AddState.link-count > 1 && !root.torrent ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count) : @tr("Download");
+            clicked => { root.add(false); }
+        }
+        if root.torrent && AddState.waiting-torrents > 0: Button {
+            kind: ButtonKind.outlined;
+            enabled: root.ready;
+            text: @tr("Add all with these settings");
+            clicked => {
+                AddState.start-paused = AddState.queue-first;
+                AddState.submit-all();
+            }
+        }
+        Button {
+            kind: root.torrent && AddState.queue-first ? ButtonKind.filled : ButtonKind.outlined;
+            enabled: root.ready;
+            text: @tr("Add to queue");
+            clicked => { root.add(true); }
+        }
+        Button { kind: ButtonKind.outlined; text: @tr("Cancel"); clicked => { AddState.cancel(); } }
+    }
+    send-menu := ContextMenu {
+        x: 20px;
+        y: -self.height;
+        entries: DevicesState.targets;
+        pick(id) => { AddState.send(id); }
+    }
+}
+
+/// The form for new downloads, in whatever window or box it is.
+export component AddForm inherits Rectangle {
+    /// The box around has no title of its own.
+    in property <bool> titled;
+    out property <bool> ready: AddState.link-count > 0 && !root.blocked;
+    out property <string> title: root.torrent ? @tr("Add torrent") : AddState.page != "" ? @tr("Download video from a page") : @tr("New download");
+    /// How high it would like to be.
+    out property <length> wanted: root.torrent ? 640px : body.preferred-height + foot.height;
+    property <bool> torrent: AddState.torrent-mode;
+    property <bool> single: AddState.link-count == 1;
+    property <int> probe: root.single ? AddState.probe-state : 0;
+    property <bool> output: root.single && AddState.formats.length > 1 && !AddState.zip-available;
+    property <bool> output-open;
+    property <bool> part-wrong: root.output && AddState.clip-on && AddState.clip-error;
+    property <bool> blocked: root.torrent ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate == 1)
+        : root.single && ((root.probe == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || root.probe == 6
+        || (AddState.video-link && root.probe <= 2) || (root.probe == 7 && AddState.list-none-chosen) || root.part-wrong);
+    property <length> labels: column.label-width;
+    public function focus-links() { links.focus-input(); }
+    public function submit() { root.add(AddState.torrent-mode && AddState.queue-first); }
+    function add(paused: bool) {
+        AddState.start-paused = paused;
+        AddState.submit();
+    }
+    column := LabelColumn {
+        labels: [@tr("File name"), @tr("Location"), @tr("Queue"), @tr("Quality"), @tr("Subtitles"), @tr("Audio tracks"), @tr("Speed limit"),
+            AddState.queues.length > 1 ? "" : @tr("Connections"), AddState.page != "" ? @tr("Page address") : "", AddState.advanced ? @tr("Extra headers") : ""];
+        room: root.width - 40px;
+    }
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(e) => {
+            if (root.probe == 7 && !root.torrent && e.modifiers.control && (e.text == Key.PageDown || e.text == Key.PageUp)) {
+                AddState.list-go(max(0, AddState.list-page + (e.text == Key.PageDown ? 1 : -1)));
+                return accept;
+            }
+            reject
+        }
         form-scroll := ScrollView {
-            visible: !AddState.torrent-mode;
-            y: 16px;
-            height: parent.height - footer.preferred-height - 56px;
+            y: 0;
+            height: root.torrent ? body.preferred-height : parent.height - foot.height;
+            horizontal-scrollbar-policy: always-off;
             content-width: self.visible-width;
-            content-height: body.preferred-height;
+            content-height: body.height;
             body := VerticalLayout {
                 width: form-scroll.visible-width;
+                height: root.torrent ? self.preferred-height : max(form-scroll.visible-height, self.min-height);
+                padding: 16px;
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 8px;
-                HorizontalLayout {
-                    spacing: 8px;
+                if root.titled || AddState.waiting > 0 || AddState.queue-place != "": FormRow {
                     Text {
-                        text: AddState.page != "" ? @tr("Download from a page") : @tr("New download");
+                        horizontal-stretch: 1;
+                        text: root.titled ? root.title : "";
                         color: Theme.on-surface;
                         font-size: Type.title;
                         font-weight: Type.semibold;
-                        horizontal-stretch: 1;
                     }
-                    if AddState.waiting > 0: Text {
-                        text: @tr("{n} more waiting" | "{n} more waiting" % AddState.waiting);
-                        color: Theme.on-surface-variant;
-                        font-size: Type.small;
-                        vertical-alignment: center;
-                    }
+                    if AddState.waiting > 0 && !root.torrent: Note { text: @tr("{n} more waiting" | "{n} more waiting" % AddState.waiting); wrap: no-wrap; }
+                    if AddState.queue-place != "" && root.torrent: Note { text: AddState.queue-place; wrap: no-wrap; }
                 }
-                if AddState.page != "": TextField {
+                if AddState.page != "" && !root.torrent: FormRow {
                     label: @tr("Page address");
-                    text <=> AddState.page;
-                    has-trailing: true;
-                    trailing-icon: Icons.search;
-                    trailing-tooltip: @tr("Search");
-                    supporting: AddState.searching ? @tr("Looking for videos on the page…") : AddState.search-note;
-                    trailing-clicked => { AddState.search-page(); }
+                    label-width: root.labels;
+                    TextField { horizontal-stretch: 1; name: @tr("Page address"); text <=> AddState.page; accepted => { AddState.search-page(); } }
+                    Button { kind: ButtonKind.outlined; text: @tr("Search"); clicked => { AddState.search-page(); } }
                 }
-                if AddState.page-links.length > 1: Dropdown {
+                if AddState.page != "" && !root.torrent && (AddState.searching || AddState.search-note != ""): Note {
+                    text: AddState.searching ? @tr("Looking for videos on the page…") : AddState.search-note;
+                    accessible-live-region: AccessibleLiveness.polite;
+                }
+                if AddState.page-links.length > 1 && !root.torrent: Dropdown {
                     label: @tr("Videos on the page");
                     options: AddState.page-links;
                     current <=> AddState.page-link;
                     picked => { AddState.page-link-picked(); }
                 }
-                if AddState.source != "": Text {
-                    text: @tr("Sent from: {}", AddState.source);
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    overflow: elide;
-                }
+                if AddState.source != "" && !root.torrent: Note { text: @tr("Sent from: {}", AddState.source); wrap: no-wrap; overflow: elide; }
                 links := TextField {
-                    label: @tr("Link(s)");
+                    name: @tr("Link(s)");
+                    placeholder: @tr("Paste or type links, one per line");
                     text <=> AddState.text;
                     multiline: true;
+                    has-leading: true;
+                    leading-icon: Icons.link-o;
                     has-trailing: true;
                     trailing-icon: Icons.content-paste;
                     trailing-tooltip: @tr("Paste");
-                    supporting: AddState.link-count > 1 ? @tr("{n} link found" | "{n} links found" % AddState.link-count) : "";
+                    supporting: AddState.link-count > 1 && !root.torrent ? @tr("{n} link found" | "{n} links found" % AddState.link-count) : "";
                     edited => { AddState.text-edited(); }
                     trailing-clicked => { AddState.paste(); }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.refresh-name != "": Rectangle {
-                    border-radius: Theme.radius-window;
-                    background: Theme.tertiary-container;
-                    height: refresh-col.preferred-height;
-                    refresh-col := VerticalLayout {
-                        padding: 16px;
-                        spacing: 8px;
-                        Text {
-                            text: @tr("This looks like a new link for “{}”, which stopped. Use it to continue that download?", AddState.refresh-name);
-                            color: Theme.on-tertiary-container;
-                            font-size: Type.body;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            alignment: start;
-                            Button { kind: ButtonKind.filled; has-icon: true; icon: Icons.link; text: @tr("Refresh that download's link"); clicked => { AddState.refresh-existing(); } }
-                        }
+                if root.torrent: TorrentStatus { }
+                if !root.torrent && root.single && AddState.refresh-name != "": StatusRow {
+                    icon: Icons.link-o;
+                    text: @tr("This looks like a new link for “{}”, which stopped. Use it to continue that download?", AddState.refresh-name);
+                    FormRow {
+                        Button { kind: ButtonKind.outlined; text: @tr("Refresh that download's link"); clicked => { AddState.refresh-existing(); } }
+                        Rectangle { horizontal-stretch: 1; }
                     }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 1: HorizontalLayout {
-                    spacing: 12px;
-                    alignment: start;
-                    Spinner { y: (parent.height - self.height) / 2; }
-                    Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
-                }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
-                    border-radius: Theme.radius-window;
-                    background: Theme.error-container;
-                    HorizontalLayout {
-                        padding-left: 16px;
-                        padding-right: 8px;
-                        padding-top: 8px;
-                        padding-bottom: 8px;
-                        Text {
-                            horizontal-stretch: 1;
-                            text: AddState.probe-error-kind == 1 ? @tr("Bot check required")
-                                : AddState.probe-error-kind == 2 ? @tr("The link may have expired; refresh the link") + " (HTTP " + AddState.probe-code + ")"
-                                : AddState.probe-error-kind == 3 ? @tr("The server returned an error") + " (HTTP " + AddState.probe-code + ")"
-                                : AddState.probe-error-kind == 4 ? @tr("The file's download quota on the server is used up; try again later")
-                                : AddState.probe-error;
-                            color: Theme.on-error-container;
-                            wrap: char-wrap;
-                            vertical-alignment: center;
-                        }
-                        if !AddState.challenge: Button {
-                            text: @tr("Check connection");
-                            clicked => { AddState.diagnose(); }
-                        }
-                        Button {
-                            text: AddState.challenge ? @tr("Open the check") : @tr("Retry");
-                            clicked => {
-                                if (AddState.challenge) { AddState.verify(); } else { AddState.retry(); }
-                            }
-                        }
-                    }
-                }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 3: ProbeCard { }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 4 && AddState.qualities.length > 1: Dropdown {
+                if !root.torrent && root.probe == 1: StatusRow { busy: true; text: @tr("Analyzing link…"); }
+                if !root.torrent && root.probe == 2: ErrorPart { leaving => { links.focus-input(); } }
+                if !root.torrent && root.probe == 3: FileInfo { }
+                if !root.torrent && root.probe == 4: StreamInfo { }
+                if !root.torrent && root.probe == 5: VideoInfo { }
+                if !root.torrent && root.probe == 6: HelperPart { leaving => { links.focus-input(); } }
+                if !root.torrent && root.probe == 7: ListPart { narrow: root.width < 600px; }
+                if !root.torrent && (root.probe == 5) && !AddState.can-mux: Note { text: @tr("ffmpeg isn't installed, so only qualities with video and sound in one file are offered."); }
+                if !root.torrent && root.probe == 4 && AddState.qualities.length > 1: Dropdown {
                     label: @tr("Quality");
+                    label-width: root.labels;
                     options: AddState.qualities;
                     current <=> AddState.quality;
                     picked => { AddState.quality-picked(); }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 4: StreamCard { }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 5: VideoCard { }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 5 && AddState.video-qualities.length > 0: Dropdown {
+                if !root.torrent && root.probe == 5 && AddState.video-qualities.length > 0: Dropdown {
                     label: @tr("Quality");
+                    label-width: root.labels;
                     options: AddState.video-qualities;
                     current <=> AddState.video-quality;
                     picked => { AddState.video-quality-picked(); }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 6: HelperCard { }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 7: ListCard { }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 7: Dropdown {
-                    label: @tr("Quality");
-                    options: AddState.list-qualities;
-                    current <=> AddState.list-quality;
+                if !root.torrent && root.probe == 4 && AddState.audio.length > 1: CheckDropdown {
+                    label: @tr("Audio tracks");
+                    label-width: root.labels;
+                    text: AddState.audio-summary;
+                    picks: AddState.audio;
+                    toggled(i, on) => { AddState.toggle-audio(i, on); }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 7: TextField {
+                if !root.torrent && root.probe == 4 && AddState.audio.length <= 1 && AddState.audio-count > 0: Note {
+                    text: @tr("{} separate audio tracks; merged with the video after download.", AddState.audio-count);
+                }
+                if !root.torrent && (root.probe == 4 || root.probe == 5) && AddState.subtitles.length > 0: CheckDropdown {
+                    label: @tr("Subtitles");
+                    label-width: root.labels;
+                    text: AddState.subtitle-summary != "" ? AddState.subtitle-summary : @tr("None");
+                    picks: AddState.subtitles;
+                    enabled: AddState.can-mux;
+                    toggled(i, on) => { AddState.toggle-subtitle(i, on); }
+                }
+                if !root.torrent && (root.probe == 4 || root.probe == 5) && AddState.subtitles.length > 0 && !AddState.can-mux: Note { text: @tr("Embedding subtitles needs ffmpeg."); }
+                if !root.torrent && root.probe == 7: FormRow {
+                    label: @tr("Quality");
+                    label-width: root.labels;
+                    Dropdown {
+                        width: 190px;
+                        name: @tr("Quality");
+                        options: AddState.list-qualities;
+                        current <=> AddState.list-quality;
+                    }
+                    if root.width >= 600px: Text { text: @tr("File names"); color: Theme.on-surface-variant; font-size: Type.body; }
+                    if root.width >= 600px: TextField {
+                        horizontal-stretch: 1;
+                        name: @tr("File names");
+                        text <=> AddState.list-template;
+                        edited => { AddState.list-template-edited(); }
+                    }
+                    if root.width < 600px: Rectangle { horizontal-stretch: 1; }
+                }
+                if !root.torrent && root.probe == 7 && root.width < 600px: TextField {
                     label: @tr("File names");
                     text <=> AddState.list-template;
-                    supporting: AddState.list-preview != "" ? @tr("For example: {}", AddState.list-preview)
-                        : @tr("{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in");
                     edited => { AddState.list-template-edited(); }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state != 7: TextField {
+                if !root.torrent && root.probe == 7: Note {
+                    text: AddState.list-preview != "" ? @tr("For example: {}", AddState.list-preview)
+                        : @tr("{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in");
+                }
+                if !root.torrent && root.single && root.probe != 7: TextField {
                     label: @tr("File name");
+                    label-width: root.labels;
                     text <=> AddState.file-name;
                     edited => { AddState.name-edited(); }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.zip-available: ZipCard { }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available: OutputCard { }
-                if !AddState.torrent-mode: VerticalLayout {
-                    HorizontalLayout {
-                        spacing: 12px;
-                        Text { text: @tr("Connections"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
-                        Slider {
-                            horizontal-stretch: 1;
-                            minimum: 1;
-                            maximum: 32;
-                            value <=> AddState.connections;
-                            enabled: AddState.single-reason == 0;
-                        }
-                        Text {
-                            min-width: 20px;
-                            text: AddState.single-reason == 0 ? AddState.connections : "1";
-                            color: Theme.primary;
-                            font-size: Type.group;
-                            font-weight: Type.semibold;
-                            vertical-alignment: center;
-                        }
-                    }
-                    if AddState.single-reason != 0: Text {
-                        text: @tr("Multi-connection download is not supported") + ". " + (
-                            AddState.single-reason == 1 ? @tr("The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection.")
-                            : AddState.single-reason == 2 ? @tr("The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.")
-                            : @tr("The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."));
-                        color: Theme.error;
-                        font-size: Type.small;
-                        wrap: word-wrap;
-                    }
+                if !root.torrent: AddTarget { label-width: root.labels; one-row: root.probe == 7 && root.width >= 720px; }
+                if !root.torrent && root.probe == 3: SpeedLine { label-width: root.labels; }
+                if !root.torrent && root.single && AddState.zip-available: ZipPart { }
+                if !root.torrent && root.output && root.probe == 7: Fold {
+                    title: @tr("Output");
+                    hint: AddState.formats[AddState.format];
+                    open: root.output-open;
+                    toggled => { root.output-open = !root.output-open; }
                 }
-                HorizontalLayout {
-                    spacing: 10px;
-                    Icon { y: (parent.height - self.height) / 2; source: Icons.folder-o; colorize: Theme.on-surface; }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: AddState.location;
-                        color: Theme.on-surface;
-                        font-size: Type.body;
-                        overflow: elide;
-                        vertical-alignment: center;
-                    }
-                    Button { text: @tr("Change"); clicked => { AddState.change-location(); } }
+                if !root.torrent && root.output && (root.probe != 7 || root.output-open): OutputPart { }
+                if !root.torrent: Fold {
+                    title: @tr("Advanced");
+                    hint: root.probe == 3 ? @tr("headers, cookies, checksum, other sources") : @tr("speed limit, headers, cookies, network rule");
+                    open: AddState.advanced;
+                    toggled => { AddState.advanced = !AddState.advanced; }
                 }
-                if AddState.queues.length > 1: Dropdown {
-                    label: @tr("Queue");
-                    options: AddState.queues;
-                    current <=> AddState.queue;
-                }
-                if !AddState.torrent-mode: CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
-                CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
-                if AddState.advanced && !AddState.torrent-mode: Advanced { }
+                if AddState.advanced && !root.torrent: Advanced { label-width: root.labels; with-speed: root.probe != 3; }
+                Rectangle { vertical-stretch: root.probe == 7 ? 0 : 1; min-height: 0px; preferred-height: 0px; }
             }
         }
-        if AddState.torrent-mode: VerticalLayout {
-            y: 16px;
-            height: parent.height - footer.preferred-height - 48px;
-            padding-left: 20px;
-            padding-right: 20px;
-            spacing: 10px;
-            HorizontalLayout {
-                spacing: 8px;
-                Text { horizontal-stretch: 1; text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                if AddState.queue-place != "": Text {
-                    text: AddState.queue-place;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                    vertical-alignment: center;
-                }
-            }
-            TextField {
-                vertical-stretch: 0;
-                label: @tr("Link(s)");
-                text <=> AddState.text;
-                has-trailing: true;
-                trailing-icon: Icons.content-paste;
-                trailing-tooltip: @tr("Paste");
-                edited => { AddState.text-edited(); }
-                trailing-clicked => { AddState.paste(); }
-            }
-            TorrentStatus { vertical-stretch: 0; }
-            HorizontalLayout {
-                vertical-stretch: 1;
-                spacing: 16px;
-                side := ScrollView {
-                    width: TorrentAddState.phase == 2 ? min(360px, parent.width * 0.42) : parent.width;
-                    content-width: self.visible-width;
-                    content-height: side-col.preferred-height;
-                    side-col := VerticalLayout {
-                        width: side.visible-width;
-                        spacing: 10px;
-                        HorizontalLayout {
-                            spacing: 10px;
-                            Icon { y: (parent.height - self.height) / 2; source: Icons.folder-o; colorize: Theme.on-surface; }
-                            Text {
-                                horizontal-stretch: 1;
-                                text: AddState.location;
-                                color: Theme.on-surface;
-                                font-size: Type.body;
-                                overflow: elide;
-                                vertical-alignment: center;
-                            }
-                            Button { text: @tr("Change"); clicked => { AddState.change-location(); } }
-                        }
-                        if TorrentAddState.recent.length > 0: Dropdown {
-                            label: @tr("Recent folders");
-                            options: TorrentAddState.recent;
-                            current: -1;
-                            picked(i) => { TorrentAddState.pick-recent(i); }
-                        }
-                        if TorrentAddState.phase == 2: TorrentOptions { }
-                        if AddState.queues.length > 1: Dropdown {
-                            label: @tr("Queue");
-                            options: AddState.queues;
-                            current <=> AddState.queue;
-                        }
-                        CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
-                    }
-                }
-                if TorrentAddState.phase == 2: TorrentFilesPane { horizontal-stretch: 1; }
-            }
+        if root.torrent: TorrentForm {
+            location: AddState.location;
+            queues: AddState.queues;
+            queue <=> AddState.queue;
+            change-location => { AddState.change-location(); }
+            y: form-scroll.height;
+            width: root.width;
+            height: parent.height - form-scroll.height - foot.height;
         }
-        footer := HorizontalLayout {
-            x: 20px;
-            width: parent.width - 40px;
-            height: self.preferred-height;
-            y: parent.height - self.height - 16px;
-            spacing: 8px;
-            Button {
-                text: AddState.schedule-label != "" ? @tr("Starts: {}", AddState.schedule-label) : @tr("Schedule");
-                has-icon: true;
-                icon: Icons.schedule-o;
-                clicked => { AddState.pick-schedule(); }
-            }
-            if !AddState.torrent-mode: Button {
-                text: @tr("Advanced options");
-                has-trailing: true;
-                trailing-icon: AddState.advanced ? Icons.expand-less : Icons.expand-more;
-                clicked => { AddState.advanced = !AddState.advanced; }
-            }
-            Rectangle { horizontal-stretch: 1; }
-            Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
-            if DevicesState.targets.length > 0: Button {
-                enabled: AddState.link-count > 0 && (AddState.torrent-mode ? TorrentAddState.phase != 3 : !root.part-wrong);
-                text: @tr("Send to device");
-                clicked => { send-menu.show(); }
-            }
-            if AddState.torrent-mode && AddState.waiting-torrents > 0: Button {
-                kind: ButtonKind.tonal;
-                enabled: !root.blocked;
-                text: @tr("Add all with these settings");
-                clicked => { AddState.submit-all(); }
-            }
-            if AddState.page != "": Button {
-                enabled: AddState.link-count > 0 && !root.blocked;
-                text: @tr("Later");
-                clicked => { AddState.later(); }
-            }
-            Button {
-                kind: ButtonKind.filled;
-                enabled: AddState.link-count > 0 && !root.blocked;
-                text: AddState.link-count > 1 ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count)
-                    : AddState.page != "" ? @tr("Download now") : @tr("Download");
-                clicked => { AddState.submit(); }
-            }
+        foot := AddFooter {
+            y: parent.height - self.height;
+            width: parent.width;
+            ready: root.ready;
+            can-send: AddState.link-count > 0 && (root.torrent ? TorrentAddState.phase != 3 : !root.part-wrong);
+            add(paused) => { root.add(paused); }
         }
-    }
-    send-menu := ContextMenu {
-        x: panel.x + panel.width - self.width - 20px;
-        y: max(8px, panel.y + footer.y - self.height - 4px);
-        entries: DevicesState.targets;
-        pick(id) => { AddState.send(id); }
     }
     init => { links.focus-input(); }
+}
+
+/// The add form as a centred box over the window.
+export component AddDialog inherits DialogFrame {
+    cancel => { AddState.cancel(); }
+    can-accept: form.ready;
+    ctrl-accept: true;
+    accept => { form.submit(); }
+    property <length> wide: AddState.torrent-mode ? 960px : AddState.link-count == 1 && AddState.probe-state == 7 ? 760px : 640px;
+    Rectangle {
+        width: min(root.wide, root.width - 32px);
+        height: min(form.wanted, root.height - 32px);
+        border-radius: Theme.radius-window;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        background: Theme.surface-container-high;
+        clip: true;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000060;
+        TouchArea { }
+        form := AddForm { titled: true; }
+    }
+    init => { form.focus-links(); }
 }
 
 /// Picks a start time: date and time fields.

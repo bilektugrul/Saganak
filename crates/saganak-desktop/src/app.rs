@@ -59,7 +59,7 @@ mod torrent_asks;
 #[cfg(feature = "torrent")]
 mod torrent_figures;
 #[cfg(feature = "torrent")]
-mod torrent_files;
+pub mod torrent_files;
 #[cfg(feature = "torrent")]
 mod torrent_list;
 #[cfg(feature = "torrent")]
@@ -1428,9 +1428,14 @@ impl Presenter {
         let t = w.global::<crate::TorrentAddState>();
         bind!(t, on, on_toggle, |p, n: i32, v: bool| p.adding.torrent_toggle(n, v));
         bind!(t, on, on_expand, |p, n: i32, v: bool| p.adding.torrent_expand(n, v));
-        bind!(t, on, on_set_priority, |p, n: i32, v: i32| p
+        bind!(t, on, on_file_priority, |p, v: i32| p.adding.torrent_priority(v));
+        bind!(t, on, on_file_menu, |p, n: i32| p.adding.torrent_file_menu(n));
+        bind!(t, on, on_file_clicked, |p, n: i32, c: bool, s: bool| p
             .adding
-            .torrent_priority(n, v));
+            .torrent_file_clicked(n, c, s));
+        bind!(t, on, on_file_key, |p, k: i32, c: bool, s: bool| p
+            .adding
+            .torrent_file_key(k, c, s));
         bind!(t, on, on_search_edited, |p| p.adding.torrent_search());
         bind!(t, on, on_search_type, |p, k: SharedString| p
             .adding
@@ -1508,13 +1513,10 @@ impl Presenter {
         bind!(a, on, on_quality_picked, |p| p.adding.quality_picked(p.decimal()));
         bind!(a, on, on_search_page, |p| p.adding.search_page(p.decimal()));
         bind!(a, on, on_page_link_picked, |p| p.adding.page_link_picked(p.decimal()));
-        bind!(a, on, on_later, |p| p.adding.later());
         bind!(a, on, on_list_zip, |p| p.adding.list_zip(p.decimal()));
-        bind!(a, on, on_toggle_zip, |p, i: i32, v: bool| p.adding.toggle_zip(
-            usize::try_from(i).unwrap_or(0),
-            v,
-            p.decimal()
-        ));
+        bind!(a, on, on_toggle_zip, |p, i: i32, v: bool, shift: bool| p
+            .adding
+            .toggle_zip(usize::try_from(i).unwrap_or(0), v, shift, p.decimal()));
         bind!(a, on, on_zip_all, |p, v: bool| p.adding.zip_all(v, p.decimal()));
     }
 

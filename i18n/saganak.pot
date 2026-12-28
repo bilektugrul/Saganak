@@ -14,365 +14,385 @@ msgid "Automatic"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
+msgctxt "desktop:FileInfo"
+msgid "Size unknown"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:FileInfo"
 msgid "Resuming is supported"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
+msgctxt "desktop:FileInfo"
 msgid "Resuming is NOT supported"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
+msgctxt "desktop:FileInfo"
 msgid "Resume support unknown"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
-msgid "Size unknown"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
-msgid "You can pause and resume, and speed it up with multiple connections."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
+msgctxt "desktop:FileInfo"
 msgid "The server rejects range requests. Only one connection is used; if the connection drops or you pause, the download starts over."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
+msgctxt "desktop:FileInfo"
 msgid "The server did not answer clearly. The download will still be attempted."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ProbeCard"
+msgctxt "desktop:FileInfo"
 msgid "I understand, download anyway"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "Live broadcast"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "DASH stream"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "HLS stream"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
-msgid "● LIVE"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "~{}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "Size unknown"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
+msgid "● LIVE"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:StreamInfo"
 msgid "{n} piece"
 msgid_plural "{n} pieces"
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
+msgctxt "desktop:StreamInfo"
 msgid "Resuming is supported; pieces are downloaded over multiple connections."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
-msgid "Audio tracks"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
-msgid "{} separate audio tracks; merged with the video after download."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
-msgid "Subtitles (embedded in the video)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:StreamCard"
-msgid "Embedding subtitles needs ffmpeg."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
+msgctxt "desktop:VideoInfo"
 msgid "Video"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
+msgctxt "desktop:VideoInfo"
 msgid "● LIVE"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
+msgctxt "desktop:VideoInfo"
 msgid "{n} chapter"
 msgid_plural "{n} chapters"
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
+msgctxt "desktop:VideoInfo"
 msgid "Video and sound come separately; they are downloaded over multiple connections and put together."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
+msgctxt "desktop:VideoInfo"
 msgid "Downloaded over multiple connections; pausing and resuming are supported."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
-msgid "ffmpeg isn't installed, so only qualities with video and sound in one file are offered."
+msgctxt "desktop:ErrorPart"
+msgid "Bot check required"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
-msgid "Subtitles (embedded in the video)"
+msgctxt "desktop:ErrorPart"
+msgid "The link may have expired; refresh the link"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:VideoCard"
-msgid "Embedding subtitles needs ffmpeg."
+msgctxt "desktop:ErrorPart"
+msgid "The server returned an error"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Playlist"
+msgctxt "desktop:ErrorPart"
+msgid "The file's download quota on the server is used up; try again later"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Search in the list"
+msgctxt "desktop:ErrorPart"
+msgid "Check connection"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "This page"
+msgctxt "desktop:ErrorPart"
+msgid "Open the check"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "None"
+msgctxt "desktop:ErrorPart"
+msgid "Retry"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Hide unavailable"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Pick by number"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Pick"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "unavailable"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Reading the list…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "No videos"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Previous page"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Page {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Next page"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Load more"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Wait for the rest"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Add now"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ListCard"
-msgid "Each video becomes its own download; its quality is chosen when it starts."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:HelperCard"
+msgctxt "desktop:HelperPart"
 msgid "This is a video page"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:HelperCard"
+msgctxt "desktop:HelperPart"
 msgid "Reading video pages needs yt-dlp, a free program (about 18 MB). Sağanak downloads it from its official release and checks its signature before using it."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:HelperCard"
+msgctxt "desktop:HelperPart"
 msgid "Installing…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:HelperCard"
+msgctxt "desktop:HelperPart"
 msgid "Install yt-dlp"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ZipCard"
-msgid "Archive contents"
+msgctxt "desktop:PageButton"
+msgid "Page {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ZipCard"
-msgid "Show the files"
+msgctxt "desktop:ListPart"
+msgid "Playlist"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ZipCard"
-msgid "All"
+msgctxt "desktop:ListPart"
+msgid "Each video becomes its own download; its quality is chosen when it starts."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ZipCard"
+msgctxt "desktop:ListPart"
+msgid "Search in the list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Hide unavailable"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Pick by number"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Pick"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
 msgid "None"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ZipCard"
+msgctxt "desktop:ListPart"
+msgid "No."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Title"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Length"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "This page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Reading the list…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "No videos"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Previous page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Next page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Load more"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Add now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Wait for the rest"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ListPart"
+msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "Archive contents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "Reading the list…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "Show the files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "All"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "None"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "Name"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
+msgid "Size"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ZipPart"
 msgid "Pick files to download only them; Sağanak unpacks them into a folder named after the archive."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
-msgid "Output"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Format"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
+msgid "Output"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:OutputPart"
 msgid "Audio quality"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Only the sound is kept; Sağanak converts it with ffmpeg after the download."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Download only a part"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "From"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "To"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Quick cut"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Exact cut"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "A quick cut keeps the video as it is and starts at the nearest key frame, a few seconds early at most."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "An exact cut encodes the video again; it takes longer."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Put the subtitles in the video (otherwise saved beside it)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Leave out chapters"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:OutputCard"
+msgctxt "desktop:OutputPart"
 msgid "Add the page's picture as the cover"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
-msgid "Connection rule for this download"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:Advanced"
-msgid "Don't download on metered connections"
+msgid "Network rule"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -387,12 +407,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
-msgid "Speed limit (KB/s)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:Advanced"
-msgid "Empty or 0 = unlimited"
+msgid "Don't download on metered connections"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -412,7 +427,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
+msgid "Extra headers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
 msgid "Extra headers (Name: value)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
+msgid "Other sources"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -427,6 +452,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
+msgid "Checksum"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
 msgid "Expected checksum (MD5/SHA)"
 msgstr ""
 
@@ -436,241 +466,281 @@ msgid "The file is verified against it when done"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Download from a page"
+msgctxt "desktop:SpeedLine"
+msgid "Speed limit"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "New download"
+msgctxt "desktop:SpeedLine"
+msgid "KB/s · 0 is unlimited"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "{n} more waiting"
-msgid_plural "{n} more waiting"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Page address"
+msgctxt "desktop:AddTarget"
+msgid "Location"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Search"
+msgctxt "desktop:AddTarget"
+msgid "Change…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Looking for videos on the page…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Videos on the page"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Sent from: {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Link(s)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Paste"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "{n} link found"
-msgid_plural "{n} links found"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "This looks like a new link for “{}”, which stopped. Use it to continue that download?"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Refresh that download's link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Analyzing link…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Bot check required"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "The link may have expired; refresh the link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "The server returned an error"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "The file's download quota on the server is used up; try again later"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Check connection"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Open the check"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Retry"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Quality"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "File names"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "For example: {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "File name"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Multi-connection download is not supported"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Change"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Queue"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
+msgctxt "desktop:AddTarget"
 msgid "Put it in a folder named after the file"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Add to queue, don't start now"
+msgctxt "desktop:AddTarget"
+msgid "Queue"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Add torrent"
+msgctxt "desktop:AddTarget"
+msgid "Connections"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Recent folders"
+msgctxt "desktop:AddTarget"
+msgid "Multi-connection download is not supported"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
+msgctxt "desktop:AddTarget"
+msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddTarget"
+msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddTarget"
+msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddFooter"
 msgid "Starts: {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
+msgctxt "desktop:AddFooter"
 msgid "Schedule"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Advanced options"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
+msgctxt "desktop:AddFooter"
 msgid "Send to device"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Add all with these settings"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Later"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
+msgctxt "desktop:AddFooter"
 msgid "Download {n} file"
 msgid_plural "Download {n} files"
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Download now"
+msgctxt "desktop:AddFooter"
+msgid "Download"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddDialog"
-msgid "Download"
+msgctxt "desktop:AddFooter"
+msgid "Add all with these settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddFooter"
+msgid "Add to queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddFooter"
+msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Add torrent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Download video from a page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "New download"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "File name"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Location"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Quality"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Subtitles"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Audio tracks"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Speed limit"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Page address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Extra headers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "{n} more waiting"
+msgid_plural "{n} more waiting"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Search"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Looking for videos on the page…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Videos on the page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Sent from: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Link(s)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Paste or type links, one per line"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Paste"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "{n} link found"
+msgid_plural "{n} links found"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "This looks like a new link for “{}”, which stopped. Use it to continue that download?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Refresh that download's link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Analyzing link…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "ffmpeg isn't installed, so only qualities with video and sound in one file are offered."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "{} separate audio tracks; merged with the video after download."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "None"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Embedding subtitles needs ffmpeg."
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "File names"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "For example: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Output"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Advanced"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "headers, cookies, checksum, other sources"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "speed limit, headers, cookies, network rule"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -754,6 +824,11 @@ msgstr[0] ""
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
 msgid "Delete"
+msgstr ""
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
+msgid "What to delete"
 msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
@@ -973,6 +1048,91 @@ msgid "Drop links to download them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "All"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Video"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Music"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Documents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Archives"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Apps"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Images"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Lists every file a page links to. Pick the ones you want; they open in the add window together."
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Page address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Find links"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Reading the page…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Type"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Filter by name or extension"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "None"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Links"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Name"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorForm"
+msgid "Address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorDialog"
 msgid "Link collector"
 msgstr ""
@@ -986,71 +1146,6 @@ msgstr[0] ""
 #: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorDialog"
 msgid "Close"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Lists every file a page links to. Pick the ones you want; they open in the add window together."
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Page address"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Find links"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Reading the page…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "All"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Video"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Music"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Documents"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Archives"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Apps"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Images"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Filter by name or extension"
-msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "None"
 msgstr ""
 
 #: crates/saganak-desktop/ui/command_bar.slint
@@ -1302,17 +1397,22 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:LimitsDialog"
-msgid "Speed limit (KB/s)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LimitsDialog"
-msgid "Empty or 0 = unlimited"
+msgid "Speed limit"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:LimitsDialog"
 msgid "Connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:LimitsDialog"
+msgid "Unlimited"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:LimitsDialog"
+msgid "KB/s · 0 is unlimited"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
@@ -1357,17 +1457,27 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
-msgid "Expected checksum (MD5/SHA)"
+msgid "Type"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
-msgid "Checksum matches ✓"
+msgid "Expected"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
-msgid "Checksum mismatch ✗"
+msgid "Calculated"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:ChecksumDialog"
+msgid "The checksums match"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:ChecksumDialog"
+msgid "The checksums differ"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_panel.slint
@@ -1695,6 +1805,7 @@ msgid "Other sources"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
+#: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:Facts"
 msgid "Size"
 msgstr ""
@@ -6873,6 +6984,61 @@ msgid "Create it"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "Files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "Info hash"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "Private"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "Created"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "Comment"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "{0} ({1} free on disk)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
+msgid "Yes: only its trackers find peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
+msgid "Content layout"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
+msgid "Queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
+msgid "Location"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
+msgid "Change…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentOptions"
 msgid "Name"
 msgstr ""
@@ -6880,11 +7046,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentOptions"
 msgid "Files go to {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Content layout"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
@@ -6918,51 +7079,6 @@ msgid "Shorten"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Torrent information"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Size"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "{0} ({1} free on disk)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Info hash"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Private"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Yes: only its trackers find peers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Created"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentOptions"
-msgid "Comment"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentFilesPane"
 msgid "All"
 msgstr ""
@@ -6977,24 +7093,29 @@ msgctxt "desktop:TorrentFilesPane"
 msgid "Invert"
 msgstr ""
 
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Name"
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentFilesPane"
+msgid "Rename…"
 msgstr ""
 
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Size"
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentFilesPane"
+msgid "Maximum priority"
 msgstr ""
 
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Progress"
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentFilesPane"
+msgid "High priority"
 msgstr ""
 
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Priority"
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentFilesPane"
+msgid "Normal priority"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentFilesPane"
+msgid "Don't download"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
@@ -7343,38 +7464,28 @@ msgid "Priority"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "Collapse"
+msgctxt "desktop:FileTree"
+msgid "Name"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "Expand"
+msgctxt "desktop:FileTree"
+msgid "Size"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "Don't download"
+msgctxt "desktop:FileTree"
+msgid "Progress"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "Normal"
+msgctxt "desktop:FileTree"
+msgid "Priority"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "High"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "Maximum"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileLine"
-msgid "Mixed"
+msgctxt "desktop:FileTree"
+msgid "Files"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
@@ -7589,11 +7700,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:ShareLimitFields"
-msgid "Only when all of them are reached"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:ShareLimitFields"
 msgid "Then"
 msgstr ""
 
@@ -7610,6 +7716,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:ShareLimitFields"
 msgid "Remove with its files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:ShareLimitFields"
+msgid "Only when all of them are reached"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
@@ -9895,6 +10006,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:list_first"
 msgid "The first { $a1 } videos of the list are shown."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:list_unavailable"
+msgid "unavailable"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

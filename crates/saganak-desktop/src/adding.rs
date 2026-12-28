@@ -124,6 +124,8 @@ struct State {
     qualities: Vec<VideoOption>,
     page_links: Vec<String>,
     zip_entries: Vec<saganak_net::zip::ZipEntry>,
+    /// The entry last ticked, where a range with Shift begins.
+    zip_anchor: Option<usize>,
     zip_on: Vec<bool>,
     /// The bot check waiting for the browser, by its token.
     verifying: Option<String>,
@@ -159,6 +161,7 @@ impl Default for State {
             qualities: Vec::new(),
             page_links: Vec::new(),
             zip_entries: Vec::new(),
+            zip_anchor: None,
             zip_on: Vec::new(),
             verifying: None,
             refresh_for: None,
@@ -201,6 +204,18 @@ fn picks(items: impl Iterator<Item = (String, bool)>) -> Vec<Pick> {
             checked,
         })
         .collect()
+}
+
+/// The ticked ones by name, for a closed list.
+fn ticked(picks: &[Pick]) -> SharedString {
+    let names: Vec<&str> = picks.iter().filter(|p| p.checked).map(|p| p.text.as_str()).collect();
+    names.join(", ").into()
+}
+
+/// What a screen reader says of a row: its cells that have something in them.
+fn spoken(cells: &[&str]) -> SharedString {
+    let filled: Vec<&str> = cells.iter().copied().filter(|c| !c.is_empty()).collect();
+    filled.join(", ").into()
 }
 
 impl AddView {
@@ -271,6 +286,8 @@ impl AddView {
         a.set_source(request.source.unwrap_or_default().into());
         a.set_connections(i32::from(form.connections));
         a.set_start_paused(false);
+        a.set_queue_first(false);
+        a.set_helper_failed(false);
         a.set_schedule_label(SharedString::new());
         a.set_advanced(false);
         a.set_avoid_metered(form.avoid_metered);
@@ -567,6 +584,10 @@ impl AddView {
                         .into(),
                 );
                 a.set_mime(p.mime_type.clone().unwrap_or_default().into());
+                a.set_category(crate::list::category_index(saganak_domain::files::category_of(
+                    &p.file_name,
+                    p.mime_type.as_deref(),
+                )));
                 a.set_single_reason(match add::single_reason(&p) {
                     None => 0,
                     Some(SingleReason::NoRange) => 1,
@@ -681,6 +702,7 @@ impl AddView {
             let s = self.state.borrow();
             let audio_on = |name: &String| s.audio.as_ref().is_none_or(|on| on.contains(name));
             let audio = picks(stream.audio_options.iter().map(|n| (n.clone(), audio_on(n))));
+            a.set_audio_summary(ticked(&audio));
             keep_rows(&a.get_audio(), audio, |m| a.set_audio(m));
         }
         self.refresh_subtitle_picks(a);
@@ -696,6 +718,7 @@ impl AddView {
                 .unwrap_or_else(|| format!("#{}", i + 1));
             (label, s.subtitles.contains(sub))
         }));
+        a.set_subtitle_summary(ticked(&subtitles));
         keep_rows(&a.get_subtitles(), subtitles, |m| a.set_subtitles(m));
     }
 

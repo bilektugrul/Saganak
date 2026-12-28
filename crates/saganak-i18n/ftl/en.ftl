@@ -471,6 +471,7 @@ list_all_matches = All { $a1 } matches
 list_all_loaded = All loaded ({ $a1 })
 list_reading = Reading: { $a1 }
 list_first = The first { $a1 } videos of the list are shown.
+list_unavailable = unavailable
 list_range_empty = Type numbers or ranges, such as 1-20, 45
 list_range_invalid = “{ $a1 }” isn't a number or a range
 list_confirm_reading = The list is still being read. Add the { $a1 } videos picked so far?

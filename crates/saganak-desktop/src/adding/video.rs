@@ -170,6 +170,7 @@ impl AddView {
         let a = w.global::<AddState>();
         a.set_helper_busy(true);
         a.set_helper_progress(SharedString::new());
+        a.set_helper_failed(false);
         let service = self.service.clone();
         self.rt.spawn(async move {
             let result = service
@@ -196,6 +197,7 @@ impl AddView {
                         app.adding().options_edited(decimal);
                     }
                     Err(e) => {
+                        a.set_helper_failed(true);
                         a.set_helper_progress(texts().get("video_install_failed", &[&e]).into());
                     }
                 }

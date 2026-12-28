@@ -7,7 +7,7 @@ use slint::{ComponentHandle, ModelRc, SharedString};
 
 use super::AddView;
 use crate::app::{keep_rows, later};
-use crate::{AddState, Pick};
+use crate::{AddState, TickRow};
 
 /// Whether the probed file is a ZIP the server serves in parts.
 pub(super) fn is_zip(p: &ProbeResult) -> bool {
@@ -27,6 +27,7 @@ impl AddView {
         a.set_zip_note(SharedString::new());
         let mut s = self.state.borrow_mut();
         s.zip_entries.clear();
+        s.zip_anchor = None;
         s.zip_on.clear();
     }
 
@@ -67,13 +68,22 @@ impl AddView {
 
     fn show_zip(&self, a: &AddState<'_>, decimal: char) {
         let s = self.state.borrow();
-        let picks: Vec<Pick> = s
+        let picks: Vec<TickRow> = s
             .zip_entries
             .iter()
             .zip(&s.zip_on)
-            .map(|(e, on)| Pick {
-                text: format!("{} · {}", e.name, format::bytes(e.size, decimal)).into(),
-                checked: *on,
+            .enumerate()
+            .map(|(i, (e, on))| {
+                let size = format::bytes(e.size, decimal);
+                TickRow {
+                    index: i32::try_from(i).unwrap_or(i32::MAX),
+                    label: super::spoken(&[&e.name, &size]),
+                    text: e.name.as_str().into(),
+                    second: size.into(),
+                    available: true,
+                    checked: *on,
+                    ..TickRow::default()
+                }
             })
             .collect();
         keep_rows(&a.get_zip_entries(), picks, |m| a.set_zip_entries(m));
@@ -95,10 +105,17 @@ impl AddView {
         a.set_zip_note(note.into());
     }
 
-    pub fn toggle_zip(&self, index: usize, on: bool, decimal: char) {
+    pub fn toggle_zip(&self, index: usize, on: bool, shift: bool, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
-        if let Some(x) = self.state.borrow_mut().zip_on.get_mut(index) {
-            *x = on;
+        {
+            let mut s = self.state.borrow_mut();
+            let from = s.zip_anchor.filter(|_| shift).unwrap_or(index);
+            for i in from.min(index)..=from.max(index) {
+                if let Some(x) = s.zip_on.get_mut(i) {
+                    *x = on;
+                }
+            }
+            s.zip_anchor = Some(index);
         }
         self.show_zip(&w.global::<AddState>(), decimal);
     }
