@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme, Type, ExtraColumn } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar, MenuEntry } from "components.slint";
+import { Icon, DialogBox, Snackbar, MenuEntry } from "components.slint";
 import { DownloadsPane, DownloadRow, SideFilter, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { TorrentAddState } from "torrent_add.slint";
@@ -85,52 +85,6 @@ component RailItem inherits Rectangle {
 export struct DeleteChoice {
     title: string,
     description: string,
-}
-
-/// A modal dialog drawn over a scrim.
-component Dialog inherits DialogFrame {
-    can-accept: true;
-    cancel => { root.dismiss(); }
-    accept => { root.confirm(); }
-    in property <image> icon;
-    in property <string> title;
-    in property <string> confirm-text;
-    in property <string> dismiss-text: @tr("Cancel");
-    callback confirm();
-    callback dismiss();
-    Rectangle {
-        width: min(560px, max(280px, root.width - 96px));
-        height: body.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        body := VerticalLayout {
-            padding: 24px;
-            spacing: 16px;
-            Icon {
-                x: (parent.width - self.width) / 2;
-                source: root.icon;
-                colorize: Theme.secondary;
-            }
-            Text {
-                text: root.title;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-                color: Theme.on-surface;
-                font-size: Type.title;
-                font-weight: Type.semibold;
-            }
-            @children
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: root.dismiss-text; clicked => { root.dismiss(); } }
-                Button { kind: ButtonKind.filled; text: root.confirm-text; clicked => { root.confirm(); } }
-            }
-        }
-    }
 }
 
 component Radio inherits Rectangle {
@@ -701,34 +655,20 @@ export component AppWindow inherits Window {
         apply => { root.mirrors-apply(); }
         dismissed => { root.editing-mirrors = false; }
     }
-    if root.ending > 0: DialogFrame {
+    if root.ending > 0: DialogBox {
         cancel => { root.ending-cancel(); }
-        Rectangle {
-            width: 420px;
-            height: ending-col.preferred-height;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            ending-col := VerticalLayout {
-                padding: 24px;
-                spacing: 12px;
-                Text { text: @tr("All downloads finished"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                Text {
-                    text: root.ending == 1 ? @tr("Sağanak will quit in {} seconds.", root.ending-seconds)
-                        : root.ending == 2 ? @tr("The computer will sleep in {} seconds.", root.ending-seconds)
-                        : root.ending == 3 ? @tr("The computer will hibernate in {} seconds.", root.ending-seconds)
-                        : @tr("The computer will shut down in {} seconds.", root.ending-seconds);
-                    color: Theme.on-surface-variant;
-                    wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { root.ending-cancel(); } }
-                    Button { kind: ButtonKind.filled; text: @tr("Now"); clicked => { root.ending-now(); } }
-                }
-            }
+        title: @tr("All downloads finished");
+        confirm-text: @tr("Now");
+        // The question comes on its own; a key meant for something else must not answer it.
+        can-accept: false;
+        accept => { root.ending-now(); }
+        Text {
+            text: root.ending == 1 ? @tr("Sağanak will quit in {} seconds.", root.ending-seconds)
+                : root.ending == 2 ? @tr("The computer will sleep in {} seconds.", root.ending-seconds)
+                : root.ending == 3 ? @tr("The computer will hibernate in {} seconds.", root.ending-seconds)
+                : @tr("The computer will shut down in {} seconds.", root.ending-seconds);
+            color: Theme.on-surface-variant;
+            wrap: word-wrap;
         }
     }
     if root.limiting: LimitsDialog {
@@ -764,15 +704,15 @@ export component AppWindow inherits Window {
         dismissed => { root.scheduling = false; }
     }
 
-    if root.delete-count > 0: Dialog {
-        icon: Icons.delete;
+    if root.delete-count > 0: DialogBox {
         title: @tr("Delete download?" | "Delete {n} downloads?" % root.delete-count);
         confirm-text: @tr("Delete");
-        confirm => {
+        danger: true;
+        accept => {
             root.delete-confirmed(root.delete-mode);
             root.delete-count = 0;
         }
-        dismiss => {
+        cancel => {
             root.delete-count = 0;
             root.dialog-dismissed();
         }
@@ -813,15 +753,15 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.purge-count > 0: Dialog {
-        icon: Icons.delete-forever-o;
+    if root.purge-count > 0: DialogBox {
         title: @tr("Delete for good?" | "Delete {n} records for good?" % root.purge-count);
         confirm-text: @tr("Delete for good");
-        confirm => {
+        danger: true;
+        accept => {
             root.purge-confirmed();
             root.purge-count = 0;
         }
-        dismiss => {
+        cancel => {
             root.purge-count = 0;
             root.dialog-dismissed();
         }
@@ -833,15 +773,15 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.empty-count > 0: Dialog {
-        icon: Icons.delete-forever-o;
+    if root.empty-count > 0: DialogBox {
         title: @tr("Empty Deleted?");
         confirm-text: @tr("Empty");
-        confirm => {
+        danger: true;
+        accept => {
             root.empty-confirmed();
             root.empty-count = 0;
         }
-        dismiss => {
+        cancel => {
             root.empty-count = 0;
         }
         Text {
@@ -852,15 +792,15 @@ export component AppWindow inherits Window {
         }
     }
 
-    if RequestsState.confirm-reject-all: Dialog {
-        icon: Icons.inbox-o;
+    if RequestsState.confirm-reject-all: DialogBox {
         title: @tr("Reject all requests?");
         confirm-text: @tr("Reject all");
-        confirm => {
+        danger: true;
+        accept => {
             RequestsState.confirm-reject-all = false;
             RequestsState.reject-all();
         }
-        dismiss => { RequestsState.confirm-reject-all = false; }
+        cancel => { RequestsState.confirm-reject-all = false; }
         Text {
             text: @tr("{n} request will be rejected. Nothing is downloaded." | "{n} requests will be rejected. Nothing is downloaded." % RequestsState.count);
             wrap: word-wrap;
@@ -869,15 +809,14 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.restart-count > 0: Dialog {
-        icon: Icons.refresh;
+    if root.restart-count > 0: DialogBox {
         title: @tr("Restart download?" | "Restart {n} downloads?" % root.restart-count);
         confirm-text: @tr("Restart");
-        confirm => {
+        accept => {
             root.restart-confirmed();
             root.restart-count = 0;
         }
-        dismiss => {
+        cancel => {
             root.restart-count = 0;
             root.dialog-dismissed();
         }
@@ -889,16 +828,15 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.pause-confirm: Dialog {
-        icon: Icons.sync-disabled-o;
+    if root.pause-confirm: DialogBox {
         title: @tr("Can't be resumed");
         confirm-text: @tr("Stop anyway");
         dismiss-text: @tr("Keep downloading");
-        confirm => {
+        accept => {
             root.pause-confirmed();
             root.pause-confirm = false;
         }
-        dismiss => {
+        cancel => {
             root.pause-confirm = false;
             root.dialog-dismissed();
         }
@@ -911,13 +849,12 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
-        icon: Icons.shield-o;
+    if root.firewall-ask && !root.adding && !ShareAskState.open: DialogBox {
         title: root.firewall-devices ? @tr("Let your devices reach this computer?") : @tr("Let others connect to you?");
         confirm-text: @tr("Allow");
         dismiss-text: @tr("Not now");
-        confirm => { root.firewall-answer(true); }
-        dismiss => { root.firewall-answer(false); }
+        accept => { root.firewall-answer(true); }
+        cancel => { root.firewall-answer(false); }
         Text {
             text: root.firewall-devices ? @tr("Windows asks for permission once to add a firewall rule for Sağanak.") : @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
             wrap: word-wrap;
@@ -925,13 +862,12 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.links-ask && !root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
-        icon: Icons.magnet-o;
+    if root.links-ask && !root.firewall-ask && !root.adding && !ShareAskState.open: DialogBox {
         title: @tr("Open torrents with Sağanak?");
         confirm-text: @tr("Yes, open them");
         dismiss-text: @tr("No");
-        confirm => { root.links-answer(true); }
-        dismiss => { root.links-answer(false); }
+        accept => { root.links-answer(true); }
+        cancel => { root.links-answer(false); }
         Text {
             text: @tr(".torrent files and magnet links you click will open in Sağanak. You can change this under Settings, Torrents.");
             wrap: word-wrap;
@@ -939,17 +875,16 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.quit-confirm > 0 || root.quit-sharing > 0: Dialog {
-        icon: Icons.sync-disabled-o;
+    if root.quit-confirm > 0 || root.quit-sharing > 0: DialogBox {
         title: @tr("Quit Sağanak?");
         confirm-text: @tr("Quit anyway");
         dismiss-text: root.quit-confirm > 0 ? @tr("Keep downloading") : @tr("Keep sharing");
-        confirm => {
+        accept => {
             root.quit-confirm = 0;
             root.quit-sharing = 0;
             root.quit-confirmed();
         }
-        dismiss => {
+        cancel => {
             root.quit-confirm = 0;
             root.quit-sharing = 0;
         }
