@@ -2622,11 +2622,10 @@ fn check_chart_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::stats::{BucketUnit, CategoryStat, DomainStat, FileRow, StatsBucket, StatsPeriod, StatsReport};
-    let tr = tr_units();
     let f = Formats {
         decimal: comma(),
         bits: false,
-        units: tr,
+        units: tr_units(),
     };
     let names = crate::calendar::Names::new(&saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr")));
     let day = 86_400_000;
@@ -2705,17 +2704,17 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
         first_record: Some(start - 40 * day),
     };
     app.set_section(1);
-    crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
+    let st = app.global::<crate::StatsState>();
+    crate::app::stats::fill(&st, &report, &f, &names, None);
     let downloads = save(window, "stats.png", 1180, 1500);
     check_chart_keys(app, window);
     save(window, "stats-1180.png", 1180, 760);
-    app.global::<crate::StatsState>().set_show_uploads(true);
+    st.set_show_uploads(true);
     assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
-    app.global::<crate::StatsState>().set_show_uploads(false);
-    app.global::<crate::StatsState>().set_recording(false);
+    st.set_show_uploads(false);
+    st.set_recording(false);
     assert_ne!(downloads, save(window, "stats-off.png", 1180, 1500));
-    app.global::<crate::StatsState>().set_recording(true);
-    let st = app.global::<crate::StatsState>();
+    st.set_recording(true);
     st.set_remove_name("ubuntu-26.04-desktop-amd64-with-a-rather-long-name.iso".into());
     st.set_confirm_remove(true);
     save(window, "stats-remove.png", 1180, 760);
