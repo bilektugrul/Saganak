@@ -224,8 +224,10 @@ fn own_texts(ui: &Ui, element: usize) -> (HashSet<String>, Option<String>) {
     (names, description)
 }
 
-fn within_anchor(ui: &Ui, i: usize) -> bool {
-    std::iter::successors(ui.parent(i), |&p| ui.parent(p)).any(|p| has_anchor(ui, p))
+/// Whether a search reaches line `i` through what it is in: an option through any anchor, a row only through `Anchored`.
+fn within_anchor(ui: &Ui, i: usize, option: bool) -> bool {
+    std::iter::successors(ui.parent(i), |&p| ui.parent(p))
+        .any(|p| has_anchor(ui, p) && (option || ui.lines[p].contains("Anchored {")))
 }
 
 fn has_anchor(ui: &Ui, i: usize) -> bool {
@@ -336,7 +338,7 @@ fn every_setting_on_the_pages_has_an_anchor() {
         let (names, _) = own_texts(&ui, i);
         let skipped = UNINDEXED.iter().any(|(p, t)| p == page && names.contains(*t));
         assert!(
-            anchored || skipped || (option && within_anchor(&ui, i)),
+            anchored || skipped || within_anchor(&ui, i, option),
             "settings.slint:{} {kind} {:?} ({page}) has no anchor",
             i + 1,
             names
