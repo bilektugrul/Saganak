@@ -2260,9 +2260,9 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_list_chosen_text(pick("17 seçili", "17 chosen").into());
     save(window, "add-list-loading.png", 640, 1000);
     save(window, "add-list-narrow.png", 520, 800);
-    add.set_list_confirm("480 video eklensin mi?".into());
+    a.set_list_confirm("480 video eklensin mi?".into());
     save(window, "add-list-confirm.png", 800, 800);
-    add.set_list_confirm(SharedString::new());
+    a.set_list_confirm(SharedString::new());
     a.set_list_loading(false);
 }
 
