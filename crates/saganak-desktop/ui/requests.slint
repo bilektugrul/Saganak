@@ -250,10 +250,11 @@ component EmptyRequests inherits VerticalLayout {
 component RequestTable inherits VerticalLayout {
     callback menu(length, length);
     property <bool> small: root.width < 640px;
-    property <length> sender: root.small ? 110px : 150px;
-    property <length> host: root.small ? 0px : 170px;
-    property <length> note: root.small ? 0px : 180px;
-    property <length> when: 100px;
+    property <bool> tight: root.width < 860px;
+    property <length> sender: root.tight ? 100px : 150px;
+    property <length> host: root.small ? 0px : root.tight ? 120px : 170px;
+    property <length> note: root.small ? 0px : root.tight ? 130px : 180px;
+    property <length> when: root.tight ? 80px : 100px;
     property <length> rest: max(120px, list.visible-width - root.sender - root.host - root.note - root.when);
     property <[TableColumn]> columns: [
         { title: @tr("Name"), x: 0px, width: root.rest },
