@@ -640,10 +640,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                val p = form.probe
-                if (p != null && form.stream == null && p.resumeSupport == ResumeSupport.SUPPORTED && p.contentLength > 0 &&
-                    (p.fileName.endsWith(".zip", true) || p.mimeType?.contains("zip") == true)
-                ) {
+                if (isZip(form)) {
                     ZipSection(form) {
                         val url = urls.singleOrNull() ?: return@ZipSection
                         form.zipListing = true
@@ -789,7 +786,8 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             val blocked = single && (
                 form.needsYtdlp || form.list != null && (form.listView?.checked ?: 0u) == 0u ||
                     form.video == null && form.list == null && form.probe == null && urls.singleOrNull()?.let(::isVideoSite) == true ||
-                    form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
+                    form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume ||
+                    form.clipOn && !isZip(form) && form.clip() == null
                 )
             SendButton(vm.controller, enabled = urls.isNotEmpty() && !blocked, Modifier.align(Alignment.End)) { submit(send) }
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -1215,6 +1213,12 @@ private fun OutputSection(form: AddForm, vm: MainViewModel) {
         }
         ToggleRow(stringResource(Res.string.add_drop_chapters), form.dropChapters) { form.dropChapters = it }
     }
+}
+
+private fun isZip(form: AddForm): Boolean {
+    val p = form.probe ?: return false
+    return form.stream == null && p.resumeSupport == ResumeSupport.SUPPORTED && p.contentLength > 0 &&
+        (p.fileName.endsWith(".zip", true) || p.mimeType?.contains("zip") == true)
 }
 
 /** A ZIP's files on the server: pick some to fetch and unpack only them. */

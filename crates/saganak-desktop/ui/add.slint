@@ -934,7 +934,8 @@ export component AddDialog inherits DialogFrame {
     height: 100%;
     property <bool> blocked: AddState.torrent-mode ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate == 1)
         : AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
-        || (AddState.video-link && AddState.probe-state <= 1));
+        || (AddState.video-link && AddState.probe-state <= 1) || root.part-wrong);
+    property <bool> part-wrong: AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available && AddState.clip-on && AddState.clip-error;
     panel := Rectangle {
         width: AddState.torrent-mode ? max(min(920px, root.width * 0.94), min(760px, root.width - 16px)) : min(600px, root.width * 0.92);
         height: AddState.torrent-mode ? max(min(680px, root.height - 48px), min(520px, root.height - 16px))
@@ -1239,7 +1240,7 @@ export component AddDialog inherits DialogFrame {
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
             if DevicesState.targets.length > 0: Button {
-                enabled: AddState.link-count > 0 && !(AddState.torrent-mode && TorrentAddState.phase == 3);
+                enabled: AddState.link-count > 0 && (AddState.torrent-mode ? TorrentAddState.phase != 3 : !root.part-wrong);
                 text: @tr("Send to device");
                 clicked => { send-menu.show(); }
             }

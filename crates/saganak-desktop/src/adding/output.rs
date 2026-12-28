@@ -18,6 +18,14 @@ pub(super) fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<Shared
     ))
 }
 
+/// The start and end of a part in milliseconds, no further than `length`; `None` while the times don't make a part.
+fn part(start: &str, end: &str, length: Option<u64>) -> Option<(u64, u64)> {
+    let start = if start.trim().is_empty() { 0 } else { parse_time(start)? };
+    let end = parse_time(end)?;
+    let end = length.map_or(end, |l| end.min(l));
+    (end > start).then_some((start, end))
+}
+
 fn quality_label(resolution: Option<&str>, bandwidth: u64) -> String {
     let height = resolution
         .and_then(|r| r.split(['x', 'X']).nth(1))
@@ -183,17 +191,15 @@ impl AddView {
 
     fn clip_with(&self, a: &AddState<'_>, s: &State) -> Option<Clip> {
         let _ = self;
-        let start = parse_time(&a.get_clip_start()).unwrap_or(0);
-        let end = parse_time(&a.get_clip_end())?;
-        let end = s.duration_ms.map_or(end, |l| end.min(l));
+        let (start_ms, end_ms) = part(&a.get_clip_start(), &a.get_clip_end(), s.duration_ms)?;
         let audio = usize::try_from(a.get_format())
             .ok()
             .and_then(|i| i.checked_sub(1))
             .and_then(|i| s.formats.get(i))
             .is_some_and(|c| c.is_audio());
-        (end > start).then_some(Clip {
-            start_ms: start,
-            end_ms: end,
+        Some(Clip {
+            start_ms,
+            end_ms,
             precise: a.get_clip_mode() == 1 && !audio,
         })
     }
@@ -304,7 +310,17 @@ impl AddView {
 
 #[cfg(test)]
 mod tests {
-    use super::quality_label;
+    use super::{part, quality_label};
+
+    #[test]
+    fn a_part_needs_times_that_can_be_read() {
+        assert_eq!(part("0:10", "1:30", None), Some((10_000, 90_000)));
+        assert_eq!(part(" ", "1:30", Some(60_000)), Some((0, 60_000)));
+        assert_eq!(part("0;10", "1:30", None), None);
+        assert_eq!(part("0:10", "", None), None);
+        assert_eq!(part("1:30", "0:10", None), None);
+        assert_eq!(part("1:30", "2:00", Some(60_000)), None);
+    }
 
     #[test]
     fn names_qualities() {
