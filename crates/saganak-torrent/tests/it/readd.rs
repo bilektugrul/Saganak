@@ -17,7 +17,7 @@ use saganak_torrent::readd::{Applied, Change};
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::{
-    FileBackend, HandleBudget, OpenMode, Parts, PathBackend, StorageRegistry, TorrentPlacement,
+    FileBackend, HandleBudget, OpenMode, Parts, PathBackend, StorageNote, StorageRegistry, TorrentPlacement,
 };
 use saganak_torrent::{EngineHandle, LeaseKind};
 
@@ -553,6 +553,111 @@ async fn announcing_again_reaches_the_tracker_once_a_minute() {
         engine.call(|r| Command::Peers(key, r)).await.expect("peers"),
         Vec::new()
     );
+    swarm.stop();
+}
+
+/// A folder where the file belongs makes writing it fail.
+async fn go_on_after_an_error(add_again: bool) {
+    let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let blocked = root.path().join("Pack/a.bin");
+    std::fs::create_dir_all(&blocked).expect("ok");
+    let add = || Box::new(spec(&swarm, root.path()));
+    engine.call(|r| Command::Add(add(), r)).await.expect("added");
+    wait(&engine, key, |s| matches!(s.state, EngineTorrentState::Error(_))).await;
+    std::fs::remove_dir(&blocked).expect("ok");
+    if add_again {
+        engine.call(|r| Command::Add(add(), r)).await.expect("added again");
+    } else {
+        engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
+    }
+    let state = engine.snapshots().borrow()[&key].state.clone();
+    assert!(!matches!(state, EngineTorrentState::Error(_)), "{state:?}");
+    wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
+    assert_eq!(std::fs::read(&blocked).expect("ok"), swarm.content.bytes_of(0));
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failed_torrent_can_be_added_again() {
+    go_on_after_an_error(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failed_torrent_can_be_resumed() {
+    go_on_after_an_error(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_piece_of_the_next_file_leaves_a_finished_one_alone() {
+    let swarm = Swarm::new(&[("a.bin", 32_768), ("b.bin", 100_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let mut add = spec(&swarm, root.path());
+    add.placement.part_ext = true;
+    add.wanted = [0].into();
+    engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+    let mut notes = Vec::new();
+    let marked = async {
+        while !notes.contains(&(key, StorageNote::Done(0))) {
+            notes.extend(engine.registry.notes.take());
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), marked)
+        .await
+        .expect("a.bin is finished");
+    let wanted = [0, 1].into();
+    engine
+        .call(|reply| Command::SetFiles { key, wanted, reply })
+        .await
+        .expect("selected");
+    renamed(&root.path().join("Pack/b.bin")).await;
+    let notes = engine.registry.notes.take();
+    assert!(!notes.contains(&(key, StorageNote::Reopened(0))), "{notes:?}");
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pausing_again_and_again_leaves_nothing_behind() {
+    let swarm = Swarm::new(&[("a.bin", 4_000_000)], 0).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let mut placed = Vec::new();
+    for _ in 0..20 {
+        let add = spec(&swarm, root.path());
+        placed.push(Arc::downgrade(&add.placement.files));
+        engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+        wait(&engine, key, |s| s.state == EngineTorrentState::Live).await;
+        engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    }
+    let alive = || placed.iter().filter(|p| p.strong_count() > 0).count();
+    assert!(alive() <= 2, "{} of 20", alive());
+    engine.call(Command::Stop).await.expect("stopped");
+    let gone = async {
+        while alive() > 0 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), gone)
+        .await
+        .expect("the engine lets go of its torrents");
     swarm.stop();
 }
 

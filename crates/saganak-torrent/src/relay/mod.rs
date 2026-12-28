@@ -276,7 +276,7 @@ impl Relay {
         }
     }
 
-    pub(crate) fn trackers_of(&self, key: HashKey) -> Vec<String> {
+    pub fn trackers_of(&self, key: HashKey) -> Vec<String> {
         self.routes_of(key).iter().map(|r| r.target.clone()).collect()
     }
 

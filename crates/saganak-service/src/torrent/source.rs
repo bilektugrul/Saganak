@@ -158,3 +158,98 @@ impl Inner {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use saganak_domain::download::DownloadId;
+    use saganak_domain::network::NetworkState;
+    use saganak_domain::torrent::SeedCounters;
+
+    use super::*;
+    use crate::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig};
+
+    struct Quiet(PathBuf);
+
+    impl Platform for Quiet {
+        fn ffmpeg(&self) -> Option<PathBuf> {
+            None
+        }
+
+        fn cache_dir(&self) -> PathBuf {
+            self.0.clone()
+        }
+
+        fn name(&self) -> &'static str {
+            "Windows"
+        }
+
+        fn loopback_torrents(&self) -> bool {
+            true
+        }
+    }
+
+    fn service(dir: &std::path::Path) -> DownloadService {
+        let (sender, network) = watch::channel(NetworkState {
+            connected: true,
+            unmetered: true,
+            kind: None,
+        });
+        std::mem::forget(sender);
+        DownloadService::start(ServiceConfig {
+            db: Arc::new(saganak_store::Database::open_in_memory().unwrap()),
+            storage: Arc::new(PathStorage::new(dir.join("out"))),
+            notifier: Arc::new(NoNotifier),
+            platform: Arc::new(Quiet(dir.to_owned())),
+            network,
+        })
+        .unwrap()
+    }
+
+    async fn routed(service: &DownloadService, key: [u8; 20], count: usize) {
+        let there = async {
+            loop {
+                let relay = service.inner.torrent.relay.get();
+                if relay.is_some_and(|r| r.trackers_of(key).len() == count) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(20), there)
+            .await
+            .unwrap_or_else(|_| panic!("{count} trackers"));
+    }
+
+    fn magnet(key: [u8; 20]) -> String {
+        format!(
+            "magnet:?xt=urn:btih:{}&tr=http://tracker.invalid/announce",
+            saganak_torrent::bitv::hex(&key)
+        )
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_cancelled_magnet_leaves_no_trackers() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let service = service(dir.path());
+        let first = service.torrent_lookup(&magnet([1; 20])).unwrap();
+        let second = service.torrent_lookup(&magnet([1; 20])).unwrap();
+        let other = service.torrent_lookup(&magnet([2; 20])).unwrap();
+        routed(&service, [1; 20], 1).await;
+        routed(&service, [2; 20], 1).await;
+        service.cancel_torrent_lookup(first.request).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        routed(&service, [1; 20], 1).await;
+        service.cancel_torrent_lookup(second.request).await;
+        routed(&service, [1; 20], 0).await;
+
+        let hub = &service.inner.torrent;
+        hub.bind(DownloadId(1), [2; 20], Arc::default(), SeedCounters::default());
+        service.cancel_torrent_lookup(other.request).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        routed(&service, [2; 20], 1).await;
+        service.shutdown().await;
+    }
+}

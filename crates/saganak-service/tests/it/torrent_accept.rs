@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::common::{App, item, open, quiet_settings, resume_limit};
-use saganak_domain::download::Status;
+use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::torrent::WaitReason;
@@ -218,6 +218,54 @@ async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
 async fn opening_again_resumes_without_a_full_check() {
     let reads = resumed_reads(&[("a.bin", 8_000_000)]).await;
     assert!(reads <= resume_limit(1), "read {reads}");
+}
+
+/// Downloads part of `a.bin` with one setting for working names, then opens the app again with the other.
+async fn reopened_with_other_names(dir: &std::path::Path, swarm: &Swarm, part: bool) -> (App, DownloadId) {
+    let named = |torrent_part_extension| Settings {
+        torrent_part_extension,
+        ..quiet_settings()
+    };
+    let app = open(dir, Some(&named(part)), true);
+    let id = app.run(swarm).await;
+    app.wait_for(id, "downloading", |d| d.downloaded_bytes > 500_000).await;
+    app.service.pause(&[id]);
+    app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
+    app.service.shutdown().await;
+    (open(dir, Some(&named(!part)), true), id)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_changed_working_name_keeps_what_was_fetched() {
+    for part in [true, false] {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(400_000)).await;
+        let (app, id) = reopened_with_other_names(dir.path(), &swarm, part).await;
+        swarm.limit(None);
+        app.service.resume(&[id]);
+        app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+        let written = app.disk.quota.used.load(Ordering::SeqCst);
+        assert!(written < 3_600_000, "wrote {written} again");
+        let folder = app.out.join("content");
+        assert_eq!(std::fs::read(folder.join("a.bin")).unwrap(), swarm.content.bytes_of(0));
+        assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
+        swarm.stop();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_changed_working_name_spares_the_users_file() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(400_000)).await;
+    let (app, id) = reopened_with_other_names(dir.path(), &swarm, true).await;
+    let folder = app.out.join("content");
+    std::fs::write(folder.join("a.bin"), b"mine").unwrap();
+    swarm.limit(None);
+    app.service.resume(&[id]);
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    assert!(std::fs::read(folder.join("a.bin")).unwrap() == b"mine");
+    assert!(std::fs::read(folder.join("a.bin.part")).unwrap() == swarm.content.bytes_of(0));
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
