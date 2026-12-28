@@ -1,7 +1,7 @@
 import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
+import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogBox } from "components.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
@@ -3528,254 +3528,159 @@ export component SettingsPane inherits Rectangle {
 export component SettingsDialogs inherits Rectangle {
     width: 100%;
     height: 100%;
-    if SettingsState.editing-queue: DialogFrame {
+    if SettingsState.editing-queue: DialogBox {
         cancel => { SettingsState.editing-queue = false; }
-        Rectangle {
-            width: min(parent.width - 48px, 440px);
-            height: min(parent.height - 48px, queue.preferred-height);
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            queue := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text { text: SettingsState.queue-index < 0 ? @tr("Add queue") : @tr("Edit queue"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                TextField {
-                    label: @tr("Name");
-                    text <=> SettingsState.queue-name;
-                    error: SettingsState.queue-name-problem != 0;
-                    supporting: SettingsState.queue-name-problem == 1 ? @tr("A queue with this name already exists")
-                        : SettingsState.queue-name-problem == 2 ? @tr("This name belongs to the main queue")
-                        : SettingsState.queue-name-problem == 3 ? @tr("Use at most 40 characters") : "";
-                    edited => { SettingsState.queue-name-edited(); }
-                    accepted => { if (SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0) { SettingsState.queue-save(); } }
-                }
-                SliderRow {
-                    title: @tr("At the same time");
-                    minimum: 1;
-                    maximum: 10;
-                    value: SettingsState.queue-limit;
-                    changed(v) => { SettingsState.queue-limit = v; }
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { SettingsState.editing-queue = false; } }
-                    Button {
-                        text: @tr("OK");
-                        enabled: SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0;
-                        clicked => { SettingsState.queue-save(); }
-                    }
-                }
-            }
+        title: SettingsState.queue-index < 0 ? @tr("Add queue") : @tr("Edit queue");
+        confirm-text: @tr("OK");
+        can-confirm: SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0;
+        accept => { SettingsState.queue-save(); }
+        TextField {
+            label: @tr("Name");
+            text <=> SettingsState.queue-name;
+            error: SettingsState.queue-name-problem != 0;
+            supporting: SettingsState.queue-name-problem == 1 ? @tr("A queue with this name already exists")
+                : SettingsState.queue-name-problem == 2 ? @tr("This name belongs to the main queue")
+                : SettingsState.queue-name-problem == 3 ? @tr("Use at most 40 characters") : "";
+            edited => { SettingsState.queue-name-edited(); }
+            accepted => { if (SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0) { SettingsState.queue-save(); } }
+        }
+        SliderRow {
+            title: @tr("At the same time");
+            minimum: 1;
+            maximum: 10;
+            value: SettingsState.queue-limit;
+            changed(v) => { SettingsState.queue-limit = v; }
         }
     }
 
-    if SettingsState.deleting-queue: DialogFrame {
+    if SettingsState.deleting-queue: DialogBox {
         cancel => { SettingsState.deleting-queue = false; }
-        Rectangle {
-            width: min(parent.width - 48px, 400px);
-            height: delete.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            delete := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text { text: @tr("Delete the queue {}?", SettingsState.deleting-queue-name); wrap: word-wrap; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                Text {
-                    text: @tr("Its {n} unfinished download moves to the main queue." | "Its {n} unfinished downloads move to the main queue." % SettingsState.deleting-queue-count);
-                    wrap: word-wrap;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { SettingsState.deleting-queue = false; } }
-                    Button { text: @tr("Delete"); clicked => { SettingsState.deleting-queue = false; SettingsState.queue-delete-confirmed(); } }
-                }
-            }
+        title: @tr("Delete the queue {}?", SettingsState.deleting-queue-name);
+        confirm-text: @tr("Delete");
+        danger: true;
+        accept => {
+            SettingsState.deleting-queue = false;
+            SettingsState.queue-delete-confirmed();
+        }
+        Text {
+            text: @tr("Its {n} unfinished download moves to the main queue." | "Its {n} unfinished downloads move to the main queue." % SettingsState.deleting-queue-count);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
         }
     }
 
-    if SettingsState.confirm-stats: DialogFrame {
+    if SettingsState.confirm-stats: DialogBox {
         cancel => { SettingsState.confirm-stats = false; }
-        Rectangle {
-            width: 400px;
-            height: stats.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            stats := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text { text: @tr("Delete the statistics recorded so far?"); wrap: word-wrap; color: Theme.on-surface; }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Keep"); clicked => { SettingsState.confirm-stats = false; } }
-                    Button { text: @tr("Delete"); clicked => { SettingsState.confirm-stats = false; SettingsState.stats-clear(); } }
-                }
-            }
+        title: @tr("Delete the statistics recorded so far?");
+        confirm-text: @tr("Delete");
+        dismiss-text: @tr("Keep");
+        danger: true;
+        accept => {
+            SettingsState.confirm-stats = false;
+            SettingsState.stats-clear();
         }
     }
 
-    if SettingsState.confirm-reset: DialogFrame {
+    if SettingsState.confirm-reset: DialogBox {
         cancel => { SettingsState.confirm-reset = false; }
-        Rectangle {
-            width: 400px;
-            height: reset.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            reset := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text { text: @tr("Reset {} settings to their defaults?", SettingsState.category-title); wrap: word-wrap; color: Theme.on-surface; }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { SettingsState.confirm-reset = false; } }
-                    Button { text: @tr("Reset to defaults"); clicked => { SettingsState.confirm-reset = false; SettingsState.reset(); } }
-                }
-            }
+        title: @tr("Reset {} settings to their defaults?", SettingsState.category-title);
+        confirm-text: @tr("Reset to defaults");
+        accept => {
+            SettingsState.confirm-reset = false;
+            SettingsState.reset();
         }
     }
 
-    if SettingsState.showing-libraries: DialogFrame {
+    if SettingsState.showing-libraries: DialogBox {
         cancel => { SettingsState.showing-libraries = false; }
-        Rectangle {
-            width: min(parent.width - 48px, 640px);
-            height: min(parent.height - 48px, 640px);
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            VerticalLayout {
-                padding: 24px;
-                spacing: 12px;
-                Text { text: @tr("Open-source libraries"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                Text {
-                    text: @tr("Sağanak is built on these libraries; click one to open its page.");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    wrap: word-wrap;
-                }
-                ListView {
-                    vertical-stretch: 1;
-                    for lib in SettingsState.libraries: Rectangle {
-                        height: 48px;
-                        StateLayer { border-radius: Theme.radius-control; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
-                        lib-touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url(lib.url); } }
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 12px;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                alignment: center;
-                                Text { text: lib.version == "" ? lib.name : lib.name + " " + lib.version; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
-                                Text { text: lib.license; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
-                            }
-                        }
-                    }
-                }
+        title: @tr("Open-source libraries");
+        box-width: 640px;
+        dismiss-text: @tr("Close");
+        Text {
+            text: @tr("Sağanak is built on these libraries; click one to open its page.");
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+        ListView {
+            min-height: 96px;
+            preferred-height: 480px;
+            vertical-stretch: 1;
+            for lib in SettingsState.libraries: Rectangle {
+                height: 48px;
+                StateLayer { border-radius: Theme.radius-control; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
+                lib-touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url(lib.url); } }
                 HorizontalLayout {
-                    alignment: end;
-                    Button { text: @tr("Close"); clicked => { SettingsState.showing-libraries = false; } }
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { text: lib.version == "" ? lib.name : lib.name + " " + lib.version; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+                        Text { text: lib.license; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
+                    }
                 }
             }
         }
     }
 
-    if SettingsState.editing-agent: DialogFrame {
+    if SettingsState.editing-agent: DialogBox {
         cancel => { SettingsState.editing-agent = false; }
-        Rectangle {
-            width: 480px;
-            height: agent.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            agent := VerticalLayout {
-                padding: 24px;
-                spacing: 12px;
-                Text { text: SettingsState.agent-index < 0 ? @tr("Add user agent") : @tr("Edit user agent"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                TextField {
-                    label: @tr("Name");
-                    text <=> SettingsState.agent-name;
-                    error: SettingsState.agent-name-taken;
-                    supporting: SettingsState.agent-name-taken ? @tr("A user agent with this name already exists") : "";
-                    edited => { SettingsState.agent-name-edited(); }
-                }
-                TextField { label: "User-Agent"; text <=> SettingsState.agent-value; multiline: true; }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { SettingsState.editing-agent = false; } }
-                    Button {
-                        text: @tr("OK");
-                        enabled: SettingsState.agent-name != "" && SettingsState.agent-value != "" && !SettingsState.agent-name-taken;
-                        clicked => { SettingsState.agent-save(); }
-                    }
-                }
-            }
+        title: SettingsState.agent-index < 0 ? @tr("Add user agent") : @tr("Edit user agent");
+        box-width: 480px;
+        ctrl-accept: true;
+        confirm-text: @tr("OK");
+        can-confirm: SettingsState.agent-name != "" && SettingsState.agent-value != "" && !SettingsState.agent-name-taken;
+        accept => { SettingsState.agent-save(); }
+        TextField {
+            label: @tr("Name");
+            text <=> SettingsState.agent-name;
+            error: SettingsState.agent-name-taken;
+            supporting: SettingsState.agent-name-taken ? @tr("A user agent with this name already exists") : "";
+            edited => { SettingsState.agent-name-edited(); }
         }
+        TextField { label: "User-Agent"; text <=> SettingsState.agent-value; multiline: true; }
     }
 
-    if SettingsState.editing-rule: DialogFrame {
+    if SettingsState.editing-rule: DialogBox {
         cancel => { SettingsState.editing-rule = false; }
-        Rectangle {
-            width: min(parent.width - 48px, 520px);
-            height: min(parent.height - 48px, rule.preferred-height);
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            rule := VerticalLayout {
-                padding: 24px;
-                spacing: 12px;
-                Text { text: SettingsState.rule-index < 0 ? @tr("Add site rule") : @tr("Edit site rule"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                TextField {
-                    label: @tr("Site");
-                    placeholder: "example.com";
-                    text <=> SettingsState.rule-site;
-                    error: SettingsState.rule-site-taken;
-                    supporting: SettingsState.rule-site-taken ? @tr("This site already has a rule") : @tr("Also covers its subdomains");
-                    edited => { SettingsState.rule-site-edited(); }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    TextField { label: @tr("Connections"); text <=> SettingsState.rule-connections; supporting: @tr("Empty = default"); }
-                    TextField { label: @tr("Speed limit (KB/s)"); text <=> SettingsState.rule-speed; supporting: @tr("Empty = unlimited"); }
-                }
-                TextField { label: "User-Agent"; text <=> SettingsState.rule-agent; supporting: @tr("Empty = default"); }
-                TextField { label: "Referer"; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
-                Group {
-                    title: @tr("Folder");
-                    Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body; wrap: char-wrap; }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.rule-pick-folder(); } }
-                        if SettingsState.rule-folder != "": Button { text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
-                    }
-                }
-                ToggleRow {
-                    title: @tr("Connect like a browser");
-                    description: @tr("Use a browser's TLS handshake from the start, for sites that turn other clients away.");
-                    checked: SettingsState.rule-browser;
-                    toggled(v) => { SettingsState.rule-browser = v; }
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { SettingsState.editing-rule = false; } }
-                    Button {
-                        text: @tr("OK");
-                        enabled: SettingsState.rule-site != "" && !SettingsState.rule-site-taken;
-                        clicked => { SettingsState.rule-save(); }
-                    }
-                }
+        title: SettingsState.rule-index < 0 ? @tr("Add site rule") : @tr("Edit site rule");
+        box-width: 520px;
+        confirm-text: @tr("OK");
+        can-confirm: SettingsState.rule-site != "" && !SettingsState.rule-site-taken;
+        accept => { SettingsState.rule-save(); }
+        TextField {
+            label: @tr("Site");
+            placeholder: "example.com";
+            text <=> SettingsState.rule-site;
+            error: SettingsState.rule-site-taken;
+            supporting: SettingsState.rule-site-taken ? @tr("This site already has a rule") : @tr("Also covers its subdomains");
+            edited => { SettingsState.rule-site-edited(); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            TextField { label: @tr("Connections"); text <=> SettingsState.rule-connections; supporting: @tr("Empty = default"); }
+            TextField { label: @tr("Speed limit (KB/s)"); text <=> SettingsState.rule-speed; supporting: @tr("Empty = unlimited"); }
+        }
+        TextField { label: "User-Agent"; text <=> SettingsState.rule-agent; supporting: @tr("Empty = default"); }
+        TextField { label: "Referer"; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
+        Group {
+            title: @tr("Folder");
+            Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body; wrap: char-wrap; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.rule-pick-folder(); } }
+                if SettingsState.rule-folder != "": Button { text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
             }
+        }
+        ToggleRow {
+            title: @tr("Connect like a browser");
+            description: @tr("Use a browser's TLS handshake from the start, for sites that turn other clients away.");
+            checked: SettingsState.rule-browser;
+            toggled(v) => { SettingsState.rule-browser = v; }
         }
     }
 }
