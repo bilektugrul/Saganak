@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
 import { TorrentStatus, TorrentOptions, TorrentFilesPane, TorrentAddState } from "torrent_add.slint";
-import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress, ContextMenu } from "components.slint";
+import { Icon, DialogFrame, DialogBox, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress, ContextMenu } from "components.slint";
 import { DevicesState } from "devices.slint";
 
 /// One audio track or subtitle the user can tick.
@@ -1277,10 +1277,8 @@ export component AddDialog inherits DialogFrame {
 }
 
 /// Picks a start time: date and time fields.
-export component ScheduleDialog inherits DialogFrame {
+export component ScheduleDialog inherits DialogBox {
     cancel => { root.dismissed(); }
-    width: 100%;
-    height: 100%;
     in-out property <string> date;
     in-out property <string> time;
     in property <bool> invalid;
@@ -1292,37 +1290,22 @@ export component ScheduleDialog inherits DialogFrame {
     callback dismissed();
     callback month-shift(int);
     callback day-picked(int);
-    Rectangle {
-        width: 360px;
-        height: inner.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 16px;
-            Text { text: @tr("Schedule"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            MonthGrid {
-                title: root.month-title;
-                weekdays: root.weekdays;
-                cells: root.cells;
-                shift(by) => { root.month-shift(by); }
-                picked(i) => { root.day-picked(i); }
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; }
-                TextField { width: 130px; label: @tr("Time (HH:MM)"); text <=> root.time; error: root.invalid; }
-            }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: @tr("Clear"); clicked => { root.cleared(); } }
-                Button { text: @tr("Cancel"); clicked => { root.dismissed(); } }
-                Button { text: @tr("OK"); clicked => { root.picked(); } }
-            }
-        }
+    title: @tr("Schedule");
+    box-width: 360px;
+    confirm-text: @tr("OK");
+    extra-text: @tr("Clear");
+    accept => { root.picked(); }
+    extra-clicked => { root.cleared(); }
+    MonthGrid {
+        title: root.month-title;
+        weekdays: root.weekdays;
+        cells: root.cells;
+        shift(by) => { root.month-shift(by); }
+        picked(i) => { root.day-picked(i); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; }
+        TextField { width: 130px; label: @tr("Time (HH:MM)"); text <=> root.time; error: root.invalid; }
     }
 }
