@@ -1,9 +1,6 @@
 //! The questions whether Windows may let torrent peers and other devices in, and the rule's row in the settings.
 
-use slint::ComponentHandle;
-
 use super::{Presenter, later};
-use crate::SettingsState;
 use crate::os::firewall;
 
 const NO_RULE: i32 = 1;
@@ -22,18 +19,32 @@ impl Presenter {
         }
     }
 
-    /// Asks when other devices should reach this computer and Windows has no rule for it.
+    /// Asks when other devices should reach this computer and Windows has no rule for it, over the settings when they are
+    /// open.
     pub(super) fn maybe_ask_device_firewall(&self) {
         self.rt.spawn_blocking(|| {
             if std::env::current_exe().is_ok_and(|exe| !firewall::rule_present(&exe)) {
                 later(|p| {
-                    if let Some(w) = p.window().filter(|w| !w.get_firewall_ask()) {
+                    if let Some(w) = p.settings_window() {
+                        w.set_firewall_ask(true);
+                    } else if let Some(w) = p.window().filter(|w| !w.get_firewall_ask()) {
                         w.set_firewall_devices(true);
                         w.set_firewall_ask(true);
                     }
                 });
             }
         });
+    }
+
+    pub(super) fn answer_device_firewall(&self, allow: bool) {
+        if let Some(w) = self.settings_window() {
+            w.set_firewall_ask(false);
+        }
+        if allow {
+            #[cfg(feature = "torrent")]
+            self.service.answer_firewall();
+            self.change_firewall_rule(true);
+        }
     }
 
     pub(super) fn answer_firewall(&self, allow: bool) {
@@ -49,9 +60,7 @@ impl Presenter {
     }
 
     pub(super) fn change_firewall_rule(&self, add: bool) {
-        if let Some(w) = self.window() {
-            w.global::<SettingsState>().set_firewall_working(true);
-        }
+        self.with_settings(|st| st.set_firewall_working(true));
         self.rt.spawn_blocking(move || {
             if let Ok(exe) = std::env::current_exe() {
                 let script = if add {
@@ -69,11 +78,10 @@ impl Presenter {
         self.rt.spawn_blocking(|| {
             let present = std::env::current_exe().is_ok_and(|exe| firewall::rule_present(&exe));
             later(move |p| {
-                if let Some(w) = p.window() {
-                    let st = w.global::<SettingsState>();
+                p.with_settings(|st| {
                     st.set_firewall_rule(if present { RULE } else { NO_RULE });
                     st.set_firewall_working(false);
-                }
+                });
             });
         });
     }

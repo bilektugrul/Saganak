@@ -134,6 +134,7 @@ impl Presenter {
     }
 
     pub fn hide_window(&self) {
+        self.close_settings();
         self.set_add_owner(None);
         if let Some(w) = self.window() {
             let _ = w.hide();
@@ -269,6 +270,9 @@ impl Presenter {
         if let Some(w) = self.adding.window() {
             rescale(w.window(), factor, !w.window().is_maximized());
         }
+        if let Some(w) = self.settings_window() {
+            rescale(w.window(), factor, false);
+        }
         DESKTOP.with_borrow(|d| {
             if let Some(mini) = &d.mini {
                 rescale(mini.window(), factor, true);
@@ -287,7 +291,8 @@ impl Presenter {
         };
         let main = self.window().and_then(|w| crate::os::hwnd(w.window()));
         let add = self.adding.window().and_then(|w| crate::os::hwnd(w.window()));
-        for hwnd in [main, add].into_iter().flatten() {
+        let settings = self.settings_window().and_then(|w| crate::os::hwnd(w.window()));
+        for hwnd in [main, add, settings].into_iter().flatten() {
             crate::os::set_dark_title_bar(hwnd, dark, Some(caption));
         }
     }

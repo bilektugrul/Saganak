@@ -1,10 +1,8 @@
 //! The remote control server on the local network, following its setting.
 
 use saganak_ipc::lan;
-use slint::ComponentHandle;
 
 use super::{Presenter, later};
-use crate::SettingsState;
 
 impl Presenter {
     /// Starts, restarts (for a new code) or stops the server to follow the settings.
@@ -24,12 +22,11 @@ impl Presenter {
     }
 
     pub(super) fn show_remote_address(&self) {
-        let Some(w) = self.window() else { return };
         let address = match (lan::local_address(), self.service.receiver_port()) {
             (Some(ip), Some(port)) => format!("http://{ip}:{port}"),
             (None, Some(port)) => format!("http://localhost:{port}"),
             _ => String::new(),
         };
-        w.global::<SettingsState>().set_remote_address(address.into());
+        self.with_settings(|st| st.set_remote_address(address.into()));
     }
 }

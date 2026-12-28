@@ -57,6 +57,19 @@ fn address(row: &Row) -> &'static str {
 }
 
 impl Presenter {
+    /// The offer that is open, or would open: the one shown at start is over the main window; otherwise somebody picked a
+    /// browser in the settings.
+    fn with_offer(&self, change: impl FnOnce(&ExtensionState<'_>)) {
+        let main = self.window();
+        if let Some(main) = main.as_ref().filter(|w| w.global::<ExtensionState>().get_open()) {
+            change(&main.global());
+        } else if let Some(w) = self.settings_window() {
+            change(&w.global());
+        } else if let Some(main) = main {
+            change(&main.global());
+        }
+    }
+
     /// Looks for the installed browsers and the newest extension off the interface thread.
     pub(super) fn start_extension_watch(self: &Rc<Self>) {
         self.rescan_browsers();
@@ -144,8 +157,8 @@ impl Presenter {
                 .find(|r| matches!(r.state, RowState::Connected { .. }) && !was.contains(&r.key))
                 .map(|r| r.name.clone())
         });
-        if let (Some(name), Some(w)) = (now_connected, self.window()) {
-            w.global::<ExtensionState>().set_connected(name.into());
+        if let Some(name) = now_connected {
+            self.with_offer(|st| st.set_connected(name.into()));
         }
     }
 
@@ -183,7 +196,6 @@ impl Presenter {
 
     pub(super) fn refresh_extension_rows(&self) {
         let rows = Self::extension_rows();
-        let Some(w) = self.window() else { return };
         let view: Vec<OfferRow> = OFFER.with_borrow(|o| {
             rows.iter()
                 .map(|r| OfferRow {
@@ -209,8 +221,13 @@ impl Presenter {
                 .collect()
         });
         OFFER.with_borrow_mut(|o| o.rows = rows);
-        w.global::<ExtensionState>()
-            .set_rows(ModelRc::new(VecModel::from(view)));
+        let view = ModelRc::new(VecModel::from(view));
+        if let Some(w) = self.window() {
+            w.global::<ExtensionState>().set_rows(view.clone());
+        }
+        if let Some(w) = self.settings_window() {
+            w.global::<ExtensionState>().set_rows(view);
+        }
     }
 
     fn row_at(i: i32) -> Option<Row> {
@@ -258,14 +275,16 @@ impl Presenter {
         match result {
             Ok(path) if row.family == Family::Gecko => extension_install::open_with(row.program.as_deref(), &path),
             Ok(folder) => {
-                if let Some(w) = self.window() {
-                    let st = w.global::<ExtensionState>();
+                self.with_offer(|st| {
+                    if !st.get_open() {
+                        st.set_dont_ask(!self.settings.borrow().extension_offer_at_start);
+                    }
                     st.set_steps_browser(row.name.as_str().into());
                     st.set_steps_address(address(row).into());
                     st.set_steps_folder(folder.display().to_string().into());
                     st.set_page(1);
                     st.set_open(true);
-                }
+                });
                 OFFER.with_borrow_mut(|o| o.chromium_folder = Some(folder));
             }
             Err(InstallError::NotPublished) => OFFER.with_borrow_mut(|o| o.manual.push(row.key.clone())),
@@ -288,13 +307,13 @@ impl Presenter {
     }
 
     pub(super) fn extension_not_now(&self) {
-        let Some(w) = self.window() else { return };
-        let st = w.global::<ExtensionState>();
-        let ask = !st.get_dont_ask();
-        if ask != self.settings.borrow().extension_offer_at_start {
-            self.service.update_settings(|s| s.extension_offer_at_start = ask);
-        }
-        st.set_open(false);
+        self.with_offer(|st| {
+            let ask = !st.get_dont_ask();
+            if ask != self.settings.borrow().extension_offer_at_start {
+                self.service.update_settings(|s| s.extension_offer_at_start = ask);
+            }
+            st.set_open(false);
+        });
         OFFER.with_borrow_mut(|o| o.timer = None);
     }
 

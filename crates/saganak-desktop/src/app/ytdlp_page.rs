@@ -7,7 +7,7 @@ use saganak_domain::settings::{HelperChannel, Settings, UpdateCheck, VideoContai
 use saganak_helpers::{Helper, Source};
 use saganak_i18n::texts;
 use saganak_service::{ChannelChange, HelperStatus, HelperVersion};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ModelRc, SharedString, VecModel};
 
 use super::{Presenter, later};
 use crate::SettingsState;
@@ -141,12 +141,6 @@ fn source_index(source: Option<&Source>) -> i32 {
 }
 
 impl Presenter {
-    fn ytdlp_state(&self, change: impl FnOnce(&SettingsState<'_>)) {
-        if let Some(w) = self.window() {
-            change(&w.global::<SettingsState>());
-        }
-    }
-
     /// Reads what is installed and fills the status card.
     pub(super) fn show_ytdlp(self: &Rc<Self>) {
         let service = self.service.clone();
@@ -167,7 +161,7 @@ impl Presenter {
     fn ytdlp_status(&self, status: &HelperStatus, node: Option<&Source>, node_version: Option<String>) {
         let decimal = self.decimal();
         let checked = Self::checked_text(status);
-        self.ytdlp_state(|st| {
+        self.with_settings(|st| {
             st.set_ytdlp_source(source_index(status.found.as_ref().map(|f| &f.source)));
             st.set_ytdlp_version(status.version.clone().unwrap_or_default().into());
             st.set_ytdlp_path(
@@ -208,7 +202,7 @@ impl Presenter {
     }
 
     fn ytdlp_busy(&self, busy: bool, message: &str) {
-        self.ytdlp_state(|st| {
+        self.with_settings(|st| {
             st.set_ytdlp_busy(busy);
             st.set_ytdlp_progress(0.0);
             st.set_ytdlp_message(message.into());
@@ -228,7 +222,7 @@ impl Presenter {
                     } else {
                         0.0
                     };
-                    later(move |p| p.ytdlp_state(|st| st.set_ytdlp_progress(fraction)));
+                    later(move |p| p.with_settings(|st| st.set_ytdlp_progress(fraction)));
                 })
                 .await;
             later(move |p| {
@@ -239,7 +233,7 @@ impl Presenter {
                         WAITING.with(|w| *w.borrow_mut() = Some((channel, tag.clone())));
                         let name = Self::channel_name(channel);
                         let text = texts().get("ytdlp_downgrade", &[&name, to, from]);
-                        p.ytdlp_state(|st| st.set_ytdlp_downgrade(text.into()));
+                        p.with_settings(|st| st.set_ytdlp_downgrade(text.into()));
                         String::new()
                     }
                     Err(e) => texts().get("ytdlp_failed", &[&e.to_string()]),
@@ -278,7 +272,7 @@ impl Presenter {
             s.ytdlp_pinned = None;
         });
         VERSIONS.with(|v| v.borrow_mut().clear());
-        self.ytdlp_state(|st| st.set_ytdlp_versions(ModelRc::default()));
+        self.with_settings(|st| st.set_ytdlp_versions(ModelRc::default()));
         if self.service.ytdlp().is_some_and(|f| f.source == Source::Own) {
             self.ytdlp_install(channel, None, false);
         }
@@ -330,7 +324,7 @@ impl Presenter {
                 self.ytdlp_install(channel, None, false);
             }
             "confirm-downgrade" | "cancel-downgrade" => {
-                self.ytdlp_state(|st| st.set_ytdlp_downgrade(SharedString::new()));
+                self.with_settings(|st| st.set_ytdlp_downgrade(SharedString::new()));
                 if let Some((channel, tag)) = WAITING.with(|w| w.borrow_mut().take())
                     && action == "confirm-downgrade"
                 {
@@ -358,7 +352,7 @@ impl Presenter {
                     Ok(()) => String::new(),
                     Err(e) => e.to_string(),
                 };
-                self.ytdlp_state(|st| st.set_node_message(message.into()));
+                self.with_settings(|st| st.set_node_message(message.into()));
                 self.show_ytdlp();
             }
             _ => {}
@@ -400,7 +394,7 @@ impl Presenter {
                         })
                         .collect();
                     VERSIONS.with(|v| *v.borrow_mut() = list);
-                    p.ytdlp_state(|st| st.set_ytdlp_versions(ModelRc::new(VecModel::from(labels))));
+                    p.with_settings(|st| st.set_ytdlp_versions(ModelRc::new(VecModel::from(labels))));
                     p.ytdlp_busy(false, "");
                 }
                 Err(e) => {
@@ -424,7 +418,7 @@ impl Presenter {
                     let text = texts().get("ytdlp_not_runnable", &[]);
                     match helper {
                         Helper::YtDlp => p.ytdlp_busy(false, &text),
-                        Helper::Node => p.ytdlp_state(|st| st.set_node_message(text.into())),
+                        Helper::Node => p.with_settings(|st| st.set_node_message(text.into())),
                     }
                     return;
                 };
@@ -439,7 +433,7 @@ impl Presenter {
     }
 
     fn node_install(self: &Rc<Self>) {
-        self.ytdlp_state(|st| {
+        self.with_settings(|st| {
             st.set_node_busy(true);
             st.set_node_message(SharedString::new());
         });
@@ -453,7 +447,7 @@ impl Presenter {
                         saganak_domain::format::bytes(done, decimal),
                         saganak_domain::format::bytes(total, decimal)
                     );
-                    later(move |p| p.ytdlp_state(|st| st.set_node_message(text.into())));
+                    later(move |p| p.with_settings(|st| st.set_node_message(text.into())));
                 })
                 .await;
             later(move |p| {
@@ -466,7 +460,7 @@ impl Presenter {
                     }
                     Err(e) => texts().get("node_failed", &[&e.to_string()]),
                 };
-                p.ytdlp_state(|st| {
+                p.with_settings(|st| {
                     st.set_node_busy(false);
                     st.set_node_message(message.into());
                 });

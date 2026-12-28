@@ -182,11 +182,11 @@ fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(app.get_section(), 4, "Ctrl+5 opens Requests");
     let tab = SharedString::from(Key::Tab);
     let mut seen = Vec::new();
-    for _ in 0..5 {
+    for _ in 0..4 {
         chord(window, &[Key::Control], &tab);
         seen.push(app.get_section());
     }
-    assert_eq!(seen, [1, 2, 3, 0, 4], "Ctrl+Tab follows the rail");
+    assert_eq!(seen, [1, 2, 0, 4], "Ctrl+Tab follows the rail");
     press(window, Key::DownArrow);
     press(window, Key::Return);
     press(window, Key::Delete);

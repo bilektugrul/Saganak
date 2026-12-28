@@ -1023,36 +1023,6 @@ msgstr "Bu {0} indirmenin sunucusu kaldığı yerden devam etmeyi desteklemiyor.
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Let your devices reach this computer?"
-msgstr "Cihazlarınız bu bilgisayara ulaşabilsin mi?"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Let others connect to you?"
-msgstr "Başkaları size bağlanabilsin mi?"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Allow"
-msgstr "İzin ver"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Not now"
-msgstr "Şimdi değil"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Windows asks for permission once to add a firewall rule for Sağanak."
-msgstr "Windows, Sağanak için bir güvenlik duvarı kuralı eklemek üzere bir kez izin ister."
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
-msgstr "Diğer eşler bu bilgisayara ulaşabildiğinde torrentler daha hızlı iner. Sağanak için bir güvenlik duvarı kuralı eklemek üzere Windows bir kez izin ister."
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
 msgid "Open torrents with Sağanak?"
 msgstr "Torrentler Sağanak ile açılsın mı?"
 
@@ -3318,6 +3288,36 @@ msgstr "“Paketlenmemiş öğe yükle”yi seçip bu klasörü gösterin:"
 msgctxt "desktop:ExtensionOffer"
 msgid "Folder"
 msgstr "Klasör"
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Let your devices reach this computer?"
+msgstr "Cihazlarınız bu bilgisayara ulaşabilsin mi?"
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Let others connect to you?"
+msgstr "Başkaları size bağlanabilsin mi?"
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Allow"
+msgstr "İzin ver"
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Not now"
+msgstr "Şimdi değil"
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Windows asks for permission once to add a firewall rule for Sağanak."
+msgstr "Windows, Sağanak için bir güvenlik duvarı kuralı eklemek üzere bir kez izin ister."
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
+msgstr "Diğer eşler bu bilgisayara ulaşabildiğinde torrentler daha hızlı iner. Sağanak için bir güvenlik duvarı kuralı eklemek üzere Windows bir kez izin ister."
 
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
@@ -6607,6 +6607,11 @@ msgctxt "desktop:SettingsDialogs"
 msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
 msgstr "Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan."
 
+#: crates/saganak-desktop/ui/settings_window.slint
+msgctxt "desktop:SettingsWindow"
+msgid "Settings"
+msgstr "Ayarlar"
+
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideItem"
 msgid "{0}, {1} waiting"
@@ -6616,11 +6621,6 @@ msgstr "{0}, {1} bekliyor"
 msgctxt "desktop:SideBar"
 msgid "Status"
 msgstr "Durum"
-
-#: crates/saganak-desktop/ui/sidebar.slint
-msgctxt "desktop:SideBar"
-msgid "Downloads"
-msgstr "İndirmeler"
 
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideBar"
@@ -18327,6 +18327,34 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Let your devices reach this computer?"
+#~ msgstr "Cihazlarınız bu bilgisayara ulaşabilsin mi?"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Let others connect to you?"
+#~ msgstr "Başkaları size bağlanabilsin mi?"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Allow"
+#~ msgstr "İzin ver"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Not now"
+#~ msgstr "Şimdi değil"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Windows asks for permission once to add a firewall rule for Sağanak."
+#~ msgstr "Windows, Sağanak için bir güvenlik duvarı kuralı eklemek üzere bir kez izin ister."
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
+#~ msgstr "Diğer eşler bu bilgisayara ulaşabildiğinde torrentler daha hızlı iner. Sağanak için bir güvenlik duvarı kuralı eklemek üzere Windows bir kez izin ister."
+
+#~ msgctxt "desktop:SideBar"
+#~ msgid "Downloads"
+#~ msgstr "İndirmeler"
 
 #~ msgctxt "desktop:Remote"
 #~ msgid "Add a device"

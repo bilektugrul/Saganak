@@ -74,7 +74,7 @@ fn problem_code(problem: Option<NameProblem>) -> i32 {
 
 impl Presenter {
     pub(super) fn queue_edit(&self, i: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let queue = usize::try_from(i)
             .ok()
@@ -88,7 +88,7 @@ impl Presenter {
     }
 
     pub(super) fn queue_name_edited(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let index = usize::try_from(st.get_queue_index()).ok();
         let problem = queues::name_problem(&st.get_queue_name(), &self.settings.borrow().queues, index);
@@ -96,7 +96,7 @@ impl Presenter {
     }
 
     pub(super) fn queue_save(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let name = st.get_queue_name().trim().to_owned();
         let index = usize::try_from(st.get_queue_index()).ok();
@@ -139,7 +139,7 @@ impl Presenter {
 
     /// Deletes a queue at once when it holds no unfinished download, and asks first when it does.
     pub(super) fn queue_delete(&self, i: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let Ok(i) = usize::try_from(i) else { return };
         let Some(name) = self.settings.borrow().queues.get(i).map(|q| q.name.clone()) else {
             return;
@@ -161,7 +161,7 @@ impl Presenter {
     }
 
     pub(super) fn queue_delete_confirmed(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let name = w.global::<SettingsState>().get_deleting_queue_name();
         self.service.delete_queue(&name);
     }

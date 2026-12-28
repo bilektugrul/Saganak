@@ -91,8 +91,7 @@ pub fn sent_row(s: &SentRequest, t: &RowTexts<'_>) -> SentRow {
 }
 
 /// Shows how far a pairing is.
-pub fn show_pairing(w: &AppWindow, view: PairView) {
-    let st = w.global::<DevicesState>();
+pub fn show_pairing(st: &DevicesState<'_>, view: PairView) {
     let pairing = matches!(
         st.get_stage(),
         DeviceStage::Waiting | DeviceStage::Number | DeviceStage::Done | DeviceStage::Failed
@@ -127,7 +126,7 @@ pub fn show_pairing(w: &AppWindow, view: PairView) {
 impl Presenter {
     /// The person opened or left the page with the devices.
     pub(super) fn devices_page(&self, shown: bool) {
-        if let Some(w) = self.window().filter(|_| shown) {
+        if let Some(w) = self.settings_window().filter(|_| shown) {
             w.global::<DevicesState>().set_name(self.service.device_name().into());
         } else {
             self.save_device_name();
@@ -151,7 +150,7 @@ impl Presenter {
     }
 
     pub(super) fn save_device_name(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<DevicesState>();
         if st.get_name() != self.service.device_name().as_str() {
             self.service.set_device_name(&st.get_name());
@@ -160,10 +159,15 @@ impl Presenter {
     }
 
     pub(super) fn devices_changed(&self) {
-        let Some(w) = self.window() else { return };
-        let st = w.global::<DevicesState>();
+        let Some(main) = self.window() else { return };
         let names = Names::new(&texts());
         let now = now_ms();
+        main.global::<DevicesState>()
+            .set_targets(ModelRc::new(VecModel::from(targets(&self.service.devices()))));
+        self.repaint_add_window();
+        self.paint_sent(&main, &names, now);
+        let Some(w) = self.settings_window() else { return };
+        let st = w.global::<DevicesState>();
         let row = |d: &Device| DeviceRow {
             id: d.id.as_str().into(),
             name: d.name.as_str().into(),
@@ -176,10 +180,7 @@ impl Presenter {
         let settings = self.service.settings();
         st.set_receiving(settings.receive_links);
         st.set_starts(settings.accept_requests);
-        show_pairing(&w, self.service.pair_view());
-        st.set_targets(ModelRc::new(VecModel::from(targets(&self.service.devices()))));
-        self.repaint_add_window();
-        self.paint_sent(&w, &names, now);
+        show_pairing(&st, self.service.pair_view());
     }
 
     fn paint_sent(&self, w: &AppWindow, names: &Names, now: i64) {
@@ -239,7 +240,7 @@ impl Presenter {
     }
 
     pub(super) fn find_devices(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<DevicesState>();
         st.set_found(ModelRc::new(VecModel::<FoundRow>::default()));
         st.set_searching(true);
@@ -257,7 +258,7 @@ impl Presenter {
                 })
                 .await;
             later(move |p| {
-                if let Some(w) = p.window().filter(|_| SEARCH.load(Ordering::Relaxed) == search) {
+                if let Some(w) = p.settings_window().filter(|_| SEARCH.load(Ordering::Relaxed) == search) {
                     let st = w.global::<DevicesState>();
                     st.set_searching(false);
                     st.set_no_network(done == Err(PairError::NoNetwork));
@@ -267,7 +268,10 @@ impl Presenter {
     }
 
     fn device_found(&self, search: u64, row: FoundRow) {
-        let Some(w) = self.window().filter(|_| SEARCH.load(Ordering::Relaxed) == search) else {
+        let Some(w) = self
+            .settings_window()
+            .filter(|_| SEARCH.load(Ordering::Relaxed) == search)
+        else {
             return;
         };
         let st = w.global::<DevicesState>();
@@ -289,7 +293,7 @@ impl Presenter {
     }
 
     fn pairing_not_started(&self, e: PairError) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<DevicesState>();
         if st.get_stage() != DeviceStage::Find {
             return;
@@ -297,7 +301,7 @@ impl Presenter {
         if e == PairError::Address {
             st.set_address_wrong(true);
         } else {
-            show_pairing(&w, PairView::Failed(e));
+            show_pairing(&st, PairView::Failed(e));
         }
     }
 
@@ -306,7 +310,7 @@ impl Presenter {
     }
 
     pub(super) fn close_device_dialog(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<DevicesState>();
         let stage = st.get_stage();
         st.set_stage(DeviceStage::None);
@@ -321,7 +325,7 @@ impl Presenter {
     }
 
     fn pick_device(&self, id: &str, stage: DeviceStage) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let Some(device) = self.service.devices().into_iter().find(|d| d.id == id) else {
             return;
         };
@@ -341,14 +345,14 @@ impl Presenter {
     }
 
     pub(super) fn device_renamed(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<DevicesState>();
         self.service.rename_device(&PICKED.take(), &st.get_new_name());
         st.set_stage(DeviceStage::None);
     }
 
     pub(super) fn device_removed(&self) {
-        if let Some(w) = self.window() {
+        if let Some(w) = self.settings_window() {
             w.global::<DevicesState>().set_stage(DeviceStage::None);
         }
         let (service, id) = (self.service.clone(), PICKED.take());

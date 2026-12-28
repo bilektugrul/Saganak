@@ -26,10 +26,14 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use crate::app::desktop::rescale;
 use crate::app::details::fill;
 use crate::app::settings_page::cat;
+use crate::app::settings_window::carry;
 use crate::app::ui_row;
 use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
-use crate::{AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState, TickRow};
+use crate::{
+    AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, SettingsState, SettingsWindow,
+    StreamState, TickRow,
+};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -249,6 +253,45 @@ pub(super) fn open_add(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, Add
     (window, add)
 }
 
+fn paint_settings_window(w: &SettingsWindow, theme_mode: ThemeMode) {
+    let s = desktop(theme_mode);
+    let scheme = crate::theme::scheme(s.theme_mode, s.accent, false);
+    crate::app::paint_theme(&w.global(), &scheme, &s);
+    w.invoke_paint_widgets(if theme_mode == ThemeMode::Light { 1 } else { 2 });
+}
+
+/// The settings window without a presenter behind it.
+pub(super) fn open_settings(
+    theme_mode: ThemeMode,
+    prepare: impl FnOnce(&SettingsWindow),
+) -> (Rc<MinimalSoftwareWindow>, SettingsWindow) {
+    open_settings_sized(theme_mode, (1000, 720), prepare)
+}
+
+/// Its state is prepared before the page is there, as the presenter does it.
+fn open_settings_sized(
+    theme_mode: ThemeMode,
+    (width, height): (u32, u32),
+    prepare: impl FnOnce(&SettingsWindow),
+) -> (Rc<MinimalSoftwareWindow>, SettingsWindow) {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    SECOND.set(Some(Rc::clone(&window)));
+    let w = SettingsWindow::new().unwrap();
+    crate::menu_keys::install(&w.global());
+    let locale = w.global::<crate::Locale>();
+    crate::locale::dress(&locale);
+    if MIRRORED.get() {
+        locale.set_rtl(true);
+    }
+    paint_settings_window(&w, theme_mode);
+    prepare(&w);
+    w.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(width, height));
+    w.set_ready(true);
+    settle(&window, 50);
+    (window, w)
+}
+
 /// The window with these settings, as the presenter paints it.
 pub(super) fn dress(app: &AppWindow, s: &Settings) {
     crate::app::apply_settings(app, s);
@@ -297,20 +340,25 @@ fn renders_the_log() {
 
 #[test]
 fn renders_the_settings() {
-    let (window, app) = open_dark();
-    dress(&app, &desktop(ThemeMode::Light));
-    render_settings(&app, &window);
-    dress(&app, &desktop(ThemeMode::Dark));
-    fill_offer(&app);
-    check_settings_tab_order(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_settings(ThemeMode::Light, fill_settings);
+    render_settings(&w, &window);
+    paint_settings_window(&w, ThemeMode::Dark);
+    fill_offer(&w.global());
+    check_settings_tab_order(&w, &window);
+}
+
+#[test]
+fn the_settings_window_answers_keys() {
+    let _main = open_dark();
+    let (window, w) = open_settings(ThemeMode::Dark, fill_settings);
+    check_settings_keys(&w, &window);
 }
 
 #[test]
 fn settings_come_back_to_their_place() {
-    let (window, app) = open_dark();
-    fill_settings(&app);
-    app.global::<crate::SettingsState>().set_platform("Windows".into());
-    check_settings_place(&app, &window);
+    let (_window, app) = open_dark();
+    check_settings_place(&app);
 }
 
 #[test]
@@ -509,23 +557,41 @@ fn render_merging(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// Coming back to the settings finds the page and the category list where they were left.
-fn check_settings_place(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let st = app.global::<crate::SettingsState>();
-    window.set_size(slint::PhysicalSize::new(1180, 500));
-    app.set_section(3);
-    st.set_category(cat::CONNECTION);
-    settle(window, 200);
-    wheel(window, 700.0, 300.0, -300.0);
-    wheel(window, 200.0, 300.0, -120.0);
+fn check_settings_place(app: &AppWindow) {
+    let open = |left: &SettingsState<'_>| {
+        let (window, w) = open_settings_sized(ThemeMode::Dark, (1132, 474), |w| {
+            fill_settings(w);
+            let st = w.global::<SettingsState>();
+            st.set_platform("Windows".into());
+            carry(left, &st);
+        });
+        settle(&window, 200);
+        (window, w)
+    };
+    let kept = app.global::<SettingsState>();
+    kept.set_category(cat::CONNECTION);
+    let (window, w) = open(&kept);
+    let st = w.global::<SettingsState>();
+    wheel(&window, 652.0, 300.0, -300.0);
+    wheel(&window, 152.0, 300.0, -120.0);
     let (page, list) = (st.get_page_scroll(), st.get_list_scroll());
     assert!(page < -100.0 && list < -50.0, "scrolled to {page} and {list}");
+    st.set_ytdlp_busy(true);
+    st.set_update_status("0.9.0".into());
+    carry(&st, &kept);
+    kept.set_ytdlp_busy(false);
+    w.hide().unwrap();
+    drop(w);
 
-    app.set_section(0);
-    settle(window, 200);
-    app.set_section(3);
-    settle(window, 200);
-    wheel(window, 700.0, 300.0, -60.0);
-    wheel(window, 200.0, 300.0, 30.0);
+    let (window, w) = open(&kept);
+    let st = w.global::<SettingsState>();
+    assert_eq!(
+        (st.get_category(), st.get_ytdlp_busy(), st.get_update_status().as_str()),
+        (cat::CONNECTION, false, "0.9.0"),
+        "the page is kept, and work that ended meanwhile has ended"
+    );
+    wheel(&window, 652.0, 300.0, -60.0);
+    wheel(&window, 152.0, 300.0, 30.0);
     let (page_now, list_now) = (st.get_page_scroll(), st.get_list_scroll());
     assert!(
         (page_now - (page - 60.0)).abs() < 1.0,
@@ -537,11 +603,8 @@ fn check_settings_place(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
 
     st.set_category(cat::GENERAL);
-    settle(window, 200);
+    settle(&window, 200);
     assert!(st.get_page_scroll().abs() < 1.0, "another page starts at its top");
-    st.set_list_scroll(0.0);
-    app.set_section(0);
-    settle(window, 200);
 }
 
 fn wheel(window: &MinimalSoftwareWindow, x: f32, y: f32, delta_y: f32) {
@@ -554,12 +617,12 @@ fn wheel(window: &MinimalSoftwareWindow, x: f32, y: f32, delta_y: f32) {
 }
 
 /// How many times Tab is pressed on each settings page before the focus ring shows in the category list.
-fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i32> {
-    let st = app.global::<crate::SettingsState>();
-    let primary = app.global::<crate::Theme>().get_primary();
+fn settings_tab_stops(w: &SettingsWindow, window: &MinimalSoftwareWindow) -> Vec<i32> {
+    let st = w.global::<SettingsState>();
+    let primary = w.global::<crate::Theme>().get_primary();
     let ring_in_categories = |pixels: &[Rgb8Pixel]| {
-        pixels.chunks(1180).skip(120).any(|row| {
-            row[60..260]
+        pixels.chunks(1132).skip(120).any(|row| {
+            row[12..212]
                 .iter()
                 .any(|p| p.r == primary.red() && p.g == primary.green() && p.b == primary.blue())
         })
@@ -567,12 +630,12 @@ fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i3
     let mut stops = Vec::new();
     for category in 0..i32::try_from(cat::COUNT).unwrap() {
         st.set_category(category);
-        app.invoke_restore_focus();
+        w.invoke_restore_focus();
         settle(window, 100);
         let mut n = 0;
         loop {
             press(window, slint::platform::Key::Tab);
-            if ring_in_categories(&render_once(window, 1180, 760)) {
+            if ring_in_categories(&render_once(window, 1132, 760)) {
                 break;
             }
             n += 1;
@@ -584,14 +647,13 @@ fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i3
 }
 
 /// Tab goes from the settings search through every control of the page, then down the category list.
-fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
-    let st = app.global::<crate::SettingsState>();
-    fill_settings(app);
+    let st = w.global::<SettingsState>();
+    fill_settings(w);
     // Some settings aren't there on every system.
     st.set_platform("Windows".into());
-    app.set_section(3);
-    window.set_size(slint::PhysicalSize::new(1180, 760));
+    window.set_size(slint::PhysicalSize::new(1132, 760));
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&calls);
     st.on_set_bool(move |k, _| log.borrow_mut().push(k.into()));
@@ -600,7 +662,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     st.on_update_check(move || log.borrow_mut().push("update-check".into()));
     let log = Rc::clone(&calls);
-    app.global::<crate::LanguageState>()
+    w.global::<crate::LanguageState>()
         .on_show(move || log.borrow_mut().push("language".into()));
     let log = Rc::clone(&calls);
     st.on_backup_export(move || log.borrow_mut().push("export".into()));
@@ -614,11 +676,11 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     };
 
     assert_eq!(
-        settings_tab_stops(app, window),
+        settings_tab_stops(w, window),
         [
-            17, 38, 8, 8, 11, 15, 11, 13, 13, 9, 32, 15, 27, 43, 41, 13, 13, 13, 6, 15, 13, 10
+            12, 33, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
         ],
-        "Tab stops from the window to the category list: the five pages in the sidebar, the search and each page's settings"
+        "Tab stops from the window to the category list: the search and each page's settings"
     );
 
     st.set_category(cat::GENERAL);
@@ -671,10 +733,76 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ["category 0", "import"],
         "Shift+Tab from the first category goes back into the page"
     );
-    save(window, "settings-focus.png", 1180, 760);
-    st.set_category(cat::GENERAL);
-    app.set_section(0);
+    save(window, "settings-focus.png", 1132, 760);
+}
+
+/// Escape and the window's shortcuts; none of them reaches the window while something is open over it.
+fn check_settings_keys(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&calls);
+    w.on_cancelled(move || log.borrow_mut().push("close".into()));
+    let log = Rc::clone(&calls);
+    w.on_window_key(move |a| log.borrow_mut().push(a.into()));
+    let log = Rc::clone(&calls);
+    w.on_firewall_answer(move |allow| log.borrow_mut().push(format!("allow {allow}")));
+    let taken = || std::mem::take(&mut *calls.borrow_mut());
+    let mut seen = Vec::new();
+
+    w.invoke_restore_focus();
+    press(window, Key::Escape);
+    seen.push(("Escape", taken()));
+    chord(window, &[Key::Control], "f");
+    press(window, Key::Escape);
+    seen.push(("Escape in the search", taken()));
+    press(window, Key::Escape);
+    seen.push(("a second Escape", taken()));
+    press(window, Key::Tab);
+    press(window, Key::Tab);
+    press(window, Key::Escape);
+    seen.push(("Escape on a control", taken()));
+    for key in ["=", "-", "0", "q", "w"] {
+        chord(window, &[Key::Control], key);
+    }
+    seen.push(("the shortcuts", taken()));
+
+    let st = w.global::<SettingsState>();
+    st.set_confirm_reset(true);
     settle(window, 50);
+    chord(window, &[Key::Control], "w");
+    press(window, Key::Escape);
+    let reset_shut = !st.get_confirm_reset();
+    seen.push(("a question", taken()));
+    press(window, Key::Escape);
+    seen.push(("Escape after the question", taken()));
+    let languages = w.global::<crate::LanguageState>();
+    languages.set_open(true);
+    settle(window, 50);
+    languages.set_open(false);
+    settle(window, 50);
+    press(window, Key::Escape);
+    seen.push(("Escape after the languages", taken()));
+    w.set_firewall_ask(true);
+    settle(window, 50);
+    press(window, Key::Escape);
+    seen.push(("the firewall question", taken()));
+
+    let expected: [(&str, &[&str]); 9] = [
+        ("Escape", &["close"]),
+        ("Escape in the search", &[]),
+        ("a second Escape", &["close"]),
+        ("Escape on a control", &[]),
+        ("the shortcuts", &["zoom-in", "zoom-out", "zoom-reset", "quit", "close"]),
+        ("a question", &[]),
+        ("Escape after the question", &["close"]),
+        ("Escape after the languages", &["close"]),
+        ("the firewall question", &["allow false"]),
+    ];
+    let expected: Vec<(&str, Vec<String>)> = expected
+        .iter()
+        .map(|(what, calls)| (*what, calls.iter().map(|c| (*c).to_owned()).collect()))
+        .collect();
+    assert_eq!((seen, reset_shut), (expected, true));
 }
 
 /// Moves the list's keyboard focus the way the presenter does, for tests that step through rows.
@@ -1800,13 +1928,16 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
             _ => "window",
         });
     });
+    let asked = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let log = Rc::clone(&asked);
+    app.on_settings_asked(move |c| log.borrow_mut().push(c));
     app.set_selected_count(1);
-    app.set_section(3);
+    app.set_section(1);
     settle(window, 50);
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "a");
     press(window, Key::Delete);
-    assert!(calls.borrow().is_empty(), "settings: {:?}", calls.borrow());
+    assert!(calls.borrow().is_empty(), "statistics: {:?}", calls.borrow());
     app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
@@ -1826,7 +1957,15 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "2");
     assert_eq!(app.get_section(), 1, "Ctrl+2 opens Statistics");
     chord(window, &[Key::Control], ",");
-    assert_eq!(app.get_section(), 3);
+    chord(window, &[Key::Control], "4");
+    // The last entry of the sidebar, over the status bar.
+    click(window, 100.0, 714.0, 1);
+    assert_eq!(
+        (asked.borrow().as_slice(), app.get_section()),
+        ([-1, -1, -1].as_slice(), 1),
+        "the settings open in their own window, where they were left"
+    );
+    app.invoke_restore_focus();
     chord(window, &[Key::Control], "=");
     chord(window, &[Key::Control], "o");
     assert_eq!(*calls.borrow(), ["zoom-in", "open-torrent"]);
@@ -1850,14 +1989,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, Key::Escape);
     chord(window, &[Key::Control], "a");
     assert_eq!(*calls.borrow(), ["select-all"], "after closing the search");
-    calls.borrow_mut().clear();
-    let languages = app.global::<crate::LanguageState>();
-    languages.set_open(true);
-    settle(window, 50);
-    languages.set_open(false);
-    settle(window, 50);
-    chord(window, &[Key::Control], "a");
-    assert_eq!(*calls.borrow(), ["select-all"], "after the languages");
     calls.borrow_mut().clear();
     app.set_selected_count(0);
     app.invoke_focus_search();
@@ -2000,8 +2131,7 @@ fn render_diagnose(app: &AppWindow, window: &MinimalSoftwareWindow) {
     d.set_open(false);
 }
 
-fn fill_offer(app: &AppWindow) {
-    let e = app.global::<crate::ExtensionState>();
+fn fill_offer(e: &crate::ExtensionState<'_>) {
     let row = |name: &str, gecko, state, detail: &str, busy, error: &str, manual| crate::OfferRow {
         name: name.into(),
         initial: name[..1].into(),
@@ -2032,7 +2162,7 @@ fn fill_offer(app: &AppWindow) {
 
 fn render_extension_offer(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let e = app.global::<crate::ExtensionState>();
-    fill_offer(app);
+    fill_offer(&e);
     e.set_connected("Zen".into());
     e.set_page(0);
     e.set_open(true);
@@ -2986,7 +3116,7 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(0);
 }
 
-fn set_offer_rows(app: &AppWindow) {
+fn set_offer_rows(w: &SettingsWindow) {
     let offer_row = |name: &str, gecko, state, detail: &str| crate::OfferRow {
         name: name.into(),
         initial: name[..1].into(),
@@ -2995,7 +3125,7 @@ fn set_offer_rows(app: &AppWindow) {
         detail: detail.into(),
         ..crate::OfferRow::default()
     };
-    app.global::<crate::ExtensionState>()
+    w.global::<crate::ExtensionState>()
         .set_rows(ModelRc::new(VecModel::from(vec![
             offer_row("Edge", false, 2, ""),
             offer_row("Chrome", false, 0, "Sürüm 0.3.1"),
@@ -3054,32 +3184,32 @@ fn queue_downloads() -> Vec<Download> {
     ]
 }
 
-fn render_queue_pages(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
+fn render_queue_pages(st: &SettingsState<'_>, window: &MinimalSoftwareWindow) {
     st.set_category(cat::QUEUES);
     st.set_default_queue(2);
-    save(window, "settings-queues-default.png", 1180, 760);
+    save(window, "settings-queues-default.png", 1000, 720);
     st.set_default_queue(0);
     st.set_queue_index(1);
     st.set_queue_name("gece".into());
     st.set_queue_limit(3);
     st.set_queue_name_problem(1);
     st.set_editing_queue(true);
-    save(window, "settings-queue-edit.png", 1180, 760);
+    save(window, "settings-queue-edit.png", 1000, 720);
     st.set_editing_queue(false);
     st.set_deleting_queue_name("Gece".into());
     st.set_deleting_queue_count(3);
     st.set_deleting_queue(true);
-    save(window, "settings-queue-delete.png", 1180, 760);
+    save(window, "settings-queue-delete.png", 1000, 720);
     st.set_deleting_queue(false);
     let all = st.get_queues();
     st.set_queues(ModelRc::new(VecModel::<crate::QueueItem>::default()));
-    save(window, "settings-queues-empty.png", 1180, 760);
+    save(window, "settings-queues-empty.png", 1000, 720);
     st.set_queues(all);
 }
 
-pub(super) fn fill_settings(app: &AppWindow) {
+pub(super) fn fill_settings(w: &SettingsWindow) {
     let s = sample_settings();
-    let st = app.global::<crate::SettingsState>();
+    let st = w.global::<SettingsState>();
     crate::app::settings_page::fill(
         &st,
         &s,
@@ -3090,10 +3220,8 @@ pub(super) fn fill_settings(app: &AppWindow) {
     crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
 }
 
-fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let st = app.global::<crate::SettingsState>();
-    fill_settings(app);
-    app.set_section(3);
+fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
+    let st = w.global::<SettingsState>();
     let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
         host: host.into(),
         connections,
@@ -3106,7 +3234,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         server("gew2tjg5up.com", 13, "", "16:40", false),
         server("files.example.org", 4, "", "", true),
     ])));
-    set_offer_rows(app);
+    set_offer_rows(w);
     for (category, name) in [
         (cat::GENERAL, "settings.png"),
         (cat::APPEARANCE, "settings-appearance.png"),
@@ -3126,7 +3254,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         (cat::ABOUT, "settings-about.png"),
     ] {
         st.set_category(category);
-        save(window, name, 1180, 760);
+        save(window, name, 1000, 720);
     }
     render_ytdlp_settings(&st, window);
     st.set_category(cat::PROXY);
@@ -3136,23 +3264,23 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_proxy_port("1080".into());
     st.set_connection_test_ok(true);
     st.set_connection_test("Connected in 182 ms".into());
-    save(window, "settings-proxy-manual.png", 1180, 900);
+    save(window, "settings-proxy-manual.png", 1000, 900);
     st.set_proxy_mode(0);
     st.set_connection_test(slint::SharedString::new());
     st.set_category(cat::DNS);
     st.set_dns_mode(1);
     st.set_dns_provider(5);
     st.set_dns_protocol(1);
-    save(window, "settings-dns-custom.png", 1180, 900);
+    save(window, "settings-dns-custom.png", 1000, 900);
     st.set_dns_mode(0);
     st.set_dns_provider(0);
     st.set_dns_protocol(0);
     st.set_category(cat::SERVERS);
-    save(window, "settings-servers.png", 1180, 760);
+    save(window, "settings-servers.png", 1000, 720);
     st.set_servers(ModelRc::default());
-    save(window, "settings-servers-empty.png", 1180, 760);
+    save(window, "settings-servers-empty.png", 1000, 720);
     st.set_showing_libraries(true);
-    save(window, "settings-libraries.png", 1180, 760);
+    save(window, "settings-libraries.png", 1000, 720);
     st.set_showing_libraries(false);
     render_queue_pages(&st, window);
     st.set_category(cat::SITE_RULES);
@@ -3162,17 +3290,15 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_rule_referer("https://player.example/".into());
     st.set_rule_browser(true);
     st.set_editing_rule(true);
-    save(window, "settings-site-rule.png", 1180, 760);
+    save(window, "settings-site-rule.png", 1000, 720);
     st.set_editing_rule(false);
-    render_settings_search(app, window);
-    st.set_category(cat::GENERAL);
-    app.set_section(0);
+    render_settings_search(w, window);
 }
 
 /// A search whose first result was opened: the query and the results stay, the opened one selected.
-fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let st = app.global::<crate::SettingsState>();
-    let entries: Vec<crate::SearchEntry> = app.global::<crate::SettingsIndex>().get_entries().iter().collect();
+fn render_settings_search(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
+    let st = w.global::<SettingsState>();
+    let entries: Vec<crate::SearchEntry> = w.global::<crate::SettingsIndex>().get_entries().iter().collect();
     let query = if forced_language().is_some() { "which" } else { "hangi" };
     let (found, _) = crate::app::settings_search::search(query, &entries, &[]);
     st.set_search_text(query.into());
@@ -3185,11 +3311,11 @@ fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
     st.set_search_results(ModelRc::new(VecModel::from(found)));
     st.set_category(cat::YTDLP);
-    save(window, "settings-search.png", 1180, 760);
-    let jump = app.global::<crate::SettingsJump>();
+    save(window, "settings-search.png", 1000, 720);
+    let jump = w.global::<crate::SettingsJump>();
     jump.invoke_open(cat::YTDLP, "ytdlp-also-metered-connections".into(), "".into());
     settle(window, 600);
-    save(window, "settings-search-open.png", 1180, 760);
+    save(window, "settings-search-open.png", 1000, 720);
     settle(window, 3000);
     jump.invoke_open(
         cat::YTDLP,
@@ -3197,7 +3323,7 @@ fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
         "ytdlp-advanced".into(),
     );
     settle(window, 600);
-    save(window, "settings-search-advanced.png", 1180, 760);
+    save(window, "settings-search-advanced.png", 1000, 720);
     settle(window, 3000);
     st.set_ytdlp_advanced(false);
     let mut pages = vec![slint::SharedString::new(); 20];
@@ -3212,19 +3338,19 @@ fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
         st.set_search_fuzzy(fuzzy);
         st.set_search_opened("".into());
         st.set_search_results(ModelRc::new(VecModel::from(found)));
-        save(window, name, 1180, 760);
+        save(window, name, 1000, 720);
     }
-    check_search_keys(app, window, &entries, &pages);
+    check_search_keys(&st, window, &entries, &pages);
     st.set_search_fuzzy(false);
     st.set_search_text("".into());
     st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchHit>::new())));
     st.set_search_opened("".into());
 }
 
-fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
+fn render_ytdlp_settings(st: &SettingsState<'_>, window: &MinimalSoftwareWindow) {
     st.set_category(cat::YTDLP);
     st.set_ytdlp_source(3);
-    save(window, "settings-ytdlp-missing.png", 1180, 760);
+    save(window, "settings-ytdlp-missing.png", 1000, 720);
     st.set_ytdlp_source(0);
     st.set_ytdlp_version("2026.12.12".into());
     st.set_ytdlp_checked(pick("Güncellemeler 2 sa önce denetlendi", "Checked for updates 2 h ago").into());
@@ -3237,7 +3363,7 @@ fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftware
     st.set_node_source(0);
     st.set_node_version("24.12.0".into());
     st.set_ytdlp_disk("172 MB".into());
-    save(window, "settings-ytdlp.png", 1180, 1500);
+    save(window, "settings-ytdlp.png", 1000, 1500);
     st.set_ytdlp_busy(true);
     st.set_ytdlp_progress(0.4);
     st.set_ytdlp_downgrade(
@@ -3249,7 +3375,7 @@ fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftware
     st.set_ytdlp_extra_error("--exec".into());
     st.set_ytdlp_timeout(120);
     st.set_ytdlp_cache(10);
-    save(window, "settings-ytdlp-busy.png", 1180, 1900);
+    save(window, "settings-ytdlp-busy.png", 1000, 1900);
     st.set_ytdlp_busy(false);
     st.set_ytdlp_downgrade(slint::SharedString::new());
     st.set_ytdlp_pinned(slint::SharedString::new());
@@ -3258,13 +3384,12 @@ fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftware
 
 /// ↓ moves through the results and Enter opens the one it's on; Escape clears the box.
 fn check_search_keys(
-    app: &AppWindow,
+    st: &SettingsState<'_>,
     window: &MinimalSoftwareWindow,
     entries: &[crate::SearchEntry],
     pages: &[slint::SharedString],
 ) {
     use slint::platform::Key;
-    let st = app.global::<crate::SettingsState>();
     let (found, _) = crate::app::settings_search::search("dns", entries, pages);
     let second = found[1].clone();
     st.set_search_text("dns".into());

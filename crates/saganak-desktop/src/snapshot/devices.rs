@@ -10,12 +10,12 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{click, open_add, open_dark, pick, press, save, settle};
+use super::{click, open_add, open_dark, open_settings, pick, press, save, settle};
 use crate::app::devices::{sent_row, show_pairing, targets};
 use crate::app::requests::RowTexts;
 use crate::app::settings_page::cat;
 use crate::calendar::Names;
-use crate::{AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, RequestsState};
+use crate::{AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, RequestsState, SettingsWindow};
 
 fn found(address: &str, name: &str, system: DeviceSystem) -> FoundRow {
     FoundRow {
@@ -115,16 +115,16 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
 fn renders_the_devices() {
     let (window, app) = open_dark();
     super::dress(&app, &super::desktop(ThemeMode::Light));
-    super::fill_settings(&app);
-    render(&app, &window);
+    let (surface, w) = open_settings(ThemeMode::Light, super::fill_settings);
+    render(&w, &surface);
+    render_sending(&app, &window);
 }
 
-fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(3);
-    app.global::<crate::SettingsState>().set_category(cat::REMOTE);
-    let st = app.global::<DevicesState>();
+fn render(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
+    w.global::<crate::SettingsState>().set_category(cat::REMOTE);
+    let st = w.global::<DevicesState>();
     st.set_name(pick("Ev bilgisayarı", "Home computer").into());
-    let empty = save(window, "devices-empty.png", 1180, 760);
+    let empty = save(window, "devices-empty.png", 1000, 720);
     let device = |id: &str, name: &str, system, seen: &str| DeviceRow {
         id: id.into(),
         name: name.into(),
@@ -138,20 +138,20 @@ fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
         device("d", "MacBook", DeviceSystem::Mac, "3 Ara 18:02"),
     ])));
     st.set_findable(true);
-    assert_ne!(empty, save(window, "devices.png", 1180, 760));
+    assert_ne!(empty, save(window, "devices.png", 1000, 720));
 
     st.set_stage(DeviceStage::Find);
     st.set_searching(true);
-    save(window, "devices-searching.png", 1180, 760);
+    save(window, "devices-searching.png", 1000, 720);
     st.set_searching(false);
     st.set_found(ModelRc::new(VecModel::from(vec![
         found("192.168.1.20:48733", "Pixel 9", DeviceSystem::Phone),
         found("192.168.1.31:48733", "", DeviceSystem::Computer),
     ])));
-    save(window, "devices-find.png", 1180, 760);
+    save(window, "devices-find.png", 1000, 720);
 
-    show_pairing(app, number(false));
-    save(window, "devices-number.png", 1180, 760);
+    show_pairing(&st, number(false));
+    save(window, "devices-number.png", 1000, 720);
     save(window, "devices-number-narrow.png", 720, 560);
     let answers = Rc::new(RefCell::new(Vec::new()));
     let log = Rc::clone(&answers);
@@ -162,20 +162,12 @@ fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, Key::Tab);
     press(window, Key::Return);
     assert_eq!(*answers.borrow(), [false], "the first button is that they differ");
-    show_pairing(app, number(true));
-    save(window, "devices-confirmed.png", 1180, 760);
-    show_pairing(app, PairView::Failed(PairError::Closed));
-    save(window, "devices-failed.png", 1180, 760);
-    show_pairing(app, PairView::Done { name: "Pixel 9".into() });
-    save(window, "devices-done.png", 1180, 760);
-    show_pairing(app, PairView::Idle);
+    show_pairing(&st, number(true));
+    save(window, "devices-confirmed.png", 1000, 720);
+    show_pairing(&st, PairView::Failed(PairError::Closed));
+    save(window, "devices-failed.png", 1000, 720);
+    show_pairing(&st, PairView::Done { name: "Pixel 9".into() });
+    save(window, "devices-done.png", 1000, 720);
+    show_pairing(&st, PairView::Idle);
     assert_eq!(st.get_stage(), DeviceStage::None);
-    render_sending(app, window);
-
-    st.set_devices(ModelRc::default());
-    st.set_findable(false);
-    st.set_name("".into());
-    app.global::<crate::SettingsState>().set_category(cat::GENERAL);
-    app.set_section(0);
-    settle(window, 50);
 }

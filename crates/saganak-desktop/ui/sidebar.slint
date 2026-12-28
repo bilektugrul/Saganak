@@ -191,6 +191,7 @@ export component SideBar inherits Rectangle {
     /// The filters the narrow sidebar keeps in a menu.
     in property <[MenuEntry]> filter-entries;
     callback open(/* section */ int);
+    callback open-settings();
     callback set-status(int);
     callback set-category(int);
     callback set-queue(int);
@@ -198,10 +199,9 @@ export component SideBar inherits Rectangle {
     callback drop-on-queue(int);
     callback filter-picked(string);
     property <bool> home: root.section == 0;
-    property <bool> filters: !root.narrow || root.section != 3;
     property <length> edge: root.narrow ? 4px : 6px;
     background: Theme.surface-container-low;
-    property <bool> shows-status: root.filters && (root.narrow || !SideFolds.status);
+    property <bool> shows-status: root.narrow || !SideFolds.status;
     property <bool> wide: !root.narrow;
     VerticalLayout {
         ScrollView {
@@ -219,14 +219,13 @@ export component SideBar inherits Rectangle {
                     hides-chosen: root.home && root.status-filter != 0;
                     toggled => { SideFolds.status = !SideFolds.status; SideFolds.changed-one(); }
                 }
-                if !root.filters: SideItem { narrow: true; text: @tr("Downloads"); icon: Icons.download-o; clicked => { root.open(0); } }
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("All"); icon: Icons.download-o; place: 0; count: root.status-counts[0]; selected: root.home && root.status-filter == 0; clicked => { root.set-status(0); } }
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Active"); icon: Icons.play-arrow; place: 1; count: root.status-counts[1]; selected: root.home && root.status-filter == 1; clicked => { root.set-status(1); } }
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Completed"); icon: Icons.check; place: 2; count: root.status-counts[2]; selected: root.home && root.status-filter == 2; clicked => { root.set-status(2); } }
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Paused"); icon: Icons.pause; place: 3; count: root.status-counts[3]; selected: root.home && root.status-filter == 3; clicked => { root.set-status(3); } }
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Failed"); icon: Icons.error-outline-o; place: 4; count: root.status-counts[4]; selected: root.home && root.status-filter == 4; clicked => { root.set-status(4); } }
                 if root.shows-status && root.show-deleted: SideItem { narrow: root.narrow; text: @tr("Deleted"); icon: Icons.delete-o; place: 5; count: root.status-counts[5]; selected: root.home && root.status-filter == 5; clicked => { root.set-status(5); } }
-                if root.narrow && root.filters && root.filter-entries.length > 0: SideItem {
+                if root.narrow && root.filter-entries.length > 0: SideItem {
                     property <bool> used: root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "";
                     narrow: true;
                     place: root.show-deleted ? 6 : 5;
@@ -322,7 +321,7 @@ export component SideBar inherits Rectangle {
             SideItem { narrow: root.narrow; text: @tr("Requests"); icon: Icons.inbox-o; place: 500; selected: root.section == 4; badge: root.requests; clicked => { root.open(4); } }
             SideItem { narrow: root.narrow; text: @tr("Statistics"); icon: Icons.insights-o; place: 501; selected: root.section == 1; clicked => { root.open(1); } }
             SideItem { narrow: root.narrow; text: @tr("Logs"); icon: Icons.receipt-long-o; place: 502; selected: root.section == 2; clicked => { root.open(2); } }
-            SideItem { narrow: root.narrow; text: @tr("Settings"); icon: Icons.settings-o; place: 503; selected: root.section == 3; clicked => { root.open(3); } }
+            SideItem { narrow: root.narrow; text: @tr("Settings"); icon: Icons.settings-o; place: 503; clicked => { root.open-settings(); } }
         }
     }
     Rectangle {

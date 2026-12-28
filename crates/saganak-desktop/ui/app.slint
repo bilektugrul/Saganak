@@ -22,19 +22,21 @@ import { StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from 
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogMenu, LogState, LogRow } from "logs.slint";
 import { RequestsPane, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
-import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
-import { DeviceDialog, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
+import { SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
+import { DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
 import { CollectorState } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { AddWindow } from "add_window.slint";
+import { SettingsWindow } from "settings_window.slint";
+import { FirewallDialog } from "firewall.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
-import { LanguageDialog, LanguageState, LanguageRow } from "language_picker.slint";
+import { LanguageState, LanguageRow } from "language_picker.slint";
 import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint";
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { AddWindow, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
+export { AddWindow, SettingsWindow, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";
@@ -59,9 +61,11 @@ export component AppWindow inherits Window {
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
     changed system-dark => { root.system-theme-changed(); }
-    // 0 downloads, 1 statistics, 2 logs, 3 settings, 4 requests.
+    // 0 downloads, 1 statistics, 2 logs, 4 requests; 3 were the settings, which have a window of their own now.
     in-out property <int> section: 0;
     callback section-changed();
+    /// Opens the settings at this category, or where they were left for -1.
+    callback settings-asked(int);
     changed section => {
         root.section-changed();
         root.restore-focus();
@@ -170,7 +174,7 @@ export component AppWindow inherits Window {
     /// The limit for all downloads in KB/s; 0 is none.
     callback set-limit(int);
     in-out property <string> query;
-    property <bool> narrow: root.width < 1000px || root.section == 3;
+    property <bool> narrow: root.width < 1000px;
     property <length> side-width: root.narrow ? 48px : 208px;
     in property <[SideFilter]> torrent-filters;
     in property <[SideFilter]> tracker-filters;
@@ -251,10 +255,6 @@ export component AppWindow inherits Window {
     in-out property <bool> firewall-ask;
     /// The question is about other devices, not torrents.
     in-out property <bool> firewall-devices;
-    /// Whether the page with the paired devices is open.
-    property <bool> devices-shown: root.section == 3 && SettingsState.category == Cat.remote;
-    callback devices-shown-changed(bool);
-    changed devices-shown => { root.devices-shown-changed(root.devices-shown); }
     /// Asks once after the first torrent.
     in-out property <bool> links-ask;
     callback links-answer(bool);
@@ -280,11 +280,6 @@ export component AppWindow inherits Window {
         if (root.section != 0) {
             root.section = 0;
         }
-    }
-
-    function open-settings(category: int) {
-        root.section = 3;
-        SettingsJump.open(category, "", "");
     }
 
     function leave-details() {
@@ -314,16 +309,14 @@ export component AppWindow inherits Window {
     out property <bool> modal-open: root.refreshing || root.editing-mirrors || root.ending > 0
         || root.limiting || root.checking || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm
-        || DiagnoseState.open || ExtensionState.open || LanguageState.open || ShareAskState.open
+        || DiagnoseState.open || ExtensionState.open || ShareAskState.open
         || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
-    property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats
-        || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
-        || StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
-        || RequestsState.confirm-reject-all || DevicesState.stage != DeviceStage.none;
+    property <bool> section-modal: StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
+        || RequestsState.confirm-reject-all;
 
     // The sections in the order the sidebar shows them, for Ctrl+Tab.
-    pure function rail-place(s: int) -> int { return s == 4 ? 1 : s == 0 ? 0 : s + 1; }
-    pure function rail-section(p: int) -> int { return p == 1 ? 4 : p == 0 ? 0 : p - 1; }
+    pure function rail-place(s: int) -> int { return s == 0 ? 0 : s == 4 ? 1 : s + 1; }
+    pure function rail-section(p: int) -> int { return p == 0 ? 0 : p == 1 ? 4 : p - 1; }
     pure function request-key(text: string, ctrl: bool, shift: bool) -> string {
         if (ctrl && (text == "z" || text == "Z")) { return "undo"; }
         // The waiting requests are out of sight then.
@@ -358,9 +351,7 @@ export component AppWindow inherits Window {
             if (root.modal-open) { return reject; }
             if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "e" || e.text == "E")) {
-                if (root.section == 3) {
-                    SettingsState.search-focus += 1;
-                } else if (root.section == 2) {
+                if (root.section == 2) {
                     LogState.search-focus += 1;
                 } else if (root.section == 0) {
                     commands.focus-search();
@@ -373,9 +364,9 @@ export component AppWindow inherits Window {
             }
             if (e.modifiers.control) {
                 let k = e.text.to-lowercase();
-                if (k == "1" || k == "2" || k == "3" || k == "4" || k == "5") { root.section = k.to-float() - 1; return accept; }
-                if (e.text == Key.Tab) { root.section = root.rail-section(mod(root.rail-place(root.section) + (e.modifiers.shift ? 4 : 1), 5)); return accept; }
-                if (k == ",") { root.section = 3; return accept; }
+                if (k == "4" || k == ",") { root.settings-asked(-1); return accept; }
+                if (k == "1" || k == "2" || k == "3" || k == "5") { root.section = k.to-float() - 1; return accept; }
+                if (e.text == Key.Tab) { root.section = root.rail-section(mod(root.rail-place(root.section) + (e.modifiers.shift ? 3 : 1), 4)); return accept; }
                 if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
                 if (k == "-") { root.window-key("zoom-out"); return accept; }
                 if (k == "0") { root.window-key("zoom-reset"); return accept; }
@@ -452,6 +443,7 @@ export component AppWindow inherits Window {
                 queue-counts: root.queue-counts;
                 filter-entries: root.filter-entries;
                 open(s) => { root.section = s; }
+                open-settings => { root.settings-asked(-1); }
                 set-status(s) => { root.show-list(); root.set-status(s); }
                 set-category(c) => { root.show-list(); root.set-category(c); }
                 set-queue(q) => { root.show-list(); root.set-queue-filter(q); }
@@ -467,11 +459,6 @@ export component AppWindow inherits Window {
                 background: Theme.surface;
             if root.section == 1: StatsPane { width: parent.width; height: parent.height; }
             if root.section == 2: LogPane { width: parent.width; height: parent.height; released => { keys.focus(); } }
-            if root.section == 3: SettingsPane {
-                width: parent.width;
-                height: parent.height;
-                leave-search => { keys.focus(); }
-            }
             if root.section == 4: RequestsPane {
                 width: parent.width;
                 height: parent.height;
@@ -666,8 +653,8 @@ export component AppWindow inherits Window {
                 limit-text: root.limit-text;
                 limit-entries: root.limit-entries;
                 set-limit(kb) => { root.set-limit(kb); }
-                open-engine => { root.open-settings(Cat.bittorrent); }
-                open-speed => { root.open-settings(Cat.speed); }
+                open-engine => { root.settings-asked(Cat.bittorrent); }
+                open-speed => { root.settings-asked(Cat.speed); }
             }
         }
     }
@@ -675,12 +662,9 @@ export component AppWindow inherits Window {
     if root.section == 1: StatsDialogs { }
     LogMenu { }
     if root.section == 2: LogDialogs { }
-    if root.section == 3: SettingsDialogs { }
-    if DevicesState.stage != DeviceStage.none: DeviceDialog { }
     if root.section == 0: StreamDialogs { }
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
-    if LanguageState.open: LanguageDialog { }
     if ShareAskState.open: ShareAskDialog { }
     if TorrentDialogState.kind != 0: TorrentDialog { }
     if TorrentTabsState.dialog: TorrentLimitsDialog { }
@@ -871,18 +855,9 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.firewall-ask && !ShareAskState.open: DialogBox {
-        title: root.firewall-devices ? @tr("Let your devices reach this computer?") : @tr("Let others connect to you?");
-        confirm-text: @tr("Allow");
-        dismiss-text: @tr("Not now");
-        accept => { root.firewall-answer(true); }
-        cancel => { root.firewall-answer(false); }
-        Text {
-            text: root.firewall-devices ? @tr("Windows asks for permission once to add a firewall rule for Sağanak.") : @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
-            wrap: word-wrap;
-            color: Theme.on-surface-variant;
-            font-size: Type.body;
-        }
+    if root.firewall-ask && !ShareAskState.open: FirewallDialog {
+        devices: root.firewall-devices;
+        answer(allow) => { root.firewall-answer(allow); }
     }
     if root.links-ask && !root.firewall-ask && !ShareAskState.open: DialogBox {
         title: @tr("Open torrents with Sağanak?");

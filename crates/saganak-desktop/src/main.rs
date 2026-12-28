@@ -190,11 +190,13 @@ fn run(
     locale::select(&lang);
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), default_dir);
-    let placement = window_state::Placement::install(window.window(), Arc::clone(&db));
+    let placement = window_state::Placement::load(Arc::clone(&db), window_state::MAIN);
+    placement.restore(window.window());
     hide_on_close(&window, placement.clone());
     window_state::install_layout(&window, Arc::clone(&db));
     window_state::install_table(&window, &presenter, Arc::clone(&db));
     window_state::install_add_sizes(Arc::clone(&db));
+    app::settings_window::use_database(Arc::clone(&db));
     window_state::install_mouse_back(&window);
     rt.spawn(async {
         capabilities::detect().await;
@@ -213,6 +215,7 @@ fn run(
     }
     slint::run_event_loop_until_quit()?;
     placement.remember(window.window());
+    presenter.remember_settings_window();
     presenter.finish_deletes_before_exit();
     os::power::stay_awake(false);
     os::tray::remove();

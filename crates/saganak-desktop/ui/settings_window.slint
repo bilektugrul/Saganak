@@ -1,0 +1,87 @@
+import { Palette } from "std-widgets.slint";
+import { Locale } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { MenuKeys } from "components.slint";
+import { SettingsPane, SettingsDialogs, SettingsState, Cat } from "settings.slint";
+import { DeviceDialog, DevicesState, DeviceStage } from "devices.slint";
+import { LanguageDialog, LanguageState } from "language_picker.slint";
+import { ExtensionOffer, ExtensionState } from "extension_offer.slint";
+import { FirewallDialog } from "firewall.slint";
+
+/// The settings, with the dialogs that belong to them.
+export component SettingsWindow inherits Window {
+    /// Its state is there, so the page can open where it was left.
+    in property <bool> ready;
+    in-out property <bool> firewall-ask;
+    callback firewall-answer(bool);
+    callback cancelled();
+    callback window-key(string);
+    /// Whether the page with the paired devices is open.
+    property <bool> devices-shown: SettingsState.category == Cat.remote;
+    callback devices-shown-changed(bool);
+    changed devices-shown => { root.devices-shown-changed(root.devices-shown); }
+    out property <bool> boxed: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats
+        || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
+        || DevicesState.stage != DeviceStage.none || LanguageState.open || ExtensionState.open || root.firewall-ask;
+    out property <length> first-width: 1000px;
+    out property <length> first-height: 720px;
+    out property <length> least-width: 680px;
+    out property <length> least-height: 480px;
+    title: @tr("Settings");
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: root.first-width;
+    preferred-height: root.first-height;
+    min-width: root.least-width;
+    min-height: root.least-height;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    /// Takes the focus out of the page, which keeps what is typed in it.
+    public function restore-focus() {
+        frame.focus();
+    }
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
+    // The closed box had the focus and is removed after this runs, so the focus comes back a frame later.
+    changed boxed => { if (!root.boxed) { focus-later.running = true; } }
+    focus-later := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            frame.focus();
+        }
+    }
+    forward-focus: frame;
+    frame := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (root.boxed) { return reject; }
+            if (e.text == Key.Escape) {
+                if (self.has-focus) { root.cancelled(); } else { self.focus(); }
+                return accept;
+            }
+            if (e.modifiers.control) {
+                let k = e.text.to-lowercase();
+                if (k == "f" || k == "e") { SettingsState.search-focus += 1; return accept; }
+                if (k == "w") { root.cancelled(); return accept; }
+                if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
+                if (k == "-") { root.window-key("zoom-out"); return accept; }
+                if (k == "0") { root.window-key("zoom-reset"); return accept; }
+                if (k == "q") { root.window-key("quit"); return accept; }
+            }
+            reject
+        }
+        if root.ready: SettingsPane { leave-search => { frame.focus(); } }
+    }
+    SettingsDialogs { }
+    if DevicesState.stage != DeviceStage.none: DeviceDialog { }
+    if LanguageState.open: LanguageDialog { }
+    if ExtensionState.open: ExtensionOffer { }
+    if root.firewall-ask: FirewallDialog { devices: true; answer(allow) => { root.firewall-answer(allow); } }
+}

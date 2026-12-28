@@ -44,7 +44,7 @@ fn number(text: &str) -> Option<u64> {
 
 impl Presenter {
     pub(super) fn rule_edit(&self, i: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let rule = usize::try_from(i)
             .ok()
@@ -64,7 +64,7 @@ impl Presenter {
     }
 
     pub(super) fn rule_site_edited(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let site = site_rules::normalize(&st.get_rule_site());
         let index = usize::try_from(st.get_rule_index()).ok();
@@ -79,7 +79,7 @@ impl Presenter {
     }
 
     pub(super) fn rule_pick_folder(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         if let Some(dir) = rfd::FileDialog::new().pick_folder() {
             w.global::<SettingsState>()
                 .set_rule_folder(dir.display().to_string().into());
@@ -87,12 +87,12 @@ impl Presenter {
     }
 
     pub(super) fn rule_clear_folder(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         w.global::<SettingsState>().set_rule_folder(SharedString::new());
     }
 
     pub(super) fn rule_save(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let site = site_rules::normalize(&st.get_rule_site());
         if site.is_empty() || st.get_rule_site_taken() {

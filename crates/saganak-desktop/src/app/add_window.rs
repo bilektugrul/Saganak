@@ -2,11 +2,11 @@
 
 use std::cell::RefCell;
 
-use slint::{ComponentHandle, Global, LogicalSize, Model, ModelRc, PhysicalPosition, VecModel};
+use slint::{ComponentHandle, Global, LogicalSize, Model, ModelRc, PhysicalPosition, PhysicalSize, VecModel};
 
 use super::{Presenter, later, paint_theme};
-use crate::add_window::{Rect, Shape, Sizes, grown};
-use crate::{AddWindow, CollectorState, DevicesState, Theme};
+use crate::add_window::{Rect, Shape, Sizes, fit, grown};
+use crate::{AddWindow, CollectorState, DevicesState, Locale, Theme};
 
 #[derive(Default)]
 struct Frame {
@@ -48,6 +48,17 @@ fn physical(size: (f32, f32), scale: f32) -> (i32, i32) {
     ((size.0 * scale).round() as i32, (size.1 * scale).round() as i32)
 }
 
+/// The screen under the middle of `over`, or the main one.
+fn work_area_of(over: Option<Rect>) -> Option<Rect> {
+    crate::os::work_area(over.map(|r| (r.x + r.width / 2, r.y + r.height / 2)))
+}
+
+/// How much of a screen there is in a window's own measure.
+#[allow(clippy::cast_precision_loss)]
+fn room(screen: Rect, scale: f32) -> (f32, f32) {
+    (screen.width as f32 / scale, screen.height as f32 / scale)
+}
+
 impl Presenter {
     /// A new window with the look, the language and the callbacks of the main one, not shown yet.
     pub(crate) fn make_add_window(&self) -> Option<AddWindow> {
@@ -77,16 +88,19 @@ impl Presenter {
         }
     }
 
-    fn dress_add_window(&self, w: &AddWindow) {
+    /// Gives another window the look and the language of the main one; returns what its widgets are painted like.
+    pub(super) fn dress_window(&self, locale: &Locale<'_>, t: &Theme<'_>) -> i32 {
         let system_dark = self.window().is_some_and(|m| m.get_system_dark());
         let s = self.settings.borrow();
         let scheme = crate::theme::scheme(s.theme_mode, s.accent, system_dark);
-        crate::locale::dress(&w.global());
-        let t = w.global::<Theme>();
-        paint_theme(&t, &scheme, &s);
+        crate::locale::dress(locale);
+        paint_theme(t, &scheme, &s);
         t.set_reduce_motion(crate::os::motion::reduced());
-        w.invoke_paint_widgets(super::widget_scheme(s.theme_mode));
-        drop(s);
+        super::widget_scheme(s.theme_mode)
+    }
+
+    fn dress_add_window(&self, w: &AddWindow) {
+        w.invoke_paint_widgets(self.dress_window(&w.global(), &w.global()));
         if let Some(main) = self.window() {
             let targets: Vec<_> = DevicesState::get(&main).get_targets().iter().collect();
             DevicesState::get(w).set_targets(ModelRc::new(VecModel::from(targets)));
@@ -101,7 +115,7 @@ impl Presenter {
     }
 
     /// Where the main window is while it can be seen.
-    fn main_rect(&self) -> Option<Rect> {
+    pub(super) fn main_rect(&self) -> Option<Rect> {
         let main = self.window()?;
         let window = main.window();
         if !window.is_visible() || window.is_minimized() {
@@ -137,15 +151,31 @@ impl Presenter {
         }
     }
 
+    /// The size and place, in the screen's own pixels, of a window that opens for the first time.
+    pub(super) fn first_place(
+        &self,
+        wanted: (f32, f32),
+        least: (f32, f32),
+        over: Option<Rect>,
+    ) -> (PhysicalSize, Option<PhysicalPosition>) {
+        let screen = work_area_of(over);
+        let scale = self.ui_factor();
+        let size = fit(wanted, least, screen.map(|r| room(r, scale)));
+        let place = screen.map(|s| {
+            let (x, y) = s.place(over.unwrap_or(s), physical(size, scale));
+            PhysicalPosition::new(x, y)
+        });
+        (LogicalSize::new(size.0, size.1).to_physical(scale), place)
+    }
+
     fn place_add_window(&self, w: &AddWindow, shape: Shape) {
         let over = self.main_rect();
-        let screen = crate::os::work_area(over.map(|r| (r.x + r.width / 2, r.y + r.height / 2)));
+        let screen = work_area_of(over);
         let scale = self
             .window()
             .filter(|_| over.is_some())
             .map_or_else(|| self.ui_factor(), |m| m.window().scale_factor());
-        #[allow(clippy::cast_precision_loss)]
-        let room = screen.map(|r| (r.width as f32 / scale, r.height as f32 / scale));
+        let room = screen.map(|r| room(r, scale));
         let size = KEPT.with_borrow(|k| k.sizes).of(shape, room);
         w.window().set_size(LogicalSize::new(size.0, size.1));
         if let Some(screen) = screen {
@@ -177,8 +207,7 @@ impl Presenter {
         let scale = w.window().scale_factor();
         let (at, size) = (w.window().position(), physical(now, scale));
         let screen = crate::os::work_area(Some((at.x + size.0 / 2, at.y + size.1 / 2)));
-        #[allow(clippy::cast_precision_loss)]
-        let room = screen.map(|r| (r.width as f32 / scale, r.height as f32 / scale));
+        let room = screen.map(|r| room(r, scale));
         let wanted = grown(now, KEPT.with_borrow(|k| k.sizes).of(shape, room));
         if !changed(now, wanted) {
             return;

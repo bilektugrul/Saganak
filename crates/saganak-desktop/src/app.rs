@@ -41,6 +41,7 @@ pub mod requests;
 mod schedule;
 pub mod settings_page;
 pub mod settings_search;
+pub mod settings_window;
 mod shortcuts;
 pub mod sidebar;
 pub mod status_bar;
@@ -767,6 +768,7 @@ impl Presenter {
         self.apply_mini();
         self.paint_mini();
         self.repaint_add_window();
+        self.repaint_settings_window();
         self.paint_title_bars();
         self.apply_ui_scale();
         self.apply_remote();
@@ -1403,7 +1405,11 @@ impl Presenter {
         bind!(w.global::<crate::ShareAskState>(), on, on_answer, |p, i: i32| p
             .answer_share(i));
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
-        let ext = w.global::<crate::ExtensionState>();
+        Self::connect_extension(&w.global(), on);
+        Self::connect_detail(w, &w.global::<DetailState>(), on);
+    }
+
+    fn connect_extension(ext: &crate::ExtensionState<'_>, on: &On) {
         bind!(ext, on, on_act, |p, i: i32| p.extension_act(i));
         bind!(ext, on, on_manual, |_p, _i: i32| Presenter::extension_manual());
         bind!(ext, on, on_not_now, |p| p.extension_not_now());
@@ -1411,9 +1417,6 @@ impl Presenter {
             crate::clipboard::set_text(&t);
         });
         bind!(ext, on, on_open_folder, |_p| Presenter::extension_open_folder());
-        Self::connect_detail(w, &w.global::<DetailState>(), on);
-        Self::connect_languages(&w.global::<crate::LanguageState>(), on);
-        Self::connect_settings_tools(&w.global::<crate::SettingsState>(), on);
     }
 
     #[cfg(feature = "torrent")]
@@ -1582,9 +1585,7 @@ impl Presenter {
         bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());
     }
 
-    fn connect_devices(w: &AppWindow, on: &On) {
-        let ds = w.global::<crate::DevicesState>();
-        bind!(w, on, on_devices_shown_changed, |p, shown: bool| p.devices_page(shown));
+    fn connect_devices(ds: &crate::DevicesState<'_>, on: &On) {
         bind!(ds, on, on_save_name, |p| p.save_device_name());
         bind!(ds, on, on_be_findable, |p| p.be_findable(true));
         bind!(ds, on, on_find, |p| p.find_devices());
@@ -1597,8 +1598,20 @@ impl Presenter {
         bind!(ds, on, on_remove_confirmed, |p| p.device_removed());
     }
 
-    fn connect_settings(w: &AppWindow, on: &On) {
-        let se = w.global::<crate::SettingsState>();
+    /// The questions the main window asks on its own.
+    #[cfg_attr(not(any(windows, feature = "torrent")), allow(unused_variables))]
+    fn connect_questions(w: &AppWindow, on: &On) {
+        #[cfg(windows)]
+        bind!(w, on, on_firewall_answer, |p, allow: bool| p.answer_firewall(allow));
+        #[cfg(feature = "torrent")]
+        bind!(w, on, on_links_answer, |p, open: bool| if open {
+            p.set_torrent_links(true);
+        } else if let Some(w) = p.window() {
+            w.set_links_ask(false);
+        });
+    }
+
+    fn connect_settings(se: &crate::SettingsState<'_>, on: &On) {
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
         bind!(se, on, on_stats_clear, |p| p.stats_clear());
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));
@@ -1616,17 +1629,9 @@ impl Presenter {
         bind!(se, on, on_torrent_filter_file, |p, pick: bool| p
             .torrent_filter_file(pick));
         #[cfg(windows)]
-        {
-            bind!(w, on, on_firewall_answer, |p, allow: bool| p.answer_firewall(allow));
-            bind!(se, on, on_firewall_change, |p, add: bool| p.change_firewall_rule(add));
-        }
+        bind!(se, on, on_firewall_change, |p, add: bool| p.change_firewall_rule(add));
         #[cfg(feature = "torrent")]
         {
-            bind!(w, on, on_links_answer, |p, open: bool| if open {
-                p.set_torrent_links(true);
-            } else if let Some(w) = p.window() {
-                w.set_links_ask(false);
-            });
             bind!(se, on, on_torrent_refresh, |p| p.refresh_torrent_network());
             bind!(se, on, on_torrent_list_update, |p, trackers: bool| p
                 .torrent_list_update(trackers));
@@ -1657,7 +1662,7 @@ impl Presenter {
         ));
         bind!(se, on, on_repair_firefox, |p| p.repair_firefox());
         bind!(se, on, on_show_libraries, |p| {
-            if let Some(w) = p.window() {
+            if let Some(w) = p.settings_window() {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);
             }
         });
@@ -1677,8 +1682,9 @@ impl Presenter {
             p.requests_tick();
             p.ask_for_answers();
         });
-        Self::connect_settings(w, on);
-        Self::connect_devices(w, on);
+        bind!(w, on, on_settings_asked, |p, category: i32| p
+            .open_settings(Some(category).filter(|c| *c >= 0)));
+        Self::connect_questions(w, on);
         let ls = w.global::<crate::LogState>();
         bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
         bind!(ls, on, on_search_edited, |p, t: SharedString| p

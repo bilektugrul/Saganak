@@ -66,8 +66,10 @@ impl Presenter {
     }
 
     pub(super) fn show_language(&self) {
-        let Some(w) = self.window() else { return };
-        crate::locale::dress(&w.global());
+        if let Some(main) = self.window() {
+            crate::locale::dress(&main.global());
+        }
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<LanguageState>();
         st.set_automatic(self.chosen_language().is_none());
         st.set_name(texts().name().into());
@@ -79,13 +81,13 @@ impl Presenter {
 
     pub(super) fn open_languages(&self) {
         self.search_languages("");
-        if let Some(w) = self.window() {
+        if let Some(w) = self.settings_window() {
             w.global::<LanguageState>().set_open(true);
         }
     }
 
     pub(super) fn search_languages(&self, typed: &str) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let list = rows(typed, self.chosen_language(), crate::system_language());
         w.global::<LanguageState>().set_rows(ModelRc::new(VecModel::from(list)));
     }
@@ -93,7 +95,7 @@ impl Presenter {
     pub(super) fn pick_language(&self, code: &str) {
         self.service
             .update_settings(|s| s.language = Some(code.to_owned()).filter(|c| !c.is_empty()));
-        if let Some(w) = self.window() {
+        if let Some(w) = self.settings_window() {
             w.global::<LanguageState>().set_open(false);
         }
     }
@@ -131,6 +133,7 @@ impl Presenter {
         self.show_language();
         self.paint_mini();
         self.repaint_add_window();
+        self.repaint_settings_window();
         self.requests_changed();
         self.devices_changed();
         self.refresh_extension_rows();

@@ -1,5 +1,5 @@
-//! The main window's size, place and maximized state, kept in the database between runs. Only this machine's;
-//! it isn't part of the settings or a backup.
+//! The size, place and maximized state of the main window and of the settings, kept in the database between runs. Only
+//! this machine's; it isn't part of the settings or a backup.
 
 use std::rc::Rc;
 
@@ -8,7 +8,9 @@ use saganak_store::Database;
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 
-const KEY: &str = "desktop.window";
+/// The keys of the windows whose places are kept.
+pub const MAIN: &str = "desktop.window";
+pub const SETTINGS: &str = "desktop.settings";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -26,23 +28,25 @@ impl WindowState {
     }
 }
 
-pub fn load(db: &Database) -> Option<WindowState> {
-    let text = db.values().get(KEY).ok()??;
+pub fn load(db: &Database, key: &str) -> Option<WindowState> {
+    let text = db.values().get(key).ok()??;
     serde_json::from_str::<WindowState>(&text)
         .ok()
         .filter(WindowState::usable)
 }
 
-/// Puts the window where it was, before it's first shown; a place on no screen any more is left to the system.
-pub fn restore(window: &slint::Window, state: WindowState) {
+/// Puts the window where it was, before it's first shown; false for a place on no screen any more, which isn't set.
+pub fn restore(window: &slint::Window, state: WindowState) -> bool {
     window.set_size(slint::PhysicalSize::new(state.width, state.height));
     let (cx, cy) = (
         state.x.saturating_add(i32::try_from(state.width / 2).unwrap_or(0)),
         state.y.saturating_add(i32::try_from(state.height / 2).unwrap_or(0)),
     );
-    if crate::os::on_a_screen(cx, cy) {
+    let there = crate::os::on_a_screen(cx, cy);
+    if there {
         window.set_position(slint::PhysicalPosition::new(state.x, state.y));
     }
+    there
 }
 
 /// Reads the window's place now; while maximized, the size and place it goes back to stay the last ones seen.
@@ -62,23 +66,27 @@ pub fn read(window: &slint::Window, last: Option<WindowState>) -> WindowState {
     }
 }
 
-/// Keeps the window's place for the next run: put back now, saved by `remember` when it's closed or the app quits.
+/// Keeps a window's place for the next run: put back by `restore`, saved by `remember` when it's closed or the app quits.
 #[derive(Clone)]
 pub struct Placement {
     db: std::sync::Arc<Database>,
+    key: &'static str,
     last: std::rc::Rc<std::cell::Cell<Option<WindowState>>>,
 }
 
 impl Placement {
-    pub fn install(window: &slint::Window, db: std::sync::Arc<Database>) -> Self {
-        let last = load(&db);
-        if let Some(state) = last {
-            restore(window, state);
-        }
+    pub fn load(db: std::sync::Arc<Database>, key: &'static str) -> Self {
+        let last = load(&db, key);
         Self {
             db,
-            last: std::rc::Rc::new(std::cell::Cell::new(last)),
+            key,
+            last: Rc::new(std::cell::Cell::new(last)),
         }
+    }
+
+    /// Puts the window where it was; false when that isn't known or no longer on a screen.
+    pub fn restore(&self, window: &slint::Window) -> bool {
+        self.last.get().is_some_and(|state| restore(window, state))
     }
 
     /// Maximizes the window again if it was; only works once it's shown.
@@ -89,19 +97,19 @@ impl Placement {
     }
 
     pub fn remember(&self, window: &slint::Window) {
-        if window.is_visible() {
+        if window.is_visible() && !window.is_minimized() {
             let state = read(window, self.last.get());
             self.last.set(Some(state));
-            save(&self.db, state);
+            save(&self.db, self.key, state);
         }
     }
 }
 
-pub fn save(db: &Database, state: WindowState) {
+pub fn save(db: &Database, key: &str, state: WindowState) {
     if state.usable()
         && let Ok(text) = serde_json::to_string(&state)
     {
-        let _ = db.values().set(KEY, &text);
+        let _ = db.values().set(key, &text);
     }
 }
 
@@ -210,6 +218,15 @@ fn closed_groups(w: &crate::AppWindow) -> u32 {
     .fold(0, |mask, (folded, bit)| mask | u32::from(*folded) << bit)
 }
 
+/// The page the app opens on; the settings were one of them before they got a window of their own.
+const fn section_at_start(kept: i32, requests: i32) -> i32 {
+    match kept {
+        1 | 2 => kept,
+        4 if requests > 0 => kept,
+        _ => 0,
+    }
+}
+
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
 pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     let layout = db
@@ -224,11 +241,7 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     window.set_details_width(layout.details_width.max(320.0));
     window.set_details_right(layout.details_right);
     let requests = window.global::<crate::RequestsState>().get_count();
-    window.set_section(if layout.section == 4 && requests == 0 {
-        0
-    } else {
-        layout.section.clamp(0, 4)
-    });
+    window.set_section(section_at_start(layout.section, requests));
     if layout.status_filter != 0 {
         window.invoke_set_status(layout.status_filter);
     }
@@ -292,7 +305,7 @@ mod tests {
     use saganak_domain::settings::{ListColumn, ListDensity, Settings};
     use saganak_store::Database;
 
-    use super::{Layout, NORMAL_KEY, WindowState, normal_density_once};
+    use super::{Layout, MAIN, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save, section_at_start};
 
     #[test]
     fn a_new_install_starts_with_the_normal_density() {
@@ -338,6 +351,30 @@ mod tests {
         let old: Layout = serde_json::from_str(r#"{"list_width":512.0,"details_open":false,"section":3}"#).unwrap();
         assert_eq!((old.details_open, old.section, old.closed_groups), (false, 3, 0));
         assert_eq!(old.details_height.to_bits(), 236_f32.to_bits());
+    }
+
+    #[test]
+    fn a_kept_page_opens_again_unless_it_is_gone() {
+        let opened: Vec<i32> = (-1..6).map(|kept| section_at_start(kept, 2)).collect();
+        assert_eq!(opened, [0, 0, 1, 2, 0, 4, 0], "the settings are no page any more");
+        assert_eq!(section_at_start(4, 0), 0, "no requests are left");
+    }
+
+    #[test]
+    fn each_window_keeps_its_own_place() {
+        let db = Database::open_in_memory().unwrap();
+        let place = |width| WindowState {
+            width,
+            height: 720,
+            ..WindowState::default()
+        };
+        save(&db, MAIN, place(1180));
+        assert_eq!(load(&db, SETTINGS), None);
+        save(&db, SETTINGS, place(1000));
+        assert_eq!(
+            (load(&db, MAIN), load(&db, SETTINGS)),
+            (Some(place(1180)), Some(place(1000)))
+        );
     }
 
     #[test]

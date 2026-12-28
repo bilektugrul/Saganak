@@ -1,0 +1,21 @@
+import { Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { DialogBox } from "components.slint";
+
+/// Asks before Windows is told to let others connect.
+export component FirewallDialog inherits DialogBox {
+    /// The question is about other devices, not torrents.
+    in property <bool> devices;
+    callback answer(bool);
+    title: root.devices ? @tr("Let your devices reach this computer?") : @tr("Let others connect to you?");
+    confirm-text: @tr("Allow");
+    dismiss-text: @tr("Not now");
+    accept => { root.answer(true); }
+    cancel => { root.answer(false); }
+    Text {
+        text: root.devices ? @tr("Windows asks for permission once to add a firewall rule for Sağanak.") : @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
+        wrap: word-wrap;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+    }
+}

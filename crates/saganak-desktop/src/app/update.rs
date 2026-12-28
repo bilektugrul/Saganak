@@ -5,10 +5,10 @@ use std::rc::Rc;
 
 use saganak_i18n::texts;
 use saganak_service::Release;
-use slint::{ComponentHandle, SharedString};
+use slint::SharedString;
 
 use super::{Presenter, later};
-use crate::{SettingsState, version};
+use crate::version;
 
 thread_local! {
     static OFFER: RefCell<Option<Release>> = const { RefCell::new(None) };
@@ -28,13 +28,11 @@ impl Presenter {
                     Ok(None) => texts().get("update_none", &[&version::name()]),
                     Err(e) => texts().get("update_failed", &[&e.to_string()]),
                 };
-                if let Some(w) = p.window() {
-                    if !quiet || matches!(found, Ok(Some(_))) {
-                        w.global::<SettingsState>().set_update_status(status.into());
-                    }
-                    if let Ok(Some(r)) = &found {
-                        w.set_update_version(r.version.as_str().into());
-                    }
+                if !quiet || matches!(found, Ok(Some(_))) {
+                    p.with_settings(|st| st.set_update_status(status.into()));
+                }
+                if let (Ok(Some(r)), Some(w)) = (&found, p.window()) {
+                    w.set_update_version(r.version.as_str().into());
                 }
                 if let Ok(Some(r)) = found {
                     OFFER.with(|o| *o.borrow_mut() = Some(r));
@@ -83,9 +81,9 @@ impl Presenter {
                 Err(e) => {
                     if let Some(w) = p.window() {
                         w.set_update_progress(-1.0);
-                        w.global::<SettingsState>()
-                            .set_update_status(texts().get("update_failed", &[&e.to_string()]).into());
                     }
+                    let status = texts().get("update_failed", &[&e.to_string()]);
+                    p.with_settings(|st| st.set_update_status(status.into()));
                 }
             });
         });

@@ -332,7 +332,7 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let active = crate::os::hwnd(w.window()).is_some_and(crate::os::is_active);
         if !active {
-            if crate::os::busy_full_screen() {
+            if crate::os::busy_full_screen() || self.settings_asking() {
                 if let Some(r) = ids.last().and_then(|id| self.service.request(*id)) {
                     crate::notifier::tell_request(&texts(), &r, waiting_count());
                 }

@@ -3,16 +3,16 @@
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
-use super::{open_add, open_dark, save, settle};
+use super::{open_add, open_dark, open_settings, save, settle};
 use crate::app::settings_page::cat;
-use crate::{AddState, AppWindow, SettingsState, ShareAskState, TorrentAddState, TorrentFileRow};
+use crate::{AddState, AppWindow, SettingsState, SettingsWindow, ShareAskState, TorrentAddState, TorrentFileRow};
 
 #[test]
 fn renders_the_torrent_settings() {
-    let (window, app) = open_dark();
-    super::fill_settings(&app);
-    app.global::<SettingsState>().set_platform("Windows".into());
-    render_settings(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_settings(saganak_domain::settings::ThemeMode::Dark, super::fill_settings);
+    w.global::<SettingsState>().set_platform("Windows".into());
+    render_settings(&w, &window);
 }
 
 #[test]
@@ -713,8 +713,8 @@ fn render_add() {
     save(window, "torrent-add-small.png", 520, 420);
 }
 
-fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let st = SettingsState::get(app);
+fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
+    let st = SettingsState::get(w);
     let s = saganak_domain::settings::Settings {
         torrent_incomplete_dir: Some(r"D:\Unfinished".into()),
         ..Default::default()
@@ -723,12 +723,11 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_torrent_dir(r"C:\Users\User\Downloads\Sağanak".into());
     st.set_torrent_engine("Listening on port 51413 · opened on the router".into());
     st.set_torrent_system_proxy(true);
-    app.set_section(3);
     st.set_category(cat::TORRENTS);
-    save(window, "settings-torrents.png", 1180, 2600);
+    save(window, "settings-torrents.png", 1000, 2600);
     st.set_category(cat::BITTORRENT);
     st.set_torrent_banned([slint::SharedString::from("203.0.113.5")].as_slice().into());
-    save(window, "settings-bittorrent.png", 1180, 3600);
+    save(window, "settings-bittorrent.png", 1000, 3600);
     let plain = st.get_torrent_network();
     st.set_torrent_network(crate::TorrentNetwork {
         anonymous: true,
@@ -751,11 +750,11 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         trackers_error: slint::SharedString::new(),
         trackers_busy: true,
     });
-    save(window, "settings-bittorrent-lists.png", 1180, 2200);
+    save(window, "settings-bittorrent-lists.png", 1000, 2200);
     st.set_torrent_lists(crate::TorrentLists::default());
     st.set_torrent_network(plain.clone());
     st.set_torrent_protocol(1);
-    save(window, "settings-bittorrent-utp.png", 1180, 1100);
+    save(window, "settings-bittorrent-utp.png", 1000, 1100);
     st.set_category(cat::CONNECTION);
     st.set_firewall_rule(1);
     let adapters = ["Any adapter", "Ethernet", "WireGuard"].map(slint::SharedString::from);
@@ -766,15 +765,12 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         knows_public: true,
         ..plain
     });
-    save(window, "settings-connection-torrent.png", 1180, 1500);
-    check_dht_search(app, window);
-    app.set_section(0);
-    settle(window, 50);
+    save(window, "settings-connection-torrent.png", 1000, 1500);
+    check_dht_search(w);
 }
 
-fn check_dht_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let st = SettingsState::get(app);
-    let entries: Vec<crate::SearchEntry> = app.global::<crate::SettingsIndex>().get_entries().iter().collect();
+fn check_dht_search(w: &SettingsWindow) {
+    let entries: Vec<crate::SearchEntry> = w.global::<crate::SettingsIndex>().get_entries().iter().collect();
     let pages: Vec<slint::SharedString> = (0..cat::COUNT).map(|i| format!("Page {i}").into()).collect();
     let (found, _) = crate::app::settings_search::search("dht", &entries, &pages);
     assert!(
@@ -783,6 +779,4 @@ fn check_dht_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
             .is_some_and(|e| e.category == cat::BITTORRENT && e.anchor == "bittorrent-dht"),
         "dht: {found:?}"
     );
-    st.set_category(cat::GENERAL);
-    settle(window, 50);
 }

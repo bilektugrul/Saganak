@@ -194,7 +194,7 @@ impl Presenter {
     /// What the port and the lists are doing, while their pages are open.
     #[cfg(feature = "torrent")]
     pub(super) fn refresh_torrent_network(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let t = saganak_i18n::texts();
         let st = w.global::<SettingsState>();
         let engine = self.service.torrent_status();

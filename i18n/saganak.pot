@@ -1008,36 +1008,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Let your devices reach this computer?"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Let others connect to you?"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Allow"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Not now"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Windows asks for permission once to add a firewall rule for Sağanak."
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
 msgid "Open torrents with Sağanak?"
 msgstr ""
 
@@ -3291,6 +3261,36 @@ msgstr ""
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:ExtensionOffer"
 msgid "Folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Let your devices reach this computer?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Let others connect to you?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Allow"
+msgstr ""
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Not now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Windows asks for permission once to add a firewall rule for Sağanak."
+msgstr ""
+
+#: crates/saganak-desktop/ui/firewall.slint
+msgctxt "desktop:FirewallDialog"
+msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
 msgstr ""
 
 #: crates/saganak-desktop/ui/language_picker.slint
@@ -6572,6 +6572,11 @@ msgctxt "desktop:SettingsDialogs"
 msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
 msgstr ""
 
+#: crates/saganak-desktop/ui/settings_window.slint
+msgctxt "desktop:SettingsWindow"
+msgid "Settings"
+msgstr ""
+
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideItem"
 msgid "{0}, {1} waiting"
@@ -6580,11 +6585,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideBar"
 msgid "Status"
-msgstr ""
-
-#: crates/saganak-desktop/ui/sidebar.slint
-msgctxt "desktop:SideBar"
-msgid "Downloads"
 msgstr ""
 
 #: crates/saganak-desktop/ui/sidebar.slint

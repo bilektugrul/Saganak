@@ -308,7 +308,7 @@ pub fn engine_line(t: &saganak_i18n::Texts, status: Option<&EngineStatus>, mappi
 
 impl Presenter {
     pub(super) fn refresh_torrent_status(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         #[cfg(feature = "torrent")]
         {
@@ -360,10 +360,11 @@ impl Presenter {
         }
         if let Some(w) = self.window() {
             w.set_links_ask(false);
-            let st = w.global::<SettingsState>();
+        }
+        self.with_settings(|st| {
             st.set_torrent_links(associations::enabled());
             st.set_torrent_links_taken(taken);
-        }
+        });
     }
 
     pub(super) fn torrent_change_dir(&self) {

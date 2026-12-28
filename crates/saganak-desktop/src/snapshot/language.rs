@@ -2,31 +2,30 @@
 
 use super::*;
 
-fn first_setting(app: &AppWindow) -> SharedString {
-    let entries = app.global::<crate::SettingsIndex>().get_entries();
+fn first_setting(w: &SettingsWindow) -> SharedString {
+    let entries = w.global::<crate::SettingsIndex>().get_entries();
     entries.row_data(0).unwrap().title
 }
 
 #[test]
 fn an_open_window_follows_the_language() {
-    let (window, app) = open();
-    app.set_section(3);
-    dress(&app, &super::desktop(ThemeMode::System));
+    let _main = open();
+    let (window, w) = open_settings(ThemeMode::Light, |_| {});
 
     crate::locale::select("tr");
-    assert_eq!(first_setting(&app), "Dil");
-    let turkish = save(&window, "language-tr.png", 1180, 760);
+    assert_eq!(first_setting(&w), "Dil");
+    let turkish = save(&window, "language-tr.png", 1000, 720);
 
     crate::locale::select("en");
-    assert_eq!(first_setting(&app), "Language");
-    let english = save(&window, "language-en.png", 1180, 760);
+    assert_eq!(first_setting(&w), "Language");
+    let english = save(&window, "language-en.png", 1000, 720);
     assert_ne!(turkish, english);
 
     let before = std::time::Instant::now();
     crate::locale::select("tr");
-    render_once(&window, 1180, 760);
+    render_once(&window, 1000, 720);
     let took = before.elapsed();
-    let again = save(&window, "language-tr-again.png", 1180, 760);
+    let again = save(&window, "language-tr-again.png", 1000, 720);
     let differing = again.iter().zip(&turkish).filter(|(a, b)| a != b).count();
     if std::env::var_os("CI").is_none() {
         std::fs::write(out_dir().join("language-switch.txt"), format!("{took:?}")).unwrap();
@@ -48,13 +47,12 @@ fn language_row(code: &str, name: &str, english: &str, share: i32, machine: bool
 
 #[test]
 fn renders_the_language_list() {
-    let (window, app) = open();
-    app.set_section(3);
-    dress(&app, &super::desktop(ThemeMode::System));
+    let _main = open();
+    let (window, w) = open_settings(ThemeMode::Light, |_| {});
     language("tr");
-    let st = app.global::<crate::LanguageState>();
+    let st = w.global::<crate::LanguageState>();
     st.set_name("Türkçe".into());
-    save(&window, "settings-language.png", 1180, 760);
+    save(&window, "settings-language.png", 1000, 720);
     let rows = [
         language_row("", "Türkçe", "Turkish", 100, false),
         language_row("xa", "Made up", "Made up", 40, false),
@@ -64,7 +62,7 @@ fn renders_the_language_list() {
     ];
     st.set_rows(ModelRc::new(VecModel::from(rows.to_vec())));
     st.set_open(true);
-    save(&window, "language-dialog.png", 1180, 760);
+    save(&window, "language-dialog.png", 1000, 720);
     let picked = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
     let log = std::rc::Rc::clone(&picked);
     st.on_pick(move |code| *log.borrow_mut() = code.into());
@@ -80,7 +78,7 @@ fn renders_the_language_list() {
     st.set_marking(true);
     save(&window, "language-dialog-translator.png", 720, 600);
     st.set_rows(ModelRc::default());
-    save(&window, "language-dialog-none.png", 1180, 760);
+    save(&window, "language-dialog-none.png", 1000, 720);
 }
 
 /// The screens from right to left with long texts, to look at; the first is also checked.
@@ -93,27 +91,26 @@ fn renders_mirrored_screens() {
     app.show().unwrap();
     language("en");
     dress(&app, &super::desktop(ThemeMode::System));
-    app.set_section(3);
-    let left_to_right = save(&window, "settings-ltr.png", 1180, 760);
+    let left_to_right = save(&window, "main-ltr.png", 1180, 760);
     saganak_i18n::own::show_missing(saganak_i18n::own::Missing::Pseudo);
     language("en");
     app.global::<crate::Locale>().set_rtl(true);
-    let mirrored = save(&window, "settings.png", 1180, 760);
-    assert_ne!(left_to_right[0], left_to_right[1179], "the rail has its own colour");
+    let mirrored = save(&window, "main.png", 1180, 760);
+    assert_ne!(left_to_right[0], left_to_right[1179], "the sidebar has its own colour");
     assert_eq!(
         (mirrored[1179], mirrored[0]),
         (left_to_right[0], left_to_right[1179]),
-        "the rail is at the right"
+        "the sidebar is at the right"
     );
     if std::env::var_os("CI").is_some() {
         return;
     }
-    let st = app.global::<crate::SettingsState>();
+    let (surface, w) = open_settings(ThemeMode::Light, fill_settings);
+    let st = w.global::<SettingsState>();
     for category in 0..i32::try_from(cat::COUNT).unwrap() {
         st.set_category(category);
-        save(&window, &format!("settings-{category}.png"), 1180, 900);
+        save(&surface, &format!("settings-{category}.png"), 1000, 900);
     }
-    app.set_section(0);
     let units = tr_units();
     let rows = [
         (item(1, "file.bin", Status::Completed, 8 << 20, 8 << 20), None),

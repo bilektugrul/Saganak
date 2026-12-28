@@ -1,4 +1,5 @@
-//! How large the add window opens and where: a size for each kind of form, over the main window.
+//! How large the add window opens and where: a size for each kind of form, over the main window. The settings are placed
+//! the same way.
 
 use serde::{Deserialize, Serialize};
 
@@ -65,13 +66,17 @@ impl Sizes {
 
     /// The size for `shape` on a screen with this much `room`.
     pub fn of(mut self, shape: Shape, room: Option<(f32, f32)>) -> (f32, f32) {
-        let (width, height) = self.slot(shape).unwrap_or_else(|| shape.first_size());
-        let fit = |wanted: f32, least: f32, room: Option<f32>| room.map_or(wanted, |r| wanted.min(r - EDGE)).max(least);
-        (
-            fit(width, LEAST.0, room.map(|r| r.0)),
-            fit(height, LEAST.1, room.map(|r| r.1)),
-        )
+        fit(self.slot(shape).unwrap_or_else(|| shape.first_size()), LEAST, room)
     }
+}
+
+/// The wanted size, or what a screen with this much `room` leaves of it.
+pub fn fit(wanted: (f32, f32), least: (f32, f32), room: Option<(f32, f32)>) -> (f32, f32) {
+    let along = |wanted: f32, least: f32, room: Option<f32>| room.map_or(wanted, |r| wanted.min(r - EDGE)).max(least);
+    (
+        along(wanted.0, least.0, room.map(|r| r.0)),
+        along(wanted.1, least.1, room.map(|r| r.1)),
+    )
 }
 
 /// The larger of the two in each direction: the window never shrinks by itself.

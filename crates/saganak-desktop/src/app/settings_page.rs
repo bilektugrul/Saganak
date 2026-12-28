@@ -502,7 +502,8 @@ fn libraries() -> Vec<LibraryItem> {
 
 impl Presenter {
     pub(super) fn show_settings(&self) {
-        let Some(w) = self.window() else { return };
+        self.show_language();
+        let Some(w) = self.settings_window() else { return };
         let s = self.settings.borrow().clone();
         let location = match (s.storage_kind, &s.storage_dir) {
             (StorageKind::Path, Some(dir)) => dir.clone(),
@@ -511,7 +512,6 @@ impl Presenter {
         let agent = saganak_domain::agents::for_platform(crate::platform::DesktopPlatform::NAME);
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
-        self.show_language();
         super::site_rules_page::fill(&st, &s, self.decimal());
         super::queues_page::fill(
             &st,
@@ -534,7 +534,7 @@ impl Presenter {
         self.service.update_settings(|s| set_bool(s, key, v));
         if key == "stats-record"
             && !v
-            && let Some(w) = self.window()
+            && let Some(w) = self.settings_window()
         {
             w.global::<SettingsState>().set_confirm_stats(true);
         }
@@ -603,13 +603,13 @@ impl Presenter {
     }
 
     pub(super) fn settings_reset(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let category = w.global::<SettingsState>().get_category();
         self.service.update_settings(|s| *s = reset(category, s.clone()));
     }
 
     pub(super) fn settings_search(&self, text: &str, entries: &ModelRc<SearchEntry>, pages: &ModelRc<SharedString>) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let entries: Vec<SearchEntry> = entries.iter().collect();
         let pages: Vec<SharedString> = pages.iter().collect();
         let (found, fuzzy) = super::settings_search::search(text, &entries, &pages);
@@ -621,7 +621,7 @@ impl Presenter {
     }
 
     pub(super) fn test_connection(self: &Rc<Self>) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         st.set_connection_testing(true);
         st.set_connection_test(SharedString::new());
@@ -633,12 +633,11 @@ impl Presenter {
                     Ok(took) => texts().get("connection_test_ok", &[&took.as_millis()]),
                     Err(e) => texts().get("connection_test_failed", &[e]),
                 };
-                if let Some(w) = p.window() {
-                    let st = w.global::<SettingsState>();
+                p.with_settings(|st| {
                     st.set_connection_testing(false);
                     st.set_connection_test_ok(result.is_ok());
                     st.set_connection_test(text.into());
-                }
+                });
             });
         });
     }
@@ -646,11 +645,10 @@ impl Presenter {
     pub(super) fn proxy_from_system(&self) {
         let found = crate::os::proxy::lookup(None).and_then(|lookup| lookup("https://www.gstatic.com/"));
         let Some(address) = found else {
-            if let Some(w) = self.window() {
-                let st = w.global::<SettingsState>();
+            self.with_settings(|st| {
                 st.set_connection_test_ok(false);
                 st.set_connection_test(texts().get("system_proxy_none", &[]).into());
-            }
+            });
             return;
         };
         self.service.update_settings(|s| {
@@ -707,7 +705,7 @@ impl Presenter {
     }
 
     pub(super) fn agent_edit(&self, i: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let current = usize::try_from(i)
             .ok()
@@ -728,7 +726,7 @@ impl Presenter {
     }
 
     pub(super) fn agent_name_edited(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let name = clean(&st.get_agent_name());
         let index = usize::try_from(st.get_agent_index()).ok();
@@ -743,7 +741,7 @@ impl Presenter {
     }
 
     pub(super) fn agent_save(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let st = w.global::<SettingsState>();
         let saved = UserAgentPreset::new(clean(&st.get_agent_name()), clean(&st.get_agent_value()));
         if saved.name.is_empty() || saved.value.is_empty() || st.get_agent_name_taken() {
@@ -778,7 +776,7 @@ impl Presenter {
 
 impl Presenter {
     pub(super) fn servers_refresh(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.settings_window() else { return };
         let (_, _, units) = self.formats();
         let now = jiff::Timestamp::now().as_millisecond();
         let items: Vec<crate::ServerItem> = self
@@ -827,7 +825,6 @@ impl Presenter {
     }
 
     pub(super) fn backup_export(&self) {
-        let Some(w) = self.window() else { return };
         let Some(path) = rfd::FileDialog::new()
             .set_file_name("saganak-backup.json")
             .add_filter("JSON", &["json"])
@@ -840,11 +837,10 @@ impl Presenter {
             Ok(()) => texts().get("backup_saved", &[&path.display()]),
             Err(e) => e.to_string(),
         };
-        w.global::<SettingsState>().set_backup_message(message.into());
+        self.with_settings(|st| st.set_backup_message(message.into()));
     }
 
     pub(super) fn backup_import(&self) {
-        let Some(w) = self.window() else { return };
         let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() else {
             return;
         };
@@ -855,7 +851,7 @@ impl Presenter {
                 Err(e) => e.to_string(),
             },
         };
-        w.global::<SettingsState>().set_backup_message(message.into());
+        self.with_settings(|st| st.set_backup_message(message.into()));
     }
 }
 
