@@ -3,6 +3,7 @@
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::DeleteMode;
 use saganak_service::Move;
+use slint::ComponentHandle;
 
 use super::{Presenter, StatusFilter, later, ui_id};
 use crate::platform::{open_file, show_in_folder};
