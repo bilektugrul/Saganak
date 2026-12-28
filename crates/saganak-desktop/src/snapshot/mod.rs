@@ -217,10 +217,10 @@ pub(super) fn show(
 /// The main window without a presenter behind it.
 pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    window.set_size(slint::PhysicalSize::new(1180, 760));
     slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(1180, 760));
     crate::menu_keys::install(&app.global());
     dress(&app, &desktop(ThemeMode::Dark));
     (window, app)
