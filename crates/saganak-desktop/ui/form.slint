@@ -23,7 +23,7 @@ export component LabelColumn inherits Rectangle {
     in property <[string]> labels;
     in property <length> room;
     /// For the fields; 0 puts the labels above them, when they would take too much of the row.
-    out property <length> label-width: j.wide > root.room / 3 ? 0px : j.wide;
+    out property <length> label-width: m.wide > root.room / 3 ? 0px : m.wide;
     width: 0px;
     height: 0px;
     a := LabelRuler { text: root.labels[0]; }
@@ -36,6 +36,9 @@ export component LabelColumn inherits Rectangle {
     h := LabelRuler { text: root.labels[7]; so-far: g.wide; }
     i := LabelRuler { text: root.labels[8]; so-far: h.wide; }
     j := LabelRuler { text: root.labels[9]; so-far: i.wide; }
+    k := LabelRuler { text: root.labels[10]; so-far: j.wide; }
+    l := LabelRuler { text: root.labels[11]; so-far: k.wide; }
+    m := LabelRuler { text: root.labels[12]; so-far: l.wide; }
 }
 
 /// Rows of fields whose labels share a column as wide as the longest of them.

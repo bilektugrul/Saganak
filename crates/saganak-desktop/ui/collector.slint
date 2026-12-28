@@ -1,7 +1,7 @@
 import { Text, Locale } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Button, ButtonKind, Dropdown, SearchField, Segmented, LineField } from "components.slint";
-import { FormRow, StatusRow } from "form.slint";
+import { FormRow, LabelColumn, StatusRow } from "form.slint";
 import { TickTable, TickRow } from "tick_table.slint";
 
 /// The link collector: lists every downloadable link in a page; the checked ones go to the add window.
@@ -46,8 +46,10 @@ export component CollectorForm inherits VerticalLayout {
         color: Theme.on-surface-variant;
         font-size: Type.small;
     }
+    column := LabelColumn { labels: [@tr("Page address")]; room: 100000px; }
     FormRow {
         label: root.narrow ? "" : @tr("Page address");
+        label-width: root.narrow ? 0px : column.label-width;
         LineField {
             horizontal-stretch: 1;
             name: @tr("Page address");

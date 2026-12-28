@@ -854,7 +854,8 @@ export component AddForm inherits Rectangle {
     }
     column := LabelColumn {
         labels: [@tr("File name"), @tr("Location"), @tr("Queue"), @tr("Quality"), @tr("Subtitles"), @tr("Audio tracks"), @tr("Speed limit"),
-            AddState.queues.length > 1 ? "" : @tr("Connections"), AddState.page != "" ? @tr("Page address") : "", AddState.advanced ? @tr("Extra headers") : ""];
+            AddState.queues.length > 1 ? "" : @tr("Connections"), AddState.page != "" ? @tr("Page address") : "", AddState.advanced ? @tr("Extra headers") : "",
+            AddState.advanced ? @tr("User agent") : "", AddState.advanced ? @tr("Other sources") : "", AddState.page-links.length > 1 ? @tr("Videos on the page") : ""];
         room: root.width - 40px;
     }
     FocusScope {
@@ -903,6 +904,7 @@ export component AddForm inherits Rectangle {
                 }
                 if AddState.page-links.length > 1 && !root.torrent: Dropdown {
                     label: @tr("Videos on the page");
+                    label-width: root.labels;
                     options: AddState.page-links;
                     current <=> AddState.page-link;
                     picked => { AddState.page-link-picked(); }

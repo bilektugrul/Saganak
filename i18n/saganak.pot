@@ -628,6 +628,21 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:AddForm"
+msgid "User agent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Other sources"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
+msgid "Videos on the page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:AddForm"
 msgid "{n} more waiting"
 msgid_plural "{n} more waiting"
 msgstr[0] ""
@@ -640,11 +655,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:AddForm"
 msgid "Looking for videos on the page…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:AddForm"
-msgid "Videos on the page"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
