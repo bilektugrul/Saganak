@@ -140,6 +140,13 @@ export component StripButton inherits Rectangle {
     }
 }
 
+component FactLabel inherits Text {
+    width: 128px;
+    color: Theme.on-surface-variant;
+    font-size: Type.body;
+    wrap: word-wrap;
+}
+
 /// A label and its value; the value can be selected and copied whole, also where it is cut short.
 export component Fact inherits HorizontalLayout {
     in property <string> label;
@@ -190,13 +197,6 @@ export component Fact inherits HorizontalLayout {
         }
     }
     if Locale.rtl: FactLabel { text: root.label; }
-}
-
-component FactLabel inherits Text {
-    width: 128px;
-    color: Theme.on-surface-variant;
-    font-size: Type.body;
-    wrap: word-wrap;
 }
 
 export component Section inherits Rectangle {
