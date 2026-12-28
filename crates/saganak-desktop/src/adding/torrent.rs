@@ -19,9 +19,12 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::AddView;
 use super::file_rows::{Files, PRIORITIES};
+use super::file_tree::Check;
 use super::shorten::{self, Shorter};
 use super::waiting::Same;
 use crate::app::later;
+use crate::app::torrent_files::PAGE;
+use crate::selection::{Move, Pick};
 use crate::{AddState, AppWindow, TorrentAddState, TorrentFileRow};
 
 const LAYOUTS: [ContentLayout; 3] = [
@@ -175,6 +178,7 @@ impl AddView {
         a.set_torrent_mode(true);
         a.set_link_count(1);
         a.set_start_paused(!settings.torrent_start_now);
+        a.set_queue_first(!settings.torrent_start_now);
         if let Some(i) = settings
             .torrent_queue
             .as_deref()
@@ -193,6 +197,7 @@ impl AddView {
         t.set_can_shorten(false);
         t.set_search(SharedString::new());
         t.set_renaming(-1);
+        t.set_file_focus(0);
         t.set_root_name(SharedString::new());
         let apart = settings.torrent_incomplete_dir.clone().unwrap_or_default();
         t.set_apart(!apart.is_empty());
@@ -486,24 +491,104 @@ impl AddView {
     pub fn torrent_toggle(&self, node: i32, on: bool) {
         let Ok(node) = u32::try_from(node) else { return };
         self.with_files(|f| {
-            f.tree
-                .borrow()
-                .toggle(node, on, &f.filter.borrow(), &mut f.prio.borrow_mut());
+            let chosen = f.selection.borrow().selected.clone();
+            let nodes = if chosen.contains(&node) { chosen } else { [node].into() };
+            let tree = f.tree.borrow();
+            for n in nodes {
+                tree.toggle(n, on, &f.filter.borrow(), &mut f.prio.borrow_mut());
+            }
         });
     }
 
-    pub fn torrent_priority(&self, node: i32, priority: i32) {
-        let (Ok(node), Some(p)) = (
-            u32::try_from(node),
-            usize::try_from(priority).ok().and_then(|i| PRIORITIES.get(i)),
-        ) else {
+    /// Sets the priority of the chosen files.
+    pub fn torrent_priority(&self, priority: i32) {
+        let Some(p) = usize::try_from(priority).ok().and_then(|i| PRIORITIES.get(i)) else {
             return;
         };
         self.with_files(|f| {
-            f.tree
-                .borrow()
-                .set_priority(node, *p, &f.filter.borrow(), &mut f.prio.borrow_mut());
+            let tree = f.tree.borrow();
+            for n in &f.selection.borrow().selected {
+                tree.set_priority(*n, *p, &f.filter.borrow(), &mut f.prio.borrow_mut());
+            }
         });
+    }
+
+    pub fn torrent_file_clicked(&self, node: i32, ctrl: bool, shift: bool) {
+        let Ok(node) = u32::try_from(node) else { return };
+        self.torrent_select(|f, order| f.selection.borrow_mut().pick(order, node, Pick::of(ctrl, shift)));
+    }
+
+    /// A menu on a file that isn't chosen is about that file alone.
+    pub fn torrent_file_menu(&self, node: i32) {
+        let Ok(node) = u32::try_from(node) else { return };
+        self.torrent_select(|f, order| {
+            let mut selection = f.selection.borrow_mut();
+            if !selection.selected.contains(&node) {
+                selection.pick(order, node, Pick::Only);
+            }
+        });
+    }
+
+    /// Changes which rows are chosen, and says where the focused one is.
+    fn torrent_select(&self, change: impl FnOnce(&Files, &[u32])) {
+        let files = self.torrent.borrow().as_ref().and_then(|t| t.files.clone());
+        let (Some(files), Some(w)) = (files, self.window.upgrade()) else {
+            return;
+        };
+        let order = files.order();
+        change(&files, &order);
+        files.repaint();
+        let focus = files.selection.borrow().focus;
+        if let Some(row) = order.iter().position(|n| Some(*n) == focus) {
+            w.global::<TorrentAddState>()
+                .set_file_focus(i32::try_from(row).unwrap_or(0));
+        }
+    }
+
+    pub fn torrent_file_key(&self, key: i32, ctrl: bool, shift: bool) {
+        let files = self.torrent.borrow().as_ref().and_then(|t| t.files.clone());
+        let (Some(files), Some(w)) = (files, self.window.upgrade()) else {
+            return;
+        };
+        let to = match key {
+            0 => Some(Move::Up),
+            1 => Some(Move::Down),
+            2 => Some(Move::PageUp(PAGE)),
+            3 => Some(Move::PageDown(PAGE)),
+            4 => Some(Move::Home),
+            5 => Some(Move::End),
+            _ => None,
+        };
+        let focus = files.selection.borrow().focus;
+        let id = |node: u32| i32::try_from(node).unwrap_or(-1);
+        match (key, to, focus) {
+            (_, Some(to), _) => self.torrent_select(|f, order| {
+                f.selection.borrow_mut().step(order, to, shift, ctrl);
+            }),
+            (6, _, Some(node)) => {
+                let check = files
+                    .tree
+                    .borrow()
+                    .check_of(node, &files.filter.borrow(), &files.prio.borrow());
+                self.torrent_toggle(id(node), check != Check::On);
+            }
+            (7, _, Some(node)) => {
+                let parent = {
+                    let tree = files.tree.borrow();
+                    if tree.is_open(node) { None } else { tree.parent_of(node) }
+                };
+                match parent {
+                    Some(p) => self.torrent_select(|f, order| f.selection.borrow_mut().pick(order, p, Pick::Only)),
+                    None => self.torrent_expand(id(node), false),
+                }
+            }
+            (8, _, Some(node)) => self.torrent_expand(id(node), true),
+            (9 | 11, _, Some(node)) => w.global::<TorrentAddState>().set_renaming(id(node)),
+            (10, ..) => self.torrent_select(|f, order| f.selection.borrow_mut().all(order)),
+            _ => {}
+        }
+        let st = w.global::<TorrentAddState>();
+        st.set_file_reveal(st.get_file_reveal().wrapping_add(1));
     }
 
     pub fn torrent_expand(&self, node: i32, open: bool) {

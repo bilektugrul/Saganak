@@ -22,7 +22,7 @@ use crate::selection::{Move, Pick};
 use crate::{AppWindow, TorrentDetailState, TorrentFileRow};
 
 /// Rows a Page Up or Page Down moves.
-const PAGE: usize = 11;
+pub const PAGE: usize = 11;
 
 type Changes = Vec<(u32, FilePriority)>;
 

@@ -1,9 +1,10 @@
-import { Text } from "locale.slint";
-import { Theme, Type } from "theme.slint";
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { ListView } from "std-widgets.slint";
-import { Button, ButtonKind, CheckRow, TextField, Dropdown, Spinner } from "components.slint";
-import { TorrentFileRow, FileLine, FileSearch } from "torrent_files.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Button, ButtonKind, CheckRow, TextField, Dropdown } from "components.slint";
+import { FormRow, LabelColumn, StatusRow } from "form.slint";
+import { TorrentFileRow, FileTree, FileSearch } from "torrent_files.slint";
 
 export global TorrentAddState {
     // 0 reading the torrent, 1 looking up a magnet, 2 the file list is here, 3 it failed.
@@ -41,9 +42,15 @@ export global TorrentAddState {
     in property <[string]> recent;
     in-out property <string> search;
     in-out property <int> renaming: -1;
+    /// The row with the keyboard focus, and a number that changes when it has to come into view.
+    in property <int> file-focus;
+    in property <int> file-reveal;
+    callback file-key(int, /* ctrl */ bool, /* shift */ bool);
+    callback file-clicked(int, /* ctrl */ bool, /* shift */ bool);
+    callback file-menu(int);
+    callback file-priority(int);
     callback toggle(int, bool);
     callback expand(int, bool);
-    callback set-priority(int, int);
     callback search-edited();
     callback search-type(string);
     callback select-shown(bool);
@@ -60,74 +67,35 @@ export global TorrentAddState {
     callback shorten();
 }
 
-component Card inherits Rectangle {
-    in property <color> tint: Theme.surface-container-highest;
-    border-radius: Theme.radius-window;
-    background: root.tint;
-    height: lay.preferred-height;
-    lay := VerticalLayout {
-        padding: 14px;
-        spacing: 8px;
-        @children
-    }
-}
-
 /// Reading, magnet lookup and errors.
 export component TorrentStatus inherits VerticalLayout {
-    spacing: 10px;
-    if TorrentAddState.phase == 0: HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Spinner { y: (parent.height - self.height) / 2; }
-        Text { text: @tr("Reading the torrent…"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
-    }
-    if TorrentAddState.phase == 1: Card {
-        tint: Theme.secondary-container;
-        HorizontalLayout {
-            spacing: 12px;
-            Spinner { y: (parent.height - self.height) / 2; }
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("Looking up the file list");
-                color: Theme.on-secondary-container;
-                font-size: Type.group;
-                font-weight: Type.semibold;
-                vertical-alignment: center;
-            }
-        }
-        Text { text: TorrentAddState.lookup-line; color: Theme.on-secondary-container; font-size: Type.body; wrap: word-wrap; }
-        Text {
-            text: @tr("Looking up the file list shares this magnet's hash with the network");
-            color: Theme.on-secondary-container.with-alpha(0.8);
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if TorrentAddState.lookup-hint != "": Text { text: TorrentAddState.lookup-hint; color: Theme.on-secondary-container; font-size: Type.small; wrap: word-wrap; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Button { text: @tr("Stop"); clicked => { TorrentAddState.stop-lookup(); } }
-            Button { kind: ButtonKind.tonal; text: @tr("Add without waiting"); clicked => { TorrentAddState.add-without-waiting(); } }
+    spacing: 8px;
+    vertical-stretch: 0;
+    if TorrentAddState.phase == 0: StatusRow { busy: true; text: @tr("Reading the torrent…"); }
+    if TorrentAddState.phase == 1: StatusRow {
+        busy: true;
+        title: @tr("Looking up the file list");
+        text: TorrentAddState.lookup-line;
+        note: @tr("Looking up the file list shares this magnet's hash with the network") + (TorrentAddState.lookup-hint != "" ? "\n" + TorrentAddState.lookup-hint : "");
+        FormRow {
+            Button { kind: ButtonKind.outlined; text: @tr("Stop"); clicked => { TorrentAddState.stop-lookup(); } }
+            Button { kind: ButtonKind.outlined; text: @tr("Add without waiting"); clicked => { TorrentAddState.add-without-waiting(); } }
+            Rectangle { horizontal-stretch: 1; }
         }
     }
-    if TorrentAddState.error != "": Card {
-        tint: Theme.error-container;
-        Text { text: TorrentAddState.error; color: Theme.on-error-container; font-size: Type.body; wrap: word-wrap; }
-        if TorrentAddState.duplicate > 0: HorizontalLayout {
-            alignment: start;
-            Button {
-                kind: ButtonKind.filled;
+    if TorrentAddState.error != "": StatusRow {
+        error: true;
+        icon: Icons.error-outline-o;
+        title: TorrentAddState.error;
+        if TorrentAddState.duplicate > 0 || TorrentAddState.existing-files > 0 || TorrentAddState.folder-missing: FormRow {
+            if TorrentAddState.duplicate > 0: Button {
+                kind: ButtonKind.outlined;
                 text: TorrentAddState.duplicate == 1 ? @tr("Show") : @tr("Restore");
                 clicked => { TorrentAddState.show-duplicate(); }
             }
-        }
-        if TorrentAddState.existing-files > 0: HorizontalLayout {
-            alignment: start;
-            Button { kind: ButtonKind.filled; text: @tr("Use them"); clicked => { TorrentAddState.use-existing(); } }
-        }
-        if TorrentAddState.folder-missing: HorizontalLayout {
-            alignment: start;
-            Button { kind: ButtonKind.filled; text: @tr("Create it"); clicked => { TorrentAddState.create-folder(); } }
+            if TorrentAddState.existing-files > 0: Button { kind: ButtonKind.outlined; text: @tr("Use them"); clicked => { TorrentAddState.use-existing(); } }
+            if TorrentAddState.folder-missing: Button { kind: ButtonKind.outlined; text: @tr("Create it"); clicked => { TorrentAddState.create-folder(); } }
+            Rectangle { horizontal-stretch: 1; }
         }
     }
 }
@@ -135,91 +103,196 @@ export component TorrentStatus inherits VerticalLayout {
 component Fact inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
+    in property <length> label-width;
     spacing: 12px;
-    Text { width: 96px; text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
-    Text { horizontal-stretch: 1; text: root.value; color: Theme.on-surface; font-size: Type.small; wrap: char-wrap; }
+    Text { width: root.label-width; text: root.label; color: Theme.on-surface-variant; font-size: Type.body; }
+    Text { horizontal-stretch: 1; min-width: 0px; text: root.value; color: Theme.on-surface; font-size: Type.body; wrap: char-wrap; }
 }
 
-/// The name, layout and facts beside the file list.
-export component TorrentOptions inherits VerticalLayout {
-    spacing: 10px;
-    TextField {
-        label: @tr("Name");
-        text <=> TorrentAddState.root-name;
-        error: TorrentAddState.name-problem != "";
-        supporting: TorrentAddState.name-problem != "" ? TorrentAddState.name-problem : @tr("Files go to {}", TorrentAddState.goes-to);
-        edited => { TorrentAddState.root-edited(); }
+/// The facts of the torrent under its options.
+component Facts inherits Rectangle {
+    vertical-stretch: 0;
+    column := LabelColumn {
+        labels: [@tr("Size"), @tr("Files"), @tr("Info hash"), TorrentAddState.info-private ? @tr("Private") : "", @tr("Created"), TorrentAddState.info-comment != "" ? @tr("Comment") : ""];
+        room: 100000px;
     }
-    Dropdown {
-        label: @tr("Content layout");
-        options: [@tr("As in the torrent"), @tr("In a folder"), @tr("Not in a folder")];
-        current <=> TorrentAddState.layout;
-        picked(i) => { TorrentAddState.layout-picked(); }
-    }
-    if TorrentAddState.apart-dir != "": CheckRow { text: @tr("Keep it in {} until it is finished", TorrentAddState.apart-dir); checked <=> TorrentAddState.apart; }
-    if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
-    if TorrentAddState.long-paths: Card {
-        tint: Theme.tertiary-container;
-        Text {
-            text: @tr("Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them.");
-            color: Theme.on-tertiary-container;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        if TorrentAddState.can-shorten: HorizontalLayout {
-            alignment: start;
-            Button { kind: ButtonKind.tonal; text: @tr("Shorten"); clicked => { TorrentAddState.shorten(); } }
-        }
-    }
-    Card {
-        Text { text: @tr("Torrent information"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-        Fact { label: @tr("Size"); value: TorrentAddState.info-free != "" ? @tr("{0} ({1} free on disk)", TorrentAddState.info-size, TorrentAddState.info-free) : TorrentAddState.info-size; }
-        Fact { label: @tr("Files"); value: TorrentAddState.info-files; }
-        Fact { label: @tr("Info hash"); value: TorrentAddState.info-hash; }
-        if TorrentAddState.info-private: Fact { label: @tr("Private"); value: @tr("Yes: only its trackers find peers"); }
-        if TorrentAddState.info-date != "": Fact { label: @tr("Created"); value: TorrentAddState.info-date; }
-        if TorrentAddState.info-comment != "": Fact { label: @tr("Comment"); value: TorrentAddState.info-comment; }
+    VerticalLayout {
+        spacing: 6px;
+        Fact { label-width: column.label-width; label: @tr("Size"); value: TorrentAddState.info-free != "" ? @tr("{0} ({1} free on disk)", TorrentAddState.info-size, TorrentAddState.info-free) : TorrentAddState.info-size; }
+        Fact { label-width: column.label-width; label: @tr("Files"); value: TorrentAddState.info-files; }
+        Fact { label-width: column.label-width; label: @tr("Info hash"); value: TorrentAddState.info-hash; }
+        if TorrentAddState.info-private: Fact { label-width: column.label-width; label: @tr("Private"); value: @tr("Yes: only its trackers find peers"); }
+        if TorrentAddState.info-date != "": Fact { label-width: column.label-width; label: @tr("Created"); value: TorrentAddState.info-date; }
+        if TorrentAddState.info-comment != "": Fact { label-width: column.label-width; label: @tr("Comment"); value: TorrentAddState.info-comment; }
     }
 }
 
-/// The file tree with search and selection buttons; it takes all the height it is given.
-export component TorrentFilesPane inherits VerticalLayout {
-    spacing: 8px;
-    FileSearch {
-        text <=> TorrentAddState.search;
-        edited => { TorrentAddState.search-edited(); }
-        type-picked(kind) => { TorrentAddState.search-type(kind); }
+/// Where the torrent goes, its name and layout.
+component TorrentOptions inherits Rectangle {
+    in property <string> location;
+    in property <[string]> queues;
+    in-out property <int> queue;
+    callback change-location();
+    property <int> at: -1;
+    vertical-stretch: 0;
+    column := LabelColumn { labels: [@tr("Content layout"), root.queues.length > 1 ? @tr("Queue") : ""]; room: 100000px; }
+    VerticalLayout {
+        spacing: 8px;
+        Text { text: @tr("Location"); color: Theme.on-surface-variant; font-size: Type.body; }
+        FormRow {
+            Dropdown {
+                horizontal-stretch: 1;
+                name: @tr("Location");
+                text: root.location;
+                options: TorrentAddState.recent;
+                current <=> root.at;
+                enabled: TorrentAddState.recent.length > 0;
+                picked(i) => {
+                    TorrentAddState.pick-recent(i);
+                    root.at = -1;
+                }
+            }
+            Button { kind: ButtonKind.outlined; text: @tr("Change…"); clicked => { root.change-location(); } }
+        }
+        TextField {
+            label: @tr("Name");
+            text <=> TorrentAddState.root-name;
+            error: TorrentAddState.name-problem != "";
+            supporting: TorrentAddState.name-problem != "" ? TorrentAddState.name-problem : @tr("Files go to {}", TorrentAddState.goes-to);
+            edited => { TorrentAddState.root-edited(); }
+        }
+        Dropdown {
+            label: @tr("Content layout");
+            label-width: column.label-width;
+            options: [@tr("As in the torrent"), @tr("In a folder"), @tr("Not in a folder")];
+            current <=> TorrentAddState.layout;
+            picked => { TorrentAddState.layout-picked(); }
+        }
+        if root.queues.length > 1: Dropdown {
+            label: @tr("Queue");
+            label-width: column.label-width;
+            options: root.queues;
+            current <=> root.queue;
+        }
+        if TorrentAddState.apart-dir != "": CheckRow { text: @tr("Keep it in {} until it is finished", TorrentAddState.apart-dir); checked <=> TorrentAddState.apart; }
+        if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
+        if TorrentAddState.long-paths: StatusRow {
+            icon: Icons.warning-amber-o;
+            note: @tr("Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them.");
+            if TorrentAddState.can-shorten: FormRow {
+                Button { kind: ButtonKind.outlined; text: @tr("Shorten"); clicked => { TorrentAddState.shorten(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
     }
+}
+
+/// The file tree with its search and selection buttons.
+component TorrentFilesPane inherits VerticalLayout {
     HorizontalLayout {
-        alignment: start;
+        padding: 12px;
         spacing: 4px;
+        vertical-stretch: 0;
+        FileSearch {
+            horizontal-stretch: 1;
+            text <=> TorrentAddState.search;
+            edited => { TorrentAddState.search-edited(); }
+            type-picked(kind) => { TorrentAddState.search-type(kind); }
+        }
         Button { text: @tr("All"); clicked => { TorrentAddState.select-shown(true); } }
         Button { text: @tr("None"); clicked => { TorrentAddState.select-shown(false); } }
         Button { text: @tr("Invert"); clicked => { TorrentAddState.invert(); } }
     }
-    Rectangle {
-        vertical-stretch: 1;
-        min-height: 120px;
-        border-radius: Theme.radius-window;
-        border-width: 1px;
-        border-color: Theme.outline-variant;
-        ListView {
-            for r in TorrentAddState.rows: FileLine {
-                item: r;
-                editing: TorrentAddState.renaming == r.node;
-                toggle(on) => { TorrentAddState.toggle(r.node, on); }
-                expand(open) => { TorrentAddState.expand(r.node, open); }
-                activated => { TorrentAddState.renaming = r.node; }
-                priority-clicked => { TorrentAddState.set-priority(r.node, r.priority < 0 ? 1 : mod(r.priority + 1, 4)); }
-                renamed(name) => { TorrentAddState.rename-node(r.node, name); }
-                rename-cancelled => { TorrentAddState.renaming = -1; }
-            }
+    Rectangle { height: 1px; background: Theme.outline-variant; }
+    FileTree {
+        rows: TorrentAddState.rows;
+        focused: TorrentAddState.file-focus;
+        reveal: TorrentAddState.file-reveal;
+        renaming: TorrentAddState.renaming;
+        entries: [
+            { id: "rename", text: @tr("Rename…"), icon: Icons.edit-o, shortcut: "F2" },
+            { separator: true },
+            { id: "3", text: @tr("Maximum priority"), icon: Icons.keyboard-arrow-right },
+            { id: "2", text: @tr("High priority"), icon: Icons.expand-less },
+            { id: "1", text: @tr("Normal priority"), icon: Icons.check },
+            { id: "0", text: @tr("Don't download"), icon: Icons.close },
+        ];
+        pressed(k, ctrl, shift) => { TorrentAddState.file-key(k, ctrl, shift); }
+        toggle(node, on) => { TorrentAddState.toggle(node, on); }
+        expand(node, open) => { TorrentAddState.expand(node, open); }
+        clicked(node, ctrl, shift) => { TorrentAddState.file-clicked(node, ctrl, shift); }
+        activated(node) => { TorrentAddState.renaming = node; }
+        menu-for(node) => { TorrentAddState.file-menu(node); }
+        renamed(node, name) => { TorrentAddState.rename-node(node, name); }
+        rename-cancelled => { TorrentAddState.renaming = -1; }
+        picked(id) => {
+            if (id == "rename") { TorrentAddState.file-key(11, false, false); }
+            else { TorrentAddState.file-priority(id.to-float()); }
         }
     }
-    Text {
-        text: TorrentAddState.selection;
-        color: TorrentAddState.no-room || TorrentAddState.nothing-selected ? Theme.error : Theme.on-surface-variant;
-        font-size: Type.small;
-        wrap: word-wrap;
+    Rectangle { height: 1px; background: Theme.outline-variant; }
+    HorizontalLayout {
+        padding: 8px;
+        padding-left: 16px;
+        padding-right: 16px;
+        vertical-stretch: 0;
+        Text {
+            text: TorrentAddState.selection;
+            color: TorrentAddState.no-room || TorrentAddState.nothing-selected ? Theme.error : Theme.on-surface-variant;
+            font-size: Type.body;
+            wrap: word-wrap;
+        }
+    }
+}
+
+/// The options of a torrent at the start and its files beside them; above them where it is narrow.
+export component TorrentForm inherits Rectangle {
+    in property <string> location;
+    in property <[string]> queues;
+    in-out property <int> queue;
+    callback change-location();
+    property <bool> narrow: root.width < 760px;
+    property <length> side: root.narrow ? root.width : 336px;
+    property <length> top: root.narrow ? min(options.preferred-height + 24px, root.height / 2) : root.height;
+    visible: TorrentAddState.phase == 2;
+    Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+    scroll := ScrollView {
+        x: Locale.at(0px, self.width, parent.width);
+        y: 1px;
+        width: root.side;
+        height: root.top - 1px;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, options.preferred-height);
+        options := VerticalLayout {
+            width: scroll.visible-width;
+            height: scroll.content-height;
+            padding: 12px;
+            padding-left: 20px;
+            padding-right: 18px;
+            spacing: 12px;
+            TorrentOptions {
+                location: root.location;
+                queues: root.queues;
+                queue <=> root.queue;
+                change-location => { root.change-location(); }
+            }
+            Rectangle { vertical-stretch: 1; min-height: 0px; }
+            Rectangle { height: 1px; vertical-stretch: 0; background: Theme.outline-variant; }
+            Facts { }
+        }
+    }
+    Rectangle {
+        x: root.narrow ? 0px : Locale.at(root.side, 1px, parent.width);
+        y: root.narrow ? root.top : 0px;
+        width: root.narrow ? parent.width : 1px;
+        height: root.narrow ? 1px : parent.height;
+        background: Theme.outline-variant;
+    }
+    TorrentFilesPane {
+        x: Locale.at(root.narrow ? 0px : root.side + 1px, self.width, parent.width);
+        y: root.narrow ? root.top + 1px : 1px;
+        width: parent.width - (root.narrow ? 0px : root.side + 1px);
+        height: parent.height - self.y;
     }
 }
