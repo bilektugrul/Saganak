@@ -189,6 +189,10 @@
     <td width="50%"><img src=".github/screenshots/statistics.png" alt="Statistics"><br><sub><b>Statistics</b> by day, site and category.</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src=".github/screenshots/torrent.png" alt="A torrent's files"><br><sub><b>Torrents.</b> Pick files and their priority while the torrent downloads.</sub></td>
+    <td width="50%"><img src=".github/screenshots/requests.png" alt="Incoming download requests"><br><sub><b>Requests.</b> What the browser and your other devices send waits here.</sub></td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><img src=".github/screenshots/video.png" alt="A YouTube video in the add window" width="360"><br><sub><b>Video pages.</b> Quality with sizes, subtitles and chapters, read with yt-dlp.</sub></td>
     <td width="50%" align="center"><img src=".github/screenshots/playlist.png" alt="A channel opened in the add window" width="360"><br><sub><b>Playlists and channels</b> in pages, picked by number or all at once.</sub></td>
   </tr>
