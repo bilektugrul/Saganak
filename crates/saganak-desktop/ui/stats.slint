@@ -2,7 +2,7 @@ import { Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner, DialogFrame } from "components.slint";
+import { Icon, IconButton, FilterChip, Spinner, DialogBox } from "components.slint";
 import { Labels } from "downloads.slint";
 
 export struct ChartBar {
@@ -352,50 +352,30 @@ export component MonthGrid inherits VerticalLayout {
 }
 
 /// Picks a day or a range of days for the statistics, the future greyed out.
-export component CalendarDialog inherits DialogFrame {
-    can-accept: StatsState.can-show;
+export component CalendarDialog inherits DialogBox {
     cancel => { StatsState.picking = false; }
     accept => { StatsState.show-days(); }
     init => { days.focus-days(); }
-    Rectangle {
-        width: 360px;
-        height: inner.preferred-height;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 20px;
-            spacing: 8px;
-            Text { text: @tr("Pick dates"); color: Theme.on-surface-variant; font-size: Type.body; }
-            Text {
-                text: StatsState.picked-label == "" ? @tr("Pick a day, or the first and last day of a range")
-                    : StatsState.picked-days == 0 ? StatsState.picked-label
-                    : StatsState.picked-label + " · " + @tr("{n} day" | "{n} days" % StatsState.picked-days);
-                color: Theme.on-surface;
-                font-size: Type.body;
-                wrap: word-wrap;
-            }
-            days := MonthGrid {
-                cursor: StatsState.cursor;
-                title: StatsState.month-title;
-                weekdays: StatsState.weekdays;
-                cells: StatsState.cells;
-                shift(by) => { StatsState.month-shift(by); }
-                picked(i) => { StatsState.day-picked(i); }
-                moved(by) => { StatsState.move-cursor(by); }
-            }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: @tr("Cancel"); clicked => { StatsState.picking = false; } }
-                Button {
-                    kind: ButtonKind.filled;
-                    text: @tr("Show");
-                    enabled: StatsState.can-show;
-                    clicked => { StatsState.show-days(); }
-                }
-            }
-        }
+    title: @tr("Pick dates");
+    box-width: 360px;
+    confirm-text: @tr("Show");
+    can-confirm: StatsState.can-show;
+    Text {
+        text: StatsState.picked-label == "" ? @tr("Pick a day, or the first and last day of a range")
+            : StatsState.picked-days == 0 ? StatsState.picked-label
+            : StatsState.picked-label + " · " + @tr("{n} day" | "{n} days" % StatsState.picked-days);
+        color: Theme.on-surface;
+        font-size: Type.body;
+        wrap: word-wrap;
+    }
+    days := MonthGrid {
+        cursor: StatsState.cursor;
+        title: StatsState.month-title;
+        weekdays: StatsState.weekdays;
+        cells: StatsState.cells;
+        shift(by) => { StatsState.month-shift(by); }
+        picked(i) => { StatsState.day-picked(i); }
+        moved(by) => { StatsState.move-cursor(by); }
     }
 }
 
@@ -553,55 +533,33 @@ export component StatsDialogs inherits Rectangle {
     height: 100%;
     if StatsState.picking: CalendarDialog { }
 
-    if StatsState.confirm-remove: DialogFrame {
+    if StatsState.confirm-remove: DialogBox {
         cancel => { StatsState.confirm-remove = false; }
-        Rectangle {
-            width: 400px;
-            height: remove.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            remove := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text {
-                    text: @tr("Remove “{}” from the statistics? The file itself stays, and so does its traffic.", StatsState.remove-name);
-                    wrap: word-wrap;
-                    color: Theme.on-surface;
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { StatsState.confirm-remove = false; } }
-                    Button { text: @tr("Remove"); clicked => { StatsState.confirm-remove = false; StatsState.remove(); } }
-                }
-            }
+        confirm-text: @tr("Remove");
+        danger: true;
+        accept => {
+            StatsState.confirm-remove = false;
+            StatsState.remove();
+        }
+        Text {
+            text: @tr("Remove “{}” from the statistics? The file itself stays, and so does its traffic.", StatsState.remove-name);
+            wrap: word-wrap;
+            color: Theme.on-surface;
         }
     }
 
-    if StatsState.confirm-clear: DialogFrame {
+    if StatsState.confirm-clear: DialogBox {
         cancel => { StatsState.confirm-clear = false; }
-        Rectangle {
-            width: 400px;
-            height: inner.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            inner := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text {
-                    text: @tr("Delete all statistics? Your downloads are not affected.");
-                    wrap: word-wrap;
-                    color: Theme.on-surface;
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { StatsState.confirm-clear = false; } }
-                    Button { text: @tr("Reset statistics"); clicked => { StatsState.confirm-clear = false; StatsState.clear(); } }
-                }
-            }
+        confirm-text: @tr("Reset statistics");
+        danger: true;
+        accept => {
+            StatsState.confirm-clear = false;
+            StatsState.clear();
+        }
+        Text {
+            text: @tr("Delete all statistics? Your downloads are not affected.");
+            wrap: word-wrap;
+            color: Theme.on-surface;
         }
     }
 }
