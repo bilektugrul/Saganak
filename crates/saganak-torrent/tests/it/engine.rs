@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -106,6 +107,33 @@ async fn add_pause_leave_and_come_back_without_a_check() {
 
     engine.call(|r| Command::Remove(key, r)).await.expect("removed");
     assert!(!bitv.exists(), "removing forgets the resume data");
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unfinished_piece_already_counts_as_arriving() {
+    let swarm = Swarm::in_pieces(&[("a.bin", 1_500_000)], 1024 * 1024).await;
+    let data = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
+    let facts = NetFacts {
+        test: true,
+        ..NetFacts::default()
+    };
+    let engine = EngineHandle::spawn(
+        config_from(&Settings::default(), &facts, data.path()),
+        StorageRegistry::new(HandleBudget::new(8)),
+    );
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let add = AddSpec {
+        down_bps: NonZeroU32::new(250_000),
+        ..spec(&swarm, root.path(), false)
+    };
+    engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+    let first = wait(&engine, key, |s| s.arriving >= 200_000).await;
+    assert_eq!(first.have, 0, "no piece is complete yet");
+    let done = wait(&engine, key, |s| s.finished).await;
+    assert_eq!((done.have, done.arriving), (1_500_000, 0));
     swarm.stop();
 }
 

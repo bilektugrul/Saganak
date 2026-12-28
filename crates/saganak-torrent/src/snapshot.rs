@@ -25,6 +25,8 @@ pub struct PeerCounts {
 pub struct TorrentSnapshot {
     pub state: EngineTorrentState,
     pub have: u64,
+    /// Came already, but in pieces that aren't complete and checked.
+    pub arriving: u64,
     pub total: u64,
     pub selected: u64,
     pub down_bps: u64,

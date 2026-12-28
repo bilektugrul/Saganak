@@ -14,6 +14,7 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::time::Instant;
 
 use crate::TorrentError;
+use crate::arriving::{Arriving, add_to_file};
 use crate::budget::{PausedBudget, to_release};
 use crate::command::{AddSpec, Command, Reconfigured};
 use crate::config::{ConfigChange, EngineConfig, classify};
@@ -169,6 +170,8 @@ pub(crate) struct Known {
     pub(crate) peer_marks: PeerMarks,
     buckets: Option<Arc<[u8]>>,
     sizes: Arc<[u64]>,
+    piece: u64,
+    arriving: Arriving,
     /// The wanted files asked for now; `None` for all.
     pub(crate) open: Option<BTreeSet<u32>>,
 }
@@ -365,6 +368,9 @@ impl Actor {
             .with_metadata(|m| m.file_infos.iter().map(|f| f.len).collect::<Vec<_>>())
             .unwrap_or_default()
             .into();
+        let piece = handle
+            .with_metadata(|m| u64::from(m.info.lengths().default_piece_length()))
+            .unwrap_or_default();
         let total = sizes.iter().sum();
         self.torrents.insert(
             spec.key,
@@ -382,6 +388,8 @@ impl Actor {
                 peer_marks: PeerMarks::default(),
                 buckets: None,
                 sizes,
+                piece,
+                arriving: Arriving::default(),
                 open: spec.open,
             },
         );
@@ -601,6 +609,12 @@ impl Actor {
                 let wanted = p.wanted.read().unwrap_or_else(PoisonError::into_inner);
                 count_all(&mut snap, &wanted, &handle.stats().file_progress, &known.sizes);
             }
+            if let Some(live) = handle.live() {
+                let counters = live.stats_snapshot();
+                let came = (counters.fetched_bytes, counters.downloaded_and_checked_bytes);
+                let missing = snap.selected.saturating_sub(snap.have);
+                snap.arriving = known.arriving.count(came, known.piece, snap.peers.connected, missing);
+            }
             if let Some(until) = known.settling {
                 if snap.state == EngineTorrentState::Initializing
                     && Instant::now() < until
@@ -617,7 +631,12 @@ impl Actor {
                 self.registry.reconcile(key, &progress, &known.sizes);
             }
             if known.detail == Detail::Files && (now || tick.is_multiple_of(2)) {
-                snap.file_progress = Some(handle.stats().file_progress.into());
+                let mut progress = handle.stats().file_progress;
+                if let Some(p) = self.registry.placement(key) {
+                    let wanted = p.wanted.read().unwrap_or_else(PoisonError::into_inner);
+                    add_to_file(&mut progress, &known.sizes, &wanted, snap.arriving);
+                }
+                snap.file_progress = Some(progress.into());
             } else if known.detail == Detail::Files {
                 snap.file_progress = previous.and_then(|p| p.file_progress.clone());
             }
@@ -837,6 +856,7 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     let mut snap = TorrentSnapshot {
         state,
         have: 0,
+        arriving: 0,
         total,
         selected: total,
         down_bps: 0,

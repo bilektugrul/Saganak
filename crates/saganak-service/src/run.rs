@@ -74,7 +74,10 @@ impl Active {
             Self::Zip(z) => z.downloaded.load(std::sync::atomic::Ordering::Relaxed),
             Self::Live(l) => l.bytes(),
             #[cfg(feature = "torrent")]
-            Self::Torrent(t) => t.have.load(std::sync::atomic::Ordering::Relaxed),
+            Self::Torrent(t) => {
+                t.have.load(std::sync::atomic::Ordering::Relaxed)
+                    + t.arriving.load(std::sync::atomic::Ordering::Relaxed)
+            }
         }
     }
 

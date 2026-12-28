@@ -56,6 +56,7 @@ mod tests {
         TorrentSnapshot {
             state: EngineTorrentState::Live,
             have: 1000,
+            arriving: 0,
             total: 2000,
             selected: 2000,
             down_bps: 50,

@@ -35,9 +35,18 @@ impl Swarm {
         Self::with(files, seeders, SeederOptions::default()).await
     }
 
+    /// One seeder and pieces of this size.
+    pub async fn in_pieces(files: &[(&str, u64)], piece_length: u32) -> Self {
+        Self::start(files, piece_length, 1, SeederOptions::default()).await
+    }
+
     pub async fn with(files: &[(&str, u64)], seeders: usize, opts: SeederOptions) -> Self {
+        Self::start(files, PIECE, seeders, opts).await
+    }
+
+    async fn start(files: &[(&str, u64)], piece_length: u32, seeders: usize, opts: SeederOptions) -> Self {
         let tracker = Tracker::start().await;
-        let content = make_content(files, PIECE, &[tracker.url()]);
+        let content = make_content(files, piece_length, &[tracker.url()]);
         let mut started = Vec::with_capacity(seeders);
         for _ in 0..seeders {
             let seeder = Seeder::start(&content, opts).await;

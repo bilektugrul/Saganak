@@ -30,6 +30,7 @@ use crate::service::{Inner, lock};
 
 pub(crate) struct TorrentProgress {
     pub have: AtomicU64,
+    pub arriving: AtomicU64,
     pub total: AtomicU64,
     pub peers: AtomicUsize,
     pub checking: AtomicBool,
@@ -297,6 +298,7 @@ impl Inner {
         let files = Arc::new(Mutex::new(files));
         let progress = Arc::new(TorrentProgress {
             have: AtomicU64::new(d.downloaded_bytes),
+            arriving: AtomicU64::new(0),
             total: AtomicU64::new(d.total_bytes.unwrap_or(0)),
             peers: AtomicUsize::new(0),
             checking: AtomicBool::new(false),
@@ -363,6 +365,7 @@ impl Inner {
             let snap = rx.borrow_and_update().get(&progress.key).cloned();
             if let Some(snap) = snap {
                 progress.have.store(snap.have, Ordering::Relaxed);
+                progress.arriving.store(snap.arriving, Ordering::Relaxed);
                 progress.total.store(snap.selected, Ordering::Relaxed);
                 progress.peers.store(snap.peers.connected as usize, Ordering::Relaxed);
                 progress
