@@ -431,6 +431,7 @@ component ListPart inherits VerticalLayout {
         third-width: root.narrow ? 0px : 90px;
         all: AddState.list-page-check;
         all-name: @tr("This page");
+        all-note: AddState.list-chosen-text;
         note: AddState.list-loading ? @tr("Reading the list…") : @tr("No videos");
         toggled(i, on, shift) => { AddState.list-toggle(i, on, shift); }
         toggled-all => { AddState.list-page-checked(AddState.list-page-check != 2); }

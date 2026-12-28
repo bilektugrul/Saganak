@@ -34,6 +34,8 @@ export component TickTable inherits Rectangle {
     /// The box in the header: −1 none, 0 empty, 1 partly, 2 ticked.
     in property <int> all: -1;
     in property <string> all-name;
+    /// How many are chosen, read out while the box is partly ticked.
+    in property <string> all-note;
     /// Shown instead of rows.
     in property <string> note;
     callback toggled(/* index */ int, bool, /* shift */ bool);
@@ -140,6 +142,7 @@ export component TickTable inherits Rectangle {
         width: 24px;
         height: Metrics.header;
         accessible-label: root.all-name;
+        accessible-description: root.all == 1 ? root.all-note : "";
         checked: root.all == 2;
         partial: root.all == 1;
         controlled: true;
