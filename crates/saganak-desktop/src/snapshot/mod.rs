@@ -873,6 +873,7 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.invoke_open_details(-1);
     assert!(app.get_details_open());
     check_back_button(app, window);
+    check_detail_tabs(app, window);
     let mut compact = Settings {
         density: ListDensity::Compact,
         ..desktop(ThemeMode::Dark)
@@ -895,6 +896,43 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "layout-narrow.png", 900, 760);
     assert_eq!(top(&save(window, "layout-small.png", 720, 480), 720), 480 - 160);
     window.set_size(slint::PhysicalSize::new(1180, 760));
+}
+
+/// The tabs of the details by the keyboard, the button that moves the panel and the one that closes it.
+fn check_detail_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let state = app.global::<DetailState>();
+    let steps = Rc::new(std::cell::Cell::new(0));
+    let log = Rc::clone(&steps);
+    app.on_list_step(move |_, _, _, _| log.set(log.get() + 1));
+    let was = (app.get_selected_id(), state.get_found());
+    state.set_found(true);
+    state.set_tab(0);
+    app.set_details_open(false);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 50);
+    state.set_focus_wanted(true);
+    app.invoke_open_details(1);
+    settle(window, 50);
+    save(window, "focus-detail-tab.png", 1180, 760);
+    press(window, Key::RightArrow);
+    assert_eq!(state.get_tab(), 1);
+    press(window, Key::LeftArrow);
+    press(window, Key::LeftArrow);
+    assert_eq!(state.get_tab(), 4, "round to the last one");
+    state.set_tab(0);
+    press(window, Key::Escape);
+    press(window, Key::DownArrow);
+    assert_eq!(steps.get(), 1, "Escape goes back to the list");
+    app.set_details_right(true);
+    save(window, "layout-right.png", 1500, 760);
+    save(window, "layout-right-small.png", 990, 760);
+    app.set_details_width(320.0);
+    save(window, "layout-right-narrow.png", 1000, 760);
+    app.set_details_width(420.0);
+    app.set_details_right(false);
+    app.set_selected_id(was.0);
+    state.set_found(was.1);
 }
 
 fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
@@ -1854,9 +1892,9 @@ fn render_detail_log(app: &AppWindow, window: &MinimalSoftwareWindow) {
         log_row(2, "14:01:58", 1, 2, "8 connections opened"),
         log_row(1, "14:01:57", 1, 1, "Size 5.8 GB, resuming supported"),
     ])));
-    ds.set_log_open(true);
-    save(window, "details-log.png", 1180, 1600);
-    ds.set_log_open(false);
+    ds.set_tab(4);
+    save(window, "details-log.png", 1180, 760);
+    ds.set_tab(0);
     ds.set_log_rows(ModelRc::default());
 }
 
@@ -1949,6 +1987,7 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
     };
     show(app, &[(d.clone(), Some(live.clone()))], comma(), f.units);
     app.set_selected_id(3);
+    app.global::<DetailState>().set_tab(1);
     fill(
         &app.global::<DetailState>(),
         &d,
@@ -1956,7 +1995,8 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
         f,
         r"C:\Users\User\Downloads\Sağanak",
     );
-    save(window, "details-stream-connections.png", 1180, 1500);
+    save(window, "details-stream-connections.png", 1180, 760);
+    app.global::<DetailState>().set_tab(0);
 }
 
 fn render_sources(
@@ -1988,6 +2028,7 @@ fn render_sources(
         ],
         ..live.clone()
     };
+    app.global::<DetailState>().set_tab(2);
     fill(
         &app.global::<DetailState>(),
         running,
@@ -1995,7 +2036,8 @@ fn render_sources(
         f,
         r"C:\Users\User\Downloads\Sağanak",
     );
-    save(window, "details-sources.png", 1180, 1200);
+    save(window, "details-sources.png", 1180, 760);
+    app.global::<DetailState>().set_tab(0);
 }
 
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
@@ -2078,7 +2120,17 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         &f,
         r"C:\Users\User\Downloads\Sağanak",
     );
-    save(window, "details-running.png", 1180, 1000);
+    save(window, "details-running.png", 1180, 760);
+    let state = app.global::<DetailState>();
+    for (tab, name) in [(1, "connections"), (3, "speed")] {
+        state.set_tab(tab);
+        fill(&state, &running, Some(&live), &f, r"C:\Users\User\Downloads\Sağanak");
+        save(window, &format!("details-{name}.png"), 1180, 760);
+    }
+    state.set_tab(0);
+    app.set_details_right(true);
+    save(window, "details-right.png", 1500, 760);
+    app.set_details_right(false);
     render_sources(app, window, &running, &live, &f);
     render_stream_connections(app, window, &f);
     render_detail_log(app, window);
@@ -2150,17 +2202,19 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ];
     show(app, &[(d.clone(), None)], comma(), tr);
     app.set_selected_id(3);
-    let _ = app.get_detail_page();
-    slint::platform::update_timers_and_animations();
-    app.set_detail_page(1);
+    let ds = app.global::<DetailState>();
+    ds.set_found(true);
+    ds.set_is_stream(true);
+    ds.set_tab(5);
     let s = app.global::<StreamState>();
     s.set_track(0);
     s.set_filter(0);
     crate::app::streams::fill(&s, &d, Some(&tracks), false, comma());
     save(window, "stream.png", 1180, 900);
-    app.set_detail_page(2);
+    ds.set_tab(2);
     save(window, "sources.png", 1180, 760);
-    app.set_detail_page(0);
+    ds.set_tab(0);
+    ds.set_is_stream(false);
     app.set_selected_id(-1);
 }
 

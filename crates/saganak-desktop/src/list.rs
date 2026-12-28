@@ -373,7 +373,7 @@ pub(crate) fn added_date(ms: i64) -> String {
     )
 }
 
-fn site_of(url: &str) -> String {
+pub fn site_of(url: &str) -> String {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let host = host.rsplit_once('@').map_or(host, |(_, h)| h);

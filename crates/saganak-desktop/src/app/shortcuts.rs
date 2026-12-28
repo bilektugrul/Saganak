@@ -59,6 +59,7 @@ impl Presenter {
             }
             "details" => {
                 if let (Some(id), Some(w)) = (focus, self.window()) {
+                    w.global::<crate::DetailState>().set_focus_wanted(true);
                     w.invoke_open_details(ui_id(id));
                 }
             }

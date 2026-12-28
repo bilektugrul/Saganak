@@ -41,6 +41,7 @@ pub mod settings_page;
 pub mod settings_search;
 mod shortcuts;
 pub mod table;
+mod totals;
 mod tray_actions;
 pub use tray_actions::close_to_tray;
 #[cfg(windows)]
@@ -158,6 +159,7 @@ pub struct Presenter {
     settings: RefCell<Settings>,
     table: RefCell<TableLayout>,
     adding: AddView,
+    totals: RefCell<totals::Totals>,
     #[cfg(feature = "torrent")]
     tabs: RefCell<torrent_tabs::Tabs>,
     #[cfg(feature = "torrent")]
@@ -390,6 +392,7 @@ impl Presenter {
             settings: RefCell::new(settings),
             table: RefCell::default(),
             adding: AddView::new(window, service_for_add, rt_for_add, default_dir),
+            totals: RefCell::default(),
             #[cfg(feature = "torrent")]
             tabs: RefCell::default(),
             #[cfg(feature = "torrent")]
@@ -719,6 +722,7 @@ impl Presenter {
             };
             #[cfg(not(feature = "torrent"))]
             let (up, sharing) = (0, 0);
+            self.totals.borrow_mut().push(Instant::now(), speed, up);
             let mut parts = vec![texts().get("status_downloads", &[&s.items.len()])];
             if active > 0 {
                 parts.push(texts().get("status_active", &[&active]));
@@ -1439,9 +1443,10 @@ impl Presenter {
         bind!(t, on, on_peer_action, |p, i: i32, a: SharedString| p
             .torrent_peer_action(i, &a));
         bind!(t, on, on_choice_picked, |p, i: i32| p.torrent_choice_picked(i));
-        bind!(t, on, on_apply_share, |p| p.torrent_apply_share());
+        bind!(t, on, on_apply, |p| p.torrent_apply());
+        bind!(t, on, on_tracker_chosen, |p, i: i32| p.torrent_tracker_chosen(i));
+        bind!(t, on, on_peer_chosen, |p, i: i32| p.torrent_peer_chosen(i));
         bind!(t, on, on_stop_picked, |p, v: bool| p.torrent_stop_picked(v));
-        bind!(t, on, on_apply_limits, |p| p.torrent_apply_limits());
         bind!(t, on, on_dialog_closed, |p| p.close_torrent_limits());
         let t = w.global::<crate::TorrentDialogState>();
         bind!(t, on, on_apply, |p| p.torrent_dialog_apply());
@@ -1657,26 +1662,12 @@ impl Presenter {
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
-        bind!(d, on, on_close, |p| {
-            if let Some(w) = p.window() {
-                w.set_selected_id(-1);
-            }
-        });
-        bind!(d, on, on_act, |p, action: SharedString| {
-            match action.as_str() {
-                "stream" | "sources" => {
-                    if let Some(w) = p.window() {
-                        w.set_detail_page(if action == "stream" { 1 } else { 2 });
-                    }
-                }
-                _ => p.detail_action(&action),
-            }
-        });
+        bind!(d, on, on_act, |p, action: SharedString| p.detail_action(&action));
+        bind!(d, on, on_tab_picked, |p| p.show_detail());
         bind!(d, on, on_copy, |_p, value: SharedString| crate::clipboard::set_text(
             &value
         ));
-        bind!(w, on, on_selected_changed, |p| p.show_detail());
-        bind!(w, on, on_detail_page_changed, |p| p.detail_page_changed());
+        bind!(w, on, on_selected_changed, |p| p.selected_changed());
         bind!(w, on, on_section_changed, |p| {
             p.refresh_stats();
             p.refresh_logs();
@@ -1710,11 +1701,6 @@ impl Presenter {
         bind!(ss, on, on_remove, |p| p.stats_remove());
         bind!(ss, on, on_clear, |p| p.stats_clear());
         let st = w.global::<crate::StreamState>();
-        bind!(st, on, on_back, |p| {
-            if let Some(w) = p.window() {
-                w.set_detail_page(0);
-            }
-        });
         bind!(st, on, on_track_picked, |p, i: i32| p.stream_track_picked(i));
         bind!(st, on, on_filter_picked, |p, i: i32| p.stream_filter_picked(i));
         bind!(st, on, on_timeline_picked, |p, f: f32| p.stream_timeline_picked(f));

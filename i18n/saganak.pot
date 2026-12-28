@@ -730,11 +730,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Select a download to see its details"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
 msgid "All downloads finished"
 msgstr ""
 
@@ -1109,69 +1104,6 @@ msgid "Select all"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "{n} download selected"
-msgid_plural "{n} downloads selected"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-#: crates/saganak-desktop/ui/download_row.slint
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Percent"
-msgid "{}%"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Active"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Paused"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Finished"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Resume"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Pause"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Restore"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Copy links"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Delete for good"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Delete"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:HttpText"
 msgid "The server rejected the request. The link may have expired or be broken; try \"Refresh link\" with a new one."
 msgstr ""
@@ -1219,662 +1151,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:HttpText"
 msgid "The server returned HTTP error {}."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LogCard"
-msgid "Log"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LogCard"
-msgid "Show all"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Connecting"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Refused · retry in {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Refused · will retry"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Stopped"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Stopped · another connection will take over"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Queued · starts when a connection frees up"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Waiting for a part"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Server is making it wait · {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Server is making it wait"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Done"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Video"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Audio {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "part {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "{0} / {1} parts"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "{n} connection"
-msgid_plural "{n} connections"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "{n} part downloaded"
-msgid_plural "{n} parts downloaded"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Connection {0} · {1}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "Not used for now"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "{n} connection"
-msgid_plural "{n} connections"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "Waiting"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "allows at most {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Tracks and Connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Parts"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{0} / {1} connections working"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Collapse"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Show all"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Tracks"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Sources"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{n} part waiting"
-msgid_plural "{n} parts waiting"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{n} part stopped"
-msgid_plural "{n} parts stopped"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Retrying in {} at the earliest. Working connections take these parts over as they finish."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Working connections take these parts over as they finish."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Server response"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{n} part finished"
-msgid_plural "{n} parts finished"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Show all parts"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Joining segments"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Merging video, audio and subtitles"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Merging video and audio"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Preparing for web playback"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Downloading subtitles"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Saving to the folder"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Merging the file"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Step {0} of {1} · {2}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Write speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Time left"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Elapsed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "{}× real time"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "output {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "{} audio tracks"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "{} subtitles"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Size unknown"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Upload"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Average speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Recorded"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Time left"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Peers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "Server didn't respond, retrying"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "Server response"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "Open the check"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "The file was moved or deleted"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "Find the file"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "Download again"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "Remove from list"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Back"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Details"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Copy link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Delete"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Download not found."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "File not found"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Open"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Stop recording"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Pause"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resume"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Restart"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Refresh link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Check connection"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Verify checksum"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Stream manager"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Mirror details"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Speed & connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Sources"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Info hash"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Pieces"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Private"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Yes: only its trackers find peers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "No"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Peers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Uploaded"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Share ratio"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Time active"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Popularity (ratio per active day)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Magnet link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Final address (after redirects)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Other sources"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Size"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Size unknown"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Type"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resume support"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resuming is supported"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resuming is NOT supported"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resume support unknown"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Multi-connection download"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Supported"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Multi-connection download is not supported"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Speed limit"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Unlimited"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Location"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Added"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Finished"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Verification"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Checksum matches ✓"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Checksum mismatch ✗"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
@@ -1997,9 +1273,699 @@ msgctxt "desktop:ChecksumDialog"
 msgid "Checksum mismatch ✗"
 msgstr ""
 
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:TotalTab"
+msgid "Total speed, last 2 minutes"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:TotalTab"
+msgid "Select a download to see its details"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+#: crates/saganak-desktop/ui/download_row.slint
+#: crates/saganak-desktop/ui/settings.slint
+#: crates/saganak-desktop/ui/table.slint
+msgctxt "desktop:Percent"
+msgid "{}%"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Active"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Paused"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Failed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "General"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Sources"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Log"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Segments"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Pieces"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Sharing"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "{n} download selected"
+msgid_plural "{n} downloads selected"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "All downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Show at the bottom"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Show on the right"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Close details"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Download not found."
+msgstr ""
+
 #: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:InfoRow"
+msgctxt "desktop:Fact"
 msgid "Copy"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Server didn't respond, retrying"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Open the check"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Refresh link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Check connection"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "The file was moved or deleted"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "Find the file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "Download again"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Joining segments"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Merging video, audio and subtitles"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Merging video and audio"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Preparing for web playback"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Downloading subtitles"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Saving to the folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Step {0} of {1} · {2}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Time left"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Elapsed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "{}× real time"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "output {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "{} audio tracks"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "{} subtitles"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Location"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resume support"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resuming is supported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resuming is NOT supported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resume support unknown"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Speed limit"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Unlimited"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Added"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Fact"
+msgid "Deleted"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Server response"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Final address (after redirects)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Other sources"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Size"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Size unknown"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Type"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Multi-connection download"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Supported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Multi-connection download is not supported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Verification"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Checksum matches ✓"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Checksum mismatch ✗"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Info hash"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Pieces"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Private"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Yes: only its trackers find peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "No"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Uploaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Share ratio"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Time active"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Popularity (ratio per active day)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Magnet link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Average speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Recorded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Time left"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Connecting"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Refused · retry in {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Refused · will retry"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Stopped"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Stopped · another connection will take over"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Queued · starts when a connection frees up"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Waiting for a part"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Server is making it wait · {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Server is making it wait"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Done"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "{0} / {1} parts"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Video"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Audio {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "part {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "{n} part downloaded"
+msgid_plural "{n} parts downloaded"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Downloaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Progress"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Retrying in {} at the earliest. Working connections take these parts over as they finish."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{0} / {1} connections working"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{n} part finished"
+msgid_plural "{n} parts finished"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{n} part waiting"
+msgid_plural "{n} parts waiting"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{n} part stopped"
+msgid_plural "{n} parts stopped"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Server response"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "No connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Downloaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Not used for now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Waiting"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "allows at most {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Other sources…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SpeedTab"
+msgid "Average speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Time"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Topic"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Message"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Nothing logged yet"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Show all"
 msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
@@ -3331,32 +3297,32 @@ msgid "Reload translations"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Queue"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Probe"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Connection"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Network"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Storage"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "System"
 msgstr ""
 
@@ -6641,11 +6607,6 @@ msgid "Delete all statistics? Your downloads are not affected."
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:TopBar"
-msgid "Back"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:Line"
 msgid "Waiting"
 msgstr ""
@@ -6681,97 +6642,97 @@ msgid "Retry"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Downloaded"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Waiting"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Skipped"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "{} segments failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "Retry failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "Merge without them"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "Stream manager"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "Download not found."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "Segment details are unavailable; the stream list may be unreachable right now."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "{} segments failed for now. You will be asked to review them when the download finishes."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:TrackSwitch"
 msgid "Video"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:TrackSwitch"
 msgid "Audio {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
+msgid "Time"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Source"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Size"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Download not found."
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Segment details are unavailable; the stream list may be unreachable right now."
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "{} segments failed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video."
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Retry failed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Merge without them"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "{} segments failed for now. You will be asked to review them when the download finishes."
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Skipped"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
 msgid "All"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "Downloaded"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "Waiting"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "Failed"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "No segments match this filter"
 msgstr ""
 
@@ -6821,22 +6782,17 @@ msgid "Last error: {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
-msgid "Mirror details"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
+msgctxt "desktop:MirrorsTab"
 msgid "Download not found."
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
+msgctxt "desktop:MirrorsTab"
 msgid "Mirror details appear once the stream's segments start downloading."
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
+msgctxt "desktop:MirrorsTab"
 msgid "The {} servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server."
 msgstr ""
 
@@ -6853,6 +6809,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:StreamDialogs"
 msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
+msgstr ""
+
+#: crates/saganak-desktop/ui/tabs.slint
+msgctxt "desktop:TabBar"
+msgid "More tabs"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
@@ -7006,48 +6967,28 @@ msgid "Invert"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "General"
+msgctxt "desktop:FilesTab"
+msgid "Name"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Files"
+msgctxt "desktop:FilesTab"
+msgid "Size"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Trackers"
+msgctxt "desktop:FilesTab"
+msgid "Progress"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Peers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Pieces"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Sharing"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Speed"
+msgctxt "desktop:FilesTab"
+msgid "Priority"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
 msgid "The file list isn't known yet."
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Files with a higher priority are downloaded first"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
@@ -7297,7 +7238,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentLimitsDialog"
-msgid "Close"
+msgid "Apply"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
@@ -7351,6 +7292,41 @@ msgid "Other"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Collapse"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Expand"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Don't download"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Normal"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "High"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Maximum"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Mixed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileLine"
 msgid "Collapse"
 msgstr ""
@@ -7386,17 +7362,42 @@ msgid "Mixed"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackerLine"
-msgid "Seeds {}"
+msgctxt "desktop:TrackersTab"
+msgid "Address"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackerLine"
-msgid "Leechers {}"
+msgctxt "desktop:TrackersTab"
+msgid "Status"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackerLine"
+msgctxt "desktop:TrackersTab"
+msgid "Seeds"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "Leechers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "The trackers aren't known yet."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "Trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "This torrent has no trackers."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
 msgid "Downloaded {}"
 msgstr ""
 
@@ -7413,16 +7414,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:TrackersTab"
 msgid "Edit trackers…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackersTab"
-msgid "This torrent has no trackers."
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackersTab"
-msgid "The trackers aren't known yet."
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
@@ -7447,17 +7438,72 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeerLine"
-msgid "Connected to us"
+msgid "They connected"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeerLine"
+msgid "We connected"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
-msgid "Add peers…"
+msgid "Address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Client"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:Peer"
+msgid "Type"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Direction"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Pieces"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:Peer"
+msgid "Download"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Upload"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Downloaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Uploaded"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
 msgid "No peer is connected."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Add peers…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
@@ -7552,11 +7598,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:ShareLimitFields"
-msgid "Apply"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:ShareLimitFields"
 msgid "Limits of this torrent"
 msgstr ""
 
@@ -7611,17 +7652,22 @@ msgid "Not shared"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:SpeedTab"
+msgctxt "desktop:SharingTab"
+msgid "Apply"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TorrentSpeedTab"
 msgid "Download {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:SpeedTab"
+msgctxt "desktop:TorrentSpeedTab"
 msgid "Upload {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:SpeedTab"
+msgctxt "desktop:TorrentSpeedTab"
 msgid "The last two minutes"
 msgstr ""
 

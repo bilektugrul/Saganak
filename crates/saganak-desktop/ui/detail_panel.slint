@@ -1,0 +1,191 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { IconButton, LinearProgress } from "components.slint";
+import { TabBar } from "tabs.slint";
+import { DetailState, SelectionSummary } from "detail.slint";
+import { SpeedGraph } from "detail_parts.slint";
+import { GeneralTab, ConnectionsTab, SourcesTab, SpeedTab, LogTab } from "detail_tabs.slint";
+import { TorrentDetailState, FilesTab } from "torrent_detail.slint";
+import { TrackersTab, PeersTab, PiecesTab, SharingTab, TorrentSpeedTab } from "torrent_tabs.slint";
+import { SegmentsTab, MirrorsTab } from "stream.slint";
+
+/// The speed of everything together, while no download is chosen.
+export global TotalState {
+    in property <string> down;
+    in property <string> up;
+    in property <string> path;
+    in property <int> points;
+}
+
+component TotalTab inherits VerticalLayout {
+    padding: 16px;
+    padding-top: 10px;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 0;
+        Text { horizontal-stretch: 1; min-width: 0px; text: @tr("Total speed, last 2 minutes"); color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
+        Text { text: "↓ " + TotalState.down; color: Theme.on-surface; font-size: Type.body; }
+        if TotalState.up != "": Text { text: "↑ " + TotalState.up; color: Theme.on-surface; font-size: Type.body; }
+    }
+    SpeedGraph { vertical-stretch: 1; commands: TotalState.path; points: TotalState.points; }
+    Text { vertical-stretch: 0; text: @tr("Select a download to see its details"); color: Theme.on-surface-variant; font-size: Type.body; }
+}
+
+component SummaryTab inherits VerticalLayout {
+    in property <SelectionSummary> summary;
+    padding: 16px;
+    spacing: 14px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 12px;
+        LinearProgress {
+            y: (parent.height - self.height) / 2;
+            height: 6px;
+            horizontal-stretch: 1;
+            track: Theme.surface-container-highest;
+            progress: root.summary.progress;
+        }
+        Text {
+            text: root.summary.size + " · " + @tr("Percent" => "{}%", Math.round(root.summary.progress * 100));
+            color: Theme.on-surface;
+            font-size: Type.body;
+        }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        for c in [
+            { label: @tr("Active"), n: root.summary.active },
+            { label: @tr("Paused"), n: root.summary.paused },
+            { label: @tr("Finished"), n: root.summary.done },
+            { label: @tr("Failed"), n: root.summary.failed },
+        ]: Rectangle {
+            height: 18px;
+            Text { x: Locale.at(0px, self.width, parent.width); width: 128px; text: c.label; color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
+            Text { x: Locale.at(140px, self.width, parent.width); text: c.n; color: Theme.on-surface; font-size: Type.body; }
+        }
+    }
+}
+
+/// The tabs of the chosen download, or one tab about several or all of them.
+export component DetailsPanel inherits Rectangle {
+    in property <SelectionSummary> summary;
+    /// A download is chosen.
+    in property <bool> chosen;
+    /// The window is wide enough for the panel to go beside the list, and whether it is there.
+    in property <bool> can-move;
+    in property <bool> at-side;
+    callback move-side();
+    callback close();
+    /// Escape gives the focus back to the list.
+    callback leave();
+    property <bool> several: root.summary.count > 1;
+    property <bool> one: !root.several && root.chosen && DetailState.found;
+    property <bool> torrent: root.one && TorrentDetailState.torrent;
+    property <bool> http: root.one && !TorrentDetailState.torrent;
+    property <int> tab: root.torrent ? TorrentDetailState.tab
+        : !root.http || (DetailState.tab == 5 && !DetailState.is-stream) ? 0 : DetailState.tab;
+    property <[string]> file-labels: [@tr("Tab" => "General"), @tr("Tab" => "Connections"), @tr("Tab" => "Sources"), @tr("Tab" => "Speed"), @tr("Tab" => "Log")];
+    property <[string]> stream-labels: [@tr("Tab" => "General"), @tr("Tab" => "Connections"), @tr("Tab" => "Sources"), @tr("Tab" => "Speed"), @tr("Tab" => "Log"), @tr("Tab" => "Segments")];
+    property <[string]> torrent-labels: [@tr("Tab" => "General"), @tr("Files"), @tr("Trackers"), @tr("Peers"), @tr("Pieces"), @tr("Sharing"), @tr("Tab" => "Speed"), @tr("Tab" => "Log")];
+    property <bool> focus-wanted: DetailState.focus-wanted;
+    function take-focus() {
+        if (DetailState.focus-wanted) {
+            DetailState.focus-wanted = false;
+            tabs.focus-current();
+        }
+    }
+    init => { self.take-focus(); }
+    changed focus-wanted => { self.take-focus(); }
+    background: Theme.surface;
+    clip: true;
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text != Key.Escape) { return reject; }
+            if (root.torrent && root.tab == 1 && TorrentDetailState.file-search != "") {
+                TorrentDetailState.file-search = "";
+                TorrentDetailState.file-search-edited();
+                return accept;
+            }
+            root.leave();
+            accept
+        }
+        tabs := TabBar {
+            x: Locale.at(8px, self.width, parent.width);
+            y: 0;
+            width: parent.width - 8px - buttons.width - 8px;
+            labels: root.several ? [@tr("{n} download selected" | "{n} downloads selected" % root.summary.count)]
+                : !root.chosen ? [@tr("All downloads")]
+                : !DetailState.found ? [@tr("Tab" => "General")]
+                : root.torrent ? root.torrent-labels
+                : DetailState.is-stream ? root.stream-labels : root.file-labels;
+            current: root.tab;
+            picked(i) => {
+                if (root.torrent) {
+                    TorrentDetailState.tab = i;
+                    TorrentDetailState.tab-picked(i);
+                } else if (root.http) {
+                    DetailState.tab = i;
+                    DetailState.tab-picked();
+                }
+            }
+        }
+        buttons := HorizontalLayout {
+            x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
+            y: 0;
+            width: self.preferred-width;
+            height: Metrics.tab;
+            if root.can-move: IconButton {
+                y: (parent.height - self.height) / 2;
+                width: Metrics.control - 2px;
+                height: Metrics.control - 2px;
+                icon: root.at-side ? Icons.dock-bottom : Icons.dock-right;
+                tooltip: root.at-side ? @tr("Show at the bottom") : @tr("Show on the right");
+                clicked => { root.move-side(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                width: Metrics.control - 2px;
+                height: Metrics.control - 2px;
+                icon: Icons.close;
+                tooltip: @tr("Close details");
+                clicked => { root.close(); }
+            }
+        }
+        Rectangle {
+            y: Metrics.tab;
+            height: 1px;
+            background: Theme.outline-variant.with-alpha(0.5);
+        }
+        Rectangle {
+            y: Metrics.tab + 1px;
+            width: parent.width;
+            height: parent.height - Metrics.tab - 1px;
+            clip: true;
+            accessible-role: tab-panel;
+            accessible-label: tabs.labels[tabs.current];
+            if root.several: SummaryTab { width: 100%; height: 100%; summary: root.summary; }
+            if !root.several && !root.chosen: TotalTab { width: 100%; height: 100%; }
+            if !root.several && root.chosen && !DetailState.found: Text { text: @tr("Download not found."); color: Theme.on-surface-variant; font-size: Type.small; }
+            if root.one && root.tab == 0: GeneralTab { width: 100%; height: 100%; }
+            if root.http && root.tab == 1: ConnectionsTab { width: 100%; height: 100%; }
+            if root.http && root.tab == 2 && !DetailState.is-stream: SourcesTab { width: 100%; height: 100%; }
+            if root.http && root.tab == 2 && DetailState.is-stream: MirrorsTab { width: 100%; height: 100%; }
+            if root.http && root.tab == 3: SpeedTab { width: 100%; height: 100%; }
+            if root.http && root.tab == 4: LogTab { width: 100%; height: 100%; }
+            if root.http && root.tab == 5: SegmentsTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 1: FilesTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 2: TrackersTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 3: PeersTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 4: PiecesTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 5: SharingTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 6: TorrentSpeedTab { width: 100%; height: 100%; }
+            if root.torrent && root.tab == 7: LogTab { width: 100%; height: 100%; }
+        }
+    }
+}

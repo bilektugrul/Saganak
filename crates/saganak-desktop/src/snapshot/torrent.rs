@@ -51,9 +51,9 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
         log(2, "14:01:57", "Torrent details received from peers in 12 s"),
         log(1, "14:01:45", "Torrent added · 7 files · 8.0 GB"),
     ])));
-    detail.set_log_open(true);
-    save(window, "detail-torrent-general.png", 1180, 1900);
-    detail.set_log_open(false);
+    save(window, "detail-torrent-general.png", 1180, 760);
+    t.set_tab(7);
+    save(window, "detail-torrent-log.png", 1180, 760);
     detail.set_log_rows(ModelRc::default());
     render_files_tab(app, window);
     render_figure_tabs(app, window);
@@ -83,7 +83,10 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
         },
         with(row(5, 1, "Sintel 2160p.mkv", "8.1 GB", false, 1, 1), 0.21),
     ])));
-    save(window, "detail-torrent-files.png", 1180, 1100);
+    save(window, "detail-torrent-files.png", 1180, 760);
+    app.set_details_right(true);
+    save(window, "detail-torrent-files-side.png", 1180, 760);
+    app.set_details_right(false);
     save(window, "detail-torrent-files-wide.png", 1900, 1100);
 
     let keys = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(i32, bool)>::new()));
@@ -92,14 +95,14 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let clicked = std::rc::Rc::new(std::cell::Cell::new(-1));
     let at = std::rc::Rc::clone(&clicked);
     t.on_file_clicked(move |n, _, _| at.set(n));
-    let (x, y) = (1650.0, first_file_row(app, window));
-    super::click(window, x, y + 72.0, 1);
+    let (x, y) = (900.0, first_file_row(app, window));
+    super::click(window, x, y + 56.0, 1);
     assert_eq!(clicked.get(), 2, "the third row");
     super::press(window, Key::DownArrow);
     super::chord(window, &[], " ");
     super::chord(window, &[Key::Control], "a");
     assert_eq!(*keys.borrow(), [(1, false), (6, false), (10, true)]);
-    super::right_click(window, x, y + 36.0);
+    super::right_click(window, x, y + 28.0);
     save(window, "detail-torrent-files-menu.png", 1900, 1100);
     super::press(window, Key::Escape);
 }
@@ -146,14 +149,15 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         source("Yerel eş keşfi", "Kapalı"),
     ])));
     t.set_tab(2);
-    save(window, "detail-torrent-trackers.png", 1180, 900);
+    save(window, "detail-torrent-trackers.png", 1180, 760);
 
     let peer = |addr: &str, client: &str, incoming| PeerItem {
         addr: addr.into(),
         client: client.into(),
         kind: "TCP".into(),
         incoming,
-        pieces: "184 parça".into(),
+        selected: incoming,
+        pieces: "184".into(),
         down: "2.4 MB/s".into(),
         up: "0 B/s".into(),
         downloaded: "184 MB".into(),
@@ -166,7 +170,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         peer("198.51.100.23:49160", "", false),
     ])));
     t.set_tab(3);
-    save(window, "detail-torrent-peers.png", 1180, 900);
+    save(window, "detail-torrent-peers.png", 1180, 760);
 
     let map = saganak_torrent::details::PieceMap {
         have: (0..150u8)
@@ -178,7 +182,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     crate::app::show_piece_map(app, &map);
     st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());
     t.set_tab(4);
-    save(window, "detail-torrent-pieces.png", 1180, 1000);
+    save(window, "detail-torrent-pieces.png", 1180, 760);
 
     st.set_uploaded("3.00 GB".into());
     st.set_ratio("0.37".into());
@@ -187,7 +191,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_choice(2);
     st.set_limit_ratio("1.50".into());
     t.set_tab(5);
-    save(window, "detail-torrent-sharing.png", 1180, 1400);
+    save(window, "detail-torrent-sharing.png", 1180, 760);
 
     st.set_down_path("M 0 1.05 L 1 0.6 L 2 0.4 L 3 0.05 L 4 0.2".into());
     st.set_up_path("M 0 1.05 L 1 0.95 L 2 0.9 L 3 0.92 L 4 0.8".into());
@@ -196,7 +200,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_up_now("1.2 MB/s".into());
     st.set_speed_top("En yüksek 6.0 MB/s".into());
     t.set_tab(6);
-    save(window, "detail-torrent-speed.png", 1180, 800);
+    save(window, "detail-torrent-speed.png", 1180, 760);
     render_dialogs(app, window);
     render_menu(app, window);
 }
@@ -315,11 +319,11 @@ fn first_file_row(app: &AppWindow, window: &MinimalSoftwareWindow) -> f32 {
     let mark = std::rc::Rc::clone(&hit);
     t.on_file_menu(move |n| mark.set(n == 0));
     let found = (30..110u16).map(|i| f32::from(i) * 10.0).find(|y| {
-        super::right_click(window, 1650.0, *y);
+        super::right_click(window, 900.0, *y);
         super::press(window, slint::platform::Key::Escape);
         hit.get()
     });
-    found.expect("the file list is on screen") + 8.0
+    found.expect("the file list is on screen") + 5.0
 }
 
 #[cfg(feature = "torrent")]

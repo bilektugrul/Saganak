@@ -1,7 +1,7 @@
 import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon } from "components.slint";
+import { Icon, LinearProgress } from "components.slint";
 
 /// A column of the download table; table.rs numbers the kinds.
 export struct TableColumn {
@@ -189,5 +189,127 @@ export component TableRow inherits Rectangle {
     if root.show-focus: Rectangle {
         border-width: 2px;
         border-color: Theme.primary;
+    }
+}
+
+/// The titles of a small table whose columns keep their places.
+export component PlainHeader inherits Rectangle {
+    in property <[TableColumn]> columns;
+    in property <length> content-x;
+    in property <length> content-width: root.width;
+    height: Metrics.header;
+    vertical-stretch: 0;
+    clip: true;
+    strip := Rectangle {
+        x: root.content-x;
+        width: root.content-width;
+        for c[i] in root.columns: Rectangle {
+            x: Locale.at(c.x, c.width, strip.width);
+            width: c.width;
+            Text {
+                x: Table.pad;
+                width: max(0px, parent.width - 2 * Table.pad);
+                height: 100%;
+                text: c.title;
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                horizontal-alignment: c.at-end ? Locale.end : Locale.start;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if i > 0: Rectangle {
+                x: Locale.at(0px, 1px, parent.width);
+                width: 1px;
+                height: parent.height - 12px;
+                background: Theme.outline-variant;
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.outline-variant.with-alpha(0.5);
+    }
+}
+
+/// One value in a row, under its title.
+export component Cell inherits Rectangle {
+    in property <TableColumn> column;
+    in property <string> text;
+    in property <color> tint: Theme.on-surface;
+    /// More than fits, told when the mouse rests on it.
+    in property <string> tip;
+    property <string> full: root.tip != "" ? root.tip : root.text;
+    x: Locale.at(root.column.x, self.width, parent.width);
+    width: root.column.width;
+    height: 100%;
+    label := Text {
+        x: Table.pad;
+        width: max(0px, parent.width - 2 * Table.pad);
+        height: 100%;
+        text: root.text;
+        color: root.tint;
+        font-size: Type.body;
+        horizontal-alignment: root.column.at-end ? Locale.end : Locale.start;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.tip != "" || label.preferred-width > label.width: Tooltip {
+        text: @markdown("\{root.full}");
+    }
+}
+
+/// A bar and its percentage in a column of a small table; only the percentage in a narrow one.
+export component ProgressCell inherits Rectangle {
+    in property <TableColumn> column;
+    /// 0 to 1, below 0 when it isn't known.
+    in property <float> progress: -1;
+    x: Locale.at(root.column.x, self.width, parent.width);
+    width: root.column.width;
+    height: 100%;
+    if root.width >= 100px && root.progress >= 0: LinearProgress {
+        x: Locale.at(Table.pad, self.width, parent.width);
+        width: parent.width - 2 * Table.pad - 48px;
+        progress: root.progress;
+    }
+    Text {
+        x: Table.pad;
+        width: parent.width - 2 * Table.pad;
+        height: 100%;
+        text: root.progress < 0 ? "—" : @tr("Percent" => "{}%", Math.round(root.progress * 100));
+        color: Theme.on-surface;
+        font-size: Type.body;
+        horizontal-alignment: Locale.end;
+        vertical-alignment: center;
+    }
+}
+
+/// The keys of a small list with one chosen row.
+export component RowKeys inherits FocusScope {
+    in property <int> count;
+    /// The chosen row, or -1.
+    in property <int> current: -1;
+    callback chosen(int);
+    callback menu();
+    focus-on-click: false;
+    accessible-role: list;
+    accessible-delegate-focus: root.current;
+    focus-gained(reason) => {
+        if (reason == FocusReason.tab-navigation && root.current < 0 && root.count > 0) { root.chosen(0); }
+    }
+    key-pressed(e) => {
+        if (root.count > 0) {
+            if (e.text == Key.UpArrow) { root.chosen(max(0, root.current - 1)); return accept; }
+            if (e.text == Key.DownArrow) { root.chosen(min(root.count - 1, root.current + 1)); return accept; }
+            if (e.text == Key.Home) { root.chosen(0); return accept; }
+            if (e.text == Key.End) { root.chosen(root.count - 1); return accept; }
+        }
+        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+            if (root.current >= 0) { root.menu(); }
+            return accept;
+        }
+        // The downloads' own Delete must not reach them from here.
+        if (e.text == Key.Delete) { return accept; }
+        reject
     }
 }

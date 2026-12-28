@@ -10,52 +10,59 @@ use saganak_i18n::texts;
 use saganak_service::{LiveStats, RefreshResult};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::{Presenter, id_of, later};
+use super::{Presenter, id_of, keep_rows, later};
 use crate::detail::{self, Part, SourceLine};
 use crate::list::{self, Formats};
 use crate::platform::{open_file, show_in_folder};
 use crate::{DetailState, PartRow, SegmentBar, SourceRow};
 
-fn rows(parts: &[Part]) -> ModelRc<PartRow> {
-    ModelRc::new(VecModel::from(
-        parts
-            .iter()
-            .map(|p| PartRow {
-                index: i32::try_from(p.index).unwrap_or(0),
-                fraction: p.fraction,
-                known: p.known,
-                state: p.state,
-                value: p.value.as_str().into(),
-                worker: p.worker,
-                bytes: p.bytes.as_str().into(),
-                track: p.track,
-                of_track: p.of_track,
-                audio: p.audio,
-                segment: p.segment,
-                segments: p.segments,
-                conns: p.conns,
-                parts: p.parts,
-                source: p.source.as_str().into(),
-            })
-            .collect::<Vec<_>>(),
-    ))
+/// The tabs of a download that isn't a torrent, as `DetailState.tab` counts them.
+const CONNECTIONS: i32 = 1;
+const SOURCES: i32 = 2;
+pub const LOG: i32 = 4;
+const SEGMENTS: i32 = 5;
+
+fn part_row(p: &Part) -> PartRow {
+    PartRow {
+        index: i32::try_from(p.index).unwrap_or(0),
+        fraction: p.fraction,
+        known: p.known,
+        state: p.state,
+        value: p.value.as_str().into(),
+        worker: p.worker,
+        bytes: p.bytes.as_str().into(),
+        track: p.track,
+        of_track: p.of_track,
+        audio: p.audio,
+        segment: p.segment,
+        segments: p.segments,
+        conns: p.conns,
+        parts: p.parts,
+        source: p.source.as_str().into(),
+    }
 }
 
-fn source_rows(sources: &[SourceLine]) -> ModelRc<SourceRow> {
-    ModelRc::new(VecModel::from(
-        sources
-            .iter()
-            .map(|s| SourceRow {
-                host: text(&s.host),
-                speed: text(&s.speed),
-                downloaded: text(&s.downloaded),
-                connections: s.connections,
-                limit: s.limit,
-                unused: s.unused,
-                error: text(&s.error),
-            })
-            .collect::<Vec<_>>(),
-    ))
+fn source_row(s: &SourceLine) -> SourceRow {
+    SourceRow {
+        host: text(&s.host),
+        speed: text(&s.speed),
+        downloaded: text(&s.downloaded),
+        connections: s.connections,
+        limit: s.limit,
+        unused: s.unused,
+        error: text(&s.error),
+    }
+}
+
+/// The only server of a download that has no other sources.
+fn one_source(d: &Download, live: Option<&LiveStats>, speed: &str, f: &Formats<'_>) -> SourceRow {
+    SourceRow {
+        host: list::site_of(&d.url).into(),
+        speed: text(speed),
+        downloaded: format::bytes(live.map_or(d.downloaded_bytes, |l| l.downloaded), f.decimal).into(),
+        connections: live.map_or(-1, |l| i32::try_from(l.connections).unwrap_or(i32::MAX)),
+        ..SourceRow::default()
+    }
 }
 
 fn text(s: &str) -> SharedString {
@@ -73,18 +80,18 @@ impl Presenter {
     /// Refills the pane for the selected download; called on selection, changes and live updates.
     pub(super) fn show_detail(&self) {
         let Some(window) = self.window() else { return };
-        if !window.get_details_open() {
-            #[cfg(feature = "torrent")]
-            self.leave_torrent_tab();
-            return;
-        }
         let state = window.global::<DetailState>();
-        let Some(id) = self.selected() else { return };
-        self.refresh_detail_logs(false);
-        let Some(download) = self.download(id) else {
+        let id = self.selected().filter(|_| window.get_details_open());
+        let download = id.and_then(|id| self.download(id).or_else(|| self.deleted_record(id)));
+        let Some(download) = download else {
             state.set_found(false);
+            self.leave_detail_tab();
+            if window.get_details_open() && id.is_none() {
+                self.show_totals(&window);
+            }
             return;
         };
+        let id = download.id;
         let live = self.state.borrow().live.get(&id).cloned();
         let (decimal, bits, units) = self.formats();
         let formats = Formats {
@@ -102,6 +109,32 @@ impl Presenter {
         state.set_file_missing(missing);
         show_preview(&state, &download, missing);
         self.show_torrent_general(&window, &download, &formats);
+        self.refresh_detail_logs(false);
+        let watched = detail::is_stream(&download) && matches!(state.get_tab(), SOURCES | SEGMENTS);
+        self.follow_stream(watched.then_some(id));
+    }
+
+    fn deleted_record(&self, id: DownloadId) -> Option<Download> {
+        self.state.borrow().deleted.iter().find(|d| d.id == id).cloned()
+    }
+
+    /// Nothing the open tab showed is asked for any more.
+    fn leave_detail_tab(&self) {
+        self.follow_stream(None);
+        #[cfg(feature = "torrent")]
+        self.leave_torrent_tab();
+    }
+
+    /// Another download is chosen or the panel opened; a stream waiting for an answer shows its segments first.
+    pub(super) fn selected_changed(&self) {
+        let review = self
+            .selected()
+            .and_then(|id| self.download(id))
+            .is_some_and(|d| d.status == Status::Review && detail::is_stream(&d));
+        if let Some(w) = self.window().filter(|_| review) {
+            w.global::<DetailState>().set_tab(SEGMENTS);
+        }
+        self.show_detail();
     }
 
     #[cfg_attr(not(feature = "torrent"), allow(clippy::unused_self))]
@@ -182,6 +215,12 @@ impl Presenter {
             "delete" => self.ask_delete(vec![id]),
             "copy" => crate::clipboard::set_text(&d.url),
             "verify" => crate::platform::open_url(&d.url),
+            "stream" | "sources" => {
+                let tab = if action == "stream" { SEGMENTS } else { SOURCES };
+                w.global::<DetailState>().set_tab(tab);
+                w.invoke_open_details(super::ui_id(id));
+                self.show_detail();
+            }
             "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone()),
             "refresh" => {
                 self.state.borrow_mut().refresh_request = None;
@@ -235,7 +274,6 @@ impl Presenter {
             return;
         };
         w.set_selected_id(super::ui_id(id));
-        w.set_detail_page(0);
         w.set_refresh_url(url.into());
         w.set_refresh_message(SharedString::new());
         w.set_refresh_mismatch(false);
@@ -365,12 +403,9 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
 
     s.set_percent(text(&x.percent));
     s.set_sizes(text(&x.sizes));
-    s.set_segments(ModelRc::new(VecModel::from(
-        x.segments
-            .iter()
-            .map(|&(start, end, open)| SegmentBar { start, end, open })
-            .collect::<Vec<_>>(),
-    )));
+    let bars = x.segments.iter();
+    let bars = bars.map(|&(start, end, open)| SegmentBar { start, end, open });
+    keep_rows(&s.get_segments(), bars.collect(), |m| s.set_segments(m));
     s.set_running(x.running);
     s.set_speed(text(&x.speed));
     s.set_average_speed(text(&x.average));
@@ -399,12 +434,13 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
 
     s.set_has_parts(x.parts.is_some());
     if let Some(p) = &x.parts {
-        s.set_parts_tracks(rows(&p.tracks));
         s.set_parts_connections_view(p.connections_view);
-        s.set_parts_sources(source_rows(&p.sources));
-        s.set_parts_working(rows(&p.working));
-        s.set_parts_waiting(rows(&p.waiting));
-        s.set_parts_refused(i32::try_from(p.refused).unwrap_or(0));
+        if s.get_tab() == CONNECTIONS {
+            let parts = p.tracks.iter().chain(&p.working).chain(&p.waiting);
+            keep_rows(&s.get_parts_rows(), parts.map(part_row).collect(), |m| {
+                s.set_parts_rows(m)
+            });
+        }
         s.set_parts_waiting_total(i32::try_from(p.waiting_total).unwrap_or(0));
         s.set_parts_retry_in(text(&p.retry_in));
         s.set_parts_reply(text(&p.reply));
@@ -412,6 +448,15 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
         s.set_parts_done_bytes(text(&p.done_bytes));
         s.set_parts_receiving(i32::try_from(p.receiving).unwrap_or(0));
         s.set_parts_connections(i32::try_from(p.connections).unwrap_or(0));
+    }
+    if s.get_tab() == SOURCES {
+        let several = x.parts.as_ref().map_or(&[][..], |p| &p.sources);
+        let rows = if several.is_empty() {
+            vec![one_source(d, live, &x.speed, f)]
+        } else {
+            several.iter().map(source_row).collect()
+        };
+        keep_rows(&s.get_parts_sources(), rows, |m| s.set_parts_sources(m));
     }
     s.set_server_limit(x.server_limit);
     s.set_range_throttled(x.range_throttled);
@@ -432,6 +477,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_last_modified(text(d.last_modified.as_deref().unwrap_or_default()));
     s.set_created(text(&x.created));
     s.set_finished(text(&x.finished));
+    s.set_deleted(d.deleted_at.map_or_default(detail::date).into());
     s.set_hash_name(text(&x.hash_name));
     s.set_hash(text(&x.hash));
     s.set_checksum_ok(x.checksum_ok);

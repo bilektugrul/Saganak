@@ -10,8 +10,9 @@ import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add
 import { TorrentAddState } from "torrent_add.slint";
 import { TorrentFileRow } from "torrent_files.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
-import { DetailPane, DetailState, PartRow, SourceRow, SelectionSummary, SelectionSummaryPane, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
-import { StreamPane, SourcesPane, StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
+import { DetailsPanel, TotalState } from "detail_panel.slint";
+import { DetailState, PartRow, SourceRow, SelectionSummary, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
+import { StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
 import { RequestsPane, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
@@ -26,7 +27,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -145,16 +146,8 @@ export component AppWindow inherits Window {
         }
     }
     in-out property <int> selected-id: -1;
-    // 0 details, 1 stream manager, 2 mirror details.
-    in-out property <int> detail-page: 0;
     callback selected-changed();
-    callback detail-page-changed();
-    changed detail-page => { root.detail-page-changed(); }
-    changed selected-id => {
-        root.detail-page = 0;
-        DetailState.parts-open = false;
-        root.selected-changed();
-    }
+    changed selected-id => { root.selected-changed(); }
 
     in-out property <bool> refreshing;
     in-out property <string> refresh-url;
@@ -192,6 +185,11 @@ export component AppWindow inherits Window {
         root.layout-changed();
     }
     in-out property <length> details-height: 236px;
+    in-out property <length> details-width: 420px;
+    /// The details are wanted beside the list, where they go once the window is wide enough.
+    in-out property <bool> details-right;
+    property <bool> can-move: root.width >= 1000px;
+    property <bool> beside: root.details-open && root.details-right && root.can-move;
     /// Shows a download in the panel, opening it first when it is closed.
     public function open-details(id: int) {
         root.selected-id = id;
@@ -329,13 +327,15 @@ export component AppWindow inherits Window {
         keys.focus();
     }
 
-    /// The mouse's back button: leaves a detail sub-page, then goes back to the downloads.
+    /// The mouse's back button: goes back to the downloads.
     public function go-back() {
-        if (root.detail-page > 0) {
-            root.detail-page = 0;
-        } else if (root.section != 0) {
+        if (root.section != 0) {
             root.section = 0;
         }
+    }
+
+    function leave-details() {
+        if (root.rows.length > 0) { pane.focus-list(); } else { root.restore-focus(); }
     }
 
     public function focus-search() {
@@ -480,13 +480,15 @@ export component AppWindow inherits Window {
                 property <length> bars: Metrics.bar + 4px + Metrics.control + 8px + (pane.wide ? 0px : 72px);
                 property <length> least-table: Metrics.header + 5 * Metrics.row;
                 property <length> highest: max(160px, self.room - self.bars - self.least-table);
-                property <length> panel-height: clamp(root.details-height, 160px, self.highest);
+                property <length> widest: max(320px, self.width - 480px);
+                property <length> panel-height: root.beside ? self.room : clamp(root.details-height, 160px, self.highest);
+                property <length> panel-width: root.beside ? clamp(root.details-width, 320px, self.widest) : self.width;
                 pane := DownloadsPane {
-                    x: 0;
+                    x: Locale.at(0px, self.width, parent.width);
                     y: 0;
-                    width: parent.width;
-                    height: area.room - (root.details-open ? area.panel-height : 0px);
-                    menu-span: root.width - 88px;
+                    width: parent.width - (root.beside ? area.panel-width : 0px);
+                    height: area.room - (root.details-open && !root.beside ? area.panel-height : 0px);
+                    menu-span: Locale.rtl ? self.width : root.width - 88px;
                     menu-room: root.height;
                     rows: root.rows;
                     focused-row: root.focused-row;
@@ -565,58 +567,53 @@ export component AppWindow inherits Window {
                     clipboard-ignore => { root.clipboard-ignore(); }
                     empty-deleted => { root.empty-deleted(); }
                 }
-                if root.details-open: Rectangle {
-                    y: area.room - area.panel-height;
-                    width: parent.width;
+                if root.details-open: DetailsPanel {
+                    x: Locale.at(parent.width - self.width, self.width, parent.width);
+                    y: area.room - self.height;
+                    width: area.panel-width;
                     height: area.panel-height;
-                    clip: true;
-                    background: Theme.surface;
-                    if root.summary.count > 1: SelectionSummaryPane {
-                        summary: root.summary;
-                        action(a) => { root.selection-action(a); }
+                    summary: root.summary;
+                    chosen: root.selected-id >= 0;
+                    can-move: root.can-move;
+                    at-side: root.beside;
+                    move-side => {
+                        root.details-right = !root.details-right;
+                        root.layout-changed();
                     }
-                    if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 0: DetailPane { }
-                    if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 1: StreamPane { }
-                    if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 2: SourcesPane { }
-                    if root.summary.count <= 1 && root.selected-id < 0: Rectangle {
-                        background: Theme.surface;
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 12px;
-                            Icon {
-                                x: (parent.width - self.width) / 2;
-                                size: 48px;
-                                source: Icons.download-o;
-                                colorize: Theme.outline;
-                            }
-                            Text {
-                                text: @tr("Select a download to see its details");
-                                horizontal-alignment: center;
-                                color: Theme.on-surface-variant;
-                            }
-                        }
+                    close => {
+                        root.details-open = false;
+                        root.leave-details();
                     }
+                    leave => { root.leave-details(); }
                 }
                 if root.details-open: Rectangle {
+                    property <length> thick: splitter.pressed ? 2px : 1px;
+                    x: root.beside ? Locale.at(parent.width - area.panel-width, self.width, parent.width) : 0px;
                     y: area.room - area.panel-height;
-                    width: parent.width;
-                    height: splitter.pressed ? 2px : 1px;
+                    width: root.beside ? self.thick : parent.width;
+                    height: root.beside ? area.panel-height : self.thick;
                     background: splitter.pressed ? Theme.primary : Theme.outline-variant;
                     splitter := TouchArea {
                         property <length> grab;
-                        y: -3px;
-                        height: 7px;
-                        mouse-cursor: ns-resize;
+                        x: root.beside ? -3px : 0px;
+                        y: root.beside ? 0px : -3px;
+                        width: root.beside ? 7px : parent.width;
+                        height: root.beside ? parent.height : 7px;
+                        mouse-cursor: root.beside ? MouseCursor.ew-resize : MouseCursor.ns-resize;
                         pointer-event(e) => {
                             if (e.button != PointerEventButton.left) { return; }
-                            if (e.kind == PointerEventKind.down) { self.grab = self.mouse-y; }
+                            if (e.kind == PointerEventKind.down) { self.grab = root.beside ? self.mouse-x : self.mouse-y; }
                             if (e.kind == PointerEventKind.up) { root.layout-changed(); }
                         }
                         moved => {
-                            root.details-height = clamp(area.panel-height + self.grab - self.mouse-y, 160px, area.highest);
+                            if (root.beside) {
+                                root.details-width = clamp(area.panel-width + (Locale.rtl ? self.mouse-x - self.grab : self.grab - self.mouse-x), 320px, area.widest);
+                            } else {
+                                root.details-height = clamp(area.panel-height + self.grab - self.mouse-y, 160px, area.highest);
+                            }
                         }
                         double-clicked => {
-                            root.details-height = 236px;
+                            if (root.beside) { root.details-width = 420px; } else { root.details-height = 236px; }
                             root.layout-changed();
                         }
                     }
@@ -911,9 +908,10 @@ export component AppWindow inherits Window {
         }
     }
     if root.snack-shown: Snackbar {
-        x: Locale.at(88px + (parent.width - 88px - self.width) / 2, self.width, parent.width);
+        property <length> span: root.section == 0 ? pane.width : parent.width - 88px;
+        x: Locale.at(88px + (self.span - self.width) / 2, self.width, parent.width);
         y: (root.section == 0 ? pane.height : parent.height) - self.height - 16px;
-        width: min(560px, parent.width - 88px - 32px);
+        width: min(560px, self.span - 32px);
         text: root.snack-text;
         action: root.snack-action;
         action-clicked => { root.snack-clicked(); }

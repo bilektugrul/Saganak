@@ -136,12 +136,14 @@ pub fn normal_density_once(db: &Database) -> saganak_store::Result<()> {
 
 const LAYOUT_KEY: &str = "desktop.layout";
 
-/// Whether the details show under the list, how high they are, and where the window was left.
+/// Whether the details show and where, how large they are, and where the window was left.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
     pub details_open: bool,
     pub details_height: f32,
+    pub details_width: f32,
+    pub details_right: bool,
     /// The section, status filter and category filter shown when the app was closed.
     pub section: i32,
     pub status_filter: i32,
@@ -153,6 +155,8 @@ impl Default for Layout {
         Self {
             details_open: true,
             details_height: 236.0,
+            details_width: 420.0,
+            details_right: false,
             section: 0,
             status_filter: 0,
             category_filter: -1,
@@ -187,6 +191,8 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
         .unwrap_or_default();
     window.set_details_open(layout.details_open);
     window.set_details_height(layout.details_height.max(160.0));
+    window.set_details_width(layout.details_width.max(320.0));
+    window.set_details_right(layout.details_right);
     let requests = window.global::<crate::RequestsState>().get_count();
     window.set_section(if layout.section == 4 && requests == 0 {
         0
@@ -205,6 +211,8 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
         let layout = Layout {
             details_open: w.get_details_open(),
             details_height: w.get_details_height(),
+            details_width: w.get_details_width(),
+            details_right: w.get_details_right(),
             section: w.get_section(),
             status_filter: w.get_status_filter(),
             category_filter: w.get_category_filter(),

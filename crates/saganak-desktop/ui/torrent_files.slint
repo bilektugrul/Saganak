@@ -1,7 +1,8 @@
 import { Locale, Text } from "locale.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Button, ContextMenu, Icon, IconButton, CheckRow, LinearProgress, TextField } from "components.slint";
+import { Button, ContextMenu, Icon, IconButton, CheckRow, SearchField } from "components.slint";
+import { TableColumn, TableRow, Cell, ProgressCell } from "table.slint";
 
 export struct TorrentFileRow {
     node: int,
@@ -27,10 +28,9 @@ export component FileSearch inherits HorizontalLayout {
     callback type-picked(string);
     vertical-stretch: 0;
     spacing: 8px;
-    TextField {
+    SearchField {
         horizontal-stretch: 1;
-        label: @tr("Search files");
-        placeholder: @tr("ext:mkv size>1GB -word");
+        placeholder: @tr("Search files") + " · " + @tr("ext:mkv size>1GB -word");
         text <=> root.text;
         edited => { root.edited(); }
     }
@@ -61,13 +61,125 @@ export component FileSearch inherits HorizontalLayout {
     }
 }
 
+component NameBox inherits Rectangle {
+    in property <string> name;
+    callback renamed(string);
+    callback cancelled();
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.primary;
+    TextInput {
+        x: 6px;
+        width: parent.width - 12px;
+        text: root.name;
+        color: Theme.on-surface;
+        font-size: Type.body;
+        vertical-alignment: center;
+        single-line: true;
+        init => { self.focus(); self.select-all(); }
+        accepted => { root.renamed(self.text); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+/// One file or folder of a torrent's tree in the table of the details.
+export component FileRow inherits TableRow {
+    in property <TorrentFileRow> item;
+    in property <[TableColumn]> columns;
+    in property <bool> editing;
+    callback toggle(bool);
+    callback expand(bool);
+    callback menu(length, length);
+    callback priority-clicked(length, length);
+    callback renamed(string);
+    callback rename-cancelled();
+    property <length> indent: root.item.depth * (root.width < 600px ? 12px : 20px);
+    property <color> tint: root.item.check == 0 ? Theme.on-surface-variant : Theme.on-surface;
+    height: Metrics.line;
+    selected: root.item.selected;
+    context-menu(x, y) => { root.menu(x, y); }
+    Rectangle {
+        x: Locale.at(root.columns[0].x, self.width, parent.width);
+        width: root.columns[0].width;
+        if root.item.folder: IconButton {
+            x: Locale.at(root.indent, self.width, parent.width);
+            y: (parent.height - self.height) / 2;
+            width: 24px;
+            height: 24px;
+            icon: root.item.expanded ? Icons.expand-more : Locale.rtl ? Icons.chevron-left : Icons.chevron-right;
+            tooltip: root.item.expanded ? @tr("Collapse") : @tr("Expand");
+            tab-stop: false;
+            clicked => { root.expand(!root.item.expanded); }
+        }
+        CheckRow {
+            x: Locale.at(root.indent + 24px, self.width, parent.width);
+            y: 0;
+            width: 26px;
+            height: parent.height;
+            text: "";
+            checked: root.item.check == 1;
+            controlled: true;
+            partial: root.item.check == 2;
+            tab-stop: false;
+            toggled(v) => { root.toggle(root.item.check != 1); }
+        }
+        Icon {
+            x: Locale.at(root.indent + 56px, self.width, parent.width);
+            y: (parent.height - self.height) / 2;
+            source: root.item.folder ? Icons.folder-o : Icons.insert-drive-file-o;
+            colorize: Theme.on-surface-variant;
+        }
+        if !root.editing: Text {
+            x: Locale.at(root.indent + 80px, self.width, parent.width);
+            width: max(0px, parent.width - root.indent - 88px);
+            height: 100%;
+            text: root.item.name;
+            color: root.tint;
+            font-size: Type.body;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        if root.editing: NameBox {
+            x: Locale.at(root.indent + 76px, self.width, parent.width);
+            width: max(60px, parent.width - root.indent - 84px);
+            height: parent.height - 4px;
+            name: root.item.name;
+            renamed(name) => { root.renamed(name); }
+            cancelled => { root.rename-cancelled(); }
+        }
+    }
+    Cell { column: root.columns[1]; text: root.item.size; tint: root.tint; }
+    if root.item.check != 0: ProgressCell { column: root.columns[2]; progress: root.item.progress; }
+    Cell {
+        column: root.columns[3];
+        text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
+            : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
+        tint: root.item.priority == 1 || root.item.priority == 0 ? Theme.on-surface-variant : Theme.on-surface;
+        accessible-role: button;
+        accessible-label: self.text;
+        accessible-action-default => { prio.clicked(); }
+        Icon {
+            x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
+            y: (parent.height - self.height) / 2;
+            source: Icons.arrow-drop-down;
+            colorize: Theme.on-surface-variant;
+        }
+        prio := TouchArea {
+            clicked => { root.priority-clicked(root.columns[3].x, root.height); }
+        }
+    }
+}
+
 /// One file or folder of a torrent's tree.
 export component FileLine inherits Rectangle {
     in property <TorrentFileRow> item;
     in property <bool> editing;
-    in property <bool> show-progress;
-    in property <bool> compact;
-    in property <bool> show-focus;
     callback toggle(bool);
     callback expand(bool);
     callback clicked(/* ctrl */ bool, /* shift */ bool);
@@ -80,8 +192,6 @@ export component FileLine inherits Rectangle {
     property <bool> shift;
     height: 36px;
     background: root.item.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
-    border-width: root.show-focus ? 2px : 0;
-    border-color: Theme.primary;
     touch := TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down) {
@@ -94,7 +204,7 @@ export component FileLine inherits Rectangle {
         double-clicked => { root.activated(); }
     }
     HorizontalLayout {
-        padding-left: 4px + root.item.depth * (root.compact ? 12px : 20px);
+        padding-left: 4px + root.item.depth * 20px;
         padding-right: 8px;
         spacing: 4px;
         if root.item.folder: IconButton {
@@ -104,7 +214,7 @@ export component FileLine inherits Rectangle {
             tab-stop: false;
             clicked => { root.expand(!root.item.expanded); }
         }
-        if !root.item.folder: Rectangle { width: root.compact ? 16px : 40px; }
+        if !root.item.folder: Rectangle { width: 40px; }
         CheckRow {
             width: 40px;
             y: (parent.height - self.height) / 2;
@@ -133,35 +243,12 @@ export component FileLine inherits Rectangle {
                 overflow: elide;
                 vertical-alignment: center;
             }
-            if root.show-progress && root.compact: LinearProgress {
-                y: parent.height - self.height - 2px;
-                width: parent.width;
-                progress: max(0, root.item.progress);
-            }
-            if root.editing: Rectangle {
+            if root.editing: NameBox {
                 width: parent.width;
                 height: parent.height - 6px;
-                border-radius: Theme.radius-control;
-                border-width: 1px;
-                border-color: Theme.primary;
-                input := TextInput {
-                    x: 6px;
-                    width: parent.width - 12px;
-                    text: root.item.name;
-                    color: Theme.on-surface;
-                    font-size: Type.body;
-                    vertical-alignment: center;
-                    single-line: true;
-                    init => { self.focus(); self.select-all(); }
-                    accepted => { root.renamed(self.text); }
-                    key-pressed(e) => {
-                        if (e.text == Key.Escape) {
-                            root.rename-cancelled();
-                            return accept;
-                        }
-                        reject
-                    }
-                }
+                name: root.item.name;
+                renamed(name) => { root.renamed(name); }
+                cancelled => { root.rename-cancelled(); }
             }
         }
         Text {
@@ -170,18 +257,10 @@ export component FileLine inherits Rectangle {
             font-size: Type.small;
             vertical-alignment: center;
             horizontal-alignment: Locale.end;
-            min-width: root.compact ? 52px : 72px;
-        }
-        if root.show-progress && !root.compact: Rectangle {
-            width: 64px;
-            LinearProgress {
-                y: (parent.height - self.height) / 2;
-                width: parent.width;
-                progress: max(0, root.item.progress);
-            }
+            min-width: 72px;
         }
         prio := Rectangle {
-            width: root.compact ? 80px : 112px;
+            width: 112px;
             height: 28px;
             y: (parent.height - self.height) / 2;
             border-radius: Theme.radius-control;

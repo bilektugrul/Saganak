@@ -2,7 +2,9 @@ import { Locale, Text } from "locale.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, FilterChip, ChipRow, Spinner, DialogBox } from "components.slint";
+import { TableColumn, TableRow, Cell } from "table.slint";
+import { PanelBody, Strip, StripButton, EmptyNote } from "detail_parts.slint";
+import { IconButton, KeyFocus, FilterChip, ChipRow, Spinner, DialogBox } from "components.slint";
 
 export struct SegmentRow {
     index: int,
@@ -65,7 +67,6 @@ export global StreamState {
     callback retry-all();
     callback retry-one(int);
     callback merge();
-    callback back();
 }
 
 export global SegmentColors {
@@ -75,22 +76,6 @@ export global SegmentColors {
         if (status == 4) { return Theme.error; }
         if (status == 5) { return Theme.outline; }
         return Theme.surface-container-highest;
-    }
-}
-
-component TopBar inherits HorizontalLayout {
-    in property <string> title;
-    height: Metrics.bar + 4px;
-    padding-left: 4px;
-    padding-right: 8px;
-    IconButton { y: (parent.height - self.height) / 2; icon: Icons.arrow-back; tooltip: @tr("Back"); clicked => { StreamState.back(); } }
-    Text {
-        horizontal-stretch: 1;
-        text: root.title;
-        color: Theme.on-surface;
-        font-size: Type.title;
-        font-weight: Type.semibold;
-        vertical-alignment: center;
     }
 }
 
@@ -134,9 +119,10 @@ component Centered inherits Rectangle {
     }
 }
 
-component Line inherits Rectangle {
+component Line inherits TableRow {
     in property <SegmentRow> item;
     in property <bool> can-retry;
+    in property <[TableColumn]> columns;
     property <bool> failed: root.item.status == 4;
     property <string> status-text: root.item.status == 0 ? @tr("Waiting")
         : root.item.status == 1 ? @tr("Downloading")
@@ -144,177 +130,125 @@ component Line inherits Rectangle {
         : root.item.status == 3 ? @tr("Merged")
         : root.item.status == 4 ? @tr("Failed · HTTP {}", root.item.error)
         : @tr("Skipped");
-    height: 56px;
-    Rectangle {
-        y: 3px;
-        height: 50px;
-        border-radius: Theme.radius-control;
-        background: root.failed ? Theme.error-container.with-alpha(0.45) : Theme.surface-container-low;
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 4px;
-            spacing: 12px;
-            Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: SegmentColors.of(root.item.status); }
-            Text {
-                min-width: 52px;
-                text: "#" + (root.item.index + 1);
-                color: Theme.on-surface-variant;
-                font-family: Type.mono;
-                font-size: Type.body;
-                vertical-alignment: center;
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                Text { text: root.item.range; color: Theme.on-surface; font-size: Type.body; }
-                Text {
-                    text: root.item.source != "" ? root.status-text + " · " + root.item.source : root.status-text;
-                    color: root.failed ? Theme.error : Theme.on-surface-variant;
-                    font-size: Type.small;
-                    overflow: elide;
-                }
-            }
-            if root.item.bytes != "": Text { text: root.item.bytes; color: Theme.on-surface-variant; font-size: Type.small; vertical-alignment: center; }
-            if root.failed: IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.refresh;
-                tooltip: @tr("Retry");
-                enabled: root.can-retry;
-                clicked => { StreamState.retry-one(root.item.index); }
-            }
-            if !root.failed: Rectangle { width: 8px; }
-        }
+    height: Metrics.line;
+    Rectangle { x: Locale.at(16px, self.width, parent.width); width: 8px; height: 8px; border-radius: 4px; background: SegmentColors.of(root.item.status); }
+    Cell { column: root.columns[1]; text: "#" + (root.item.index + 1); tint: Theme.on-surface-variant; }
+    Cell { column: root.columns[2]; text: root.item.range; }
+    Cell { column: root.columns[3]; text: root.status-text; tint: root.failed ? Theme.error : Theme.on-surface-variant; }
+    Cell { column: root.columns[4]; text: root.item.source; tint: Theme.on-surface-variant; }
+    Cell { column: root.columns[5]; text: root.item.bytes; }
+    if root.failed: IconButton {
+        x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
+        y: (parent.height - self.height) / 2;
+        width: parent.height;
+        height: parent.height;
+        icon: Icons.refresh;
+        tooltip: @tr("Retry");
+        enabled: root.can-retry;
+        clicked => { StreamState.retry-one(root.item.index); }
     }
 }
 
-component Summary inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.surface-container-low;
-    height: col.preferred-height;
-    col := VerticalLayout {
-        padding: 16px;
-        spacing: 12px;
-        HorizontalLayout {
-            Text { text: StreamState.done; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; vertical-alignment: bottom; }
-            Text { text: " / " + StreamState.total; color: Theme.on-surface-variant; font-size: Type.body; vertical-alignment: bottom; horizontal-stretch: 1; }
-            VerticalLayout {
-                alignment: end;
-                Text { text: StreamState.duration; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; horizontal-alignment: Locale.end; }
-                if StreamState.bytes != "": Text { text: StreamState.bytes; color: Theme.on-surface-variant; font-size: Type.small; horizontal-alignment: Locale.end; }
-            }
-        }
-        timeline := Rectangle {
-            height: 22px;
-            border-radius: 11px;
-            background: Theme.surface-container-highest;
-            clip: true;
-            for run in StreamState.runs: Rectangle {
-                x: parent.width * run.start;
-                width: max(parent.width * run.width, run.status == 4 ? 2px : 0px);
-                background: SegmentColors.of(run.status);
-            }
-            TouchArea {
-                clicked => { StreamState.timeline-picked(self.mouse-x / self.width); }
-            }
-        }
-        HorizontalLayout {
-            spacing: 16px;
-            alignment: start;
-            Legend { dot: SegmentColors.of(3); label: @tr("Downloaded"); count: StreamState.done; }
-            if StreamState.waiting > 0: Legend { dot: SegmentColors.of(0); label: @tr("Waiting"); count: StreamState.waiting; }
-            if StreamState.failed-here > 0: Legend { dot: SegmentColors.of(4); label: @tr("Failed"); count: StreamState.failed-here; }
-            if StreamState.skipped > 0: Legend { dot: SegmentColors.of(5); label: @tr("Skipped"); count: StreamState.skipped; }
-        }
-    }
-}
-
-component ReviewCard inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.error-container;
-    height: col.preferred-height;
-    col := VerticalLayout {
-        padding: 16px;
-        spacing: 8px;
-        HorizontalLayout {
-            spacing: 10px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.error-outline-o; colorize: Theme.on-error-container; }
-            Text {
-                text: @tr("{} segments failed", StreamState.failed);
-                color: Theme.on-error-container;
-                font-size: Type.title;
-                font-weight: Type.semibold;
-                vertical-alignment: center;
-            }
-        }
-        Text {
-            text: @tr("The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video.");
-            wrap: word-wrap;
-            color: Theme.on-error-container;
+component TrackSwitch inherits HorizontalLayout {
+    height: Metrics.control;
+    vertical-stretch: 0;
+    for t[i] in StreamState.tracks: Rectangle {
+        property <string> name: t != "" ? t : i == 0 ? @tr("Video") : @tr("Audio {}", i);
+        width: label.preferred-width + 24px;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
+        border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
+        border-top-right-radius: i == StreamState.tracks.length - 1 ? Theme.radius-control : 0px;
+        border-bottom-right-radius: i == StreamState.tracks.length - 1 ? Theme.radius-control : 0px;
+        background: i == StreamState.track ? Theme.secondary-container : transparent;
+        accessible-role: radio-button;
+        accessible-label: self.name;
+        accessible-checked: i == StreamState.track;
+        accessible-action-default => { StreamState.track-picked(i); }
+        label := Text {
+            text: parent.name;
+            color: i == StreamState.track ? Theme.on-secondary-container : Theme.on-surface;
             font-size: Type.body;
         }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Button {
-                kind: ButtonKind.tonal;
-                has-icon: true;
-                icon: Icons.refresh;
-                text: @tr("Retry failed");
-                clicked => { StreamState.retry-all(); }
-            }
-            Button {
-                kind: ButtonKind.danger;
-                has-icon: true;
-                icon: Icons.check;
-                text: @tr("Merge without them");
-                clicked => { StreamState.confirm-merge = true; }
-            }
-        }
+        KeyFocus { radius: Theme.radius-control; pressed => { StreamState.track-picked(i); } }
+        TouchArea { clicked => { StreamState.track-picked(i); } }
+    }
+}
+
+component Timeline inherits Rectangle {
+    height: 12px;
+    border-radius: min(6px, Theme.radius-control);
+    background: Theme.surface-container-highest;
+    clip: true;
+    for run in StreamState.runs: Rectangle {
+        x: parent.width * run.start;
+        width: max(parent.width * run.width, run.status == 4 ? 2px : 0px);
+        background: SegmentColors.of(run.status);
+    }
+    TouchArea {
+        clicked => { StreamState.timeline-picked(self.mouse-x / self.width); }
     }
 }
 
 /// A stream's segments per track: what is done, waiting or failed, with retry and merge for review.
-export component StreamPane inherits Rectangle {
-    background: Theme.surface;
-    VerticalLayout {
-        TopBar { title: @tr("Stream manager"); }
-        if StreamState.state != 1: Centered {
-            loading: StreamState.state == 0;
-            text: StreamState.state == 3 ? @tr("Download not found.") : @tr("Segment details are unavailable; the stream list may be unreachable right now.");
-        }
+export component SegmentsTab inherits PanelBody {
+    property <bool> asks: StreamState.review && StreamState.failed > 0;
+    property <bool> small: root.visible-width < 640px;
+    property <length> source: root.small ? 0px : max(60px, root.visible-width - 600px);
+    property <length> size: root.small ? 80px : 100px;
+    property <length> range: root.small ? max(80px, root.visible-width - 318px) : 160px;
+    property <length> state: root.small ? 100px : 180px;
+    property <[TableColumn]> columns: [
+        { x: 8px, width: 24px },
+        { title: "#", x: 32px, width: 64px },
+        { title: @tr("Time"), x: 96px, width: root.range },
+        { title: @tr("Status"), x: 96px + root.range, width: root.state },
+        { title: @tr("Source"), x: 96px + root.range + root.state, width: root.source },
+        { title: @tr("Size"), x: 96px + root.range + root.state + root.source, width: root.size, at-end: true },
+    ];
+    least: StreamState.state != 1 ? 0px : top.preferred-height + (root.asks ? 90px : 0px) + 4 * Metrics.line;
+    if StreamState.state != 1: Centered {
+        loading: StreamState.state == 0;
+        text: StreamState.state == 3 ? @tr("Download not found.") : @tr("Segment details are unavailable; the stream list may be unreachable right now.");
+    }
+    if StreamState.state == 1 && root.asks: Strip {
+        icon: Icons.error-outline-o;
+        title: @tr("{} segments failed", StreamState.failed);
+        text: @tr("The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video.");
+        StripButton { text: @tr("Retry failed"); clicked => { StreamState.retry-all(); } }
+        StripButton { text: @tr("Merge without them"); clicked => { StreamState.confirm-merge = true; } }
+    }
+    top := VerticalLayout {
+        vertical-stretch: 0;
         if StreamState.state == 1: VerticalLayout {
-            vertical-stretch: 1;
             padding-left: 16px;
             padding-right: 16px;
             padding-top: 8px;
-            padding-bottom: 16px;
-            spacing: 12px;
-            if StreamState.review && StreamState.failed > 0: ReviewCard { }
-            if !StreamState.review && StreamState.running && StreamState.failed > 0: Note {
+            spacing: 6px;
+            if !StreamState.review && StreamState.running && StreamState.failed > 0: Text {
                 text: @tr("{} segments failed for now. You will be asked to review them when the download finishes.", StreamState.failed);
+                color: Theme.tertiary;
+                font-size: Type.small;
+                wrap: word-wrap;
             }
-            if StreamState.tracks.length > 1: HorizontalLayout {
-                height: 40px;
-                for t[i] in StreamState.tracks: Rectangle {
+            HorizontalLayout {
+                spacing: 12px;
+                if StreamState.tracks.length > 1: TrackSwitch { }
+                Text {
                     horizontal-stretch: 1;
-                    border-width: 1px;
-                    border-color: Theme.outline;
-                    border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
-                    border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
-                    border-top-right-radius: i == StreamState.tracks.length - 1 ? Theme.radius-control : 0px;
-                    border-bottom-right-radius: i == StreamState.tracks.length - 1 ? Theme.radius-control : 0px;
-                    background: i == StreamState.track ? Theme.secondary-container : transparent;
-                    Text {
-                        text: t != "" ? t : i == 0 ? @tr("Video") : @tr("Audio {}", i);
-                        color: i == StreamState.track ? Theme.on-secondary-container : Theme.on-surface;
-                        font-size: Type.body;
-                        font-weight: Type.medium;
-                        overflow: elide;
-                    }
-                    TouchArea { clicked => { StreamState.track-picked(i); } }
+                    min-width: 0px;
+                    text: StreamState.done + " / " + StreamState.total
+                        + (StreamState.duration != "" ? " · " + StreamState.duration : "")
+                        + (StreamState.bytes != "" ? " · " + StreamState.bytes : "")
+                        + (StreamState.skipped > 0 ? " · " + @tr("Skipped") + " " + StreamState.skipped : "");
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
             }
-            Summary { }
+            Timeline { }
             ChipRow {
                 pad: 0px;
                 FilterChip { y: 4px; text: @tr("All") + " · " + StreamState.counts[0]; selected: StreamState.filter == 0; clicked => { StreamState.filter-picked(0); } }
@@ -322,29 +256,20 @@ export component StreamPane inherits Rectangle {
                 FilterChip { y: 4px; text: @tr("Waiting") + " · " + StreamState.counts[2]; selected: StreamState.filter == 2; clicked => { StreamState.filter-picked(2); } }
                 FilterChip { y: 4px; text: @tr("Failed") + " · " + StreamState.counts[3]; selected: StreamState.filter == 3; clicked => { StreamState.filter-picked(3); } }
             }
-            Rectangle {
-                vertical-stretch: 1;
-                min-height: 128px;
-                max-height: StreamState.rows.length * 56px + 16px;
-                border-radius: Theme.radius-window;
-                border-width: 1px;
-                border-color: Theme.outline-variant;
-                property <int> token: StreamState.scroll-token;
-                changed token => { list.content-y = -StreamState.scroll-to * 56px; }
-                if StreamState.rows.length == 0: Text {
-                    text: @tr("No segments match this filter");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                }
-                list := ListView {
-                    x: 8px;
-                    y: 8px;
-                    width: parent.width - 12px;
-                    height: parent.height - 16px;
-                    visible: StreamState.rows.length > 0;
-                    for r in StreamState.rows: Line { item: r; can-retry: !StreamState.running; }
-                }
-            }
+        }
+    }
+    if StreamState.state == 1 && StreamState.rows.length == 0: EmptyNote { text: @tr("No segments match this filter"); }
+    if StreamState.state == 1 && StreamState.rows.length > 0: list := ListView {
+        vertical-stretch: 1;
+        min-height: 0px;
+        property <int> token: StreamState.scroll-token;
+        changed token => { self.ensure-row-visible(StreamState.scroll-to, ScrollBehavior.instant); }
+        for r[i] in StreamState.rows: Line {
+            width: list.visible-width;
+            item: r;
+            index: i;
+            columns: root.columns;
+            can-retry: !StreamState.running;
         }
     }
 }
@@ -409,10 +334,8 @@ component SourceView inherits Rectangle {
 }
 
 /// The servers a stream's segments come from, with what each delivered and its limits.
-export component SourcesPane inherits Rectangle {
-    background: Theme.surface;
+export component MirrorsTab inherits Rectangle {
     VerticalLayout {
-        TopBar { title: @tr("Mirror details"); }
         if StreamState.state != 1 || StreamState.sources.length == 0: Centered {
             loading: StreamState.state == 0;
             text: StreamState.state == 3 ? @tr("Download not found.") : @tr("Mirror details appear once the stream's segments start downloading.");

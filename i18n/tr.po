@@ -737,11 +737,6 @@ msgstr "Ayarlar"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Select a download to see its details"
-msgstr "Ayrıntıları görmek için bir indirme seçin"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
 msgid "All downloads finished"
 msgstr "Tüm indirmeler bitti"
 
@@ -1124,70 +1119,6 @@ msgid "Select all"
 msgstr "Tümünü seç"
 
 #: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "{n} download selected"
-msgid_plural "{n} downloads selected"
-msgstr[0] "{n} indirme seçili"
-msgstr[1] "{n} indirme seçili"
-
-#: crates/saganak-desktop/ui/detail.slint
-#: crates/saganak-desktop/ui/download_row.slint
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Percent"
-msgid "{}%"
-msgstr "%{}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Active"
-msgstr "Etkin"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Paused"
-msgstr "Duraklatılan"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Finished"
-msgstr "Biten"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Failed"
-msgstr "Hatalı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Resume"
-msgstr "Devam et"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Pause"
-msgstr "Duraklat"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Restore"
-msgstr "Geri yükle"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Copy links"
-msgstr "Bağlantıları kopyala"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Delete for good"
-msgstr "Kalıcı olarak sil"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SelectionSummaryPane"
-msgid "Delete"
-msgstr "Sil"
-
-#: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:HttpText"
 msgid "The server rejected the request. The link may have expired or be broken; try \"Refresh link\" with a new one."
 msgstr "Sunucu isteği geçersiz buldu. Bağlantının süresi dolmuş ya da bozulmuş olabilir; yeni bir bağlantıyla \"Bağlantıyı yenile\"yi deneyin."
@@ -1236,668 +1167,6 @@ msgstr "Sunucu tarafında bir sorun var (HTTP {}). Genelde geçicidir; biraz son
 msgctxt "desktop:HttpText"
 msgid "The server returned HTTP error {}."
 msgstr "Sunucu HTTP {} hatası döndürdü."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LogCard"
-msgid "Log"
-msgstr "Günlük"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LogCard"
-msgid "Show all"
-msgstr "Tümünü göster"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Connecting"
-msgstr "Bağlanıyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Refused · retry in {}"
-msgstr "Reddedildi · {} sonra tekrar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Refused · will retry"
-msgstr "Reddedildi · yeniden denenecek"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Stopped"
-msgstr "Durduruldu"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Stopped · another connection will take over"
-msgstr "Durdu · kalanını başka bağlantı devralacak"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Queued · starts when a connection frees up"
-msgstr "Sırada · boşalan bağlantı başlatacak"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Waiting for a part"
-msgstr "Parça bekliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Server is making it wait · {}"
-msgstr "Sunucu bekletiyor · {}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Server is making it wait"
-msgstr "Sunucu bekletiyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Done"
-msgstr "Bitti"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Video"
-msgstr "Görüntü"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Audio {}"
-msgstr "Ses {}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "part {}"
-msgstr "parça {}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "{0} / {1} parts"
-msgstr "{0} / {1} parça"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "{n} connection"
-msgid_plural "{n} connections"
-msgstr[0] "{n} bağlantı"
-msgstr[1] "{n} bağlantı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "{n} part downloaded"
-msgid_plural "{n} parts downloaded"
-msgstr[0] "{n} parça indirdi"
-msgstr[1] "{n} parça indirdi"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartLine"
-msgid "Connection {0} · {1}"
-msgstr "Bağlantı {0} · {1}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "Not used for now"
-msgstr "Şimdilik kullanılmıyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "{n} connection"
-msgid_plural "{n} connections"
-msgstr[0] "{n} bağlantı"
-msgstr[1] "{n} bağlantı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "Waiting"
-msgstr "Bekliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:SourceLine"
-msgid "allows at most {}"
-msgstr "en fazla {} izin veriyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Tracks and Connections"
-msgstr "İzler ve Bağlantılar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Parts"
-msgstr "Parçalar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{0} / {1} connections working"
-msgstr "{0} / {1} bağlantı çalışıyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Collapse"
-msgstr "Daralt"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Show all"
-msgstr "Tamamını gör"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection."
-msgstr "Sunucu parçalı indirmeyi kısıyor, tek bağlantı daha hızlı. Dosyanın kalanı tek bağlantıyla indiriliyor."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes."
-msgstr "Sunucu aynı anda en fazla {} bağlantıya izin veriyor. Fazlası bekliyor; çalışan bağlantılar bitirdikçe kalan parçaları devralır, indirme yarım kalmaz."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Tracks"
-msgstr "İzler"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Sources"
-msgstr "Kaynaklar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Connections"
-msgstr "Bağlantılar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{n} part waiting"
-msgid_plural "{n} parts waiting"
-msgstr[0] "{n} parça bekliyor"
-msgstr[1] "{n} parça bekliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{n} part stopped"
-msgid_plural "{n} parts stopped"
-msgstr[0] "{n} parça durduruldu"
-msgstr[1] "{n} parça durduruldu"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Retrying in {} at the earliest. Working connections take these parts over as they finish."
-msgstr "En erken {} sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Working connections take these parts over as they finish."
-msgstr "Çalışan bağlantılar bitirdikçe bu parçaları devralır."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Server response"
-msgstr "Sunucunun yanıtı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "{n} part finished"
-msgid_plural "{n} parts finished"
-msgstr[0] "{n} parça bitti"
-msgstr[1] "{n} parça bitti"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:PartsCard"
-msgid "Show all parts"
-msgstr "Tüm parçaları göster"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Joining segments"
-msgstr "Parçalar birleştiriliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Merging video, audio and subtitles"
-msgstr "Görüntü, ses ve altyazılar birleştiriliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Merging video and audio"
-msgstr "Görüntü ve ses birleştiriliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Preparing for web playback"
-msgstr "Web'de oynatmaya hazırlanıyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Downloading subtitles"
-msgstr "Altyazılar indiriliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Saving to the folder"
-msgstr "Klasöre kaydediliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Merging the file"
-msgstr "Dosya birleştiriliyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Step {0} of {1} · {2}"
-msgstr "Adım {0} / {1} · {2}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Speed"
-msgstr "Hız"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Write speed"
-msgstr "Yazma hızı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Time left"
-msgstr "Kalan süre"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "Elapsed"
-msgstr "Geçen süre"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "{}× real time"
-msgstr "gerçek zamanın {} katı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "output {}"
-msgstr "çıktı {}"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "{} audio tracks"
-msgstr "{} ses izi"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MergeCard"
-msgid "{} subtitles"
-msgstr "{} altyazı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Size unknown"
-msgstr "Boyut bilinmiyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Speed"
-msgstr "Hız"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Upload"
-msgstr "Yükleme"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Average speed"
-msgstr "Ortalama hız"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Recorded"
-msgstr "Kaydedilen"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Time left"
-msgstr "Kalan süre"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Peers"
-msgstr "Eşler"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ProgressCard"
-msgid "Connections"
-msgstr "Bağlantı sayısı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "Server didn't respond, retrying"
-msgstr "Sunucu yanıt vermedi, yeniden denenecek"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own."
-msgstr "Sunucu (Cloudflare) devam etmeden önce insan olduğunu doğrulamanı istiyor. Doğrulama sayfasını aç ve onayla; indirme kendiliğinden sürer."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped."
-msgstr "Bağlantı hâlâ geçerli, yenilemeniz gerekmez. Sunucu bu dosyanın ne kadar indirilebileceğini sınırlıyor; Google Drive genellikle 24 saat içinde yeniden izin verir. Daha sonra sürdürün; indirme kaldığı yerden devam eder."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
-msgstr "Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "Server response"
-msgstr "Sunucunun yanıtı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ErrorCard"
-msgid "Open the check"
-msgstr "Doğrulamayı aç"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "The file was moved or deleted"
-msgstr "Dosya taşınmış ya da silinmiş"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again."
-msgstr "Dosya kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdiki yerini gösterin; değilse yeniden indirin."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "Find the file"
-msgstr "Dosyayı bul"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "Download again"
-msgstr "Yeniden indir"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MissingCard"
-msgid "Remove from list"
-msgstr "Listeden kaldır"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Back"
-msgstr "Geri"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Details"
-msgstr "Ayrıntılar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Copy link"
-msgstr "Bağlantıyı kopyala"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Delete"
-msgstr "Sil"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Download not found."
-msgstr "İndirme bulunamadı."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "File not found"
-msgstr "Dosya bulunamadı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Open"
-msgstr "Aç"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Stop recording"
-msgstr "Kaydı durdur"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Pause"
-msgstr "Duraklat"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resume"
-msgstr "Devam et"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Restart"
-msgstr "Yeniden başlat"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Refresh link"
-msgstr "Bağlantıyı yenile"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Check connection"
-msgstr "Bağlantıyı denetle"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Verify checksum"
-msgstr "Özeti doğrula"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Stream manager"
-msgstr "Akış Yönetimi"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Mirror details"
-msgstr "Kaynak ayrıntıları"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Speed & connections"
-msgstr "Hız ve bağlantı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Sources"
-msgstr "Kaynaklar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Info hash"
-msgstr "Bilgi özeti"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Files"
-msgstr "Dosyalar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Pieces"
-msgstr "Parçalar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Private"
-msgstr "Özel"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Yes: only its trackers find peers"
-msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "No"
-msgstr "Hayır"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Peers"
-msgstr "Eşler"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Uploaded"
-msgstr "Yüklenen"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Share ratio"
-msgstr "Paylaşım oranı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Time active"
-msgstr "Etkin süre"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Popularity (ratio per active day)"
-msgstr "Popülerlik (etkin gün başına oran)"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Magnet link"
-msgstr "Magnet bağlantısı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Link"
-msgstr "Bağlantı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Final address (after redirects)"
-msgstr "Son adres (yönlendirme sonrası)"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Other sources"
-msgstr "Diğer kaynaklar"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Size"
-msgstr "Boyut"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Size unknown"
-msgstr "Boyut bilinmiyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Type"
-msgstr "Tür"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resume support"
-msgstr "Devam desteği"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resuming is supported"
-msgstr "Kaldığı yerden devam destekleniyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resuming is NOT supported"
-msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Resume support unknown"
-msgstr "Devam desteği belirsiz"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Multi-connection download"
-msgstr "Çok bağlantılı indirme"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Supported"
-msgstr "Destekleniyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Multi-connection download is not supported"
-msgstr "Çok bağlantılı indirme desteklenmiyor"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
-msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
-msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
-msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Connections"
-msgstr "Bağlantı sayısı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Speed limit"
-msgstr "Hız sınırı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Unlimited"
-msgstr "Sınırsız"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Location"
-msgstr "Konum"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Added"
-msgstr "Eklendi"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Finished"
-msgstr "Bitti"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Verification"
-msgstr "Doğrulama"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Checksum matches ✓"
-msgstr "Özet eşleşiyor ✓"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:DetailPane"
-msgid "Checksum mismatch ✗"
-msgstr "Özet uyuşmuyor ✗"
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:RefreshDialog"
@@ -2019,10 +1288,707 @@ msgctxt "desktop:ChecksumDialog"
 msgid "Checksum mismatch ✗"
 msgstr "Özet uyuşmuyor ✗"
 
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:TotalTab"
+msgid "Total speed, last 2 minutes"
+msgstr "Toplam hız, son 2 dakika"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:TotalTab"
+msgid "Select a download to see its details"
+msgstr "Ayrıntıları görmek için bir indirme seçin"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+#: crates/saganak-desktop/ui/download_row.slint
+#: crates/saganak-desktop/ui/settings.slint
+#: crates/saganak-desktop/ui/table.slint
+msgctxt "desktop:Percent"
+msgid "{}%"
+msgstr "%{}"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Active"
+msgstr "Etkin"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Paused"
+msgstr "Duraklatılan"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Finished"
+msgstr "Biten"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:SummaryTab"
+msgid "Failed"
+msgstr "Hatalı"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "General"
+msgstr "Genel"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Connections"
+msgstr "Bağlantılar"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Sources"
+msgstr "Kaynaklar"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Log"
+msgstr "Günlük"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Segments"
+msgstr "Parçalar"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Peers"
+msgstr "Eşler"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Pieces"
+msgstr "Parçalar"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Sharing"
+msgstr "Paylaşım"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "{n} download selected"
+msgid_plural "{n} downloads selected"
+msgstr[0] "{n} indirme seçili"
+msgstr[1] "{n} indirme seçili"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "All downloads"
+msgstr "Bütün indirmeler"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Show at the bottom"
+msgstr "Altta göster"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Show on the right"
+msgstr "Sağda göster"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Close details"
+msgstr "Ayrıntıyı kapat"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:DetailsPanel"
+msgid "Download not found."
+msgstr "İndirme bulunamadı."
+
 #: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:InfoRow"
+msgctxt "desktop:Fact"
 msgid "Copy"
 msgstr "Kopyala"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Server didn't respond, retrying"
+msgstr "Sunucu yanıt vermedi, yeniden denenecek"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own."
+msgstr "Sunucu (Cloudflare) devam etmeden önce insan olduğunu doğrulamanı istiyor. Doğrulama sayfasını aç ve onayla; indirme kendiliğinden sürer."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped."
+msgstr "Bağlantı hâlâ geçerli, yenilemeniz gerekmez. Sunucu bu dosyanın ne kadar indirilebileceğini sınırlıyor; Google Drive genellikle 24 saat içinde yeniden izin verir. Daha sonra sürdürün; indirme kaldığı yerden devam eder."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
+msgstr "Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Open the check"
+msgstr "Doğrulamayı aç"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Refresh link"
+msgstr "Bağlantıyı yenile"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
+msgid "Check connection"
+msgstr "Bağlantıyı denetle"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "The file was moved or deleted"
+msgstr "Dosya taşınmış ya da silinmiş"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again."
+msgstr "Dosya kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdiki yerini gösterin; değilse yeniden indirin."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "Find the file"
+msgstr "Dosyayı bul"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "Download again"
+msgstr "Yeniden indir"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Joining segments"
+msgstr "Parçalar birleştiriliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Merging video, audio and subtitles"
+msgstr "Görüntü, ses ve altyazılar birleştiriliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Merging video and audio"
+msgstr "Görüntü ve ses birleştiriliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Preparing for web playback"
+msgstr "Web'de oynatmaya hazırlanıyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Downloading subtitles"
+msgstr "Altyazılar indiriliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Saving to the folder"
+msgstr "Klasöre kaydediliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Step {0} of {1} · {2}"
+msgstr "Adım {0} / {1} · {2}"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Time left"
+msgstr "Kalan süre"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "Elapsed"
+msgstr "Geçen süre"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "{}× real time"
+msgstr "gerçek zamanın {} katı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "output {}"
+msgstr "çıktı {}"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "{} audio tracks"
+msgstr "{} ses izi"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MergeStrip"
+msgid "{} subtitles"
+msgstr "{} altyazı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Location"
+msgstr "Konum"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Link"
+msgstr "Bağlantı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resume support"
+msgstr "Devam desteği"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resuming is supported"
+msgstr "Kaldığı yerden devam destekleniyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resuming is NOT supported"
+msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Resume support unknown"
+msgstr "Devam desteği belirsiz"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Speed limit"
+msgstr "Hız sınırı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Unlimited"
+msgstr "Sınırsız"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Added"
+msgstr "Eklendi"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Finished"
+msgstr "Bitti"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Fact"
+msgid "Deleted"
+msgstr "Silindi"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Server response"
+msgstr "Sunucunun yanıtı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Final address (after redirects)"
+msgstr "Son adres (yönlendirme sonrası)"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Other sources"
+msgstr "Diğer kaynaklar"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Size unknown"
+msgstr "Boyut bilinmiyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Type"
+msgstr "Tür"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Multi-connection download"
+msgstr "Çok bağlantılı indirme"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Supported"
+msgstr "Destekleniyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Multi-connection download is not supported"
+msgstr "Çok bağlantılı indirme desteklenmiyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Verification"
+msgstr "Doğrulama"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Checksum matches ✓"
+msgstr "Özet eşleşiyor ✓"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:Facts"
+msgid "Checksum mismatch ✗"
+msgstr "Özet uyuşmuyor ✗"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Info hash"
+msgstr "Bilgi özeti"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Pieces"
+msgstr "Parçalar"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Private"
+msgstr "Özel"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Yes: only its trackers find peers"
+msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "No"
+msgstr "Hayır"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Peers"
+msgstr "Eşler"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Share ratio"
+msgstr "Paylaşım oranı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Time active"
+msgstr "Etkin süre"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Popularity (ratio per active day)"
+msgstr "Popülerlik (etkin gün başına oran)"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:TorrentFacts"
+msgid "Magnet link"
+msgstr "Magnet bağlantısı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Peers"
+msgstr "Eşler"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Average speed"
+msgstr "Ortalama hız"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Recorded"
+msgstr "Kaydedilen"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:GeneralTab"
+msgid "Time left"
+msgstr "Kalan süre"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Connecting"
+msgstr "Bağlanıyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Refused · retry in {}"
+msgstr "Reddedildi · {} sonra tekrar"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Refused · will retry"
+msgstr "Reddedildi · yeniden denenecek"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Stopped · another connection will take over"
+msgstr "Durdu · kalanını başka bağlantı devralacak"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Queued · starts when a connection frees up"
+msgstr "Sırada · boşalan bağlantı başlatacak"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Waiting for a part"
+msgstr "Parça bekliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Server is making it wait · {}"
+msgstr "Sunucu bekletiyor · {}"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Server is making it wait"
+msgstr "Sunucu bekletiyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Done"
+msgstr "Bitti"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "{0} / {1} parts"
+msgstr "{0} / {1} parça"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] "{n} bağlantı"
+msgstr[1] "{n} bağlantı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Video"
+msgstr "Görüntü"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "Audio {}"
+msgstr "Ses {}"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "part {}"
+msgstr "parça {}"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:PartLine"
+msgid "{n} part downloaded"
+msgid_plural "{n} parts downloaded"
+msgstr[0] "{n} parça indirdi"
+msgstr[1] "{n} parça indirdi"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Downloaded"
+msgstr "İndirilen"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Progress"
+msgstr "İlerleme"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Status"
+msgstr "Durum"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection."
+msgstr "Sunucu parçalı indirmeyi kısıyor, tek bağlantı daha hızlı. Dosyanın kalanı tek bağlantıyla indiriliyor."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes."
+msgstr "Sunucu aynı anda en fazla {} bağlantıya izin veriyor. Fazlası bekliyor; çalışan bağlantılar bitirdikçe kalan parçaları devralır, indirme yarım kalmaz."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Retrying in {} at the earliest. Working connections take these parts over as they finish."
+msgstr "En erken {} sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{0} / {1} connections working"
+msgstr "{0} / {1} bağlantı çalışıyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{n} part finished"
+msgid_plural "{n} parts finished"
+msgstr[0] "{n} parça bitti"
+msgstr[1] "{n} parça bitti"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{n} part waiting"
+msgid_plural "{n} parts waiting"
+msgstr[0] "{n} parça bekliyor"
+msgstr[1] "{n} parça bekliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "{n} part stopped"
+msgid_plural "{n} parts stopped"
+msgstr[0] "{n} parça durduruldu"
+msgstr[1] "{n} parça durduruldu"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "Server response"
+msgstr "Sunucunun yanıtı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ConnectionsTab"
+msgid "No connections"
+msgstr "Bağlantı yok"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Address"
+msgstr "Adres"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Status"
+msgstr "Durum"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Downloaded"
+msgstr "İndirilen"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Not used for now"
+msgstr "Şimdilik kullanılmıyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] "{n} bağlantı"
+msgstr[1] "{n} bağlantı"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Waiting"
+msgstr "Bekliyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "allows at most {}"
+msgstr "en fazla {} izin veriyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SourcesTab"
+msgid "Other sources…"
+msgstr "Diğer kaynaklar…"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:SpeedTab"
+msgid "Average speed"
+msgstr "Ortalama hız"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Time"
+msgstr "Saat"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Topic"
+msgstr "Konu"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Message"
+msgstr "İleti"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Nothing logged yet"
+msgstr "Henüz günlük yok"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:LogTab"
+msgid "Show all"
+msgstr "Tümünü göster"
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceItem"
@@ -3356,32 +3322,32 @@ msgid "Reload translations"
 msgstr "Çevirileri yeniden yükle"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Queue"
 msgstr "Kuyruk"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Probe"
 msgstr "Analiz"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Connection"
 msgstr "Bağlantı"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Network"
 msgstr "Ağ"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "Storage"
 msgstr "Depolama"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:LogTopic"
 msgid "System"
 msgstr "Sistem"
 
@@ -6676,11 +6642,6 @@ msgid "Delete all statistics? Your downloads are not affected."
 msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:TopBar"
-msgid "Back"
-msgstr "Geri"
-
-#: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:Line"
 msgid "Waiting"
 msgstr "Bekliyor"
@@ -6716,97 +6677,97 @@ msgid "Retry"
 msgstr "Yeniden dene"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Downloaded"
-msgstr "İndi"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Waiting"
-msgstr "Bekliyor"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Failed"
-msgstr "İnemedi"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:Summary"
-msgid "Skipped"
-msgstr "Atlandı"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "{} segments failed"
-msgstr "{} parça inemedi"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video."
-msgstr "İndirilebilen parçalar hazır. İnemeyenleri tekrar deneyebilir ya da onlar olmadan birleştirebilirsiniz; atlanan parçalar videoda kısa boşluklara yol açar."
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "Retry failed"
-msgstr "Hatalıları tekrar dene"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:ReviewCard"
-msgid "Merge without them"
-msgstr "Eksiklerle birleştir"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "Stream manager"
-msgstr "Akış Yönetimi"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "Download not found."
-msgstr "İndirme bulunamadı."
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "Segment details are unavailable; the stream list may be unreachable right now."
-msgstr "Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir."
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
-msgid "{} segments failed for now. You will be asked to review them when the download finishes."
-msgstr "{} parça şimdilik inemedi. İndirme bitince bu parçalar için kontrolünüz istenecek."
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:TrackSwitch"
 msgid "Video"
 msgstr "Video"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:TrackSwitch"
 msgid "Audio {}"
 msgstr "Ses {}"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
+msgid "Time"
+msgstr "Zaman"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Status"
+msgstr "Durum"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Source"
+msgstr "Kaynak"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Download not found."
+msgstr "İndirme bulunamadı."
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Segment details are unavailable; the stream list may be unreachable right now."
+msgstr "Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir."
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "{} segments failed"
+msgstr "{} parça inemedi"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video."
+msgstr "İndirilebilen parçalar hazır. İnemeyenleri tekrar deneyebilir ya da onlar olmadan birleştirebilirsiniz; atlanan parçalar videoda kısa boşluklara yol açar."
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Retry failed"
+msgstr "Hatalıları tekrar dene"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Merge without them"
+msgstr "Eksiklerle birleştir"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "{} segments failed for now. You will be asked to review them when the download finishes."
+msgstr "{} parça şimdilik inemedi. İndirme bitince bu parçalar için kontrolünüz istenecek."
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
+msgid "Skipped"
+msgstr "Atlandı"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:SegmentsTab"
 msgid "All"
 msgstr "Tümü"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "Downloaded"
-msgstr "İndirilenler"
+msgstr "İndi"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "Waiting"
-msgstr "Bekleyen"
+msgstr "Bekliyor"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "Failed"
-msgstr "Hatalılar"
+msgstr "Hatalı"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamPane"
+msgctxt "desktop:SegmentsTab"
 msgid "No segments match this filter"
 msgstr "Bu filtreye uyan parça yok"
 
@@ -6856,22 +6817,17 @@ msgid "Last error: {}"
 msgstr "Son hata: {}"
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
-msgid "Mirror details"
-msgstr "Kaynak ayrıntıları"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
+msgctxt "desktop:MirrorsTab"
 msgid "Download not found."
 msgstr "İndirme bulunamadı."
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
+msgctxt "desktop:MirrorsTab"
 msgid "Mirror details appear once the stream's segments start downloading."
 msgstr "Kaynak ayrıntıları, akışın parçaları inmeye başlayınca görünür."
 
 #: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:SourcesPane"
+msgctxt "desktop:MirrorsTab"
 msgid "The {} servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server."
 msgstr "Parçaların geldiği {} sunucu. Sayılar bu oturuma aittir; daha önce inen parçalar bir sunucuya yazılmaz."
 
@@ -6889,6 +6845,11 @@ msgstr "Eksiklerle birleştir"
 msgctxt "desktop:StreamDialogs"
 msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
 msgstr "İnemeyen {0} parça ({1}) atlanacak. Birleştirmeden sonra bu parçalar eklenemez."
+
+#: crates/saganak-desktop/ui/tabs.slint
+msgctxt "desktop:TabBar"
+msgid "More tabs"
+msgstr "Diğer sekmeler"
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentStatus"
@@ -7041,49 +7002,29 @@ msgid "Invert"
 msgstr "Tersine çevir"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "General"
-msgstr "Genel"
+msgctxt "desktop:FilesTab"
+msgid "Name"
+msgstr "Ad"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Files"
-msgstr "Dosyalar"
+msgctxt "desktop:FilesTab"
+msgid "Size"
+msgstr "Boyut"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Trackers"
-msgstr "İzleyiciler"
+msgctxt "desktop:FilesTab"
+msgid "Progress"
+msgstr "İlerleme"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Peers"
-msgstr "Eşler"
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Pieces"
-msgstr "Parçalar"
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Sharing"
-msgstr "Paylaşım"
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:TorrentTabs"
-msgid "Speed"
-msgstr "Hız"
+msgctxt "desktop:FilesTab"
+msgid "Priority"
+msgstr "Öncelik"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
 msgid "The file list isn't known yet."
 msgstr "Dosya listesi henüz bilinmiyor."
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Files with a higher priority are downloaded first"
-msgstr "Önceliği yüksek dosyalar önce indirilir"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
@@ -7332,8 +7273,8 @@ msgstr "İzleyiciler"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentLimitsDialog"
-msgid "Close"
-msgstr "Kapat"
+msgid "Apply"
+msgstr "Uygula"
 
 #: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileSearch"
@@ -7386,6 +7327,41 @@ msgid "Other"
 msgstr "Diğer"
 
 #: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Collapse"
+msgstr "Daralt"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Expand"
+msgstr "Genişlet"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Don't download"
+msgstr "İndirilmesin"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Normal"
+msgstr "Normal"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "High"
+msgstr "Yüksek"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Maximum"
+msgstr "En yüksek"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Mixed"
+msgstr "Karışık"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileLine"
 msgid "Collapse"
 msgstr "Daralt"
@@ -7421,17 +7397,42 @@ msgid "Mixed"
 msgstr "Karışık"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackerLine"
-msgid "Seeds {}"
-msgstr "Kaynak {}"
+msgctxt "desktop:TrackersTab"
+msgid "Address"
+msgstr "Adres"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackerLine"
-msgid "Leechers {}"
-msgstr "İndiren {}"
+msgctxt "desktop:TrackersTab"
+msgid "Status"
+msgstr "Durum"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackerLine"
+msgctxt "desktop:TrackersTab"
+msgid "Seeds"
+msgstr "Gönderen"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "Leechers"
+msgstr "İndiren"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "The trackers aren't known yet."
+msgstr "İzleyiciler henüz bilinmiyor."
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
+msgid "This torrent has no trackers."
+msgstr "Bu torrentin izleyicisi yok."
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TrackersTab"
 msgid "Downloaded {}"
 msgstr "İndirilmiş {}"
 
@@ -7449,16 +7450,6 @@ msgstr "İzleyici ekle…"
 msgctxt "desktop:TrackersTab"
 msgid "Edit trackers…"
 msgstr "İzleyicileri düzenle…"
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackersTab"
-msgid "This torrent has no trackers."
-msgstr "Bu torrentin izleyicisi yok."
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:TrackersTab"
-msgid "The trackers aren't known yet."
-msgstr "İzleyiciler henüz bilinmiyor."
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:TrackersTab"
@@ -7482,18 +7473,73 @@ msgstr "Bilinmeyen istemci"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeerLine"
-msgid "Connected to us"
-msgstr "Bize bağlandı"
+msgid "They connected"
+msgstr "O bağlandı"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeerLine"
+msgid "We connected"
+msgstr "Biz bağlandık"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
-msgid "Add peers…"
-msgstr "Eş ekle…"
+msgid "Address"
+msgstr "Adres"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Client"
+msgstr "İstemci"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:Peer"
+msgid "Type"
+msgstr "Tür"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Direction"
+msgstr "Yön"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Pieces"
+msgstr "Parça"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:Peer"
+msgid "Download"
+msgstr "İndirme"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Upload"
+msgstr "Yükleme"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Downloaded"
+msgstr "İndirilen"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Uploaded"
+msgstr "Yüklenen"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
 msgid "No peer is connected."
 msgstr "Bağlı eş yok."
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Peers"
+msgstr "Eşler"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
+msgid "Add peers…"
+msgstr "Eş ekle…"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
@@ -7587,11 +7633,6 @@ msgstr "Dosyalarıyla kaldır"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:ShareLimitFields"
-msgid "Apply"
-msgstr "Uygula"
-
-#: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:ShareLimitFields"
 msgid "Limits of this torrent"
 msgstr "Bu torrentin sınırları"
 
@@ -7646,17 +7687,22 @@ msgid "Not shared"
 msgstr "Paylaşılmıyor"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:SpeedTab"
+msgctxt "desktop:SharingTab"
+msgid "Apply"
+msgstr "Uygula"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:TorrentSpeedTab"
 msgid "Download {}"
 msgstr "İndirme {}"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:SpeedTab"
+msgctxt "desktop:TorrentSpeedTab"
 msgid "Upload {}"
 msgstr "Yükleme {}"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
-msgctxt "desktop:SpeedTab"
+msgctxt "desktop:TorrentSpeedTab"
 msgid "The last two minutes"
 msgstr "Son iki dakika"
 
@@ -17906,6 +17952,712 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Select a download to see its details"
+#~ msgstr "Ayrıntıları görmek için bir indirme seçin"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "{n} download selected"
+#~ msgid_plural "{n} downloads selected"
+#~ msgstr[0] "{n} indirme seçili"
+#~ msgstr[1] "{n} indirme seçili"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Active"
+#~ msgstr "Etkin"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Paused"
+#~ msgstr "Duraklatılan"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Finished"
+#~ msgstr "Biten"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Failed"
+#~ msgstr "Hatalı"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Resume"
+#~ msgstr "Devam et"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Pause"
+#~ msgstr "Duraklat"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Restore"
+#~ msgstr "Geri yükle"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Copy links"
+#~ msgstr "Bağlantıları kopyala"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Delete for good"
+#~ msgstr "Kalıcı olarak sil"
+
+#~ msgctxt "desktop:SelectionSummaryPane"
+#~ msgid "Delete"
+#~ msgstr "Sil"
+
+#~ msgctxt "desktop:LogCard"
+#~ msgid "Log"
+#~ msgstr "Günlük"
+
+#~ msgctxt "desktop:LogCard"
+#~ msgid "Show all"
+#~ msgstr "Tümünü göster"
+
+#~ msgctxt "desktop:PartLine"
+#~ msgid "Connection {0} · {1}"
+#~ msgstr "Bağlantı {0} · {1}"
+
+#~ msgctxt "desktop:SourceLine"
+#~ msgid "Not used for now"
+#~ msgstr "Şimdilik kullanılmıyor"
+
+#~ msgctxt "desktop:SourceLine"
+#~ msgid "{n} connection"
+#~ msgid_plural "{n} connections"
+#~ msgstr[0] "{n} bağlantı"
+#~ msgstr[1] "{n} bağlantı"
+
+#~ msgctxt "desktop:SourceLine"
+#~ msgid "Waiting"
+#~ msgstr "Bekliyor"
+
+#~ msgctxt "desktop:SourceLine"
+#~ msgid "allows at most {}"
+#~ msgstr "en fazla {} izin veriyor"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Tracks and Connections"
+#~ msgstr "İzler ve Bağlantılar"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Parts"
+#~ msgstr "Parçalar"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "{0} / {1} connections working"
+#~ msgstr "{0} / {1} bağlantı çalışıyor"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Collapse"
+#~ msgstr "Daralt"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Show all"
+#~ msgstr "Tamamını gör"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection."
+#~ msgstr "Sunucu parçalı indirmeyi kısıyor, tek bağlantı daha hızlı. Dosyanın kalanı tek bağlantıyla indiriliyor."
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes."
+#~ msgstr "Sunucu aynı anda en fazla {} bağlantıya izin veriyor. Fazlası bekliyor; çalışan bağlantılar bitirdikçe kalan parçaları devralır, indirme yarım kalmaz."
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Tracks"
+#~ msgstr "İzler"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Sources"
+#~ msgstr "Kaynaklar"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Connections"
+#~ msgstr "Bağlantılar"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "{n} part waiting"
+#~ msgid_plural "{n} parts waiting"
+#~ msgstr[0] "{n} parça bekliyor"
+#~ msgstr[1] "{n} parça bekliyor"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "{n} part stopped"
+#~ msgid_plural "{n} parts stopped"
+#~ msgstr[0] "{n} parça durduruldu"
+#~ msgstr[1] "{n} parça durduruldu"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Retrying in {} at the earliest. Working connections take these parts over as they finish."
+#~ msgstr "En erken {} sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır."
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Working connections take these parts over as they finish."
+#~ msgstr "Çalışan bağlantılar bitirdikçe bu parçaları devralır."
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Server response"
+#~ msgstr "Sunucunun yanıtı"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "{n} part finished"
+#~ msgid_plural "{n} parts finished"
+#~ msgstr[0] "{n} parça bitti"
+#~ msgstr[1] "{n} parça bitti"
+
+#~ msgctxt "desktop:PartsCard"
+#~ msgid "Show all parts"
+#~ msgstr "Tüm parçaları göster"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Joining segments"
+#~ msgstr "Parçalar birleştiriliyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Merging video, audio and subtitles"
+#~ msgstr "Görüntü, ses ve altyazılar birleştiriliyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Merging video and audio"
+#~ msgstr "Görüntü ve ses birleştiriliyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Preparing for web playback"
+#~ msgstr "Web'de oynatmaya hazırlanıyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Downloading subtitles"
+#~ msgstr "Altyazılar indiriliyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Saving to the folder"
+#~ msgstr "Klasöre kaydediliyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Merging the file"
+#~ msgstr "Dosya birleştiriliyor"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Step {0} of {1} · {2}"
+#~ msgstr "Adım {0} / {1} · {2}"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Speed"
+#~ msgstr "Hız"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Write speed"
+#~ msgstr "Yazma hızı"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Time left"
+#~ msgstr "Kalan süre"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "Elapsed"
+#~ msgstr "Geçen süre"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "{}× real time"
+#~ msgstr "gerçek zamanın {} katı"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "output {}"
+#~ msgstr "çıktı {}"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "{} audio tracks"
+#~ msgstr "{} ses izi"
+
+#~ msgctxt "desktop:MergeCard"
+#~ msgid "{} subtitles"
+#~ msgstr "{} altyazı"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Size unknown"
+#~ msgstr "Boyut bilinmiyor"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Speed"
+#~ msgstr "Hız"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Upload"
+#~ msgstr "Yükleme"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Average speed"
+#~ msgstr "Ortalama hız"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Recorded"
+#~ msgstr "Kaydedilen"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Time left"
+#~ msgstr "Kalan süre"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Peers"
+#~ msgstr "Eşler"
+
+#~ msgctxt "desktop:ProgressCard"
+#~ msgid "Connections"
+#~ msgstr "Bağlantı sayısı"
+
+#~ msgctxt "desktop:ErrorCard"
+#~ msgid "Server didn't respond, retrying"
+#~ msgstr "Sunucu yanıt vermedi, yeniden denenecek"
+
+#~ msgctxt "desktop:ErrorCard"
+#~ msgid "The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own."
+#~ msgstr "Sunucu (Cloudflare) devam etmeden önce insan olduğunu doğrulamanı istiyor. Doğrulama sayfasını aç ve onayla; indirme kendiliğinden sürer."
+
+#~ msgctxt "desktop:ErrorCard"
+#~ msgid "The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped."
+#~ msgstr "Bağlantı hâlâ geçerli, yenilemeniz gerekmez. Sunucu bu dosyanın ne kadar indirilebileceğini sınırlıyor; Google Drive genellikle 24 saat içinde yeniden izin verir. Daha sonra sürdürün; indirme kaldığı yerden devam eder."
+
+#~ msgctxt "desktop:ErrorCard"
+#~ msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
+#~ msgstr "Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer."
+
+#~ msgctxt "desktop:ErrorCard"
+#~ msgid "Server response"
+#~ msgstr "Sunucunun yanıtı"
+
+#~ msgctxt "desktop:ErrorCard"
+#~ msgid "Open the check"
+#~ msgstr "Doğrulamayı aç"
+
+#~ msgctxt "desktop:MissingCard"
+#~ msgid "The file was moved or deleted"
+#~ msgstr "Dosya taşınmış ya da silinmiş"
+
+#~ msgctxt "desktop:MissingCard"
+#~ msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again."
+#~ msgstr "Dosya kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdiki yerini gösterin; değilse yeniden indirin."
+
+#~ msgctxt "desktop:MissingCard"
+#~ msgid "Find the file"
+#~ msgstr "Dosyayı bul"
+
+#~ msgctxt "desktop:MissingCard"
+#~ msgid "Download again"
+#~ msgstr "Yeniden indir"
+
+#~ msgctxt "desktop:MissingCard"
+#~ msgid "Remove from list"
+#~ msgstr "Listeden kaldır"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Back"
+#~ msgstr "Geri"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Details"
+#~ msgstr "Ayrıntılar"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Copy link"
+#~ msgstr "Bağlantıyı kopyala"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Delete"
+#~ msgstr "Sil"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Download not found."
+#~ msgstr "İndirme bulunamadı."
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "File not found"
+#~ msgstr "Dosya bulunamadı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Open"
+#~ msgstr "Aç"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Stop recording"
+#~ msgstr "Kaydı durdur"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Pause"
+#~ msgstr "Duraklat"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Resume"
+#~ msgstr "Devam et"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Restart"
+#~ msgstr "Yeniden başlat"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Refresh link"
+#~ msgstr "Bağlantıyı yenile"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Check connection"
+#~ msgstr "Bağlantıyı denetle"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Verify checksum"
+#~ msgstr "Özeti doğrula"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Stream manager"
+#~ msgstr "Akış Yönetimi"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Mirror details"
+#~ msgstr "Kaynak ayrıntıları"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Speed & connections"
+#~ msgstr "Hız ve bağlantı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Sources"
+#~ msgstr "Kaynaklar"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Info hash"
+#~ msgstr "Bilgi özeti"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Files"
+#~ msgstr "Dosyalar"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Pieces"
+#~ msgstr "Parçalar"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Private"
+#~ msgstr "Özel"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Yes: only its trackers find peers"
+#~ msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "No"
+#~ msgstr "Hayır"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Peers"
+#~ msgstr "Eşler"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Uploaded"
+#~ msgstr "Yüklenen"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Share ratio"
+#~ msgstr "Paylaşım oranı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Time active"
+#~ msgstr "Etkin süre"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Popularity (ratio per active day)"
+#~ msgstr "Popülerlik (etkin gün başına oran)"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Magnet link"
+#~ msgstr "Magnet bağlantısı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Link"
+#~ msgstr "Bağlantı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Final address (after redirects)"
+#~ msgstr "Son adres (yönlendirme sonrası)"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Other sources"
+#~ msgstr "Diğer kaynaklar"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Size"
+#~ msgstr "Boyut"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Size unknown"
+#~ msgstr "Boyut bilinmiyor"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Type"
+#~ msgstr "Tür"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Resume support"
+#~ msgstr "Devam desteği"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Resuming is supported"
+#~ msgstr "Kaldığı yerden devam destekleniyor"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Resuming is NOT supported"
+#~ msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Resume support unknown"
+#~ msgstr "Devam desteği belirsiz"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Multi-connection download"
+#~ msgstr "Çok bağlantılı indirme"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Supported"
+#~ msgstr "Destekleniyor"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Multi-connection download is not supported"
+#~ msgstr "Çok bağlantılı indirme desteklenmiyor"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+#~ msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+#~ msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+#~ msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Connections"
+#~ msgstr "Bağlantı sayısı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Speed limit"
+#~ msgstr "Hız sınırı"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Unlimited"
+#~ msgstr "Sınırsız"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Location"
+#~ msgstr "Konum"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Added"
+#~ msgstr "Eklendi"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Finished"
+#~ msgstr "Bitti"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Verification"
+#~ msgstr "Doğrulama"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Checksum matches ✓"
+#~ msgstr "Özet eşleşiyor ✓"
+
+#~ msgctxt "desktop:DetailPane"
+#~ msgid "Checksum mismatch ✗"
+#~ msgstr "Özet uyuşmuyor ✗"
+
+#~ msgctxt "desktop:InfoRow"
+#~ msgid "Copy"
+#~ msgstr "Kopyala"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Queue"
+#~ msgstr "Kuyruk"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Probe"
+#~ msgstr "Analiz"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Connection"
+#~ msgstr "Bağlantı"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Network"
+#~ msgstr "Ağ"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Storage"
+#~ msgstr "Depolama"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "System"
+#~ msgstr "Sistem"
+
+#~ msgctxt "desktop:TopBar"
+#~ msgid "Back"
+#~ msgstr "Geri"
+
+#~ msgctxt "desktop:Summary"
+#~ msgid "Downloaded"
+#~ msgstr "İndi"
+
+#~ msgctxt "desktop:Summary"
+#~ msgid "Waiting"
+#~ msgstr "Bekliyor"
+
+#~ msgctxt "desktop:Summary"
+#~ msgid "Failed"
+#~ msgstr "İnemedi"
+
+#~ msgctxt "desktop:Summary"
+#~ msgid "Skipped"
+#~ msgstr "Atlandı"
+
+#~ msgctxt "desktop:ReviewCard"
+#~ msgid "{} segments failed"
+#~ msgstr "{} parça inemedi"
+
+#~ msgctxt "desktop:ReviewCard"
+#~ msgid "The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video."
+#~ msgstr "İndirilebilen parçalar hazır. İnemeyenleri tekrar deneyebilir ya da onlar olmadan birleştirebilirsiniz; atlanan parçalar videoda kısa boşluklara yol açar."
+
+#~ msgctxt "desktop:ReviewCard"
+#~ msgid "Retry failed"
+#~ msgstr "Hatalıları tekrar dene"
+
+#~ msgctxt "desktop:ReviewCard"
+#~ msgid "Merge without them"
+#~ msgstr "Eksiklerle birleştir"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Stream manager"
+#~ msgstr "Akış Yönetimi"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Download not found."
+#~ msgstr "İndirme bulunamadı."
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Segment details are unavailable; the stream list may be unreachable right now."
+#~ msgstr "Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir."
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "{} segments failed for now. You will be asked to review them when the download finishes."
+#~ msgstr "{} parça şimdilik inemedi. İndirme bitince bu parçalar için kontrolünüz istenecek."
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Video"
+#~ msgstr "Video"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Audio {}"
+#~ msgstr "Ses {}"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "All"
+#~ msgstr "Tümü"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Downloaded"
+#~ msgstr "İndirilenler"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Waiting"
+#~ msgstr "Bekleyen"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "Failed"
+#~ msgstr "Hatalılar"
+
+#~ msgctxt "desktop:StreamPane"
+#~ msgid "No segments match this filter"
+#~ msgstr "Bu filtreye uyan parça yok"
+
+#~ msgctxt "desktop:SourcesPane"
+#~ msgid "Mirror details"
+#~ msgstr "Kaynak ayrıntıları"
+
+#~ msgctxt "desktop:SourcesPane"
+#~ msgid "Download not found."
+#~ msgstr "İndirme bulunamadı."
+
+#~ msgctxt "desktop:SourcesPane"
+#~ msgid "Mirror details appear once the stream's segments start downloading."
+#~ msgstr "Kaynak ayrıntıları, akışın parçaları inmeye başlayınca görünür."
+
+#~ msgctxt "desktop:SourcesPane"
+#~ msgid "The {} servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server."
+#~ msgstr "Parçaların geldiği {} sunucu. Sayılar bu oturuma aittir; daha önce inen parçalar bir sunucuya yazılmaz."
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "General"
+#~ msgstr "Genel"
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "Files"
+#~ msgstr "Dosyalar"
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "Trackers"
+#~ msgstr "İzleyiciler"
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "Peers"
+#~ msgstr "Eşler"
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "Pieces"
+#~ msgstr "Parçalar"
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "Sharing"
+#~ msgstr "Paylaşım"
+
+#~ msgctxt "desktop:TorrentTabs"
+#~ msgid "Speed"
+#~ msgstr "Hız"
+
+#~ msgctxt "desktop:FilesTab"
+#~ msgid "Files with a higher priority are downloaded first"
+#~ msgstr "Önceliği yüksek dosyalar önce indirilir"
+
+#~ msgctxt "desktop:TorrentLimitsDialog"
+#~ msgid "Close"
+#~ msgstr "Kapat"
+
+#~ msgctxt "desktop:TrackerLine"
+#~ msgid "Seeds {}"
+#~ msgstr "Kaynak {}"
+
+#~ msgctxt "desktop:TrackerLine"
+#~ msgid "Leechers {}"
+#~ msgstr "İndiren {}"
+
+#~ msgctxt "desktop:TrackerLine"
+#~ msgid "Downloaded {}"
+#~ msgstr "İndirilmiş {}"
+
+#~ msgctxt "desktop:PeerLine"
+#~ msgid "Connected to us"
+#~ msgstr "Bize bağlandı"
+
+#~ msgctxt "desktop:ShareLimitFields"
+#~ msgid "Apply"
+#~ msgstr "Uygula"
+
+#~ msgctxt "desktop:SpeedTab"
+#~ msgid "Download {}"
+#~ msgstr "İndirme {}"
+
+#~ msgctxt "desktop:SpeedTab"
+#~ msgid "Upload {}"
+#~ msgstr "Yükleme {}"
+
+#~ msgctxt "desktop:SpeedTab"
+#~ msgid "The last two minutes"
+#~ msgstr "Son iki dakika"
 
 #~ msgctxt "desktop:DownloadCard"
 #~ msgid "Unfinished"

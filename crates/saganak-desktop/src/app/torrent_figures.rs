@@ -11,7 +11,7 @@ use saganak_i18n::texts;
 use saganak_service::torrent::{LiveMap, SharingState, TorrentCallError, TorrentLive, TrackerRow, TrackerState};
 use saganak_torrent::details::{PeerRow, PieceMap};
 use saganak_torrent::relay::DropReason;
-use slint::{ComponentHandle, ModelRc, SharedString};
+use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 use super::piece_image::{self, Colors};
 use super::torrent_settings::{ratio_from, ratio_shown};
@@ -58,6 +58,8 @@ pub struct Asking {
     filled: bool,
     trackers: Vec<String>,
     peers: Vec<String>,
+    /// The address of the row chosen in the open tab.
+    chosen: String,
     /// What the open dialog is about.
     target: String,
     /// The torrents it is about when it was opened from the list.
@@ -101,6 +103,25 @@ fn number(text: &str) -> Option<u32> {
 
 fn shown<T: ToString>(value: Option<T>) -> SharedString {
     value.map_or_default(|v| v.to_string().into())
+}
+
+/// Where the chosen address is among the rows; -1 when it is gone.
+fn place<'a>(mut rows: impl Iterator<Item = &'a str>, chosen: &str) -> i32 {
+    rows.position(|r| r == chosen)
+        .and_then(|i| i32::try_from(i).ok())
+        .unwrap_or(-1)
+}
+
+/// Marks one row as the chosen one and the others as not.
+fn mark_row<T: Clone + 'static>(rows: &ModelRc<T>, chosen: i32, mark: impl Fn(&mut T) -> &mut bool) {
+    for i in 0..rows.row_count() {
+        let Some(mut row) = rows.row_data(i) else { continue };
+        let on = i32::try_from(i) == Ok(chosen);
+        if *mark(&mut row) != on {
+            *mark(&mut row) = on;
+            rows.set_row_data(i, row);
+        }
+    }
 }
 
 fn line_path(values: impl Iterator<Item = u64>, top: u64) -> SharedString {
@@ -228,6 +249,8 @@ impl Presenter {
         let now = now_ms();
         st.set_trackers_known(rows.is_some());
         let rows = rows.unwrap_or_default();
+        let chosen = self.tabs.borrow().asking.chosen.clone();
+        st.set_tracker_row(place(rows.iter().map(|r| r.url.as_str()), &chosen));
         let items: Vec<TrackerItem> = rows
             .iter()
             .map(|r| {
@@ -255,6 +278,7 @@ impl Presenter {
                     seeds: shown(r.seeds),
                     leechers: shown(r.leechers),
                     downloaded: shown(r.downloaded),
+                    selected: r.url == chosen,
                 }
             })
             .collect();
@@ -286,6 +310,8 @@ impl Presenter {
     }
 
     fn show_peers(&self, st: &TorrentTabsState<'_>, rows: &[PeerRow]) {
+        let chosen = self.tabs.borrow().asking.chosen.clone();
+        st.set_peer_row(place(rows.iter().map(|r| r.addr.as_str()), &chosen));
         let items: Vec<PeerItem> = self.with_formats(|f| {
             let speed = |v| format::speed(v, f.bits, f.decimal).into();
             rows.iter()
@@ -294,11 +320,8 @@ impl Presenter {
                     client: r.client.as_deref().unwrap_or_default().into(),
                     kind: r.kind.as_deref().unwrap_or_default().to_uppercase().into(),
                     incoming: r.incoming,
-                    pieces: if r.pieces > 0 {
-                        texts().get("torrent_peer_pieces", &[&r.pieces]).into()
-                    } else {
-                        SharedString::new()
-                    },
+                    selected: r.addr == chosen,
+                    pieces: shown((r.pieces > 0).then_some(r.pieces)),
                     down: speed(r.down_bps),
                     up: speed(r.up_bps),
                     downloaded: format::bytes(r.downloaded, f.decimal).into(),
@@ -450,6 +473,28 @@ impl Presenter {
         }
     }
 
+    pub(super) fn torrent_tracker_chosen(&self, row: i32) {
+        let Some(w) = self.window() else { return };
+        self.choose_row(row, |asking| &asking.trackers);
+        let st = w.global::<TorrentTabsState>();
+        st.set_tracker_row(row);
+        mark_row(&st.get_trackers(), row, |r| &mut r.selected);
+    }
+
+    pub(super) fn torrent_peer_chosen(&self, row: i32) {
+        let Some(w) = self.window() else { return };
+        self.choose_row(row, |asking| &asking.peers);
+        let st = w.global::<TorrentTabsState>();
+        st.set_peer_row(row);
+        mark_row(&st.get_peers(), row, |r| &mut r.selected);
+    }
+
+    fn choose_row(&self, row: i32, of: impl Fn(&Asking) -> &Vec<String>) {
+        let asking = &mut self.tabs.borrow_mut().asking;
+        let address = usize::try_from(row).ok().and_then(|i| of(asking).get(i).cloned());
+        asking.chosen = address.unwrap_or_default();
+    }
+
     pub(super) fn torrent_peer_action(&self, row: i32, action: &str) {
         let addr = usize::try_from(row)
             .ok()
@@ -552,7 +597,18 @@ impl Presenter {
         self.ask_figures_again();
     }
 
-    pub(super) fn torrent_apply_share(&self) {
+    /// Applies the speed limits and the own sharing limits of the open torrent or the chosen ones.
+    pub(super) fn torrent_apply(&self) {
+        self.torrent_apply_limits();
+        if self
+            .window()
+            .is_some_and(|w| w.global::<TorrentTabsState>().get_choice() == 2)
+        {
+            self.torrent_apply_share();
+        }
+    }
+
+    fn torrent_apply_share(&self) {
         let Some(w) = self.window() else { return };
         let st = w.global::<TorrentTabsState>();
         let action = usize::try_from(st.get_limit_action()).ok().and_then(|i| ACTIONS.get(i));
@@ -580,7 +636,7 @@ impl Presenter {
         }
     }
 
-    pub(super) fn torrent_apply_limits(&self) {
+    fn torrent_apply_limits(&self) {
         let Some(w) = self.window() else { return };
         let st = w.global::<TorrentTabsState>();
         let bytes = |text: &str| number(text).map_or(0, |kib| u64::from(kib) * 1024);
@@ -615,6 +671,8 @@ fn clear(w: &AppWindow) {
     st.set_trackers(ModelRc::default());
     st.set_peers(ModelRc::default());
     st.set_peers_line(SharedString::new());
+    st.set_tracker_row(-1);
+    st.set_peer_row(-1);
     let t = w.global::<crate::TorrentDetailState>();
     t.set_active(SharedString::new());
     t.set_popularity(SharedString::new());

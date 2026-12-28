@@ -129,6 +129,12 @@ fn renders_the_showcase() {
     dress(&app, ThemeMode::Dark, ListDensity::Comfortable);
     save(&window, "show-roomy.png", 1180, 760);
     dress(&app, ThemeMode::Dark, ListDensity::Normal);
+    app.set_details_right(true);
+    save(&window, "show-right.png", 1500, 760);
+    app.global::<crate::Locale>().set_rtl(true);
+    save(&window, "show-rtl-right.png", 1500, 760);
+    app.global::<crate::Locale>().set_rtl(false);
+    app.set_details_right(false);
     app.set_details_open(false);
     save(&window, "show-list-only.png", 1180, 760);
     app.global::<crate::Locale>().set_rtl(true);
@@ -138,5 +144,12 @@ fn renders_the_showcase() {
     app.global::<crate::Locale>().set_rtl(false);
     app.set_rows(ModelRc::new(VecModel::default()));
     app.set_selected_id(-1);
+    let total = app.global::<crate::TotalState>();
+    total.set_down("27,4 MB/s".into());
+    total.set_up("1,6 MB/s".into());
+    let history: Vec<f32> = (0..60u8).map(|i| 0.3 + f32::from((i * 7) % 11) * 0.06).collect();
+    total.set_path(crate::detail::graph_path(&history).into());
+    total.set_points(60);
+    save(&window, "detail-none.png", 1180, 760);
     save(&window, "show-empty.png", 1180, 760);
 }

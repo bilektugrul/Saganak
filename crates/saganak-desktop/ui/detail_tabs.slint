@@ -1,0 +1,467 @@
+import { Locale, Text } from "locale.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, Button, ButtonKind, SegmentMap, LinearProgress } from "components.slint";
+import { Labels } from "download_row.slint";
+import { LogRow, LogColors, LogState, LogTopic } from "logs.slint";
+import { TorrentDetailState } from "torrent_detail.slint";
+import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
+import { DetailState, HttpText, PartRow } from "detail.slint";
+import { Fact, SpeedGraph, Strip, StripButton, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
+
+component ErrorStrip inherits Strip {
+    icon: Icons.error-outline-o;
+    content: DetailState.retrying ? Theme.on-tertiary-container : Theme.on-error-container;
+    background: DetailState.retrying ? Theme.tertiary-container : Theme.error-container;
+    title: DetailState.retrying ? @tr("Server didn't respond, retrying") : Labels.error(DetailState.error-kind);
+    text: DetailState.error-kind == 3
+        ? @tr("The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own.")
+        : DetailState.error-kind == 13 ? @tr("The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped.")
+        : DetailState.http-code > 0 ? HttpText.explain(DetailState.http-code)
+        : DetailState.error-kind == 1 ? @tr("The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped.")
+        : "";
+    if DetailState.error-kind == 3: StripButton { content: root.content; text: @tr("Open the check"); clicked => { DetailState.act("verify"); } }
+    if DetailState.error-kind != 3 && !TorrentDetailState.torrent && !DetailState.completed: StripButton { content: root.content; text: @tr("Refresh link"); clicked => { DetailState.act("refresh"); } }
+    if !TorrentDetailState.torrent && !DetailState.completed: StripButton { content: root.content; text: @tr("Check connection"); clicked => { DetailState.act("diagnose"); } }
+}
+
+component MissingStrip inherits Strip {
+    icon: Icons.warning-amber-o;
+    title: @tr("The file was moved or deleted");
+    text: @tr("It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.");
+    StripButton { text: @tr("Find the file"); clicked => { DetailState.act("locate"); } }
+    StripButton { text: @tr("Download again"); clicked => { DetailState.act("restart"); } }
+}
+
+component MergeStrip inherits Rectangle {
+    pure function step-name(stage: int) -> string {
+        if (stage == 0) { return @tr("Joining segments"); }
+        if (stage == 1) { return DetailState.merge-subtitles > 0 ? @tr("Merging video, audio and subtitles") : @tr("Merging video and audio"); }
+        if (stage == 2) { return @tr("Preparing for web playback"); }
+        if (stage == 4) { return @tr("Downloading subtitles"); }
+        return @tr("Saving to the folder");
+    }
+    background: Theme.surface-container;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            height: Metrics.control;
+            spacing: 8px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.layers-o; colorize: Theme.primary; }
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: @tr("Step {0} of {1} · {2}", DetailState.merge-step, DetailState.merge-stages.length, root.step-name(DetailState.merge-stage));
+                color: Theme.on-surface;
+                font-size: Type.body;
+                font-weight: Type.semibold;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text { text: DetailState.merge-percent; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
+        }
+        LinearProgress { progress: DetailState.merge-fraction; }
+        Text {
+            text: DetailState.merge-amount
+                + (DetailState.merge-speed != "" ? " · " + DetailState.merge-speed : "")
+                + " · " + @tr("Time left") + " " + DetailState.merge-eta
+                + " · " + @tr("Elapsed") + " " + DetailState.merge-elapsed
+                + (DetailState.merge-stage != 1 ? "" :
+                    (DetailState.merge-factor != "" ? " · " + @tr("{}× real time", DetailState.merge-factor) : "")
+                    + (DetailState.merge-output != "" ? " · " + @tr("output {}", DetailState.merge-output) : "")
+                    + " · " + @tr("{} audio tracks", DetailState.merge-audio)
+                    + (DetailState.merge-subtitles > 0 ? " · " + @tr("{} subtitles", DetailState.merge-subtitles) : ""));
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component InfoFact inherits Fact {
+    copy(value) => { DetailState.copy(value); }
+}
+
+component Facts inherits VerticalLayout {
+    spacing: 4px;
+    InfoFact { label: @tr("Location"); value: DetailState.location; }
+    InfoFact { label: @tr("Link"); value: DetailState.url; }
+    InfoFact {
+        label: @tr("Resume support");
+        value: DetailState.resume == 0 ? @tr("Resuming is supported") : DetailState.resume == 1 ? @tr("Resuming is NOT supported") : @tr("Resume support unknown");
+    }
+    InfoFact { label: @tr("Connections"); value: Labels.connections(DetailState.connection-count); }
+    InfoFact { label: @tr("Speed limit"); value: DetailState.speed-limit != "" ? DetailState.speed-limit : @tr("Unlimited"); }
+    InfoFact { label: @tr("Added"); value: DetailState.created; }
+    if DetailState.finished != "": InfoFact { label: @tr("Finished"); value: DetailState.finished; }
+    if DetailState.deleted != "": InfoFact { label: @tr("Fact" => "Deleted"); value: DetailState.deleted; }
+    if DetailState.reply != "": InfoFact { label: @tr("Server response"); value: DetailState.reply; mono: true; wraps: true; }
+    if DetailState.final-url != "": InfoFact { label: @tr("Final address (after redirects)"); value: DetailState.final-url; }
+    if DetailState.mirrors != "": InfoFact { label: @tr("Other sources"); value: DetailState.mirrors; wraps: true; }
+    InfoFact { label: @tr("Size"); value: DetailState.size != "" ? DetailState.size : @tr("Size unknown"); }
+    if !TorrentDetailState.torrent: InfoFact { label: @tr("Type"); value: DetailState.mime != "" ? DetailState.mime : "—"; }
+    if DetailState.single >= 0: InfoFact {
+        label: @tr("Multi-connection download");
+        wraps: true;
+        value: DetailState.single == 0 ? @tr("Supported")
+            : @tr("Multi-connection download is not supported") + ". " + (
+                DetailState.single == 1 ? @tr("The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection.")
+                : DetailState.single == 2 ? @tr("The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.")
+                : @tr("The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."));
+    }
+    if DetailState.etag != "": InfoFact { label: "ETag"; value: DetailState.etag; mono: true; }
+    if DetailState.last-modified != "": InfoFact { label: "Last-Modified"; value: DetailState.last-modified; }
+    if DetailState.hash != "": InfoFact { label: DetailState.hash-name; value: DetailState.hash; mono: true; }
+    if DetailState.checksum-ok >= 0: InfoFact {
+        label: @tr("Verification");
+        value: DetailState.checksum-ok == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
+    }
+}
+
+component TorrentFacts inherits VerticalLayout {
+    spacing: 4px;
+    InfoFact { label: @tr("Info hash"); value: TorrentDetailState.hash; mono: true; }
+    InfoFact { label: @tr("Files"); value: TorrentDetailState.files; }
+    InfoFact { label: @tr("Pieces"); value: TorrentDetailState.pieces; }
+    InfoFact { label: @tr("Private"); value: TorrentDetailState.private ? @tr("Yes: only its trackers find peers") : @tr("No"); }
+    if TorrentDetailState.peers != "": InfoFact { label: @tr("Peers"); value: TorrentDetailState.peers; }
+    if TorrentDetailState.upload != "": InfoFact { label: @tr("Uploaded"); value: TorrentDetailState.upload; }
+    if TorrentDetailState.ratio != "": InfoFact { label: @tr("Share ratio"); value: TorrentDetailState.ratio; }
+    if TorrentDetailState.active != "": InfoFact { label: @tr("Time active"); value: TorrentDetailState.active; }
+    if TorrentDetailState.popularity != "": InfoFact { label: @tr("Popularity (ratio per active day)"); value: TorrentDetailState.popularity; }
+    InfoFact { label: @tr("Magnet link"); value: TorrentDetailState.magnet; mono: true; }
+}
+
+/// A line with something at each end.
+component Ends inherits HorizontalLayout {
+    in property <string> first;
+    in property <string> last;
+    in property <color> first-tint: Theme.on-surface-variant;
+    in property <color> last-tint: Theme.on-surface;
+    in property <bool> strong;
+    property <string> left: Locale.rtl ? root.last : root.first;
+    spacing: 12px;
+    vertical-stretch: 0;
+    Text {
+        horizontal-stretch: Locale.rtl ? 0 : 1;
+        min-width: 0px;
+        text: root.left;
+        color: Locale.rtl ? root.last-tint : root.first-tint;
+        font-size: Type.body;
+        font-weight: root.strong && !Locale.rtl ? Type.semibold : 400;
+        horizontal-alignment: left;
+        overflow: elide;
+    }
+    Text {
+        horizontal-stretch: Locale.rtl ? 1 : 0;
+        min-width: Locale.rtl ? 0px : self.preferred-width;
+        text: Locale.rtl ? root.first : root.last;
+        color: Locale.rtl ? root.first-tint : root.last-tint;
+        font-size: Type.body;
+        font-weight: root.strong && Locale.rtl ? Type.semibold : 400;
+        horizontal-alignment: right;
+        overflow: elide;
+    }
+}
+
+/// The download's progress and facts, with its speed beside them where there is room.
+export component GeneralTab inherits ScrollView {
+    property <bool> beside: root.width >= 640px;
+    property <bool> has-side: DetailState.has-preview || !DetailState.completed;
+    property <length> inner: root.visible-width - 32px;
+    property <length> left-width: root.beside && root.has-side ? (root.inner - 24px) * 0.5745 : root.inner;
+    property <length> side-width: root.beside ? root.inner - 24px - root.left-width : root.inner;
+    property <length> top: strips.preferred-height + 12px;
+    horizontal-scrollbar-policy: always-off;
+    content-width: self.visible-width;
+    content-height: root.top + 12px + (!root.has-side ? left.preferred-height
+        : root.beside ? max(left.preferred-height, side.preferred-height) : left.preferred-height + 16px + side.preferred-height);
+    Rectangle {
+        width: root.visible-width;
+        height: root.content-height;
+        strips := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: self.preferred-height;
+            if DetailState.file-missing: MissingStrip { }
+            if DetailState.error-kind >= 0 || DetailState.retrying: ErrorStrip { }
+            if DetailState.merging: MergeStrip { }
+        }
+        left := VerticalLayout {
+            x: Locale.at(16px, self.width, parent.width);
+            y: root.top;
+            width: root.left-width;
+            height: self.preferred-height;
+            spacing: 8px;
+            Ends {
+                strong: true;
+                first: DetailState.name;
+                first-tint: Theme.on-surface;
+                last: DetailState.sizes != "" ? DetailState.sizes + " · " + DetailState.percent : DetailState.percent;
+                last-tint: Theme.on-surface-variant;
+            }
+            SegmentMap {
+                height: 12px;
+                border-radius: min(6px, Theme.radius-control);
+                segments: DetailState.segments;
+                done: DetailState.completed;
+                marks: false;
+                gap: Theme.surface;
+            }
+            Rectangle { height: 2px; }
+            Facts { }
+            if TorrentDetailState.torrent: TorrentFacts { }
+        }
+        side := VerticalLayout {
+            x: Locale.at(root.beside ? 16px + root.left-width + 24px : 16px, self.width, parent.width);
+            y: root.beside ? root.top : root.top + left.preferred-height + 16px;
+            width: root.side-width;
+            height: self.preferred-height;
+            visible: root.has-side;
+            spacing: 8px;
+            if DetailState.has-preview && !DetailState.file-missing: Image {
+                height: min(root.side-width * 0.6, 240px);
+                source: DetailState.preview;
+                image-fit: contain;
+            }
+            if !DetailState.completed: Ends {
+                first: @tr("Speed");
+                last: !DetailState.running ? "—" : TorrentDetailState.torrent ? "↓ " + DetailState.speed + "   ↑ " + TorrentDetailState.up-speed : DetailState.speed;
+            }
+            if !DetailState.completed: SpeedGraph {
+                height: 84px;
+                commands: DetailState.history-path;
+                points: DetailState.history-width;
+            }
+            if !DetailState.completed && DetailState.running: Ends {
+                first: TorrentDetailState.torrent ? @tr("Peers") + " " + DetailState.connections
+                    : DetailState.recording ? "" : @tr("Average speed") + " " + (DetailState.average-speed != "" ? DetailState.average-speed : "—");
+                last: (DetailState.recording ? @tr("Recorded") : @tr("Time left")) + " " + DetailState.eta;
+                last-tint: Theme.on-surface-variant;
+            }
+        }
+    }
+}
+
+component PartLine inherits TableRow {
+    in property <PartRow> part;
+    in property <[TableColumn]> columns;
+    property <string> state-text: root.part.state == 0 ? Labels.status(3)
+        : root.part.state == 1 ? @tr("Connecting")
+        : root.part.state == 2 ? (root.part.value != "" ? @tr("Refused · retry in {}", root.part.value) : @tr("Refused · will retry"))
+        : root.part.state == 3 ? @tr("Stopped")
+        : root.part.state == 4 ? @tr("Stopped · another connection will take over")
+        : root.part.state == 5 ? @tr("Queued · starts when a connection frees up")
+        : root.part.state == 7 ? @tr("Waiting for a part")
+        : root.part.state == 8 ? (root.part.value != "" ? @tr("Server is making it wait · {}", root.part.value) : @tr("Server is making it wait"))
+        : @tr("Done");
+    property <string> about: root.part.track == 1 || root.part.track == 2
+            ? (root.part.segments > 0 ? @tr("{0} / {1} parts", root.part.segment, root.part.segments) : "")
+                + (root.part.conns > 0 ? " · " + @tr("{n} connection" | "{n} connections" % root.part.conns) : "")
+        : root.part.track == 3
+            ? (root.part.of-track == 1 ? @tr("Video") + " · " : root.part.of-track == 2 ? @tr("Audio {}", root.part.audio) + " · " : "")
+                + (root.part.segment > 0 ? @tr("part {}", root.part.segment) : "")
+                + (root.part.parts > 0 ? " · " + @tr("{n} part downloaded" | "{n} parts downloaded" % root.part.parts) : "")
+        : root.part.source;
+    height: Metrics.line;
+    Cell {
+        column: root.columns[0];
+        text: root.part.track == 1 ? @tr("Video") : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1) : root.part.index;
+    }
+    Cell {
+        column: root.columns[1];
+        text: root.part.bytes + (root.part.bytes != "" && root.about != "" ? " · " : "") + root.about;
+    }
+    ProgressCell { column: root.columns[2]; progress: root.part.state == 7 || !root.part.known ? -1 : root.part.fraction; }
+    Cell {
+        column: root.columns[3];
+        text: root.state-text;
+        tint: root.part.state == 1 ? Theme.tertiary : root.part.state == 2 || root.part.state == 8 ? Theme.error : Theme.on-surface-variant;
+    }
+    Cell { column: root.columns[4]; text: root.part.state == 0 ? root.part.value : ""; }
+}
+
+/// What each connection is doing.
+export component ConnectionsTab inherits PanelBody {
+    property <bool> small: root.visible-width < 600px;
+    property <length> number: DetailState.parts-connections-view ? 84px : 48px;
+    property <length> bar: root.small ? 60px : 190px;
+    property <length> state: root.small ? 100px : root.visible-width < 900px ? 130px : 220px;
+    property <length> speed: 90px;
+    property <length> rest: max(60px, root.visible-width - 16px - root.number - root.bar - root.state - root.speed);
+    property <[TableColumn]> columns: [
+        { title: "#", x: 8px, width: root.number },
+        { title: @tr("Downloaded"), x: 8px + root.number, width: root.rest },
+        { title: @tr("Progress"), x: 8px + root.number + root.rest, width: root.bar },
+        { title: @tr("Status"), x: 8px + root.number + root.rest + root.bar, width: root.state },
+        { title: @tr("Speed"), x: 8px + root.number + root.rest + root.bar + root.state, width: root.speed, at-end: true },
+    ];
+    property <string> note: DetailState.range-throttled
+            ? @tr("The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection.")
+        : DetailState.server-limit > 0 ? @tr("The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes.", DetailState.server-limit)
+        : DetailState.running && DetailState.parts-retry-in != "" ? @tr("Retrying in {} at the earliest. Working connections take these parts over as they finish.", DetailState.parts-retry-in)
+        : "";
+    property <bool> known: DetailState.has-parts && DetailState.parts-rows.length > 0;
+    least: head.preferred-height + Metrics.header + 3 * Metrics.line;
+    head := VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: root.known ? 7px : 0px;
+        padding-bottom: root.known ? 7px : 0px;
+        spacing: 4px;
+        vertical-stretch: 0;
+        if root.known: Text {
+            text: @tr("{0} / {1} connections working", DetailState.parts-receiving, DetailState.parts-connections)
+                + (DetailState.parts-done > 0 ? " · " + @tr("{n} part finished" | "{n} parts finished" % DetailState.parts-done) + " (" + DetailState.parts-done-bytes + ")" : "")
+                + (DetailState.parts-waiting-total <= 0 ? "" : " · " + (DetailState.running
+                    ? @tr("{n} part waiting" | "{n} parts waiting" % DetailState.parts-waiting-total)
+                    : @tr("{n} part stopped" | "{n} parts stopped" % DetailState.parts-waiting-total)));
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+            overflow: elide;
+        }
+        if root.known && root.note != "": Text { text: root.note; color: Theme.tertiary; font-size: Type.small; wrap: word-wrap; }
+        if root.known && DetailState.parts-reply != "": Text {
+            text: @tr("Server response") + ": " + DetailState.parts-reply;
+            color: Theme.error;
+            font-size: Type.small;
+            wrap: char-wrap;
+        }
+    }
+    PlainHeader { columns: root.columns; }
+    if !root.known: EmptyNote { text: @tr("No connections"); }
+    if root.known: list := ListView {
+        vertical-stretch: 1;
+        min-height: 0px;
+        for p[i] in DetailState.parts-rows: PartLine { width: list.visible-width; part: p; index: i; columns: root.columns; }
+    }
+}
+
+/// The servers the file comes from.
+export component SourcesTab inherits PanelBody {
+    property <length> state: clamp(root.visible-width * 0.3, 110px, 280px);
+    property <length> got: 100px;
+    property <length> speed: 90px;
+    property <length> rest: max(60px, root.visible-width - 16px - root.state - root.got - root.speed);
+    property <[TableColumn]> columns: [
+        { title: @tr("Address"), x: 8px, width: root.rest },
+        { title: @tr("Status"), x: 8px + root.rest, width: root.state },
+        { title: @tr("Downloaded"), x: 8px + root.rest + root.state, width: root.got, at-end: true },
+        { title: @tr("Speed"), x: 8px + root.rest + root.state + root.got, width: root.speed, at-end: true },
+    ];
+    least: Metrics.header + 2 * Metrics.line + Metrics.control + 16px;
+    PlainHeader { columns: root.columns; }
+    list := ListView {
+        vertical-stretch: 1;
+        min-height: 0px;
+        for s[i] in DetailState.parts-sources: TableRow {
+            width: list.visible-width;
+            height: Metrics.line;
+            index: i;
+            Cell { column: root.columns[0]; text: s.host; tint: s.unused ? Theme.on-surface-variant : Theme.on-surface; }
+            Cell {
+                column: root.columns[1];
+                text: s.unused ? (s.error != "" ? s.error : @tr("Not used for now"))
+                    : s.connections < 0 ? ""
+                    : (s.speed != "" ? @tr("{n} connection" | "{n} connections" % s.connections) : @tr("Waiting"))
+                        + (s.limit > 0 ? " · " + @tr("allows at most {}", s.limit) : "")
+                        + (s.error != "" ? " · " + s.error : "");
+                tint: s.unused ? Theme.error : Theme.on-surface-variant;
+            }
+            Cell { column: root.columns[2]; text: s.downloaded; }
+            Cell { column: root.columns[3]; text: s.speed; }
+        }
+    }
+    if !DetailState.completed && DetailState.deleted == "": PanelFooter {
+        Button { kind: ButtonKind.outlined; text: @tr("Other sources…"); clicked => { DetailState.act("mirrors"); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}
+
+/// The speed of the last minutes, as large as the panel.
+export component SpeedTab inherits VerticalLayout {
+    padding: 16px;
+    padding-top: 10px;
+    spacing: 10px;
+    Ends {
+        first: @tr("Average speed") + " " + (DetailState.average-speed != "" ? DetailState.average-speed : "—");
+        last: DetailState.running ? DetailState.speed : "—";
+    }
+    SpeedGraph {
+        vertical-stretch: 1;
+        commands: DetailState.history-path;
+        points: DetailState.history-width;
+    }
+}
+
+component LogLine inherits Rectangle {
+    in property <LogRow> item;
+    in property <int> index;
+    in property <[TableColumn]> columns;
+    height: row.height + (detail.visible ? detail.height + 12px : 0px);
+    row := TableRow {
+        y: 0;
+        width: root.width;
+        height: Metrics.line;
+        index: root.index;
+        clicked => { if (root.item.detail != "") { LogState.toggle(root.item.id); } }
+        context-menu => { LogState.copy(root.item.id); }
+        Icon {
+            x: Locale.at(16px, self.width, parent.width);
+            y: (parent.height - self.height) / 2;
+            source: root.item.level == 0 ? Icons.bug-report-o : root.item.level == 1 ? Icons.info-o : root.item.level == 2 ? Icons.warning-amber-o : Icons.error-outline-o;
+            colorize: LogColors.of(root.item.level);
+        }
+        Cell { column: root.columns[1]; text: root.item.time; }
+        Cell { column: root.columns[2]; text: LogTopic.name(root.item.category); tint: Theme.on-surface-variant; }
+        Cell {
+            column: root.columns[3];
+            text: root.item.message + (root.item.repeat > 1 ? " × " + root.item.repeat : "")
+                + (root.item.detail != "" && !root.item.expanded ? " · " + root.item.first-line : "");
+            tint: root.item.level == 3 ? Theme.error : Theme.on-surface;
+        }
+    }
+    detail := TextInput {
+        x: Locale.at(root.columns[3].x + 8px, self.width, parent.width);
+        y: row.height;
+        width: root.columns[3].width - 16px;
+        height: self.preferred-height;
+        visible: root.item.expanded && root.item.detail != "";
+        text: root.item.detail;
+        read-only: true;
+        single-line: false;
+        wrap: char-wrap;
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        font-family: Type.mono;
+    }
+}
+
+/// The download's latest log records.
+export component LogTab inherits PanelBody {
+    property <length> topic: root.visible-width < 600px ? 0px : 96px;
+    property <[TableColumn]> columns: [
+        { x: 8px, width: 34px },
+        { title: @tr("Time"), x: 42px, width: 78px },
+        { title: @tr("Topic"), x: 120px, width: root.topic },
+        { title: @tr("Message"), x: 120px + root.topic, width: root.visible-width - 128px - root.topic },
+    ];
+    least: Metrics.header + 2 * Metrics.line + Metrics.control + 16px;
+    PlainHeader { columns: root.columns; }
+    if DetailState.log-rows.length == 0: EmptyNote { text: @tr("Nothing logged yet"); }
+    if DetailState.log-rows.length > 0: list := ListView {
+        vertical-stretch: 1;
+        min-height: 0px;
+        for r[i] in DetailState.log-rows: LogLine { width: list.visible-width; item: r; index: i; columns: root.columns; }
+    }
+    PanelFooter {
+        Button { kind: ButtonKind.outlined; text: @tr("Show all"); clicked => { DetailState.show-all-logs(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}

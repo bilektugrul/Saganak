@@ -14,6 +14,9 @@ use super::{Presenter, later};
 use crate::calendar::{self, Names};
 use crate::{DetailState, LogRow, LogState};
 
+/// The log's place among a torrent's tabs.
+const TORRENT_LOG: i32 = 7;
+
 const LEVELS: [LogLevel; 4] = [LogLevel::Debug, LogLevel::Info, LogLevel::Warn, LogLevel::Error];
 
 #[derive(Default)]
@@ -118,21 +121,20 @@ impl Presenter {
         });
     }
 
-    /// Loads the latest records of the download in the details; `force` reloads the same download's.
+    /// Loads the latest records of the download in the details while its log is open; `force` reloads the same one's.
     pub(super) fn refresh_detail_logs(&self, force: bool) {
-        let id = self.selected().map(|d| d.0);
-        if !force && PAGE.with_borrow(|p| p.detail_for) == id {
+        let id = self.selected().filter(|_| self.detail_log_open()).map(|d| d.0);
+        let before = PAGE.with_borrow_mut(|p| std::mem::replace(&mut p.detail_for, id));
+        let Some(id) = id else { return };
+        if before != Some(id) {
+            self.detail_logs_loaded(Some(id), Vec::new());
+        } else if !force {
             return;
         }
-        PAGE.with_borrow_mut(|p| p.detail_for = id);
-        let Some(id) = id else {
-            self.detail_logs_loaded(None, Vec::new());
-            return;
-        };
         let filter = LogFilter {
             download_id: Some(DownloadId(id)),
             min_level: LogLevel::Info,
-            limit: 5,
+            limit: 50,
             ..LogFilter::default()
         };
         let service = self.service.clone();
@@ -140,6 +142,18 @@ impl Presenter {
             let entries = service.logger().query(&filter);
             later(move |p| p.detail_logs_loaded(Some(id), entries));
         });
+    }
+
+    fn detail_log_open(&self) -> bool {
+        self.window().is_some_and(|w| {
+            let t = w.global::<crate::TorrentDetailState>();
+            w.get_details_open()
+                && if t.get_torrent() {
+                    t.get_tab() == TORRENT_LOG
+                } else {
+                    w.global::<DetailState>().get_tab() == super::details::LOG
+                }
+        })
     }
 
     fn detail_logs_loaded(&self, id: Option<i64>, entries: Vec<LogEntry>) {
@@ -159,8 +173,8 @@ impl Presenter {
                 .filter(|r| !r.header)
                 .collect()
         });
-        w.global::<DetailState>()
-            .set_log_rows(ModelRc::new(VecModel::from(list)));
+        let state = w.global::<DetailState>();
+        super::keep_rows(&state.get_log_rows(), list, |m| state.set_log_rows(m));
     }
 
     /// Opens the log screen with only the download in the details.

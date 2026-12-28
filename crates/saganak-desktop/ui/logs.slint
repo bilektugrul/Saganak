@@ -50,6 +50,20 @@ export global LogColors {
     }
 }
 
+/// What part of the app a record is about.
+export global LogTopic {
+    public pure function name(c: int) -> string {
+        if (c == 0) { return @tr("Queue"); }
+        if (c == 1) { return @tr("Probe"); }
+        if (c == 2) { return @tr("Connection"); }
+        if (c == 3) { return "HTTP"; }
+        if (c == 4) { return @tr("Network"); }
+        if (c == 5) { return @tr("Storage"); }
+        if (c == 7) { return "Torrent"; }
+        return @tr("System");
+    }
+}
+
 component Dot inherits Rectangle {
     in property <int> level;
     width: 8px;
@@ -60,16 +74,6 @@ component Dot inherits Rectangle {
 
 export component LogEntryItem inherits Rectangle {
     in property <LogRow> item;
-    pure function category(c: int) -> string {
-        if (c == 0) { return @tr("Queue"); }
-        if (c == 1) { return @tr("Probe"); }
-        if (c == 2) { return @tr("Connection"); }
-        if (c == 3) { return "HTTP"; }
-        if (c == 4) { return @tr("Network"); }
-        if (c == 5) { return @tr("Storage"); }
-        if (c == 7) { return "Torrent"; }
-        return @tr("System");
-    }
     height: root.item.header ? 40px : body.preferred-height + 1px;
     background: touch.has-hover && !root.item.header ? Theme.on-surface.with-alpha(0.04) : transparent;
     Text {
@@ -115,7 +119,7 @@ export component LogEntryItem inherits Rectangle {
                     height: 18px;
                     border-radius: Theme.radius-control;
                     background: Theme.surface-container-highest;
-                    cat := Text { text: root.category(root.item.category); color: Theme.on-surface-variant; font-size: Type.small; }
+                    cat := Text { text: LogTopic.name(root.item.category); color: Theme.on-surface-variant; font-size: Type.small; }
                 }
                 if root.item.repeat > 1: Text { text: "×" + root.item.repeat; color: Theme.primary; font-size: Type.small; vertical-alignment: center; }
             }

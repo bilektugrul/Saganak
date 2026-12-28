@@ -154,6 +154,10 @@ export component TorrentLimitsDialog inherits DialogBox {
     cancel => { root.close(); }
     title: TorrentTabsState.dialog-title;
     box-width: 560px;
-    dismiss-text: @tr("Close");
+    confirm-text: @tr("Apply");
+    accept => {
+        TorrentTabsState.apply();
+        root.close();
+    }
     ShareLimitFields { }
 }

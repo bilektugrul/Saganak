@@ -133,7 +133,7 @@ fn fraction(part: u64, whole: u64) -> f32 {
     }
 }
 
-fn date(ms: i64) -> String {
+pub fn date(ms: i64) -> String {
     jiff::Timestamp::from_millisecond(ms).map_or_else(
         |_| String::new(),
         |t| {
@@ -623,14 +623,14 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
     }
 }
 
-/// The speed history as SVG path commands: a filled area under the line, `x` one step per value.
+/// The speed history as SVG path commands, `x` one step per value and 1.05 at the bottom.
 pub fn graph_path(history: &[f32]) -> String {
     use std::fmt::Write;
-    let mut out = String::from("M 0 1.05");
+    let mut out = String::new();
     for (i, v) in history.iter().enumerate() {
-        let _ = write!(out, " L {i} {:.3}", 1.05 - v);
+        let start = if i == 0 { "M" } else { " L" };
+        let _ = write!(out, "{start} {i} {:.3}", 1.05 - v);
     }
-    let _ = write!(out, " L {} 1.05 Z", history.len().saturating_sub(1));
     out
 }
 

@@ -1,66 +1,204 @@
-import { Text } from "locale.slint";
-import { Theme, Type } from "theme.slint";
-import { Divider } from "components.slint";
+import { Locale, Text } from "locale.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icon, KeyFocus, StateLayer } from "components.slint";
 
+/// A speed over time: the line's path in a box `points` - 1 wide and 1.05 high, over its area.
 export component SpeedGraph inherits Rectangle {
     in property <string> commands;
     in property <int> points;
-    height: 80px;
-    border-radius: Theme.radius-control;
-    background: Theme.surface-container;
-    clip: true;
+    in property <bool> filled: true;
+    in property <color> tint: Theme.primary;
+    min-height: 40px;
+    for i in 3: Rectangle {
+        y: i * parent.height / 3;
+        height: 1px;
+        background: Theme.outline-variant.with-alpha(0.5);
+    }
+    if root.points > 1 && root.filled: Path {
+        width: 100%;
+        height: 100%;
+        fit: ImageFit.fill;
+        fill: root.tint.with-alpha(0.2);
+        viewbox-width: root.points - 1;
+        viewbox-height: 1.05;
+        commands: root.commands + " L " + (root.points - 1) + " 1.05 L 0 1.05 Z";
+    }
     if root.points > 1: Path {
-        width: parent.width;
-        height: parent.height;
-        stroke: Theme.primary;
-        stroke-width: 2px;
-        fill: Theme.primary.with-alpha(0.16);
+        width: 100%;
+        height: 100%;
+        fit: ImageFit.fill;
+        stroke: root.tint;
+        stroke-width: 1.5px;
         viewbox-width: root.points - 1;
         viewbox-height: 1.05;
         commands: root.commands;
     }
 }
 
-export component Section inherits Rectangle {
-    border-radius: Theme.radius-window;
-    background: Theme.surface-container-low;
+/// Content that fills the panel, and scrolls as a whole when the panel is lower than it needs.
+export component PanelBody inherits ScrollView {
+    in property <length> least;
+    horizontal-scrollbar-policy: always-off;
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, root.least);
+    VerticalLayout {
+        width: root.visible-width;
+        height: root.content-height;
+        @children
+    }
 }
 
-export component InfoRow inherits VerticalLayout {
+/// The buttons under a table of the panel.
+export component PanelFooter inherits Rectangle {
+    height: Metrics.control + 16px;
+    vertical-stretch: 0;
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.outline-variant.with-alpha(0.5);
+    }
+    HorizontalLayout {
+        padding: 8px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        @children
+    }
+}
+
+/// What a tab says while it has nothing to list.
+export component EmptyNote inherits Rectangle {
+    in property <string> text;
+    vertical-stretch: 1;
+    min-height: 0px;
+    Text {
+        width: parent.width - 32px;
+        text: root.text;
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+/// Something the user should know or decide, over the panel's content.
+export component Strip inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <color> content: Theme.on-error-container;
+    background: Theme.error-container;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        padding-bottom: root.text != "" ? 8px : 0px;
+        HorizontalLayout {
+            height: Metrics.control + 4px;
+            spacing: 8px;
+            Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: root.content; }
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.title;
+                color: root.content;
+                font-size: Type.body;
+                font-weight: Type.semibold;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            @children
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.content;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+/// A button on a strip, in the strip's own colours.
+export component StripButton inherits Rectangle {
+    in property <string> text;
+    in property <color> content: Theme.on-error-container;
+    callback clicked();
+    y: (parent.height - self.height) / 2;
+    width: label.preferred-width + 20px;
+    height: Metrics.control - 4px;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: root.content.with-alpha(0.4);
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: root.content; }
+    label := Text { text: root.text; color: root.content; font-size: Type.body; horizontal-alignment: center; vertical-alignment: center; }
+    KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+/// A label and its value; the value can be selected and copied whole, also where it is cut short.
+export component Fact inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     in property <bool> mono;
-    in property <bool> copyable;
-    callback copy();
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-top: 6px;
-    spacing: 2px;
-    HorizontalLayout {
-        alignment: start;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; font-weight: Type.medium; }
-    }
+    /// Shown in full over several lines instead of being cut short.
+    in property <bool> wraps;
+    callback copy(string);
+    spacing: 12px;
+    vertical-stretch: 0;
+    if !Locale.rtl: FactLabel { text: root.label; }
     ContextMenuArea {
-        height: value-text.preferred-height;
-        enabled: root.copyable;
+        horizontal-stretch: 1;
+        min-width: 0px;
+        height: max(18px, shown.preferred-height);
         Menu {
             MenuItem {
                 title: @tr("Copy");
-                activated => { root.copy(); }
+                activated => { root.copy(root.value); }
             }
         }
-        // Read-only text the mouse can select and Ctrl+C copies.
-        value-text := TextInput {
-            width: parent.width;
+        shown := Text {
+            width: 100%;
             text: root.value;
-            read-only: true;
-            single-line: false;
-            wrap: char-wrap;
+            visible: !input.has-focus;
             color: Theme.on-surface;
-            selection-background-color: Theme.primary.with-alpha(0.35);
             font-size: root.mono ? Type.small : Type.body;
             font-family: root.mono ? Type.mono : "";
+            wrap: root.wraps ? TextWrap.char-wrap : TextWrap.no-wrap;
+            overflow: elide;
+        }
+        Rectangle {
+            clip: true;
+            input := TextInput {
+                x: 0;
+                width: parent.width;
+                height: parent.height;
+                text: root.value;
+                read-only: true;
+                single-line: false;
+                wrap: root.wraps ? TextWrap.char-wrap : TextWrap.no-wrap;
+                horizontal-alignment: Locale.start;
+                color: self.has-focus ? Theme.on-surface : transparent;
+                selection-background-color: Theme.primary.with-alpha(0.35);
+                font-size: root.mono ? Type.small : Type.body;
+                font-family: root.mono ? Type.mono : "";
+            }
         }
     }
-    Divider { background: Theme.outline-variant.with-alpha(0.4); }
+    if Locale.rtl: FactLabel { text: root.label; }
+}
+
+component FactLabel inherits Text {
+    width: 128px;
+    color: Theme.on-surface-variant;
+    font-size: Type.body;
+    wrap: word-wrap;
+}
+
+export component Section inherits Rectangle {
+    border-radius: Theme.radius-window;
+    background: Theme.surface-container-low;
 }

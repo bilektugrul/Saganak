@@ -15,6 +15,7 @@ pub const TRACKERS: i32 = 2;
 pub const PEERS: i32 = 3;
 pub const PIECES: i32 = 4;
 pub const SPEED: i32 = 6;
+pub const LOG: i32 = 7;
 
 #[derive(Default)]
 pub struct Tabs {
@@ -57,7 +58,7 @@ impl Presenter {
         }
         if tab == FILES {
             self.update_torrent_files(&w, d);
-        } else {
+        } else if tab != LOG {
             self.update_torrent_figures(&w, d, tab);
         }
     }

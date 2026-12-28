@@ -1,0 +1,110 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { KeyFocus, StateLayer, IconButton, ContextMenu } from "components.slint";
+
+/// A title drawn nowhere: how wide its tab is, whether that one is shown or not.
+component Measure inherits Text {
+    in property <length> from;
+    out property <length> end: self.from + (self.text == "" ? 0px : self.preferred-width + 22px);
+    visible: false;
+    font-size: Type.body;
+    font-weight: Type.semibold;
+}
+
+component TabItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    callback clicked();
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; }
+    Text {
+        text: root.text;
+        color: root.current ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: Type.body;
+        font-weight: root.current ? Type.semibold : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.current: Rectangle {
+        x: 10px;
+        y: parent.height - 2px;
+        width: parent.width - 20px;
+        height: 2px;
+        background: Theme.primary;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+/// Up to eight tabs in a row; those that don't fit are in the menu at the end.
+export component TabBar inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current;
+    callback picked(int);
+    property <[length]> ends: [a.end, b.end, c.end, d.end, e.end, f.end, g.end, h.end];
+    property <length> room: h.end <= root.width ? root.width : root.width - Metrics.control;
+    property <bool> current-fits: root.fits(root.current);
+    pure function start(i: int) -> length { i <= 0 ? 0px : root.ends[i - 1] }
+    pure function fits(i: int) -> bool { root.ends[i] <= root.room }
+    pure function hidden(i: int) -> string { root.fits(i) ? "" : root.labels[i] }
+    public function focus-current() { keys.focus-by-keys(); }
+    height: Metrics.tab;
+    accessible-role: tab-list;
+    a := Measure { text: root.labels[0]; }
+    b := Measure { text: root.labels[1]; from: a.end; }
+    c := Measure { text: root.labels[2]; from: b.end; }
+    d := Measure { text: root.labels[3]; from: c.end; }
+    e := Measure { text: root.labels[4]; from: d.end; }
+    f := Measure { text: root.labels[5]; from: e.end; }
+    g := Measure { text: root.labels[6]; from: f.end; }
+    h := Measure { text: root.labels[7]; from: g.end; }
+    for label[i] in root.labels: TabItem {
+        x: Locale.at(root.start(i), self.width, root.width);
+        width: root.ends[i] - root.start(i);
+        height: root.height;
+        visible: root.fits(i);
+        text: label;
+        current: i == root.current;
+        clicked => { root.picked(i); }
+    }
+    more := IconButton {
+        x: Locale.at(root.width - self.width, self.width, root.width);
+        y: (parent.height - self.height) / 2;
+        visible: h.end > root.width;
+        tab-stop: false;
+        icon: Icons.more-vert;
+        tint: root.current-fits ? Theme.on-surface-variant : Theme.primary;
+        tooltip: @tr("More tabs");
+        clicked => { menu.show(); }
+    }
+    keys := KeyFocus {
+        x: root.current-fits ? Locale.at(root.start(root.current), self.width, root.width) : more.x;
+        width: root.current-fits ? root.ends[root.current] - root.start(root.current) : more.width;
+        height: root.height;
+        radius: Theme.radius-control;
+        arrows: true;
+        stepped(by, vertical) => {
+            root.picked(mod(root.current + (Locale.rtl && !vertical ? -by : by) + root.labels.length, root.labels.length));
+        }
+        pressed => { if (!root.current-fits) { menu.show(); } }
+    }
+    menu := ContextMenu {
+        x: Locale.rtl ? more.x : more.x + more.width - self.width;
+        y: root.height;
+        width: 200px;
+        entries: [
+            { id: "0", text: root.hidden(0), check: root.current == 0 ? 4 : 3 },
+            { id: "1", text: root.hidden(1), check: root.current == 1 ? 4 : 3 },
+            { id: "2", text: root.hidden(2), check: root.current == 2 ? 4 : 3 },
+            { id: "3", text: root.hidden(3), check: root.current == 3 ? 4 : 3 },
+            { id: "4", text: root.hidden(4), check: root.current == 4 ? 4 : 3 },
+            { id: "5", text: root.hidden(5), check: root.current == 5 ? 4 : 3 },
+            { id: "6", text: root.hidden(6), check: root.current == 6 ? 4 : 3 },
+            { id: "7", text: root.hidden(7), check: root.current == 7 ? 4 : 3 },
+        ];
+        pick(id) => { root.picked(id.to-float()); }
+    }
+}

@@ -1,8 +1,7 @@
-//! The stream manager and mirror details: polls the selected stream's segments while either page is open.
+//! The stream manager and mirror details: polls the selected stream's segments while either tab is open.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
-use std::rc::Rc;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
@@ -36,30 +35,23 @@ fn count(n: usize) -> i32 {
 }
 
 impl Presenter {
-    /// Starts or stops polling as the stream manager or mirror details open and close.
-    pub(super) fn detail_page_changed(self: &Rc<Self>) {
-        let Some(w) = self.window() else { return };
-        let page = w.get_detail_page();
-        let id = self.selected();
-        if page == 0 || id.is_none() {
-            PAGE.with_borrow_mut(|p| *p = Page::default());
+    /// Starts or stops polling as a stream's segments or servers come on screen and leave it.
+    pub(super) fn follow_stream(&self, id: Option<DownloadId>) {
+        if PAGE.with_borrow(|p| p.id) == id {
             return;
         }
+        PAGE.with_borrow_mut(|p| *p = Page { id, ..Page::default() });
+        let (Some(_), Some(w)) = (id, self.window()) else {
+            return;
+        };
         let s = w.global::<StreamState>();
-        let fresh = PAGE.with_borrow(|p| p.id != id);
-        if fresh {
-            PAGE.with_borrow_mut(|p| *p = Page { id, ..Page::default() });
-            s.set_state(0);
-            s.set_track(0);
-            s.set_filter(0);
-            s.set_confirm_merge(false);
-        }
+        s.set_state(0);
+        s.set_track(0);
+        s.set_filter(0);
+        s.set_confirm_merge(false);
         let timer = slint::Timer::default();
-        let weak = Rc::downgrade(self);
-        timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
-            if let Some(p) = weak.upgrade() {
-                p.poll_stream(false);
-            }
+        timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+            later(|p| p.poll_stream(false));
         });
         PAGE.with_borrow_mut(|p| p.timer = Some(timer));
         self.poll_stream(true);
@@ -75,7 +67,7 @@ impl Presenter {
             t.set(t.get().wrapping_add(1));
             t.get()
         });
-        if PAGE.with_borrow(|p| p.loading) || (!now && !running && tick % 4 != 0) {
+        if PAGE.with_borrow(|p| p.loading) || !super::desktop::visible() || (!now && !running && tick % 4 != 0) {
             return;
         }
         PAGE.with_borrow_mut(|p| p.loading = true);

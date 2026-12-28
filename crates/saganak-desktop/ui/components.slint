@@ -36,6 +36,11 @@ export component KeyFocus inherits FocusScope {
     focus-on-click: false;
     focus-on-tab-navigation: root.tab-stop;
     property <bool> ring;
+    /// Takes the focus as Tab would, so the ring shows.
+    public function focus-by-keys() {
+        self.focus();
+        self.ring = true;
+    }
     // A menu takes the focus while it is open; the ring comes back with it.
     focus-gained(reason) => {
         if (reason != FocusReason.popup-activation) {
@@ -523,6 +528,8 @@ export struct SegmentBar {
 
 /// Which part of the file each connection has downloaded.
 export component SegmentMap inherits Rectangle {
+    /// Leaves a gap of this colour where one part ends and the next begins.
+    in property <color> gap: transparent;
     in property <[SegmentBar]> segments;
     in property <bool> done;
     in property <color> track: Theme.surface-container-highest;
@@ -542,6 +549,12 @@ export component SegmentMap inherits Rectangle {
         x: root.width * s.end - 1px;
         width: 2px;
         background: Theme.tertiary;
+    }
+    for s in root.segments: Rectangle {
+        visible: s.start > 0 && root.gap != transparent;
+        x: root.width * s.start - 2px;
+        width: 2px;
+        background: root.gap;
     }
 }
 
