@@ -21,6 +21,8 @@ export struct TableColumn {
 /// Where the cells of the header and the rows are.
 export global Table {
     in property <[TableColumn]> columns;
+    /// How far after the name the column that is being moved would land; below 0 while none is.
+    in-out property <length> drop-at: -1px;
     out property <length> edge: 8px;
     out property <length> pad: 8px;
     out property <length> name-min: 240px;
@@ -51,6 +53,8 @@ component HeaderCell inherits Rectangle {
     in property <TableColumn> column;
     callback sort();
     callback menu(length, length);
+    /// The title is carried to another place, and let go there.
+    callback carried(length, /* let go */ bool);
     property <bool> sorted: root.column.sorted != 0;
     accessible-role: button;
     accessible-label: root.column.title;
@@ -74,8 +78,19 @@ component HeaderCell inherits Rectangle {
         colorize: Theme.on-surface;
     }
     touch := TouchArea {
-        clicked => { if (root.column.sortable) { root.sort(); } }
+        property <bool> carrying;
+        mouse-cursor: self.carrying ? MouseCursor.grabbing : MouseCursor.default;
+        clicked => { if (root.column.sortable && !self.carrying) { root.sort(); } }
+        moved => {
+            if (root.column.kind != 0 && (self.carrying || abs(self.mouse-x - self.pressed-x) > 6px)) {
+                self.carrying = true;
+                root.carried(self.mouse-x, false);
+            }
+        }
         pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { self.carrying = false; }
+            if (self.carrying && e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { root.carried(self.mouse-x, true); }
+            if (e.kind == PointerEventKind.cancel) { Table.drop-at = -1px; }
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
                 root.menu(self.mouse-x, self.mouse-y);
             }
@@ -93,13 +108,14 @@ export component TableHeader inherits Rectangle {
     callback resized(/* kind */ int, length);
     callback resize-done();
     callback reset-width(/* kind */ int);
-    callback menu(length, length);
+    callback menu(/* kind, or -1 */ int, length, length);
+    callback carried(/* kind */ int, /* after the name */ length, /* let go */ bool);
     height: Metrics.header;
     clip: true;
     TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
-                root.menu(self.mouse-x, self.mouse-y);
+                root.menu(-1, self.mouse-x, self.mouse-y);
             }
         }
     }
@@ -117,7 +133,8 @@ export component TableHeader inherits Rectangle {
             height: 100%;
             column: c;
             sort => { root.sort(c.kind); }
-            menu(x, y) => { root.menu(strip.x + self.x + x, y); }
+            menu(x, y) => { root.menu(c.kind, strip.x + self.x + x, y); }
+            carried(x, done) => { root.carried(c.kind, c.x + (Locale.rtl ? self.width - x : x), done); }
         }
         for c in Table.columns: line := Rectangle {
             property <length> column-width: c.kind == 0 ? root.name-width : c.width;
@@ -142,6 +159,11 @@ export component TableHeader inherits Rectangle {
                 }
                 double-clicked => { root.reset-width(c.kind); }
             }
+        }
+        if Table.drop-at >= 0px: Rectangle {
+            x: Locale.at(Table.edge + root.name-width + Table.drop-at - 1px, self.width, parent.width);
+            width: 2px;
+            background: Theme.primary;
         }
     }
     Rectangle {

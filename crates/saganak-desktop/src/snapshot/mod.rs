@@ -1146,6 +1146,32 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ["sort 1".to_owned(), format!("2: 170 {name}"), "keep".to_owned()]
     );
     log.borrow_mut().clear();
+    let seen = Rc::clone(&log);
+    app.on_column_carried(move |kind, x, done| seen.borrow_mut().push(format!("carry {kind} {x:.0} {done}")));
+    window.dispatch_event(WindowEvent::PointerMoved {
+        position: at(size + 40.0),
+    });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: at(size + 40.0),
+        button: PointerEventButton::Left,
+    });
+    window.dispatch_event(WindowEvent::PointerMoved {
+        position: at(size + 160.0),
+    });
+    table.set_drop_at(220.0);
+    save(window, "column-moving.png", 1180, 760);
+    table.set_drop_at(-1.0);
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: at(size + 160.0),
+        button: PointerEventButton::Left,
+    });
+    settle(window, 600);
+    assert_eq!(
+        *log.borrow(),
+        ["carry 1 160 false", "carry 1 160 true"],
+        "a carried title doesn't sort"
+    );
+    log.borrow_mut().clear();
     click(window, size, y, 2);
     click(window, size, y, 2);
     assert!(log.borrow().contains(&"reset 0".to_owned()), "{:?}", log.borrow());

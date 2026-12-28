@@ -51,7 +51,9 @@ pub fn paint_columns(w: &AppWindow, s: &Settings, layout: &TableLayout) {
         .collect();
     let t = w.global::<Table>();
     keep_rows(&t.get_columns(), titles, |m| t.set_columns(m));
-    keep_rows(&w.get_column_entries(), column_entries(s), |m| w.set_column_entries(m));
+    let mut entries = move_entries(w, &columns);
+    entries.extend(column_entries(s));
+    keep_rows(&w.get_column_entries(), entries, |m| w.set_column_entries(m));
     keep_rows(&w.get_sort_entries(), sort_entries(&columns, s.sort_order), |m| {
         w.set_sort_entries(m);
     });
@@ -68,6 +70,37 @@ fn column_entry(s: &Settings, column: ListColumn, title: &str) -> MenuEntry {
         check: if s.list_columns.contains(&column) { 2 } else { 1 },
         ..MenuEntry::default()
     }
+}
+
+/// Moves the column the menu was opened on, by the sides as they are seen.
+fn move_entries(w: &AppWindow, columns: &[Column]) -> Vec<MenuEntry> {
+    let Some(at) = columns
+        .iter()
+        .position(|c| c.kind != 0 && c.kind == w.get_column_asked())
+    else {
+        return Vec::new();
+    };
+    let earlier = ("earlier", at > 1);
+    let later = ("later", at + 1 < columns.len());
+    let (left, right) = if w.global::<crate::Locale>().get_rtl() {
+        (later, earlier)
+    } else {
+        (earlier, later)
+    };
+    let entry = |(id, can): (&str, bool), text: &str| MenuEntry {
+        id: id.into(),
+        text: texts().get(text, &[]).into(),
+        off: !can,
+        ..MenuEntry::default()
+    };
+    vec![
+        entry(left, "column_move_left"),
+        entry(right, "column_move_right"),
+        MenuEntry {
+            separator: true,
+            ..MenuEntry::default()
+        },
+    ]
 }
 
 fn column_entries(s: &Settings) -> Vec<MenuEntry> {
@@ -158,11 +191,39 @@ impl Presenter {
         }
     }
 
+    fn shown_columns(&self) -> Vec<Column> {
+        table::columns(&self.settings.borrow().list_columns, &self.table.borrow())
+    }
+
     fn column(&self, kind: i32) -> Option<Column> {
-        let settings = self.settings.borrow();
-        table::columns(&settings.list_columns, &self.table.borrow())
-            .into_iter()
-            .find(|c| c.kind == kind)
+        self.shown_columns().into_iter().find(|c| c.kind == kind)
+    }
+
+    fn move_column(&self, kind: i32, to: usize) {
+        let shown = self.shown_columns();
+        let Some(column) = shown.iter().find(|c| c.kind == kind) else {
+            return;
+        };
+        let mut layout = self.table_layout();
+        table::move_to(&mut layout, &shown, column.key, to);
+        if layout != self.table_layout() {
+            self.change_layout(layout);
+        }
+    }
+
+    /// A title is held `x` after the name; the line shows where it would go, and it goes there once let go.
+    pub(super) fn drag_column(&self, kind: i32, x: f32, dropped: bool) {
+        let shown = self.shown_columns();
+        let Some(from) = shown.iter().position(|c| c.kind == kind) else {
+            return;
+        };
+        let (to, line) = table::drop_at(&shown, from, x);
+        if let Some(w) = self.window() {
+            w.global::<Table>().set_drop_at(if dropped { -1.0 } else { line });
+        }
+        if dropped {
+            self.move_column(kind, to);
+        }
     }
 
     pub(super) fn sort_by_column(&self, kind: i32) {
@@ -207,6 +268,13 @@ impl Presenter {
     pub(super) fn column_picked(&self, name: &str) {
         if name == "reset" {
             self.change_layout(TableLayout::default());
+            return;
+        }
+        if matches!(name, "earlier" | "later") {
+            let kind = self.window().map_or(0, |w| w.get_column_asked());
+            if let Some(at) = self.shown_columns().iter().position(|c| c.kind == kind) {
+                self.move_column(kind, if name == "later" { at + 1 } else { at.saturating_sub(1) });
+            }
             return;
         }
         let Ok(column) = name.parse::<ListColumn>() else { return };

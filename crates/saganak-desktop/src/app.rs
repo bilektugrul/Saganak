@@ -1234,6 +1234,13 @@ impl Presenter {
             .resize_column(column, width, name));
         bind!(w, &on, on_reset_column, |p, column: i32| p.reset_column(column));
         bind!(w, &on, on_column_picked, |p, id: SharedString| p.column_picked(&id));
+        bind!(w, &on, on_column_carried, |p, kind: i32, x: f32, dropped: bool| p
+            .drag_column(kind, x, dropped));
+        bind!(w, &on, on_column_menu_opens, |p| {
+            if let Some(w) = p.window() {
+                p.paint_columns(&w);
+            }
+        });
         bind!(w, &on, on_set_sort, |p, s: i32| {
             p.service.update_settings(|x| {
                 x.sort_order = list::sort_at(s);

@@ -9902,7 +9902,17 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:columns_reset"
-msgid "Reset widths"
+msgid "Reset columns"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_move_left"
+msgid "Move left"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_move_right"
+msgid "Move right"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

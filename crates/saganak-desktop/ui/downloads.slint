@@ -81,6 +81,10 @@ export component DownloadsPane inherits Rectangle {
     in property <[MenuEntry]> column-entries;
     in property <[MenuEntry]> more-column-entries;
     callback column-picked(string);
+    /// The column the menu of the titles is about, or -1.
+    in-out property <int> column-asked: -1;
+    callback column-menu-opens();
+    callback column-carried(/* kind */ int, /* after the name */ length, /* let go */ bool);
     callback column-resized(/* kind */ int, length, /* the name's width */ length);
     callback reset-column(/* kind */ int);
     callback columns-changed();
@@ -208,7 +212,10 @@ export component DownloadsPane inherits Rectangle {
             resized(kind, width) => { root.column-resized(kind, width, root.name-width); }
             resize-done => { root.columns-changed(); }
             reset-width(kind) => { root.reset-column(kind); }
-            menu(x, y) => {
+            carried(kind, x, done) => { root.column-carried(kind, x, done); }
+            menu(kind, x, y) => {
+                root.column-asked = kind;
+                root.column-menu-opens();
                 root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
                 root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
                 column-menu.show();

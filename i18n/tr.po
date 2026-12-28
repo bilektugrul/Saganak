@@ -9944,8 +9944,18 @@ msgstr "Diğer sütunlar…"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:columns_reset"
-msgid "Reset widths"
-msgstr "Genişlikleri sıfırla"
+msgid "Reset columns"
+msgstr "Sütunları sıfırla"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_move_left"
+msgid "Move left"
+msgstr "Sola taşı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_move_right"
+msgid "Move right"
+msgstr "Sağa taşı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:sort_newest"

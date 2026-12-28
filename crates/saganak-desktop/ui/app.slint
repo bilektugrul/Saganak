@@ -179,6 +179,9 @@ export component AppWindow inherits Window {
     in property <[MenuEntry]> more-column-entries;
     in property <[MenuEntry]> sort-entries;
     callback column-picked(string);
+    in-out property <int> column-asked: -1;
+    callback column-menu-opens();
+    callback column-carried(int, length, bool);
     /// A column's title was dragged; the last one is the name's width.
     callback column-resized(int, length, length);
     callback reset-column(int);
@@ -538,6 +541,9 @@ export component AppWindow inherits Window {
                     column-entries: root.column-entries;
                     more-column-entries: root.more-column-entries;
                     column-picked(c) => { root.column-picked(c); }
+                    column-asked <=> root.column-asked;
+                    column-menu-opens => { root.column-menu-opens(); }
+                    column-carried(c, x, done) => { root.column-carried(c, x, done); }
                     column-resized(c, width, name) => { root.column-resized(c, width, name); }
                     reset-column(c) => { root.reset-column(c); }
                     columns-changed => { root.columns-changed(); }
