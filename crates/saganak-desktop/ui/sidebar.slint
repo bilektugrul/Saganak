@@ -226,21 +226,14 @@ export component SideBar inherits Rectangle {
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Paused"); icon: Icons.pause; place: 3; count: root.status-counts[3]; selected: root.home && root.status-filter == 3; clicked => { root.set-status(3); } }
                 if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Failed"); icon: Icons.error-outline-o; place: 4; count: root.status-counts[4]; selected: root.home && root.status-filter == 4; clicked => { root.set-status(4); } }
                 if root.shows-status && root.show-deleted: SideItem { narrow: root.narrow; text: @tr("Deleted"); icon: Icons.delete-o; place: 5; count: root.status-counts[5]; selected: root.home && root.status-filter == 5; clicked => { root.set-status(5); } }
-                if root.narrow && root.filters && root.filter-entries.length > 0: funnel := SideItem {
+                if root.narrow && root.filters && root.filter-entries.length > 0: SideItem {
                     property <bool> used: root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "";
                     narrow: true;
                     place: root.show-deleted ? 6 : 5;
                     text: @tr("Filters");
                     icon: Icons.filter-list;
                     selected: root.home && self.used;
-                    clicked => { menu.show(); }
-                    menu := ContextMenu {
-                        x: Locale.at(funnel.width + 4px, self.width, funnel.width);
-                        y: 0;
-                        width: 240px;
-                        entries: root.filter-entries;
-                        pick(id) => { root.filter-picked(id); }
-                    }
+                    clicked => { filter-menu.show(); }
                 }
                 if root.wide: GroupTitle {
                     text: @tr("Categories");
@@ -336,5 +329,12 @@ export component SideBar inherits Rectangle {
         x: Locale.at(parent.width - 1px, 1px, parent.width);
         width: 1px;
         background: Theme.outline-variant;
+    }
+    filter-menu := ContextMenu {
+        x: Locale.at(root.width + 2px, self.width, root.width);
+        y: 4px + (root.show-deleted ? 6 : 5) * 36px;
+        width: 240px;
+        entries: root.filter-entries;
+        pick(id) => { root.filter-picked(id); }
     }
 }
