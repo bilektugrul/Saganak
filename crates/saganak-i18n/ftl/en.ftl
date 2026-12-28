@@ -348,6 +348,7 @@ torrent_source_on = On
 torrent_source_off = Off
 torrent_source_private = Not used (private torrent)
 torrent_peers_line = { $a1 } peers connected
+torrent_peers_seeds = { $a1 } ({ $a2 } seeds)
 torrent_peer_pieces = { $a1 } pieces
 torrent_pieces_line = { $a1 } of { $a2 } pieces · { $a3 } each
 torrent_speed_top = Top { $a1 }

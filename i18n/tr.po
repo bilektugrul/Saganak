@@ -72,6 +72,11 @@ msgstr "HLS akışı"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:StreamCard"
+msgid "● LIVE"
+msgstr "● CANLI"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:StreamCard"
 msgid "~{}"
 msgstr "~{}"
 
@@ -121,6 +126,11 @@ msgstr "Altyazıları gömmek için ffmpeg gerekli."
 msgctxt "desktop:VideoCard"
 msgid "Video"
 msgstr "Video"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:VideoCard"
+msgid "● LIVE"
+msgstr "● CANLI"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:VideoCard"
@@ -9338,6 +9348,11 @@ msgstr "Kullanılmıyor (özel torrent)"
 msgctxt "core:torrent_peers_line"
 msgid "{ $a1 } peers connected"
 msgstr "{ $a1 } eş bağlı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_peers_seeds"
+msgid "{ $a1 } ({ $a2 } seeds)"
+msgstr "{ $a1 } ({ $a2 } kaynak)"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_peer_pieces"

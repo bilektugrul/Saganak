@@ -135,7 +135,7 @@ impl Presenter {
             let s = self.state.borrow();
             let live = s.torrents.get(&d.id);
             t.set_peers(
-                live.map_or_default(|l| format!("{} ({} seeds)", l.peers, l.seeds))
+                live.map_or_default(|l| texts().get("torrent_peers_seeds", &[&l.peers, &l.seeds]))
                     .into(),
             );
             self.fill_torrent_card(window, d, live.map(AsRef::as_ref), f);

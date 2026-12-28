@@ -70,6 +70,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:StreamCard"
+msgid "● LIVE"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:StreamCard"
 msgid "~{}"
 msgstr ""
 
@@ -117,6 +122,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:VideoCard"
 msgid "Video"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:VideoCard"
+msgid "● LIVE"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -9297,6 +9307,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_peers_line"
 msgid "{ $a1 } peers connected"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_peers_seeds"
+msgid "{ $a1 } ({ $a2 } seeds)"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

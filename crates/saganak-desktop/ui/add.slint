@@ -296,7 +296,7 @@ component StreamCard inherits Rectangle {
                 vertical-alignment: center;
             }
             Text {
-                text: AddState.stream-live ? "● LIVE" : AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
+                text: AddState.stream-live ? @tr("● LIVE") : AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
                 color: Theme.on-primary-container;
                 font-size: Type.label-large;
                 font-weight: Type.medium;
@@ -364,7 +364,7 @@ component VideoCard inherits Rectangle {
                 wrap: word-wrap;
             }
             if AddState.video-live: Text {
-                text: "● LIVE";
+                text: @tr("● LIVE");
                 color: Theme.on-primary-container;
                 font-size: Type.label-large;
                 font-weight: Type.medium;
