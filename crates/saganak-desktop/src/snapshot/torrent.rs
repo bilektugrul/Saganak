@@ -92,7 +92,7 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let clicked = std::rc::Rc::new(std::cell::Cell::new(-1));
     let at = std::rc::Rc::clone(&clicked);
     t.on_file_clicked(move |n, _, _| at.set(n));
-    let (x, y) = (1500.0, first_file_row(app, window));
+    let (x, y) = (1600.0, first_file_row(app, window));
     super::click(window, x, y + 72.0, 1);
     assert_eq!(clicked.get(), 2, "the third row");
     super::press(window, Key::DownArrow);
@@ -315,7 +315,7 @@ fn first_file_row(app: &AppWindow, window: &MinimalSoftwareWindow) -> f32 {
     let mark = std::rc::Rc::clone(&hit);
     t.on_file_menu(move |n| mark.set(n == 0));
     let found = (30..110u16).map(|i| f32::from(i) * 10.0).find(|y| {
-        super::right_click(window, 1500.0, *y);
+        super::right_click(window, 1600.0, *y);
         super::press(window, slint::platform::Key::Escape);
         hit.get()
     });
