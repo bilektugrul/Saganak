@@ -4880,8 +4880,8 @@ msgstr "Bu cihazın adı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Add a device"
-msgstr "Cihaz ekle"
+msgid "Add device…"
+msgstr "Cihaz ekle…"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
@@ -6053,11 +6053,6 @@ msgstr "Bu bilgisayar"
 msgctxt "desktop:Remote"
 msgid "Paired devices"
 msgstr "Eşleştirilmiş cihazlar"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Remote"
-msgid "Add device…"
-msgstr "Cihaz ekle…"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
@@ -18332,6 +18327,10 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Remote"
+#~ msgid "Add a device"
+#~ msgstr "Cihaz ekle"
 
 #~ msgctxt "desktop:CollectorDialog"
 #~ msgid "Link collector"

@@ -4852,7 +4852,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Add a device"
+msgid "Add device…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6021,11 +6021,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
 msgid "Paired devices"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Remote"
-msgid "Add device…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
