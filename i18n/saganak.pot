@@ -16659,11 +16659,6 @@ msgid "Send to device"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:device_send_to"
-msgid "Send to %1$s"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_sent"
 msgid "Sent to %1$s; if it's off, it gets this later"
 msgstr ""

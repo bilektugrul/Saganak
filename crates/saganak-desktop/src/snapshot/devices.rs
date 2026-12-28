@@ -9,7 +9,7 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{pick, press, save, settle};
+use super::{click, pick, press, save, settle};
 use crate::app::devices::{sent_row, show_pairing, targets};
 use crate::app::requests::RowTexts;
 use crate::app::settings_page::cat;
@@ -32,6 +32,27 @@ fn number(confirmed: bool) -> PairView {
     }
 }
 
+/// The add window asks where to send, also with a single paired device.
+fn check_send_menu(app: &AppWindow, window: &MinimalSoftwareWindow, phone: Device) {
+    let add = app.global::<crate::AddState>();
+    app.global::<DevicesState>()
+        .set_targets(ModelRc::new(VecModel::from(targets(&[phone]))));
+    let sent = Rc::new(RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&sent);
+    add.on_send(move |id| log.borrow_mut().push(id.into()));
+    add.set_link_count(1);
+    app.set_adding(true);
+    settle(window, 400);
+    click(window, 727.0, 533.0, 1);
+    save(window, "add-send-menu.png", 1180, 760);
+    assert!(sent.borrow().is_empty(), "sent without asking");
+    click(window, 740.0, 481.0, 1);
+    assert_eq!(*sent.borrow(), ["send:a"]);
+    app.set_adding(false);
+    add.set_link_count(0);
+    settle(window, 400);
+}
+
 fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let device = |id: &str, name: &str, kind| Device {
         id: id.into(),
@@ -41,6 +62,7 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         seen_at: 0,
         renamed: false,
     };
+    check_send_menu(app, window, device("a", "Pixel 9", DeviceKind::Phone));
     let targets = targets(&[
         device("a", "Pixel 9", DeviceKind::Phone),
         device("b", pick("Dizüstü", "Laptop"), DeviceKind::Windows),

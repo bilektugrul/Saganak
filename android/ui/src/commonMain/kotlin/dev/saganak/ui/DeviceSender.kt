@@ -36,7 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Sends to a paired device and says how that went; gets its id and gives the reason when it wasn't taken. */
 typealias DeviceSend = suspend (device: String) -> String?
 
-/** Sends to the only paired device at once, or asks which one. */
+/** Asks which paired device to send to, also when there is only one. */
 @Composable
 fun rememberDeviceSender(controller: DownloadController, onSent: () -> Unit): (DeviceSend) -> Unit {
     val devices by controller.devices.collectAsState()
@@ -80,18 +80,14 @@ fun rememberDeviceSender(controller: DownloadController, onSent: () -> Unit): (D
             dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
-    return { action -> devices.singleOrNull()?.let { send(it, action) } ?: run { asking = action } }
+    return { action -> asking = action }
 }
 
-/** "Send to Pixel 9" with one device, "Send to device" with more; null without any. */
+/** Null without a paired device. */
 @Composable
 fun sendLabel(controller: DownloadController): String? {
     val devices by controller.devices.collectAsState()
-    return when (devices.size) {
-        0 -> null
-        1 -> stringResource(Res.string.device_send_to, devices.single().name)
-        else -> stringResource(Res.string.device_send)
-    }
+    return if (devices.isEmpty()) null else stringResource(Res.string.device_send)
 }
 
 @Composable

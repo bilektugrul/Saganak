@@ -1440,7 +1440,6 @@
     <string name="device_store">Cihaz kaydedilemedi.</string>
     <string name="device_refused">Eşleştirme iptal edildi. Hiçbir şey kaydedilmedi.</string>
     <string name="device_send">Cihaza gönder</string>
-    <string name="device_send_to">Gönder: %1$s</string>
     <string name="device_sent">%1$s cihazına gönderildi; kapalıysa daha sonra alır</string>
     <string name="device_send_full">%1$s cihazını bekleyen çok fazla gönderim var</string>
     <string name="device_send_failed">%1$s cihazına gönderilemedi</string>

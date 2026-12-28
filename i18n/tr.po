@@ -16736,11 +16736,6 @@ msgid "Send to device"
 msgstr "Cihaza gönder"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:device_send_to"
-msgid "Send to %1$s"
-msgstr "Gönder: %1$s"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_sent"
 msgid "Sent to %1$s; if it's off, it gets this later"
 msgstr "%1$s cihazına gönderildi; kapalıysa daha sonra alır"
@@ -17879,6 +17874,10 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:device_send_to"
+#~ msgid "Send to %1$s"
+#~ msgstr "Gönder: %1$s"
 
 #~ msgctxt "desktop:TorrentFilesPane"
 #~ msgid "Search files"

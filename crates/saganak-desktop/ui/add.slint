@@ -1241,13 +1241,7 @@ export component AddDialog inherits DialogFrame {
             if DevicesState.targets.length > 0: Button {
                 enabled: AddState.link-count > 0 && !(AddState.torrent-mode && TorrentAddState.phase == 3);
                 text: @tr("Send to device");
-                clicked => {
-                    if (DevicesState.targets.length == 1) {
-                        AddState.send(DevicesState.targets[0].id);
-                    } else {
-                        send-menu.show();
-                    }
-                }
+                clicked => { send-menu.show(); }
             }
             if AddState.torrent-mode && AddState.waiting-torrents > 0: Button {
                 kind: ButtonKind.tonal;
@@ -1271,7 +1265,7 @@ export component AddDialog inherits DialogFrame {
     }
     send-menu := ContextMenu {
         x: panel.x + panel.width - self.width - 20px;
-        y: panel.y + footer.y - 120px;
+        y: max(8px, panel.y + footer.y - self.height - 4px);
         entries: DevicesState.targets;
         pick(id) => { AddState.send(id); }
     }
