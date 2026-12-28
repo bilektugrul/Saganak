@@ -1,7 +1,7 @@
 import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, DialogFrame, Button, ButtonKind, CheckRow, Spinner } from "components.slint";
+import { DialogBox, Button, ButtonKind, CheckRow, Spinner } from "components.slint";
 
 /// One browser in the extension offer and on the settings page; `state` 0 connected, 1 outdated, 2 missing,
 /// 3 needs repair.
@@ -130,72 +130,55 @@ component Step inherits HorizontalLayout {
 }
 
 /// Offered at start while no browser has the extension, and from the settings page.
-export component ExtensionOffer inherits DialogFrame {
+export component ExtensionOffer inherits DialogBox {
+    property <int> page: ExtensionState.page;
+    changed page => { self.focus(); }
     cancel => { ExtensionState.not-now(); }
-    width: 100%;
-    height: 100%;
-    Rectangle {
-        width: min(parent.width - 48px, 560px);
-        height: min(parent.height - 48px, inner.preferred-height);
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        clip: true;
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            if ExtensionState.page == 0: VerticalLayout {
-                spacing: 12px;
-                HorizontalLayout {
-                    spacing: 12px;
-                    Icon { source: Icons.extension-o; colorize: Theme.primary; y: 4px; }
-                    Text { text: @tr("Add Sağanak to your browser"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; wrap: word-wrap; horizontal-stretch: 1; }
-                }
-                Text {
-                    text: @tr("The extension sends downloads, videos and links from the browser to Sağanak with one click.");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                    wrap: word-wrap;
-                }
-                BrowserRows { }
-                if ExtensionState.connected != "": Text {
-                    text: @tr("Connected to {}", ExtensionState.connected);
-                    color: Theme.primary;
-                    font-size: Type.body;
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    CheckRow {
-                        text: @tr("Don't ask at start");
-                        checked <=> ExtensionState.dont-ask;
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    Button { text: @tr("Not now"); clicked => { ExtensionState.not-now(); } }
-                }
-                Text {
-                    text: @tr("You can add it later from Settings › Browser Extension.");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    wrap: word-wrap;
-                }
-            }
-            if ExtensionState.page == 1: VerticalLayout {
-                spacing: 12px;
-                Text { text: @tr("Add it to {}", ExtensionState.steps-browser); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; wrap: word-wrap; }
-                Step { number: 1; text: @tr("Open the extensions page:"); }
-                CopyLine { value: ExtensionState.steps-address; }
-                Step { number: 2; text: @tr("Turn on Developer mode in its corner."); }
-                Step { number: 3; text: @tr("Choose “Load unpacked” and pick this folder:"); }
-                CopyLine { value: ExtensionState.steps-folder; }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: end;
-                    Button { text: @tr("Open the folder"); clicked => { ExtensionState.open-folder(); } }
-                    Button { text: @tr("Back"); clicked => { ExtensionState.page = 0; } }
-                    Button { kind: ButtonKind.filled; text: @tr("Done"); clicked => { ExtensionState.not-now(); } }
-                }
-            }
+    accept => { ExtensionState.not-now(); }
+    title: root.page == 0 ? @tr("Add Sağanak to your browser") : @tr("Add it to {}", ExtensionState.steps-browser);
+    box-width: 560px;
+    confirm-text: root.page == 0 ? "" : @tr("Done");
+    dismiss-text: root.page == 0 ? @tr("Not now") : @tr("Back");
+    extra-text: root.page == 0 ? "" : @tr("Open the folder");
+    extra-clicked => { ExtensionState.open-folder(); }
+    dismiss-clicked => {
+        if (root.page == 0) {
+            ExtensionState.not-now();
+        } else {
+            ExtensionState.page = 0;
         }
+    }
+    if root.page == 0: VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: @tr("The extension sends downloads, videos and links from the browser to Sağanak with one click.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+            wrap: word-wrap;
+        }
+        BrowserRows { }
+        if ExtensionState.connected != "": Text {
+            text: @tr("Connected to {}", ExtensionState.connected);
+            color: Theme.primary;
+            font-size: Type.body;
+        }
+        CheckRow {
+            text: @tr("Don't ask at start");
+            checked <=> ExtensionState.dont-ask;
+        }
+        Text {
+            text: @tr("You can add it later from Settings › Browser Extension.");
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+    if root.page == 1: VerticalLayout {
+        spacing: 12px;
+        Step { number: 1; text: @tr("Open the extensions page:"); }
+        CopyLine { value: ExtensionState.steps-address; }
+        Step { number: 2; text: @tr("Turn on Developer mode in its corner."); }
+        Step { number: 3; text: @tr("Choose “Load unpacked” and pick this folder:"); }
+        CopyLine { value: ExtensionState.steps-folder; }
     }
 }
