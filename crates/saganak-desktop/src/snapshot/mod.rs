@@ -491,13 +491,17 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 100);
     calls.borrow_mut().clear();
     focus_search();
-    for _ in 0..10 {
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    assert!(st.get_confirm_reset(), "Reset is in the page's title bar");
+    press(window, Key::Escape);
+    assert!(!st.get_confirm_reset());
+    focus_search();
+    press(window, Key::Tab);
+    for _ in 0..11 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
-    press(window, Key::Tab);
-    press(window, Key::Tab);
-    press(window, Key::Space);
     let mut expected = vec!["language".to_owned()];
     for k in [
         "autostart",
@@ -512,9 +516,8 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(
         *calls.borrow(),
         expected,
-        "every General setting, Reset, then the first category"
+        "every General setting, then the first category"
     );
-    assert!(!st.get_confirm_reset());
     calls.borrow_mut().clear();
     for _ in 1..20 {
         press(window, Key::Tab);
@@ -527,7 +530,6 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         press(window, Key::Backtab);
     }
     press(window, Key::Space);
-    press(window, Key::Backtab);
     press(window, Key::Backtab);
     press(window, Key::Space);
     assert_eq!(
