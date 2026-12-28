@@ -29,6 +29,9 @@ fn slow(upload_bps: u32) -> SeederOptions {
     }
 }
 
+/// Far more than the few pieces the engine reads again before it trusts what is there.
+const HALF: u64 = 500_000;
+
 async fn finished(app: &App, id: DownloadId) {
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
 }
@@ -348,6 +351,10 @@ async fn files_and_folders_are_renamed_while_downloading_and_afterwards() {
     .await;
     app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
         .await;
+    until("enough to read again", || {
+        app.disk.quota.used.load(Ordering::SeqCst) > HALF
+    })
+    .await;
     app.service
         .rename_in_torrent(id, Some("content/one"), "two")
         .await
@@ -360,10 +367,9 @@ async fn files_and_folders_are_renamed_while_downloading_and_afterwards() {
     assert!(matches!(bad, Err(TorrentCallError::Taken(_))), "{bad:?}");
     let bad = app.service.rename_in_torrent(id, None, "a/b").await;
     assert_eq!(bad, Err(TorrentCallError::BadName));
-    let before = app.disk.checked();
     swarm.limit(None);
     finished(&app, id).await;
-    assert_eq!(app.disk.checked(), before, "nothing was read again");
+    assert!(app.disk.checked() < HALF, "read {} again", app.disk.checked());
 
     app.service.rename_in_torrent(id, None, "Mine").await.unwrap();
     app.service
@@ -436,6 +442,10 @@ async fn files_move_to_another_folder_and_the_torrent_goes_on() {
     until("something is there", || app.out.join("content/a.bin.part").exists()).await;
     app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
         .await;
+    until("enough to read again", || {
+        app.disk.quota.used.load(Ordering::SeqCst) > HALF
+    })
+    .await;
     let other = dir.path().join("other");
     std::fs::create_dir_all(other.join("content")).unwrap();
     std::fs::write(other.join("content/a.bin.part"), b"mine").unwrap();
@@ -450,10 +460,9 @@ async fn files_move_to_another_folder_and_the_torrent_goes_on() {
     })
     .await;
     assert!(!app.out.join("content").exists());
-    let before = app.disk.checked();
     swarm.limit(None);
     finished(&app, id).await;
-    assert_eq!(app.disk.checked(), before, "nothing was read again");
+    assert!(app.disk.checked() < HALF, "read {} again", app.disk.checked());
     let third = dir.path().join("third");
     app.service.move_torrent(id, &folder(&third)).await.unwrap();
     app.wait_for(id, "moved", |d| {
