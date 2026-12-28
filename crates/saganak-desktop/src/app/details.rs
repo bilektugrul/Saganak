@@ -438,7 +438,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
         if s.get_tab() == CONNECTIONS {
             let parts = p.tracks.iter().chain(&p.working).chain(&p.waiting);
             keep_rows(&s.get_parts_rows(), parts.map(part_row).collect(), |m| {
-                s.set_parts_rows(m)
+                s.set_parts_rows(m);
             });
         }
         s.set_parts_waiting_total(i32::try_from(p.waiting_total).unwrap_or(0));

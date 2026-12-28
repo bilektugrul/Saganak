@@ -138,12 +138,7 @@ pub fn request_row(r: &IncomingRequest, links: &Links, unfolded: bool, listed: b
         } else {
             i32::try_from(total.saturating_sub(shown)).unwrap_or(i32::MAX)
         },
-        url: links
-            .url
-            .as_deref()
-            .map(saganak_service::mask)
-            .unwrap_or_default()
-            .into(),
+        url: links.url.as_deref().map_or_default(saganak_service::mask).into(),
         selected: false,
     }
 }
@@ -396,7 +391,7 @@ impl Presenter {
             "down" => Move::Down,
             "home" => Move::Home,
             "end" => Move::End,
-            "all" => return self.choose_requests(|s, order| s.all(order)),
+            "all" => return self.choose_requests(Selection::all),
             "accept-all" => {
                 let order = PAGE.with_borrow(|p| p.order.clone());
                 return self.accept_listed(order, "");
