@@ -9,7 +9,9 @@ use slint::winit_030::winit::event_loop::EventLoop;
 use slint::winit_030::winit::platform::windows::EventLoopBuilderExtWindows;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GW_HWNDPREV, GW_OWNER, GetWindow, IsWindowVisible};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GW_HWNDPREV, GW_OWNER, GetWindow, HWND_TOP, IsWindowVisible, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+};
 
 use crate::{AddState, AddWindow, AppWindow, Theme};
 
@@ -104,7 +106,9 @@ fn steps(main: Rc<AppWindow>) -> Vec<Box<dyn Fn()>> {
         let (front, back) = (super::hwnd(add.window()).unwrap(), super::hwnd(m.window()).unwrap());
         super::set_owner(front, Some(back));
         assert_eq!(unsafe { GetWindow(front as HWND, GW_OWNER) } as isize, back);
-        super::raise(back);
+        assert!(above(front, back), "it comes to the front with its owner");
+        // What a click on the main window does.
+        unsafe { SetWindowPos(back as HWND, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE) };
         let before = picture(add, "second-window-shut.png");
         for _ in 0..4 {
             press(add, Key::Tab);

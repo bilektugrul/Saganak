@@ -102,14 +102,17 @@ pub fn busy_full_screen() -> bool {
 
 /// Keeps a window above the one it belongs to; without an owner it stands on its own.
 pub fn set_owner(hwnd: isize, owner: Option<isize>) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GWLP_HWNDPARENT, SetWindowLongPtrW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWLP_HWNDPARENT, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowLongPtrW, SetWindowPos,
+    };
+    let h = hwnd as windows_sys::Win32::Foundation::HWND;
     // SAFETY: both are handles of this process's own windows; a stale one makes the call fail without effect.
     unsafe {
-        SetWindowLongPtrW(
-            hwnd as windows_sys::Win32::Foundation::HWND,
-            GWLP_HWNDPARENT,
-            owner.unwrap_or(0),
-        );
+        SetWindowLongPtrW(h, GWLP_HWNDPARENT, owner.unwrap_or(0));
+        if owner.is_some() {
+            // The system keeps the order of windows that are already open until one of them is moved.
+            SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
     }
 }
 
