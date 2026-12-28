@@ -242,7 +242,7 @@ msgstr "Kalanını bekle"
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ListCard"
 msgid "Cancel"
-msgstr "Vazgeç"
+msgstr "İptal"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ListCard"
@@ -687,13 +687,8 @@ msgstr "Zamanla"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
-msgid "Date (DD.MM.YYYY)"
-msgstr "Tarih (GG.AA.YYYY)"
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ScheduleDialog"
-msgid "Time (HH:MM)"
-msgstr "Saat (SS:DD)"
+msgid "OK"
+msgstr "Tamam"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
@@ -702,23 +697,18 @@ msgstr "Temizle"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
-msgid "Cancel"
-msgstr "İptal"
+msgid "Date (DD.MM.YYYY)"
+msgstr "Tarih (GG.AA.YYYY)"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
-msgid "OK"
-msgstr "Tamam"
+msgid "Time (HH:MM)"
+msgstr "Saat (SS:DD)"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:RailItem"
 msgid "{0}, {1} waiting"
 msgstr "{0}, {1} bekliyor"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:Dialog"
-msgid "Cancel"
-msgstr "İptal"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
@@ -757,6 +747,11 @@ msgstr "Tüm indirmeler bitti"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
+msgid "Now"
+msgstr "Şimdi"
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
 msgid "Sağanak will quit in {} seconds."
 msgstr "Sağanak {} saniye içinde kapanacak."
 
@@ -774,16 +769,6 @@ msgstr "Bilgisayar {} saniye içinde hazırda bekletilecek."
 msgctxt "desktop:AppWindow"
 msgid "The computer will shut down in {} seconds."
 msgstr "Bilgisayar {} saniye içinde kapanacak."
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Now"
-msgstr "Şimdi"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
@@ -1026,6 +1011,18 @@ msgstr "Bağlantı toplayıcı"
 
 #: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorDialog"
+msgid "Add {n} link"
+msgid_plural "Add {n} links"
+msgstr[0] "{n} bağlantıyı ekle"
+msgstr[1] "{n} bağlantıyı ekle"
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorDialog"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorDialog"
 msgid "Lists every file a page links to. Pick the ones you want; they open in the add window together."
 msgstr "Bir sayfanın bağlantı verdiği bütün dosyaları listeler. İstediklerinizi seçin; hepsi birlikte ekleme penceresinde açılır."
 
@@ -1089,17 +1086,12 @@ msgctxt "desktop:CollectorDialog"
 msgid "None"
 msgstr "Hiçbiri"
 
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Close"
-msgstr "Kapat"
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Add {n} link"
-msgid_plural "Add {n} links"
-msgstr[0] "{n} bağlantıyı ekle"
-msgstr[1] "{n} bağlantıyı ekle"
+#: crates/saganak-desktop/ui/components.slint
+#: crates/saganak-desktop/ui/detail.slint
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DialogBox"
+msgid "Cancel"
+msgstr "İptal"
 
 #: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:TextField"
@@ -1914,31 +1906,6 @@ msgstr "Bağlantıyı yenile"
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:RefreshDialog"
-msgid "The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file."
-msgstr "İndirme bu yeni bağlantıyla kaldığı yerden sürecek. Sağanak boyutu ve ETag'i karşılaştırır; yine de bağlantının aynı dosyaya ait olduğundan emin olun."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped."
-msgstr "Süresi dolan bağlantının yerine aynı dosyanın yeni bağlantısını yapıştırın. Boyut ve ETag eşleşirse indirme kaldığı yerden sürer."
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "New link"
-msgstr "Yeni bağlantı"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "Back"
-msgstr "Geri"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
 msgid "Replace"
 msgstr "Değiştir"
 
@@ -1953,9 +1920,34 @@ msgid "Apply"
 msgstr "Uygula"
 
 #: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "Back"
+msgstr "Geri"
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file."
+msgstr "İndirme bu yeni bağlantıyla kaldığı yerden sürecek. Sağanak boyutu ve ETag'i karşılaştırır; yine de bağlantının aynı dosyaya ait olduğundan emin olun."
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped."
+msgstr "Süresi dolan bağlantının yerine aynı dosyanın yeni bağlantısını yapıştırın. Boyut ve ETag eşleşirse indirme kaldığı yerden sürer."
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "New link"
+msgstr "Yeni bağlantı"
+
+#: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:LimitsDialog"
 msgid "Speed & connections"
 msgstr "Hız ve bağlantı"
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:LimitsDialog"
+msgid "Apply"
+msgstr "Uygula"
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:LimitsDialog"
@@ -1978,19 +1970,14 @@ msgid "The connection count applies right away; streams use it from their next s
 msgstr "Bağlantı sayısı hemen uygulanır; yayınlarda bir sonraki başlatmada geçerli olur."
 
 #: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LimitsDialog"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LimitsDialog"
-msgid "Apply"
-msgstr "Uygula"
-
-#: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:MirrorsDialog"
 msgid "Sources"
 msgstr "Kaynaklar"
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:MirrorsDialog"
+msgid "Apply"
+msgstr "Uygula"
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:MirrorsDialog"
@@ -2003,19 +1990,19 @@ msgid "Other sources (one link per line)"
 msgstr "Diğer kaynaklar (her satıra bir bağlantı)"
 
 #: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MirrorsDialog"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MirrorsDialog"
-msgid "Apply"
-msgstr "Uygula"
-
-#: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
 msgid "Verify checksum"
 msgstr "Özeti doğrula"
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:ChecksumDialog"
+msgid "Calculate"
+msgstr "Hesapla"
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:ChecksumDialog"
+msgid "Close"
+msgstr "Kapat"
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
@@ -2031,16 +2018,6 @@ msgstr "Özet eşleşiyor ✓"
 msgctxt "desktop:ChecksumDialog"
 msgid "Checksum mismatch ✗"
 msgstr "Özet uyuşmuyor ✗"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ChecksumDialog"
-msgid "Close"
-msgstr "Kapat"
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ChecksumDialog"
-msgid "Calculate"
-msgstr "Hesapla"
 
 #: crates/saganak-desktop/ui/detail_parts.slint
 msgctxt "desktop:InfoRow"
@@ -2139,6 +2116,41 @@ msgstr "Cihaz ekle"
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
+msgid "Connect"
+msgstr "Bağlan"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Same number"
+msgstr "Aynı"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "OK"
+msgstr "Tamam"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Not the same"
+msgstr "Farklı"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Search again"
+msgstr "Yeniden ara"
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
 msgid "Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network."
 msgstr "Diğer cihazda Sağanak'ın Ayarlar, Uzaktan kontrol sayfasını açın. İkisi de aynı ağda olmalı."
 
@@ -2209,58 +2221,13 @@ msgstr "Artık buraya istek gönderemez; ona gönderilmeyi bekleyenler de silini
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "Search again"
-msgstr "Yeniden ara"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Not the same"
-msgstr "Farklı"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Same number"
-msgstr "Aynı"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
 msgid "Waiting for the other device…"
 msgstr "Diğer cihaz bekleniyor…"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Close"
-msgstr "Kapat"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Connect"
-msgstr "Bağlan"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "OK"
-msgstr "Tamam"
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Remove"
-msgstr "Kaldır"
 
 #: crates/saganak-desktop/ui/diagnose.slint
 msgctxt "desktop:DiagnoseDialog"
 msgid "Connection check"
 msgstr "Bağlantı denetimi"
-
-#: crates/saganak-desktop/ui/diagnose.slint
-msgctxt "desktop:DiagnoseDialog"
-msgid "Checking…"
-msgstr "Denetleniyor…"
 
 #: crates/saganak-desktop/ui/diagnose.slint
 msgctxt "desktop:DiagnoseDialog"
@@ -2271,6 +2238,11 @@ msgstr "Yeniden denetle"
 msgctxt "desktop:DiagnoseDialog"
 msgid "Close"
 msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/diagnose.slint
+msgctxt "desktop:DiagnoseDialog"
+msgid "Checking…"
+msgstr "Denetleniyor…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:Labels"
@@ -3290,6 +3262,31 @@ msgstr "Sağanak'ı tarayıcınıza ekleyin"
 
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:ExtensionOffer"
+msgid "Add it to {}"
+msgstr "{} tarayıcısına ekleyin"
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Done"
+msgstr "Bitti"
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Not now"
+msgstr "Şimdi değil"
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Back"
+msgstr "Geri"
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Open the folder"
+msgstr "Klasörü aç"
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
 msgid "The extension sends downloads, videos and links from the browser to Sağanak with one click."
 msgstr "Eklenti indirmeleri, videoları ve bağlantıları tek tıkla tarayıcıdan Sağanak'a gönderir."
 
@@ -3305,18 +3302,8 @@ msgstr "Açılışta sorma"
 
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:ExtensionOffer"
-msgid "Not now"
-msgstr "Şimdi değil"
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
 msgid "You can add it later from Settings › Browser Extension."
 msgstr "Sonra Ayarlar › Tarayıcı eklentisi'nden ekleyebilirsiniz."
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Add it to {}"
-msgstr "{} tarayıcısına ekleyin"
 
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:ExtensionOffer"
@@ -3333,21 +3320,6 @@ msgctxt "desktop:ExtensionOffer"
 msgid "Choose “Load unpacked” and pick this folder:"
 msgstr "“Paketlenmemiş öğe yükle”yi seçip bu klasörü gösterin:"
 
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Open the folder"
-msgstr "Klasörü aç"
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Back"
-msgstr "Geri"
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Done"
-msgstr "Bitti"
-
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "System ({})"
@@ -3357,6 +3329,16 @@ msgstr "Sistem ({})"
 msgctxt "desktop:LanguageDialog"
 msgid "Choose a language"
 msgstr "Dil seçin"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Help translate"
+msgstr "Çeviriye yardım edin"
 
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
@@ -3392,16 +3374,6 @@ msgstr "Çevrilmemiş metinleri işaretle"
 msgctxt "desktop:LanguageDialog"
 msgid "Reload translations"
 msgstr "Çevirileri yeniden yükle"
-
-#: crates/saganak-desktop/ui/language_picker.slint
-msgctxt "desktop:LanguageDialog"
-msgid "Help translate"
-msgstr "Çeviriye yardım edin"
-
-#: crates/saganak-desktop/ui/language_picker.slint
-msgctxt "desktop:LanguageDialog"
-msgid "Close"
-msgstr "Kapat"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogEntryItem"
@@ -3512,11 +3484,6 @@ msgstr "Günlüğü temizle"
 msgctxt "desktop:LogDialogs"
 msgid "These entries will be deleted permanently."
 msgstr "Bu kayıtlar kalıcı olarak silinecek."
-
-#: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogDialogs"
-msgid "Cancel"
-msgstr "İptal"
 
 #: crates/saganak-desktop/ui/mini.slint
 msgctxt "desktop:MiniWindow"
@@ -6289,6 +6256,11 @@ msgstr "Kuyruğu düzenle"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
+msgid "OK"
+msgstr "Tamam"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
 msgid "Name"
 msgstr "Ad"
 
@@ -6314,18 +6286,13 @@ msgstr "Aynı anda"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
-msgid "OK"
-msgstr "Tamam"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
 msgid "Delete the queue {}?"
 msgstr "{} kuyruğu silinsin mi?"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Delete"
+msgstr "Sil"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -6333,11 +6300,6 @@ msgid "Its {n} unfinished download moves to the main queue."
 msgid_plural "Its {n} unfinished downloads move to the main queue."
 msgstr[0] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
 msgstr[1] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
-msgid "Delete"
-msgstr "Sil"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -6366,13 +6328,13 @@ msgstr "Açık kaynak kitaplıklar"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Sağanak is built on these libraries; click one to open its page."
-msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
+msgid "Close"
+msgstr "Kapat"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Close"
-msgstr "Kapat"
+msgid "Sağanak is built on these libraries; click one to open its page."
+msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -6518,6 +6480,11 @@ msgstr "Tarih seç"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:CalendarDialog"
+msgid "Show"
+msgstr "Göster"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:CalendarDialog"
 msgid "Pick a day, or the first and last day of a range"
 msgstr "Bir gün ya da aralığın ilk ve son gününü seçin"
 
@@ -6527,16 +6494,6 @@ msgid "{n} day"
 msgid_plural "{n} days"
 msgstr[0] "{n} gün"
 msgstr[1] "{n} gün"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:CalendarDialog"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:CalendarDialog"
-msgid "Show"
-msgstr "Göster"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsPane"
@@ -6720,28 +6677,23 @@ msgstr "İstatistikleri sıfırla"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
-msgid "Remove “{}” from the statistics? The file itself stays, and so does its traffic."
-msgstr "“{}” istatistiklerden silinsin mi? Dosyanın kendisi ve trafiği kalır."
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsDialogs"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsDialogs"
 msgid "Remove"
 msgstr "Sil"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
-msgid "Delete all statistics? Your downloads are not affected."
-msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
+msgid "Remove “{}” from the statistics? The file itself stays, and so does its traffic."
+msgstr "“{}” istatistiklerden silinsin mi? Dosyanın kendisi ve trafiği kalır."
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
 msgid "Reset statistics"
 msgstr "İstatistikleri sıfırla"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsDialogs"
+msgid "Delete all statistics? Your downloads are not affected."
+msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
 
 #: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:TopBar"
@@ -6950,18 +6902,13 @@ msgstr "Eksik parçalarla birleştirilsin mi?"
 
 #: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:StreamDialogs"
-msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
-msgstr "İnemeyen {0} parça ({1}) atlanacak. Birleştirmeden sonra bu parçalar eklenemez."
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamDialogs"
-msgid "Cancel"
-msgstr "İptal"
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamDialogs"
 msgid "Merge without them"
 msgstr "Eksiklerle birleştir"
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:StreamDialogs"
+msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
+msgstr "İnemeyen {0} parça ({1}) atlanacak. Birleştirmeden sonra bu parçalar eklenemez."
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentStatus"
@@ -7210,6 +7157,11 @@ msgstr "{} torrent bitti. Paylaşılsınlar mı?"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:ShareAskDialog"
+msgid "Decide later"
+msgstr "Sonra karar ver"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:ShareAskDialog"
 msgid "and {} more"
 msgstr "ve {} tane daha"
 
@@ -7269,11 +7221,6 @@ msgid "Remember my answer"
 msgstr "Yanıtımı hatırla"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:ShareAskDialog"
-msgid "Decide later"
-msgstr "Sonra karar ver"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "Edit trackers"
 msgstr "İzleyicileri düzenle"
@@ -7312,6 +7259,41 @@ msgstr "Dosyalar taşınsın mı?"
 msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
 msgstr "Dosyalar yeniden denetlensin mi?"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Ban"
+msgstr "Yasakla"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Check"
+msgstr "Denetle"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move"
+msgstr "Taşı"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Apply"
+msgstr "Uygula"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Add"
+msgstr "Ekle"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
@@ -7367,46 +7349,6 @@ msgstr "Eşler"
 msgctxt "desktop:TorrentDialog"
 msgid "Trackers"
 msgstr "İzleyiciler"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Cancel"
-msgstr "Vazgeç"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Remove"
-msgstr "Kaldır"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Ban"
-msgstr "Yasakla"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Check"
-msgstr "Denetle"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Rename"
-msgstr "Yeniden adlandır"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Move"
-msgstr "Taşı"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Apply"
-msgstr "Uygula"
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Add"
-msgstr "Ekle"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentLimitsDialog"
@@ -17909,6 +17851,58 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:ScheduleDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:Dialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:RefreshDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:LimitsDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:MirrorsDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:DeviceDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:LogDialogs"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:SettingsDialogs"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:CalendarDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:StatsDialogs"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:StreamDialogs"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
+
+#~ msgctxt "desktop:TorrentDialog"
+#~ msgid "Cancel"
+#~ msgstr "İptal"
 
 #~ msgctxt "android:device_send_to"
 #~ msgid "Send to %1$s"

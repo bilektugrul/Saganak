@@ -680,12 +680,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
-msgid "Date (DD.MM.YYYY)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:ScheduleDialog"
-msgid "Time (HH:MM)"
+msgid "OK"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -695,22 +690,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
-msgid "Cancel"
+msgid "Date (DD.MM.YYYY)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ScheduleDialog"
-msgid "OK"
+msgid "Time (HH:MM)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:RailItem"
 msgid "{0}, {1} waiting"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:Dialog"
-msgid "Cancel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
@@ -750,6 +740,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
+msgid "Now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
 msgid "Sağanak will quit in {} seconds."
 msgstr ""
 
@@ -766,16 +761,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
 msgid "The computer will shut down in {} seconds."
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Now"
 msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
@@ -1012,6 +997,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorDialog"
+msgid "Add {n} link"
+msgid_plural "Add {n} links"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorDialog"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/collector.slint
+msgctxt "desktop:CollectorDialog"
 msgid "Lists every file a page links to. Pick the ones you want; they open in the add window together."
 msgstr ""
 
@@ -1075,16 +1071,12 @@ msgctxt "desktop:CollectorDialog"
 msgid "None"
 msgstr ""
 
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Close"
+#: crates/saganak-desktop/ui/components.slint
+#: crates/saganak-desktop/ui/detail.slint
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DialogBox"
+msgid "Cancel"
 msgstr ""
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Add {n} link"
-msgid_plural "Add {n} links"
-msgstr[0] ""
 
 #: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:TextField"
@@ -1892,31 +1884,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:RefreshDialog"
-msgid "The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "New link"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "Back"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:RefreshDialog"
 msgid "Replace"
 msgstr ""
 
@@ -1931,8 +1898,33 @@ msgid "Apply"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "Back"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:RefreshDialog"
+msgid "New link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:LimitsDialog"
 msgid "Speed & connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:LimitsDialog"
+msgid "Apply"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
@@ -1956,18 +1948,13 @@ msgid "The connection count applies right away; streams use it from their next s
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LimitsDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:LimitsDialog"
-msgid "Apply"
+msgctxt "desktop:MirrorsDialog"
+msgid "Sources"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:MirrorsDialog"
-msgid "Sources"
+msgid "Apply"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
@@ -1981,18 +1968,18 @@ msgid "Other sources (one link per line)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MirrorsDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:MirrorsDialog"
-msgid "Apply"
+msgctxt "desktop:ChecksumDialog"
+msgid "Verify checksum"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
-msgid "Verify checksum"
+msgid "Calculate"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail.slint
+msgctxt "desktop:ChecksumDialog"
+msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail.slint
@@ -2008,16 +1995,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/detail.slint
 msgctxt "desktop:ChecksumDialog"
 msgid "Checksum mismatch ✗"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ChecksumDialog"
-msgid "Close"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail.slint
-msgctxt "desktop:ChecksumDialog"
-msgid "Calculate"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_parts.slint
@@ -2117,6 +2094,41 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
+msgid "Connect"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Same number"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "OK"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Remove"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Not the same"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
+msgid "Search again"
+msgstr ""
+
+#: crates/saganak-desktop/ui/devices.slint
+msgctxt "desktop:DeviceDialog"
 msgid "Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network."
 msgstr ""
 
@@ -2187,57 +2199,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "Search again"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Not the same"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Same number"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
 msgid "Waiting for the other device…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Close"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Connect"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "OK"
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "Remove"
 msgstr ""
 
 #: crates/saganak-desktop/ui/diagnose.slint
 msgctxt "desktop:DiagnoseDialog"
 msgid "Connection check"
-msgstr ""
-
-#: crates/saganak-desktop/ui/diagnose.slint
-msgctxt "desktop:DiagnoseDialog"
-msgid "Checking…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/diagnose.slint
@@ -2248,6 +2215,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/diagnose.slint
 msgctxt "desktop:DiagnoseDialog"
 msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/diagnose.slint
+msgctxt "desktop:DiagnoseDialog"
+msgid "Checking…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3265,6 +3237,31 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:ExtensionOffer"
+msgid "Add it to {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Done"
+msgstr ""
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Not now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Back"
+msgstr ""
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Open the folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
 msgid "The extension sends downloads, videos and links from the browser to Sağanak with one click."
 msgstr ""
 
@@ -3280,17 +3277,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:ExtensionOffer"
-msgid "Not now"
-msgstr ""
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
 msgid "You can add it later from Settings › Browser Extension."
-msgstr ""
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Add it to {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/extension_offer.slint
@@ -3308,21 +3295,6 @@ msgctxt "desktop:ExtensionOffer"
 msgid "Choose “Load unpacked” and pick this folder:"
 msgstr ""
 
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Open the folder"
-msgstr ""
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Back"
-msgstr ""
-
-#: crates/saganak-desktop/ui/extension_offer.slint
-msgctxt "desktop:ExtensionOffer"
-msgid "Done"
-msgstr ""
-
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "System ({})"
@@ -3331,6 +3303,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "Choose a language"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Help translate"
 msgstr ""
 
 #: crates/saganak-desktop/ui/language_picker.slint
@@ -3366,16 +3348,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "Reload translations"
-msgstr ""
-
-#: crates/saganak-desktop/ui/language_picker.slint
-msgctxt "desktop:LanguageDialog"
-msgid "Help translate"
-msgstr ""
-
-#: crates/saganak-desktop/ui/language_picker.slint
-msgctxt "desktop:LanguageDialog"
-msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
@@ -3486,11 +3458,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogDialogs"
 msgid "These entries will be deleted permanently."
-msgstr ""
-
-#: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogDialogs"
-msgid "Cancel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/mini.slint
@@ -6257,6 +6224,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
+msgid "OK"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
 msgid "Name"
 msgstr ""
 
@@ -6282,17 +6254,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
-msgid "OK"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
 msgid "Delete the queue {}?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Delete"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6300,11 +6267,6 @@ msgctxt "desktop:SettingsDialogs"
 msgid "Its {n} unfinished download moves to the main queue."
 msgid_plural "Its {n} unfinished downloads move to the main queue."
 msgstr[0] ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
-msgid "Delete"
-msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -6333,12 +6295,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Sağanak is built on these libraries; click one to open its page."
+msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Close"
+msgid "Sağanak is built on these libraries; click one to open its page."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6484,6 +6446,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:CalendarDialog"
+msgid "Show"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:CalendarDialog"
 msgid "Pick a day, or the first and last day of a range"
 msgstr ""
 
@@ -6492,16 +6459,6 @@ msgctxt "desktop:CalendarDialog"
 msgid "{n} day"
 msgid_plural "{n} days"
 msgstr[0] ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:CalendarDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:CalendarDialog"
-msgid "Show"
-msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsPane"
@@ -6685,27 +6642,22 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
-msgid "Remove “{}” from the statistics? The file itself stays, and so does its traffic."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsDialogs"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsDialogs"
 msgid "Remove"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
-msgid "Delete all statistics? Your downloads are not affected."
+msgid "Remove “{}” from the statistics? The file itself stays, and so does its traffic."
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
 msgid "Reset statistics"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsDialogs"
+msgid "Delete all statistics? Your downloads are not affected."
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
@@ -6915,17 +6867,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:StreamDialogs"
-msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamDialogs"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stream.slint
-msgctxt "desktop:StreamDialogs"
 msgid "Merge without them"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stream.slint
+msgctxt "desktop:StreamDialogs"
+msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
@@ -7175,6 +7122,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:ShareAskDialog"
+msgid "Decide later"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:ShareAskDialog"
 msgid "and {} more"
 msgstr ""
 
@@ -7234,11 +7186,6 @@ msgid "Remember my answer"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:ShareAskDialog"
-msgid "Decide later"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "Edit trackers"
 msgstr ""
@@ -7276,6 +7223,41 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Remove"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Ban"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Check"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Rename"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Apply"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Add"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
@@ -7331,46 +7313,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "Trackers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Remove"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Ban"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Check"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Rename"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Move"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Apply"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_dialogs.slint
-msgctxt "desktop:TorrentDialog"
-msgid "Add"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint

@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, DialogFrame, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
+import { Icon, DialogBox, Segmented, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, TextField, Slider } from "components.slint";
 import { Labels } from "downloads.slint";
 import { LogRow, LogEntryItem } from "logs.slint";
 import { TorrentDetailState, TorrentTabs, TorrentTab } from "torrent_detail.slint";
@@ -872,139 +872,93 @@ export component DetailPane inherits Rectangle {
 }
 
 /// Paste a new link to the same file.
-export component RefreshDialog inherits DialogFrame {
+export component RefreshDialog inherits DialogBox {
     cancel => { root.dismissed(); }
     in-out property <string> url;
     in property <bool> busy;
     in property <string> message;
     in property <bool> mismatch;
     in-out property <bool> confirming;
+    changed confirming => { self.focus(); }
     callback apply(bool);
     callback dismissed();
-    width: 100%;
-    height: 100%;
-    Rectangle {
-        width: min(520px, root.width - 96px);
-        height: inner.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 16px;
-            Text { text: @tr("Refresh link"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            if root.confirming: Text {
-                text: @tr("The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file.");
-                wrap: word-wrap;
-                color: Theme.on-surface-variant;
-            }
-            if !root.confirming: Text {
-                text: @tr("Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped.");
-                wrap: word-wrap;
-                color: Theme.on-surface-variant;
-            }
-            if !root.confirming: TextField { label: @tr("New link"); text <=> root.url; multiline: true; }
-            if root.message != "": Text { text: root.message; wrap: word-wrap; color: Theme.error; }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button {
-                    text: root.confirming ? @tr("Back") : @tr("Cancel");
-                    clicked => { if (root.confirming) { root.confirming = false; } else { root.dismissed(); } }
-                }
-                if root.confirming: Button { text: @tr("Replace"); clicked => { root.apply(false); } }
-                if !root.confirming && root.mismatch: Button { text: @tr("Start over with the new link"); enabled: !root.busy; clicked => { root.apply(true); } }
-                if !root.confirming && !root.mismatch: Button {
-                    text: @tr("Apply");
-                    enabled: !root.busy && root.url != "";
-                    clicked => { root.confirming = true; }
-                }
-            }
+    title: @tr("Refresh link");
+    box-width: 520px;
+    ctrl-accept: true;
+    confirm-text: root.confirming ? @tr("Replace") : root.mismatch ? @tr("Start over with the new link") : @tr("Apply");
+    dismiss-text: root.confirming ? @tr("Back") : @tr("DialogBox" => "Cancel");
+    can-confirm: root.confirming || (!root.busy && (root.mismatch || root.url != ""));
+    accept => {
+        if (root.confirming || root.mismatch) {
+            root.apply(!root.confirming);
+        } else {
+            root.confirming = true;
         }
     }
+    dismiss-clicked => {
+        if (root.confirming) {
+            root.confirming = false;
+        } else {
+            root.dismissed();
+        }
+    }
+    if root.confirming: Text {
+        text: @tr("The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file.");
+        wrap: word-wrap;
+        color: Theme.on-surface-variant;
+    }
+    if !root.confirming: Text {
+        text: @tr("Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped.");
+        wrap: word-wrap;
+        color: Theme.on-surface-variant;
+    }
+    if !root.confirming: TextField { label: @tr("New link"); text <=> root.url; multiline: true; }
+    if root.message != "": Text { text: root.message; wrap: word-wrap; color: Theme.error; }
 }
 
 /// Speed limit and connection count for one download.
-export component LimitsDialog inherits DialogFrame {
+export component LimitsDialog inherits DialogBox {
     cancel => { root.dismissed(); }
     in-out property <string> limit;
     in-out property <int> connections;
     callback apply();
     callback dismissed();
-    width: 100%;
-    height: 100%;
-    Rectangle {
-        width: 420px;
-        height: inner.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Text { text: @tr("Speed & connections"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            TextField { label: @tr("Speed limit (KB/s)"); text <=> root.limit; supporting: @tr("Empty or 0 = unlimited"); }
-            Text { text: @tr("Connections") + ": " + root.connections; color: Theme.on-surface; }
-            Slider { minimum: 1; maximum: 32; value <=> root.connections; }
-            Text { text: @tr("The connection count applies right away; streams use it from their next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.small; }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: @tr("Cancel"); clicked => { root.dismissed(); } }
-                Button { text: @tr("Apply"); clicked => { root.apply(); } }
-            }
-        }
-    }
+    title: @tr("Speed & connections");
+    confirm-text: @tr("Apply");
+    accept => { root.apply(); }
+    TextField { label: @tr("Speed limit (KB/s)"); text <=> root.limit; supporting: @tr("Empty or 0 = unlimited"); }
+    Text { text: @tr("Connections") + ": " + root.connections; color: Theme.on-surface; }
+    Slider { minimum: 1; maximum: 32; value <=> root.connections; }
+    Text { text: @tr("The connection count applies right away; streams use it from their next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.small; }
 }
 
-export component MirrorsDialog inherits DialogFrame {
+export component MirrorsDialog inherits DialogBox {
     cancel => { root.dismissed(); }
     in-out property <string> text;
     callback apply();
     callback dismissed();
-    width: 100%;
-    height: 100%;
-    Rectangle {
-        width: min(parent.width - 48px, 560px);
-        height: inner.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Text { text: @tr("Sources"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            Text {
-                text: @tr("Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes.");
-                wrap: word-wrap;
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-            }
-            TextField {
-                label: @tr("Other sources (one link per line)");
-                text <=> root.text;
-                placeholder: "https://mirror.example/file.iso";
-                multiline: true;
-                min-lines-height: 120px;
-            }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: @tr("Cancel"); clicked => { root.dismissed(); } }
-                Button { text: @tr("Apply"); clicked => { root.apply(); } }
-            }
-        }
+    title: @tr("Sources");
+    box-width: 560px;
+    ctrl-accept: true;
+    confirm-text: @tr("Apply");
+    accept => { root.apply(); }
+    Text {
+        text: @tr("Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes.");
+        wrap: word-wrap;
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+    }
+    TextField {
+        label: @tr("Other sources (one link per line)");
+        text <=> root.text;
+        placeholder: "https://mirror.example/file.iso";
+        multiline: true;
+        min-lines-height: 120px;
     }
 }
 
 /// Computes the finished file's checksum and compares it.
-export component ChecksumDialog inherits DialogFrame {
+export component ChecksumDialog inherits DialogBox {
     cancel => { root.dismissed(); }
     in property <[string]> kinds;
     in-out property <int> kind;
@@ -1016,54 +970,23 @@ export component ChecksumDialog inherits DialogFrame {
     callback calculate();
     callback expected-edited();
     callback dismissed();
-    width: 100%;
-    height: 100%;
-    Rectangle {
-        width: 480px;
-        height: inner.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Text { text: @tr("Verify checksum"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            HorizontalLayout {
-                height: 40px;
-                for k[i] in root.kinds: Rectangle {
-                    horizontal-stretch: 1;
-                    border-width: 1px;
-                    border-color: Theme.outline;
-                    border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
-                    border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
-                    border-top-right-radius: i == root.kinds.length - 1 ? Theme.radius-control : 0px;
-                    border-bottom-right-radius: i == root.kinds.length - 1 ? Theme.radius-control : 0px;
-                    background: i == root.kind ? Theme.secondary-container : transparent;
-                    Text {
-                        text: k;
-                        color: i == root.kind ? Theme.on-secondary-container : Theme.on-surface;
-                        font-size: Type.small;
-                        font-weight: Type.medium;
-                    }
-                    TouchArea { clicked => { root.kind = i; } }
-                }
-            }
-            TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }
-            if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.small; font-family: Type.mono; }
-            if root.verdict >= 0: Text {
-                text: root.verdict == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
-                color: root.verdict == 1 ? Theme.primary : Theme.error;
-                font-size: Type.group;
-                font-weight: Type.semibold;
-            }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: @tr("Close"); clicked => { root.dismissed(); } }
-                Button { text: @tr("Calculate"); enabled: !root.busy; clicked => { root.calculate(); } }
-            }
+    title: @tr("Verify checksum");
+    box-width: 480px;
+    confirm-text: @tr("Calculate");
+    can-confirm: !root.busy;
+    dismiss-text: @tr("Close");
+    accept => { root.calculate(); }
+    Segmented {
+            options: root.kinds;
+            selected: root.kind;
+            picked(i) => { root.kind = i; }
         }
+    TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }
+    if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.small; font-family: Type.mono; }
+    if root.verdict >= 0: Text {
+        text: root.verdict == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
+        color: root.verdict == 1 ? Theme.primary : Theme.error;
+        font-size: Type.group;
+        font-weight: Type.semibold;
     }
 }
