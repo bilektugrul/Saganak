@@ -1,6 +1,6 @@
 import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
-import { DialogBox, Button, ButtonKind, CheckRow, Spinner, TextField } from "components.slint";
+import { DialogBox, Button, ButtonKind, CheckRow, Spinner, LineField } from "components.slint";
 import { FormRow, FramedList } from "form.slint";
 
 /// One browser in the extension offer and on the settings page; `state` 0 connected, 1 outdated, 2 missing,
@@ -88,7 +88,7 @@ export component BrowserRows inherits FramedList {
 component CopyLine inherits FormRow {
     in property <string> value;
     in property <string> name;
-    TextField { horizontal-stretch: 1; name: root.name; text: root.value; }
+    LineField { horizontal-stretch: 1; name: root.name; text: root.value; }
     Button { kind: ButtonKind.outlined; text: @tr("Copy"); clicked => { ExtensionState.copy(root.value); } }
 }
 

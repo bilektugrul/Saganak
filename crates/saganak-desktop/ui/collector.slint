@@ -1,6 +1,6 @@
 import { Text, Locale } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
-import { DialogBox, Button, ButtonKind, Dropdown, SearchField, Segmented, TextField } from "components.slint";
+import { DialogBox, Button, ButtonKind, Dropdown, SearchField, Segmented, LineField } from "components.slint";
 import { FormRow, StatusRow } from "form.slint";
 import { TickTable, TickRow } from "tick_table.slint";
 
@@ -48,7 +48,7 @@ export component CollectorForm inherits VerticalLayout {
     }
     FormRow {
         label: root.narrow ? "" : @tr("Page address");
-        TextField {
+        LineField {
             horizontal-stretch: 1;
             name: @tr("Page address");
             text <=> CollectorState.page;

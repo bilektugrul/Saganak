@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
 import { TorrentStatus, TorrentForm, TorrentAddState } from "torrent_add.slint";
-import { Icon, DialogFrame, DialogBox, IconButton, Button, ButtonKind, KeyFocus, TextField, CheckRow, Dropdown, Segmented, SearchField, LinearProgress, ContextMenu } from "components.slint";
+import { Icon, DialogFrame, DialogBox, IconButton, Button, ButtonKind, KeyFocus, TextField, LineField, CheckRow, Dropdown, Segmented, SearchField, LinearProgress, ContextMenu } from "components.slint";
 import { Pick, LabelColumn, FormRow, NumberField, NumberLine, StatusRow, CheckDropdown, Fold } from "form.slint";
 import { TickTable, TickRow } from "tick_table.slint";
 import { Labels } from "download_row.slint";
@@ -324,8 +324,9 @@ component PageButton inherits Rectangle {
     height: 28px;
     border-radius: Theme.radius-control;
     background: root.current ? Theme.secondary-container : touch.has-hover && root.page >= 0 ? Theme.on-surface.with-alpha(0.08) : transparent;
-    accessible-role: root.page < 0 ? AccessibleRole.none : AccessibleRole.button;
-    accessible-label: root.page < 0 ? "" : @tr("Page {}", root.page + 1);
+    accessible-role: button;
+    accessible-label: root.page < 0 ? "…" : @tr("Page {}", root.page + 1);
+    accessible-enabled: root.page >= 0;
     accessible-checked: root.current;
     accessible-action-default => { AddState.list-go(root.page); }
     label := Text {
@@ -365,7 +366,7 @@ component ListPart inherits VerticalLayout {
         }
         Rectangle { horizontal-stretch: 1; }
         if !root.narrow: Text { text: @tr("Pick by number"); color: Theme.on-surface-variant; font-size: Type.body; }
-        if !root.narrow: TextField {
+        if !root.narrow: LineField {
             width: 150px;
             name: @tr("Pick by number");
             placeholder: "1-20, 45, 60-";
@@ -376,7 +377,7 @@ component ListPart inherits VerticalLayout {
         if !root.narrow: Button { kind: ButtonKind.outlined; text: @tr("Pick"); clicked => { AddState.list-range-applied(); } }
     }
     if root.narrow: FormRow {
-        TextField {
+        LineField {
             width: 190px;
             name: @tr("Pick by number");
             placeholder: "1-20, 45, 60-";
@@ -552,7 +553,7 @@ component OutputPart inherits Rectangle {
         if AddState.clip-on: FormRow {
             label-width: column.label-width;
             Text { text: @tr("From"); color: Theme.on-surface-variant; font-size: Type.body; }
-            TextField {
+            LineField {
                 width: 86px;
                 name: @tr("From");
                 text <=> AddState.clip-start;
@@ -561,7 +562,7 @@ component OutputPart inherits Rectangle {
                 edited => { AddState.clip-edited(); }
             }
             Text { text: @tr("To"); color: Theme.on-surface-variant; font-size: Type.body; }
-            TextField {
+            LineField {
                 width: 86px;
                 name: @tr("To");
                 text <=> AddState.clip-end;
@@ -656,7 +657,7 @@ component Advanced inherits VerticalLayout {
     }
     if AddState.agent == AddState.agents.length - 1: FormRow {
         label-width: root.label-width;
-        TextField {
+        LineField {
             horizontal-stretch: 1;
             name: @tr("User agent");
             text <=> AddState.custom-agent;
@@ -879,7 +880,7 @@ export component AddForm inherits Rectangle {
                 if AddState.page != "" && !root.torrent: FormRow {
                     label: @tr("Page address");
                     label-width: root.labels;
-                    TextField { horizontal-stretch: 1; name: @tr("Page address"); text <=> AddState.page; accepted => { AddState.search-page(); } }
+                    LineField { horizontal-stretch: 1; name: @tr("Page address"); text <=> AddState.page; accepted => { AddState.search-page(); } }
                     Button { kind: ButtonKind.outlined; text: @tr("Search"); clicked => { AddState.search-page(); } }
                 }
                 if AddState.page != "" && !root.torrent && (AddState.searching || AddState.search-note != ""): Note {
@@ -967,7 +968,7 @@ export component AddForm inherits Rectangle {
                         current <=> AddState.list-quality;
                     }
                     if root.width >= 600px: Text { text: @tr("File names"); color: Theme.on-surface-variant; font-size: Type.body; }
-                    if root.width >= 600px: TextField {
+                    if root.width >= 600px: LineField {
                         horizontal-stretch: 1;
                         name: @tr("File names");
                         text <=> AddState.list-template;

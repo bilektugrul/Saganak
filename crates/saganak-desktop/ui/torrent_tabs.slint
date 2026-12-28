@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
-import { Button, ButtonKind, CheckRow, ContextMenu, Dropdown, Segmented, TextField } from "components.slint";
+import { Button, ButtonKind, CheckRow, ContextMenu, Dropdown, Segmented, LineField } from "components.slint";
 import { Form, FormRow, NumberLine } from "form.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
 import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote } from "detail_parts.slint";
@@ -361,7 +361,7 @@ export component ShareLimitFields inherits VerticalLayout {
                 FormRow {
                     label: @tr("Ratio");
                     label-width: limit-form.label-width;
-                    TextField { width: 110px; name: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
+                    LineField { width: 110px; name: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 NumberLine {

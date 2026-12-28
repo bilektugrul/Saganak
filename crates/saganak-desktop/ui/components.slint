@@ -1065,7 +1065,7 @@ export component SearchField inherits Rectangle {
     }
 }
 
-export component TextField inherits Rectangle {
+component TextBase inherits Rectangle {
     in property <string> label;
     /// For screen readers, when the label is drawn elsewhere.
     in property <string> name: root.label;
@@ -1085,6 +1085,9 @@ export component TextField inherits Rectangle {
     in property <bool> has-trailing: false;
     in property <string> trailing-tooltip;
     in property <length> min-lines-height: 16px;
+    /// How high the text is, for a field that grows with it.
+    in property <length> text-height: 16px;
+    out property <length> text-wanted: input.preferred-height;
     callback edited(string);
     callback trailing-clicked();
     callback accepted();
@@ -1113,7 +1116,7 @@ export component TextField inherits Rectangle {
         y: root.above;
         width: root.width - root.lead;
         height: root.height - root.above - root.under;
-        min-height: root.multiline ? max(Metrics.control, max(root.min-lines-height, input.preferred-height) + 16px) : Metrics.control;
+        min-height: root.multiline ? max(Metrics.control, max(root.min-lines-height, root.text-height) + 16px) : Metrics.control;
         border-radius: Theme.radius-control;
         border-width: root.has-focus ? 2px : 1px;
         border-color: !root.enabled ? Theme.on-surface.with-alpha(0.12)
@@ -1215,6 +1218,14 @@ export component TextField inherits Rectangle {
         accessible-live-region: root.error ? AccessibleLiveness.polite : AccessibleLiveness.off;
     }
 }
+
+/// A field that can have several lines and grows with them.
+export component TextField inherits TextBase {
+    text-height: root.text-wanted;
+}
+
+/// A field of one line. Rows that share out their width among fields need it: its height never depends on its width.
+export component LineField inherits TextBase { }
 
 component CheckMark inherits Rectangle {
     in property <bool> checked;
