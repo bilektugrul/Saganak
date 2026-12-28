@@ -43,14 +43,14 @@ fn check_send_menu(app: &AppWindow, window: &MinimalSoftwareWindow, phone: Devic
     add.set_probe_state(0);
     add.set_video_link(false);
     add.set_link_count(1);
-    app.set_adding(true);
+    app.global::<crate::AddState>().set_adding(true);
     settle(window, 400);
     click(window, 762.0, 533.0, 1);
     save(window, "add-send-menu.png", 1180, 760);
     assert!(sent.borrow().is_empty(), "sent without asking");
     click(window, 740.0, 495.0, 1);
     assert_eq!(*sent.borrow(), ["send:a"]);
-    app.set_adding(false);
+    app.global::<crate::AddState>().set_adding(false);
     add.set_link_count(0);
     settle(window, 400);
 }
@@ -73,9 +73,9 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ]);
     app.global::<DevicesState>()
         .set_targets(ModelRc::new(VecModel::from(targets)));
-    app.set_adding(true);
+    app.global::<crate::AddState>().set_adding(true);
     save(window, "add-send.png", 1180, 760);
-    app.set_adding(false);
+    app.global::<crate::AddState>().set_adding(false);
 
     let texts = saganak_i18n::Texts::new("tr");
     let names = Names::new(&texts);

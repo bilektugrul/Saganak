@@ -617,7 +617,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_link_count(1);
     a.set_torrent_mode(true);
     a.set_location(r"C:\Users\User\Downloads\Sağanak".into());
-    app.set_adding(true);
+    app.global::<crate::AddState>().set_adding(true);
     t.set_phase(1);
     t.set_lookup_line("34 s · 3 trackers · 212 DHT nodes · 0 peers seen".into());
     t.set_lookup_hint("No peer has reached Sağanak yet; opening the port on the router may help.".into());
@@ -670,7 +670,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_queue_place("".into());
     a.set_waiting_torrents(0);
     a.set_torrent_mode(false);
-    app.set_adding(false);
+    app.global::<crate::AddState>().set_adding(false);
     settle(window, 50);
 }
 

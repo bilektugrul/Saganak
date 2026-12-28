@@ -247,11 +247,12 @@ impl AddView {
 
     pub fn open(&self, request: Request, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
-        if w.get_adding() && request.incoming.is_some_and(|id| self.answering(id)) {
+        let a = w.global::<AddState>();
+        if a.get_adding() && request.incoming.is_some_and(|id| self.answering(id)) {
             return;
         }
         let mut requests = self.split_request(request);
-        if w.get_adding() {
+        if a.get_adding() {
             self.waiting
                 .borrow_mut()
                 .extend(requests.into_iter().map(|r| (r, decimal)));
@@ -279,7 +280,6 @@ impl AddView {
             incoming: request.incoming,
             ..State::default()
         };
-        let a = w.global::<AddState>();
         let empty = request.text.trim().is_empty();
         a.set_text(request.text.into());
         a.set_file_name(request.file_name.unwrap_or_default().into());
@@ -326,7 +326,7 @@ impl AddView {
         self.reset_output(&a, &request.output, request.page.as_deref(), request.focus_clip);
         self.show_location(&w);
         self.clear_probe(&w);
-        w.set_adding(true);
+        a.set_adding(true);
         self.text_edited(decimal);
         if empty && request.page.is_some() {
             self.search_page(decimal);
@@ -813,6 +813,7 @@ impl AddView {
 
     pub fn open_schedule(&self) {
         let Some(w) = self.window.upgrade() else { return };
+        let a = w.global::<AddState>();
         let tz = jiff::tz::TimeZone::system();
         let at = self
             .state
@@ -826,8 +827,8 @@ impl AddView {
                 },
                 |t| t.to_zoned(tz.clone()),
             );
-        w.set_schedule_date(at.strftime("%d.%m.%Y").to_string().into());
-        w.set_schedule_time(
+        a.set_schedule_date(at.strftime("%d.%m.%Y").to_string().into());
+        a.set_schedule_time(
             if self.state.borrow().schedule_at.is_some() {
                 at.strftime("%H:%M").to_string()
             } else {
@@ -835,28 +836,29 @@ impl AddView {
             }
             .into(),
         );
-        w.set_schedule_invalid(false);
-        w.set_scheduling(true);
+        a.set_schedule_invalid(false);
+        a.set_scheduling(true);
     }
 
     pub fn schedule_picked(&self) {
         let Some(w) = self.window.upgrade() else { return };
-        match parse_schedule(&w.get_schedule_date(), &w.get_schedule_time()) {
+        let a = w.global::<AddState>();
+        match parse_schedule(&a.get_schedule_date(), &a.get_schedule_time()) {
             Some(ms) => {
                 self.state.borrow_mut().schedule_at = Some(ms);
-                w.global::<AddState>()
-                    .set_schedule_label(format!("{} {}", w.get_schedule_date(), w.get_schedule_time()).into());
-                w.set_scheduling(false);
+                a.set_schedule_label(format!("{} {}", a.get_schedule_date(), a.get_schedule_time()).into());
+                a.set_scheduling(false);
             }
-            None => w.set_schedule_invalid(true),
+            None => a.set_schedule_invalid(true),
         }
     }
 
     pub fn schedule_cleared(&self) {
         let Some(w) = self.window.upgrade() else { return };
+        let a = w.global::<AddState>();
         self.state.borrow_mut().schedule_at = None;
-        w.global::<AddState>().set_schedule_label(SharedString::new());
-        w.set_scheduling(false);
+        a.set_schedule_label(SharedString::new());
+        a.set_scheduling(false);
     }
 
     /// Opens the address in the browser with a mark the extension recognizes; once the check passes there, the
@@ -999,9 +1001,10 @@ impl AddView {
             s.incoming = None;
         }
         if let Some(w) = self.window.upgrade() {
-            w.global::<AddState>().set_torrent_mode(false);
-            w.set_adding(false);
-            w.set_scheduling(false);
+            let a = w.global::<AddState>();
+            a.set_torrent_mode(false);
+            a.set_adding(false);
+            a.set_scheduling(false);
             let next = self.next_waiting();
             self.show_waiting(&w);
             if let Some((request, decimal)) = next {

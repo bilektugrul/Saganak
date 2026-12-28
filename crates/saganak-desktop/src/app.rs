@@ -1361,10 +1361,16 @@ impl Presenter {
         bind!(w, on, on_update_install, |p| p.update_install());
         bind!(w, on, on_update_later, |p| p.update_later());
         bind!(w, on, on_clipboard_ignore, |p| p.clipboard_ignore());
-        bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
-        bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
-        bind!(w, on, on_schedule_month_shift, |p, by: i32| p.schedule_month_shift(by));
-        bind!(w, on, on_schedule_day_picked, |p, i: i32| p.schedule_day_picked(i));
+        bind!(w.global::<AddState>(), on, on_schedule_picked, |p| p
+            .adding
+            .schedule_picked());
+        bind!(w.global::<AddState>(), on, on_schedule_cleared, |p| p
+            .adding
+            .schedule_cleared());
+        bind!(w.global::<AddState>(), on, on_schedule_month_shift, |p, by: i32| p
+            .schedule_month_shift(by));
+        bind!(w.global::<AddState>(), on, on_schedule_day_picked, |p, i: i32| p
+            .schedule_day_picked(i));
         Self::connect_add(&w.global::<AddState>(), on);
         #[cfg(feature = "torrent")]
         Self::connect_torrents(w, on);

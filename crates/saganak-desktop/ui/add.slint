@@ -66,6 +66,18 @@ export global AddState {
     /// The settings add torrents without starting them, so that is what the form offers first.
     in property <bool> queue-first;
     in property <string> schedule-label;
+    in-out property <bool> adding;
+    in-out property <bool> scheduling;
+    in-out property <string> schedule-date;
+    in-out property <string> schedule-time;
+    in property <bool> schedule-invalid;
+    in property <string> schedule-month-title;
+    in property <[string]> schedule-weekdays;
+    in property <[DayCell]> schedule-cells;
+    callback schedule-picked();
+    callback schedule-cleared();
+    callback schedule-month-shift(int);
+    callback schedule-day-picked(int);
     in-out property <bool> advanced;
     in-out property <bool> avoid-metered;
     in-out property <bool> wired: true;

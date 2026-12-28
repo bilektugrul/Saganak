@@ -229,19 +229,6 @@ export component AppWindow inherits Window {
     callback empty-deleted();
     callback paste-shortcut();
 
-    // The add window and its schedule picker.
-    in-out property <bool> adding;
-    in-out property <bool> scheduling;
-    in-out property <string> schedule-date;
-    in-out property <string> schedule-time;
-    in property <bool> schedule-invalid;
-    in property <string> schedule-month-title;
-    in property <[string]> schedule-weekdays;
-    in property <[DayCell]> schedule-cells;
-    callback schedule-picked();
-    callback schedule-cleared();
-    callback schedule-month-shift(int);
-    callback schedule-day-picked(int);
 
     // Dialogs: the downloads they act on are kept by the presenter.
     in-out property <int> delete-count;
@@ -320,10 +307,10 @@ export component AppWindow inherits Window {
         root.delete-count = count;
     }
 
-    out property <bool> modal-open: root.adding || root.refreshing || root.editing-mirrors || root.ending > 0
-        || root.limiting || root.checking || root.scheduling || root.delete-count > 0 || root.purge-count > 0
+    out property <bool> modal-open: AddState.adding || root.refreshing || root.editing-mirrors || root.ending > 0
+        || root.limiting || root.checking || AddState.scheduling || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
-        || DiagnoseState.open || ExtensionState.open || LanguageState.open || (ShareAskState.open && !root.adding)
+        || DiagnoseState.open || ExtensionState.open || LanguageState.open || (ShareAskState.open && !AddState.adding)
         || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
@@ -683,11 +670,11 @@ export component AppWindow inherits Window {
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
     if LanguageState.open: LanguageDialog { }
-    if ShareAskState.open && !root.adding: ShareAskDialog { }
+    if ShareAskState.open && !AddState.adding: ShareAskDialog { }
     if TorrentDialogState.kind != 0: TorrentDialog { }
     if TorrentTabsState.dialog: TorrentLimitsDialog { }
 
-    if root.adding: AddDialog { }
+    if AddState.adding: AddDialog { }
 
     if root.refreshing: RefreshDialog {
         url <=> root.refresh-url;
@@ -739,18 +726,18 @@ export component AppWindow inherits Window {
         dismissed => { root.checking = false; }
     }
 
-    if root.scheduling: ScheduleDialog {
-        date <=> root.schedule-date;
-        time <=> root.schedule-time;
-        invalid: root.schedule-invalid;
-        month-title: root.schedule-month-title;
-        weekdays: root.schedule-weekdays;
-        cells: root.schedule-cells;
-        month-shift(by) => { root.schedule-month-shift(by); }
-        day-picked(i) => { root.schedule-day-picked(i); }
-        picked => { root.schedule-picked(); }
-        cleared => { root.schedule-cleared(); }
-        dismissed => { root.scheduling = false; }
+    if AddState.scheduling: ScheduleDialog {
+        date <=> AddState.schedule-date;
+        time <=> AddState.schedule-time;
+        invalid: AddState.schedule-invalid;
+        month-title: AddState.schedule-month-title;
+        weekdays: AddState.schedule-weekdays;
+        cells: AddState.schedule-cells;
+        month-shift(by) => { AddState.schedule-month-shift(by); }
+        day-picked(i) => { AddState.schedule-day-picked(i); }
+        picked => { AddState.schedule-picked(); }
+        cleared => { AddState.schedule-cleared(); }
+        dismissed => { AddState.scheduling = false; }
     }
 
     if root.delete-count > 0: DialogBox {
@@ -887,7 +874,7 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.firewall-ask && !root.adding && !ShareAskState.open: DialogBox {
+    if root.firewall-ask && !AddState.adding && !ShareAskState.open: DialogBox {
         title: root.firewall-devices ? @tr("Let your devices reach this computer?") : @tr("Let others connect to you?");
         confirm-text: @tr("Allow");
         dismiss-text: @tr("Not now");
@@ -900,7 +887,7 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.links-ask && !root.firewall-ask && !root.adding && !ShareAskState.open: DialogBox {
+    if root.links-ask && !root.firewall-ask && !AddState.adding && !ShareAskState.open: DialogBox {
         title: @tr("Open torrents with Sağanak?");
         confirm-text: @tr("Yes, open them");
         dismiss-text: @tr("No");

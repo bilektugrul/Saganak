@@ -863,18 +863,21 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
         })
         .collect();
     app.set_section(0);
-    app.set_schedule_date("20.01.2027".into());
-    app.set_schedule_time("23:00".into());
-    app.set_schedule_month_title("Ocak 2027".into());
-    app.set_schedule_weekdays(ModelRc::new(VecModel::from(
-        ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
-            .map(SharedString::from)
-            .to_vec(),
-    )));
-    app.set_schedule_cells(ModelRc::new(VecModel::from(cells)));
-    app.set_scheduling(true);
+    app.global::<crate::AddState>().set_schedule_date("20.01.2027".into());
+    app.global::<crate::AddState>().set_schedule_time("23:00".into());
+    app.global::<crate::AddState>()
+        .set_schedule_month_title("Ocak 2027".into());
+    app.global::<crate::AddState>()
+        .set_schedule_weekdays(ModelRc::new(VecModel::from(
+            ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
+                .map(SharedString::from)
+                .to_vec(),
+        )));
+    app.global::<crate::AddState>()
+        .set_schedule_cells(ModelRc::new(VecModel::from(cells)));
+    app.global::<crate::AddState>().set_scheduling(true);
     save(window, "schedule.png", 1180, 760);
-    app.set_scheduling(false);
+    app.global::<crate::AddState>().set_scheduling(false);
     app.set_drop_hover(true);
     save(window, "drop-overlay.png", 1180, 760);
     app.set_drop_hover(false);
@@ -1313,7 +1316,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     add.set_link_count(1);
     add.set_probe_state(0);
     add.set_video_link(false);
-    app.set_adding(true);
+    app.global::<crate::AddState>().set_adding(true);
     settle(window, 100);
     press(window, Key::Return);
     assert_eq!(submitted.get(), 0, "plain Enter in the links field");
@@ -1352,7 +1355,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     add.set_waiting(2);
     save(window, "add-waiting.png", 1180, 760);
     add.set_waiting(0);
-    app.set_adding(false);
+    app.global::<crate::AddState>().set_adding(false);
     settle(window, 50);
 }
 
@@ -1469,7 +1472,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
             _ => "window",
         });
     });
-    app.set_adding(false);
+    app.global::<crate::AddState>().set_adding(false);
     app.set_selected_count(1);
     app.set_section(3);
     settle(window, 50);
@@ -1785,7 +1788,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_location(r"C:\Users\User\Downloads\Sağanak".into());
     let agents: Vec<slint::SharedString> = ["Windows (Chrome)".into(), "Özel".into()].into();
     a.set_agents(ModelRc::new(VecModel::from(agents)));
-    app.set_adding(true);
+    app.global::<crate::AddState>().set_adding(true);
     save(window, "add-stream.png", 640, 900);
 
     render_page(&a, window);
