@@ -24,6 +24,11 @@ const RECEIVING_GRACE: Duration = Duration::from_secs(3);
 const INIT: &str = "init.seg";
 const MERGE_BUFFER: usize = 256 * 1024;
 const MAX_WORKERS: u16 = 16;
+/// The rest of a segment is asked for again when another connection was this many times faster, and not over and over.
+const CRAWL_FACTOR: u64 = 8;
+const MOST_CRAWLS: u32 = 2;
+/// The status of a reply that holds only the range asked for.
+const PARTIAL: u16 = 206;
 
 /// A segment's state: `Done` waits in its own file, `Merged` is in the main file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +104,9 @@ pub struct StreamOptions {
     pub join_early: bool,
     /// How long a quiet connection is waited for.
     pub patience: Patience,
+    /// How long a connection's speed is measured, and the least time a crawling segment must still need to be asked
+    /// for again.
+    pub crawl_after: Duration,
 }
 
 impl StreamOptions {
@@ -119,6 +127,7 @@ impl StreamOptions {
             track: 0,
             join_early: false,
             patience: Patience::default(),
+            crawl_after: Duration::from_secs(5),
         }
     }
 }
@@ -203,6 +212,27 @@ struct Inner {
 /// decrypted, and TS segments disguised as images are cleaned.
 pub struct StreamDownloader {
     inner: Arc<Inner>,
+}
+
+/// Bytes that arrived since an instant.
+struct Pace {
+    since: Instant,
+    bytes: u64,
+}
+
+impl Pace {
+    fn start() -> Self {
+        Self {
+            since: Instant::now(),
+            bytes: 0,
+        }
+    }
+
+    /// Bytes per second, 0 when nothing came.
+    fn rate(&self) -> u64 {
+        let millis = u64::try_from(self.since.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.bytes.saturating_mul(1000) / millis.max(1)
+    }
 }
 
 /// Counts a request on its server until it ends, however it ends.
@@ -1108,22 +1138,11 @@ impl Inner {
         slot: Option<&Slot>,
         tries: u32,
     ) -> Result<Vec<u8>, DownloadError> {
-        let range = range.map(|(first, last)| RangeRequest::closed(first, last));
-        let mut response = {
-            let since = Instant::now();
-            let request = self.client.get(url, &self.request, range.as_ref());
-            let mut send = std::pin::pin!(self.client.send(request));
-            loop {
-                match tokio::time::timeout(LOOK_EVERY, send.as_mut()).await {
-                    Ok(response) => break response?,
-                    Err(_) => self.check_quiet(since, true, tries)?,
-                }
-            }
-        };
-        if !response.status().is_success() {
-            return Err(headers::error_from_response(response).await);
-        }
-        let mut slice = Slice::of(&response, range.as_ref())?;
+        let mut whole = Pace::start();
+        let asked = range.map(|(first, last)| RangeRequest::closed(first, last));
+        let (mut response, mut slice) = self.reply(url, asked.as_ref(), tries).await?;
+        let mut recent = Pace::start();
+        let mut crawls = 0;
         let length = slice.left().or_else(|| response.content_length());
         if let Some(slot) = slot {
             slot.update(|s| s.expected = length);
@@ -1150,9 +1169,80 @@ impl Inner {
                     s.last_data = Some(Instant::now());
                 });
             }
+            whole.bytes += chunk.len() as u64;
+            recent.bytes += chunk.len() as u64;
+            if recent.since.elapsed() < self.options.crawl_after {
+                continue;
+            }
+            let rate = recent.rate();
+            if let Some((first, last)) = range
+                && response.status().as_u16() == PARTIAL
+                && crawls < MOST_CRAWLS
+                && self.crawls(url, slice.left(), rate)
+            {
+                crawls += 1;
+                let rest = RangeRequest::closed(first + body.len() as u64, last);
+                whole = Pace::start();
+                if let Some(fresh) = self.ask_again(url, &rest, tries).await {
+                    (response, slice) = fresh;
+                }
+            }
+            if let Some(slot) = slot {
+                slot.update(|s| s.rate = rate);
+            }
+            recent = Pace::start();
         }
         slice.end()?;
+        if let Some(slot) = slot {
+            slot.update(|s| s.rate = whole.rate());
+        }
         Ok(body)
+    }
+
+    /// Sends a request and waits for the start of its answer.
+    async fn reply(
+        &self,
+        url: &str,
+        range: Option<&RangeRequest>,
+        tries: u32,
+    ) -> Result<(Response, Slice), DownloadError> {
+        let since = Instant::now();
+        let request = self.client.get(url, &self.request, range);
+        let mut send = std::pin::pin!(self.client.send(request));
+        let response = loop {
+            match tokio::time::timeout(LOOK_EVERY, send.as_mut()).await {
+                Ok(response) => break response?,
+                Err(_) => self.check_quiet(since, true, tries)?,
+            }
+        };
+        if !response.status().is_success() {
+            return Err(headers::error_from_response(response).await);
+        }
+        let slice = Slice::of(&response, range)?;
+        Ok((response, slice))
+    }
+
+    /// Whether a reply with `left` bytes to come at `rate` is far slower than this download's connections can be.
+    /// Under a speed limit, or on a server that limits requests, slowness says nothing.
+    fn crawls(&self, url: &str, left: Option<u64>, rate: u64) -> bool {
+        let gate = (self.options.gate_for)(url);
+        let rate = rate.max(1);
+        self.options.throttles.iter().all(|t| t.rate() == 0)
+            && gate.interval_ms() == 0
+            && gate.waiting_ms() == 0
+            && left.is_some_and(|l| Duration::from_millis(l.saturating_mul(1000) / rate) >= self.options.crawl_after)
+            && self.pool.fastest() / rate >= CRAWL_FACTOR
+    }
+
+    /// The rest of a crawling segment from a new request. `None` when the server doesn't give it; the old reply then
+    /// goes on.
+    async fn ask_again(&self, url: &str, rest: &RangeRequest, tries: u32) -> Option<(Response, Slice)> {
+        let asked = self.reply(url, Some(rest), tries);
+        let fresh = tokio::time::timeout(self.options.patience.alone, asked)
+            .await
+            .ok()?
+            .ok()?;
+        (fresh.0.status().as_u16() == PARTIAL).then_some(fresh)
     }
 
     async fn next_chunk(&self, response: &mut Response, tries: u32) -> Result<Option<Bytes>, DownloadError> {

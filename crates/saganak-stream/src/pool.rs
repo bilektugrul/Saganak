@@ -17,6 +17,8 @@ pub struct PoolSlot {
     /// Bytes and segments this connection has downloaded over the whole download.
     pub bytes: u64,
     pub parts: u32,
+    /// Bytes per second when it was last measured; kept while it is idle.
+    pub rate: u64,
 }
 
 /// The connections a download may have open at once, numbered so the screen can keep each one in its place; tracks
@@ -57,6 +59,11 @@ impl ConnectionPool {
 
     pub fn snapshot(&self) -> Vec<PoolSlot> {
         self.lock().clone()
+    }
+
+    /// The best speed among the connections, each as it was last measured.
+    pub fn fastest(&self) -> u64 {
+        self.lock().iter().map(|s| s.rate).max().unwrap_or(0)
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<PoolSlot>> {
@@ -108,5 +115,18 @@ mod tests {
         assert_eq!((slots[0].track, slots[0].segment), (1, 10));
         drop(b);
         assert!(!pool.snapshot()[1].busy);
+    }
+
+    #[tokio::test]
+    async fn an_idle_connection_keeps_its_speed() {
+        let pool = ConnectionPool::new(2);
+        assert_eq!(pool.fastest(), 0);
+        let a = pool.take(0, 0).await.unwrap();
+        a.update(|s| s.rate = 900);
+        drop(a);
+        let b = pool.take(0, 1).await.unwrap();
+        assert_eq!(pool.fastest(), 900);
+        b.update(|s| s.rate = 100);
+        assert_eq!(pool.fastest(), 100);
     }
 }

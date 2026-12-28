@@ -14,14 +14,14 @@ use aes::Aes128;
 use aes::cipher::block_padding::Pkcs7;
 use aes::cipher::{BlockEncryptMut, KeyIvInit};
 use saganak_domain::request::RequestOptions;
-use saganak_engine::{EngineEvent, HostLimits, MemorySink, Patience, RateGate, Sink};
+use saganak_engine::{EngineEvent, HostLimits, MemorySink, Patience, RateGate, Sink, Throttle};
 use saganak_net::{ClientConfig, DownloadError, HttpClient};
 use saganak_stream::hls::{self, Playlist};
 use saganak_stream::{
-    SegmentStatus, StreamChoice, StreamDownloader, StreamHooks, StreamOptions, StreamProgress, Subtitle, load_media,
-    load_stream,
+    Media, Segment, SegmentStatus, StreamChoice, StreamDownloader, StreamHooks, StreamOptions, StreamProgress,
+    Subtitle, load_media, load_stream,
 };
-use saganak_testkit::{FileServer, Reply};
+use saganak_testkit::{Config, Fault, FileServer, Reply, TestServer, sample_data};
 
 fn client() -> HttpClient {
     HttpClient::new(&ClientConfig {
@@ -781,6 +781,79 @@ async fn a_segment_whose_connection_goes_quiet_is_asked_again() {
             .any(|e| matches!(e, EngineEvent::SegmentRetry { message, .. } if message.contains("quiet"))),
         "{events:?}"
     );
+}
+
+const PART: u64 = 320 * 1024;
+
+/// Downloads a file of two parts over one connection and returns the ranges it asked for.
+async fn two_parts(config: Config, options: impl FnOnce(StreamOptions) -> StreamOptions) -> Vec<String> {
+    let data = sample_data(2 * PART as usize);
+    let server = TestServer::start(data.clone(), config).await;
+    let part = |i: u64| Segment {
+        url: server.url(),
+        duration: 1.0,
+        sequence: i,
+        key: None,
+        range: Some((i * PART, (i + 1) * PART - 1)),
+    };
+    let media = Media {
+        segments: vec![part(0), part(1)],
+        end_list: true,
+        init: None,
+        extension: "m4a".into(),
+        mirrors: Vec::new(),
+    };
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let sink = Arc::new(MemorySink::default());
+    let options = options(StreamOptions::new(1, dir.path().join("s")));
+    downloader(media, &sink, options, StreamHooks::default())
+        .run()
+        .await
+        .unwrap();
+    assert!(sink.bytes() == data);
+    server.requests().iter().map(|r| r.headers["range"].clone()).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_rest_of_a_crawling_part_is_asked_for_again() {
+    let crawling = || Config {
+        faults: vec![(1, Fault::SlowAfter(32 * 1024, Duration::from_millis(200)))],
+        ..Config::default()
+    };
+    let crawl_after = Duration::from_millis(300);
+    let ranges = two_parts(crawling(), |o| StreamOptions { crawl_after, ..o }).await;
+    assert_eq!(ranges.len(), 3, "{ranges:?}");
+    let (first, last) = ranges[2]
+        .strip_prefix("bytes=")
+        .and_then(|r| r.split_once('-'))
+        .unwrap();
+    assert!(
+        first.parse::<u64>().unwrap() >= PART + 32 * 1024,
+        "what had arrived is kept: {ranges:?}"
+    );
+    assert_eq!(last.parse::<u64>().unwrap(), 2 * PART - 1);
+
+    let limited = two_parts(crawling(), |o| StreamOptions {
+        crawl_after,
+        throttles: vec![Arc::new(Throttle::new(1 << 30))],
+        ..o
+    })
+    .await;
+    assert_eq!(limited.len(), 2, "under a speed limit it goes on: {limited:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_asked_again_when_every_part_is_slow() {
+    let slow = Config {
+        chunk_delay: Duration::from_millis(50),
+        ..Config::default()
+    };
+    let ranges = two_parts(slow, |o| StreamOptions {
+        crawl_after: Duration::from_millis(200),
+        ..o
+    })
+    .await;
+    assert_eq!(ranges.len(), 2, "{ranges:?}");
 }
 
 /// Some sites write "mp4a" for silent video too; separate audio tracks with their own playlists are used.
