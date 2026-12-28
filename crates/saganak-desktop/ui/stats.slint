@@ -1,9 +1,8 @@
-import { Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, FilterChip, Spinner, DialogBox } from "components.slint";
-import { PageBar } from "command_bar.slint";
+import { Icon, IconButton, Button, ButtonKind, Choices, Dropdown, Spinner, DialogBox, ContextMenu } from "components.slint";
 import { Labels } from "download_row.slint";
 
 export struct ChartBar {
@@ -34,7 +33,7 @@ export struct DayCell {
 export global StatsState {
     in property <bool> loaded;
     // Index into Today, Yesterday, 7 days, 30 days, 12 months, All, picked days.
-    in property <int> period: 2;
+    in-out property <int> period: 2;
     in property <string> day-label;
     in property <string> bytes;
     // Empty when nothing was uploaded.
@@ -98,147 +97,238 @@ export global StatsState {
 component Tile inherits Rectangle {
     in property <string> label;
     in property <string> value;
-    horizontal-stretch: 1;
-    preferred-width: 100px;
-    min-width: 0;
+    in property <string> note;
+    height: 82px;
     border-radius: Theme.radius-window;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
     background: Theme.surface-container-low;
-    height: 64px;
     VerticalLayout {
         padding-left: 14px;
         padding-right: 14px;
         alignment: center;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
+        spacing: 3px;
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
         Text { text: root.value; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; overflow: elide; }
+        Text { text: root.note; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
     }
 }
 
 component Card inherits Rectangle {
     in property <string> title;
+    out property <length> needed: col.preferred-height;
     border-radius: Theme.radius-window;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
     background: Theme.surface-container-low;
-    height: col.preferred-height;
     col := VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-        Text { text: root.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
+        y: 0;
+        height: self.preferred-height;
+        alignment: start;
+        padding: 14px;
+        Text { text: root.title; height: 26px; vertical-alignment: top; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; overflow: elide; }
         @children
     }
 }
 
-component Empty inherits Text {
-    text: @tr("No data for this period");
-    color: Theme.on-surface-variant;
-    font-size: Type.small;
+component CardLine inherits Rectangle {
+    height: 28px;
+    Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+    @children
 }
 
-component Rank inherits VerticalLayout {
+component Empty inherits CardLine {
+    Text {
+        x: Locale.at(0px, self.width, parent.width);
+        text: @tr("No data for this period");
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+    }
+}
+
+component Rank inherits CardLine {
     in property <RankRow> item;
-    spacing: 4px;
-    HorizontalLayout {
-        spacing: 8px;
-        if root.item.category >= 0: Icon {
-            size: 18px;
-            y: (parent.height - self.height) / 2;
-            source: Labels.category-icon(root.item.category);
-            colorize: Theme.on-surface-variant;
-        }
-        Text {
-            horizontal-stretch: 1;
-            text: root.item.category >= 0 ? Labels.category(root.item.category) : root.item.title;
-            color: Theme.on-surface;
-            font-size: Type.body;
-            overflow: elide;
-        }
-        Text { text: root.item.value; color: Theme.on-surface; font-size: Type.body; font-weight: Type.medium; }
+    property <bool> category: root.item.category >= 0;
+    property <length> lead: root.category ? 26px : 0px;
+    property <length> bar: max(40px, min(90px, root.width / 5));
+    property <length> name: max(40px, root.width - root.lead - root.bar - 80px - 66px - 24px);
+    accessible-role: list-item;
+    accessible-label: words.text + ", " + root.item.value + ", " + files.text;
+    if root.category: Icon {
+        x: Locale.at(0px, self.width, parent.width);
+        source: Labels.category-icon(root.item.category);
+        colorize: Theme.on-surface;
+    }
+    words := Text {
+        x: Locale.at(root.lead, self.width, parent.width);
+        width: root.name;
+        text: root.category ? Labels.category(root.item.category) : root.item.title;
+        color: Theme.on-surface;
+        font-size: Type.body;
+        horizontal-alignment: Locale.start;
+        overflow: elide;
     }
     Rectangle {
-        height: 6px;
-        border-radius: 3px;
+        x: Locale.at(root.lead + root.name + 12px, self.width, parent.width);
+        width: root.bar;
+        height: 5px;
+        border-radius: 2.5px;
         background: Theme.surface-container-highest;
-        Rectangle { x: 0; width: parent.width * root.item.fraction; border-radius: 3px; background: Theme.primary; }
+        Rectangle {
+            x: Locale.at(0px, self.width, parent.width);
+            width: parent.width * root.item.fraction;
+            border-radius: 2.5px;
+            background: Theme.primary;
+        }
     }
     Text {
+        x: Locale.at(parent.width - 66px - self.width, self.width, parent.width);
+        width: 80px;
+        text: root.item.value;
+        horizontal-alignment: Locale.end;
+        color: Theme.on-surface;
+        font-size: Type.body;
+    }
+    files := Text {
+        x: Locale.at(parent.width - self.width, self.width, parent.width);
+        width: 60px;
         text: @tr("{n} file" | "{n} files" % root.item.files);
+        horizontal-alignment: Locale.end;
         color: Theme.on-surface-variant;
         font-size: Type.small;
+        overflow: elide;
     }
 }
 
-component RecordView inherits HorizontalLayout {
+component RecordView inherits CardLine {
     in property <string> label;
     in property <bool> present;
     in property <string> name;
     in property <string> domain;
     in property <string> value;
     callback remove();
-    spacing: 8px;
-    VerticalLayout {
-        horizontal-stretch: 1;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
-        if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body; }
-        if root.present: HorizontalLayout {
-            spacing: 8px;
-            Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
-            Text { text: root.value; color: Theme.on-surface; font-size: Type.body; font-weight: Type.medium; }
+    height: Metrics.control;
+    Text {
+        x: Locale.at(0px, self.width, parent.width);
+        width: parent.width * 0.3;
+        text: root.label;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        overflow: elide;
+    }
+    if !root.present: Text { x: Locale.at(parent.width - self.width, self.width, parent.width); text: "—"; color: Theme.on-surface; font-size: Type.body; }
+    if root.present: Rectangle {
+        x: Locale.at(parent.width * 0.3, self.width, parent.width);
+        width: parent.width * 0.7;
+        Rectangle {
+            x: Locale.at(8px, self.width, parent.width);
+            width: parent.width - speed.width - button.width - 20px;
+            Text {
+                width: 100%;
+                text: root.name;
+                horizontal-alignment: Locale.end;
+                color: Theme.on-surface;
+                font-size: Type.body;
+                overflow: elide;
+            }
+            Tooltip { text: @markdown("\{root.full}"); }
         }
-        if root.present: Text { text: root.domain; color: Theme.on-surface-variant; font-size: Type.small; }
+        speed := Text {
+            x: Locale.at(parent.width - button.width - self.width - 4px, self.width, parent.width);
+            text: root.value;
+            color: Theme.on-surface;
+            font-size: Type.body;
+            font-weight: Type.semibold;
+        }
+        button := IconButton {
+            x: Locale.at(parent.width - self.width, self.width, parent.width);
+            icon: Icons.delete-o;
+            tooltip: @tr("Remove from the statistics");
+            clicked => { root.remove(); }
+        }
     }
-    if root.present: VerticalLayout {
-        alignment: center;
-        IconButton { icon: Icons.delete-o; tooltip: @tr("Remove from the statistics"); clicked => { root.remove(); } }
-    }
+    property <string> full: root.name + (root.domain != "" ? " · " + root.domain : "");
 }
 
-component ValueRow inherits HorizontalLayout {
+component ValueRow inherits CardLine {
     in property <string> label;
     in property <string> value;
-    Text { horizontal-stretch: 1; text: root.label; color: Theme.on-surface; font-size: Type.body; }
-    Text { text: root.value; color: Theme.on-surface; font-size: Type.body; font-weight: Type.medium; }
+    Text { x: Locale.at(0px, self.width, parent.width); text: root.label; color: Theme.on-surface-variant; font-size: Type.body; }
+    Text { x: Locale.at(parent.width - self.width, self.width, parent.width); text: root.value; color: Theme.on-surface; font-size: Type.body; }
 }
 
 component Chart inherits VerticalLayout {
     spacing: 6px;
     property <[ChartBar]> bars: StatsState.show-uploads ? StatsState.upload-bars : StatsState.bars;
-    if StatsState.uploaded != "": HorizontalLayout {
-        alignment: start;
-        spacing: 8px;
-        padding-bottom: 4px;
-        FilterChip {
-            text: @tr("Downloaded");
-            selected: !StatsState.show-uploads;
-            clicked => { StatsState.show-uploads = false; StatsState.selected-bar = -1; }
-        }
-        FilterChip {
-            text: @tr("Uploaded");
-            selected: StatsState.show-uploads;
-            clicked => { StatsState.show-uploads = true; StatsState.selected-bar = -1; }
-        }
-    }
-    /// The bar under the mouse, or -1; its details show until one is clicked.
+    /// The bar under the mouse, or -1; its details show until one is chosen.
     property <int> hovered: touch.has-hover && root.bars.length > 0
         ? Math.clamp(Math.floor(touch.mouse-x / area.slot), 0, root.bars.length - 1) : -1;
     property <int> shown: StatsState.selected-bar >= 0 ? StatsState.selected-bar : root.hovered;
-    Text {
+    function choose(i: int) {
+        StatsState.selected-bar = max(0, min(root.bars.length - 1, i));
+    }
+    function step(d: int) {
+        if (root.bars.length > 0) {
+            root.choose(StatsState.selected-bar < 0 ? (d > 0 ? 0 : root.bars.length - 1) : StatsState.selected-bar + d);
+        }
+    }
+    if StatsState.uploaded != "": HorizontalLayout {
+        alignment: start;
+        Choices {
+            options: [@tr("Downloaded"), @tr("Uploaded")];
+            selected: StatsState.show-uploads ? 1 : 0;
+            picked(i) => {
+                StatsState.show-uploads = i == 1;
+                StatsState.selected-bar = -1;
+            }
+        }
+    }
+    words := Text {
         text: root.shown >= 0 && root.shown < root.bars.length
             ? root.bars[root.shown].detail
             : @tr("Peak: {} · click a bar for details", StatsState.show-uploads ? StatsState.upload-peak : StatsState.chart-peak);
         color: Theme.on-surface-variant;
         font-size: Type.small;
+        overflow: elide;
     }
     area := Rectangle {
-        height: 140px;
+        height: 168px;
+        accessible-role: slider;
+        accessible-label: StatsState.show-uploads ? @tr("Uploaded") : @tr("Downloaded");
+        accessible-value: words.text;
+        accessible-action-increment => { root.step(1); }
+        accessible-action-decrement => { root.step(-1); }
         property <length> slot: root.bars.length > 0 ? self.width / root.bars.length : self.width;
         for bar[i] in root.bars: Rectangle {
-            x: i * area.slot + 1px;
-            width: max(area.slot - 2px, 1px);
+            x: i * area.slot + 2px;
+            width: max(area.slot - 4px, 1px);
             height: bar.height == 0 ? 0px : max(parent.height * bar.height, 2px);
             y: parent.height - self.height;
-            border-top-left-radius: min(4px, self.width / 2);
-            border-top-right-radius: min(4px, self.width / 2);
-            background: Theme.primary.with-alpha(root.shown < 0 || root.shown == i ? 1.0 : 0.35);
+            border-top-left-radius: min(2px, self.width / 2);
+            border-top-right-radius: min(2px, self.width / 2);
+            background: Theme.primary.with-alpha(root.shown < 0 || root.shown == i ? 1.0 : 0.5);
         }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
+        keys := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if (e.text == Key.LeftArrow) { root.step(-1); return accept; }
+                if (e.text == Key.RightArrow) { root.step(1); return accept; }
+                if (e.text == Key.Home) { root.choose(0); return accept; }
+                if (e.text == Key.End) { root.choose(root.bars.length - 1); return accept; }
+                if (e.text == Key.Escape && StatsState.selected-bar >= 0) { StatsState.selected-bar = -1; return accept; }
+                reject
+            }
+        }
+        if keys.has-focus: Rectangle {
+            x: -4px;
+            y: -4px;
+            width: parent.width + 8px;
+            height: parent.height + 8px;
+            border-width: 2px;
+            border-color: Theme.primary;
+            border-radius: Theme.radius-control;
+        }
         touch := TouchArea {
             clicked => {
                 if (root.bars.length > 0) {
@@ -380,17 +470,163 @@ export component CalendarDialog inherits DialogBox {
     }
 }
 
+component StatsBar inherits Rectangle {
+    callback more();
+    property <bool> slim: root.width < 760px;
+    property <[string]> names: [@tr("Today"), @tr("Yesterday"), @tr("7 days"), @tr("30 days"), @tr("12 months"), @tr("All")];
+    height: Metrics.bar;
+    FlexboxLayout {
+        x: Locale.at(16px, self.width, parent.width);
+        width: parent.width - 22px;
+        height: parent.height;
+        flex-direction: Locale.row;
+        flex-wrap: FlexboxLayoutWrap.no-wrap;
+        alignment: LayoutAlignment.stretch;
+        cross-axis-alignment: CrossAxisAlignment.center;
+        spacing: 8px;
+        Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
+        if !root.slim: Choices {
+            options: root.names;
+            selected: StatsState.period;
+            picked(i) => { StatsState.period-picked(i); }
+        }
+        if root.slim: Dropdown {
+            width: 160px;
+            options: StatsState.period == 6 ? [root.names[0], root.names[1], root.names[2], root.names[3], root.names[4], root.names[5], StatsState.day-label] : root.names;
+            current <=> StatsState.period;
+            picked(i) => { if (i < 6) { StatsState.period-picked(i); } }
+        }
+        Button {
+            // A long range would run out of a narrow bar; it is under the total as well.
+            text: StatsState.period == 6 && root.width >= 940px ? StatsState.day-label : @tr("Pick dates");
+            kind: StatsState.period == 6 ? ButtonKind.tonal : ButtonKind.text;
+            has-icon: true;
+            icon: Icons.calendar-month-o;
+            clicked => { StatsState.pick-dates(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more(); } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
+}
+
+component Totals inherits Rectangle {
+    in property <bool> wide;
+    in property <string> of;
+    property <int> tiles: StatsState.uploaded != "" ? 4 : 3;
+    property <length> lead: root.wide ? 188px : 0px;
+    property <length> top: root.wide ? 0px : 58px;
+    property <length> tile: (root.width - root.lead - (root.tiles - 1) * 12px) / root.tiles;
+    height: root.top + 82px;
+    VerticalLayout {
+        x: Locale.at(0px, self.width, parent.width);
+        y: root.wide ? 8px : 0px;
+        width: root.wide ? root.lead - 12px : parent.width;
+        height: self.preferred-height;
+        Text { text: StatsState.bytes; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; horizontal-alignment: Locale.start; overflow: elide; }
+        Text { text: root.of; color: Theme.on-surface-variant; font-size: Type.body; horizontal-alignment: Locale.start; overflow: elide; }
+    }
+    Tile {
+        x: Locale.at(root.lead, self.width, parent.width);
+        y: root.top;
+        width: root.tile;
+        label: @tr("Completed");
+        value: StatsState.completed;
+        note: @tr("{} failed", StatsState.failed);
+    }
+    Tile {
+        x: Locale.at(root.lead + root.tile + 12px, self.width, parent.width);
+        y: root.top;
+        width: root.tile;
+        label: @tr("Average speed");
+        value: StatsState.average;
+        note: @tr("Peak {}", StatsState.peak);
+    }
+    Tile {
+        x: Locale.at(root.lead + 2 * (root.tile + 12px), self.width, parent.width);
+        y: root.top;
+        width: root.tile;
+        label: @tr("Download time");
+        value: StatsState.active;
+        note: @tr("Busiest day {}", StatsState.busiest);
+    }
+    if StatsState.uploaded != "": Tile {
+        x: Locale.at(root.lead + 3 * (root.tile + 12px), self.width, parent.width);
+        y: root.top;
+        width: root.tile;
+        label: @tr("Uploaded");
+        value: StatsState.uploaded;
+        note: @tr("Share ratio {}", StatsState.ratio);
+    }
+}
+
+component Cards inherits Rectangle {
+    in property <bool> wide;
+    property <length> left: root.wide ? (root.width - 12px) * 0.59 : root.width;
+    property <length> right: root.wide ? root.width - root.left - 12px : root.width;
+    property <length> first: root.wide ? max(chart.needed, sites.needed) : chart.needed;
+    property <length> second: root.wide ? max(kinds.needed, records.needed) : kinds.needed;
+    property <length> below: root.first + 12px + (root.wide ? 0px : sites.needed + 12px);
+    height: root.below + root.second + (root.wide ? 0px : 12px + records.needed);
+    chart := Card {
+        x: Locale.at(0px, self.width, parent.width);
+        y: 0;
+        width: root.left;
+        height: root.first;
+        title: @tr("Over time");
+        Chart { }
+    }
+    sites := Card {
+        x: Locale.at(root.width - root.right, self.width, parent.width);
+        y: root.wide ? 0px : root.first + 12px;
+        width: root.right;
+        height: root.wide ? root.first : self.needed;
+        title: @tr("Most downloaded domains");
+        if StatsState.domains.length == 0: Empty { }
+        for d in StatsState.domains: Rank { item: d; }
+    }
+    kinds := Card {
+        x: Locale.at(0px, self.width, parent.width);
+        y: root.below;
+        width: root.left;
+        height: root.second;
+        title: @tr("Categories");
+        if StatsState.categories.length == 0: Empty { }
+        for c in StatsState.categories: Rank { item: c; }
+    }
+    records := Card {
+        x: Locale.at(root.width - root.right, self.width, parent.width);
+        y: root.wide ? root.below : root.below + root.second + 12px;
+        width: root.right;
+        height: root.wide ? root.second : self.needed;
+        title: @tr("Records and totals");
+        RecordView {
+            label: @tr("Largest file");
+            present: StatsState.has-largest;
+            name: StatsState.largest-name;
+            domain: StatsState.largest-domain;
+            value: StatsState.largest-value;
+            remove => { StatsState.ask-remove(0); }
+        }
+        RecordView {
+            label: @tr("Fastest download");
+            present: StatsState.has-fastest;
+            name: StatsState.fastest-name;
+            domain: StatsState.fastest-domain;
+            value: StatsState.fastest-value;
+            remove => { StatsState.ask-remove(1); }
+        }
+        ValueRow { label: @tr("Total downloaded"); value: StatsState.all-bytes; }
+        if StatsState.all-uploaded != "": ValueRow { label: @tr("Total uploaded"); value: StatsState.all-uploaded; }
+        if StatsState.all-uploaded != "": ValueRow { label: @tr("Share ratio"); value: StatsState.all-ratio; }
+        ValueRow { label: @tr("Total files"); value: StatsState.all-files; }
+        ValueRow { label: @tr("First record"); value: StatsState.since; }
+    }
+}
+
 /// Downloaded bytes over a period, with totals, top domains, categories and records.
 export component StatsPane inherits Rectangle {
     background: Theme.surface;
-    pure function period-name(i: int) -> string {
-        if (i == 0) { return @tr("Today"); }
-        if (i == 1) { return @tr("Yesterday"); }
-        if (i == 2) { return @tr("7 days"); }
-        if (i == 3) { return @tr("30 days"); }
-        if (i == 4) { return @tr("12 months"); }
-        return @tr("All");
-    }
     pure function downloaded-in(i: int) -> string {
         if (i == 0) { return @tr("downloaded (today)"); }
         if (i == 1) { return @tr("downloaded (yesterday)"); }
@@ -401,37 +637,15 @@ export component StatsPane inherits Rectangle {
         return @tr("downloaded (all)");
     }
     VerticalLayout {
-        PageBar { title: @tr("Statistics"); }
+        StatsBar { more => { menu.show(); } }
         stats-scroll := ScrollView {
             vertical-stretch: 1;
             content-width: self.visible-width;
             content-height: body.preferred-height;
             body := VerticalLayout {
                 width: stats-scroll.visible-width;
-                padding-left: 24px;
-                padding-right: 24px;
-                padding-top: 12px;
-                padding-bottom: 24px;
-                spacing: 14px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    height: 32px;
-                    FilterChip { text: @tr("Today"); selected: StatsState.period == 0; clicked => { StatsState.period-picked(0); } }
-                    FilterChip { text: @tr("Yesterday"); selected: StatsState.period == 1; clicked => { StatsState.period-picked(1); } }
-                    FilterChip { text: @tr("7 days"); selected: StatsState.period == 2; clicked => { StatsState.period-picked(2); } }
-                    FilterChip { text: @tr("30 days"); selected: StatsState.period == 3; clicked => { StatsState.period-picked(3); } }
-                    FilterChip { text: @tr("12 months"); selected: StatsState.period == 4; clicked => { StatsState.period-picked(4); } }
-                    FilterChip { text: @tr("All"); selected: StatsState.period == 5; clicked => { StatsState.period-picked(5); } }
-                    FilterChip {
-                        // A long range would run out of a narrow row; it is under the total as well.
-                        text: StatsState.period == 6 && root.width >= 790px ? StatsState.day-label : @tr("Pick dates");
-                        selected: StatsState.period == 6;
-                        has-icon: true;
-                        icon: Icons.calendar-month-o;
-                        clicked => { StatsState.pick-dates(); }
-                    }
-                }
+                padding: 16px;
+                spacing: 12px;
                 if !StatsState.recording: Text {
                     text: @tr("Statistics are turned off in the settings; nothing new is recorded.");
                     color: Theme.on-surface-variant;
@@ -439,88 +653,17 @@ export component StatsPane inherits Rectangle {
                     wrap: word-wrap;
                 }
                 if !StatsState.loaded: Rectangle { height: 96px; Spinner { } }
-                if StatsState.loaded: VerticalLayout {
-                    spacing: 14px;
-                    VerticalLayout {
-                        Text { text: StatsState.bytes; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; }
-                        Text {
-                            text: root.downloaded-in(StatsState.period);
-                            color: Theme.on-surface-variant;
-                            font-size: Type.body;
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        Tile { label: @tr("Completed"); value: StatsState.completed; }
-                        Tile { label: @tr("Failed"); value: StatsState.failed; }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        Tile { label: @tr("Average speed"); value: StatsState.average; }
-                        Tile { label: @tr("Peak speed"); value: StatsState.peak; }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        Tile { label: @tr("Download time"); value: StatsState.active; }
-                        Tile { label: @tr("Busiest day"); value: StatsState.busiest; }
-                    }
-                    if StatsState.uploaded != "": HorizontalLayout {
-                        spacing: 10px;
-                        Tile { label: @tr("Uploaded"); value: StatsState.uploaded; }
-                        Tile { label: @tr("Share ratio"); value: StatsState.ratio; }
-                    }
-                    Card { title: @tr("Over time"); Chart { } }
-                    Card {
-                        title: @tr("Most downloaded domains");
-                        if StatsState.domains.length == 0: Empty { }
-                        for d in StatsState.domains: Rank { item: d; }
-                    }
-                    Card {
-                        title: @tr("Categories");
-                        if StatsState.categories.length == 0: Empty { }
-                        for c in StatsState.categories: Rank { item: c; }
-                    }
-                    Card {
-                        title: @tr("Records");
-                        RecordView {
-                            label: @tr("Largest file");
-                            present: StatsState.has-largest;
-                            name: StatsState.largest-name;
-                            domain: StatsState.largest-domain;
-                            value: StatsState.largest-value;
-                            remove => { StatsState.ask-remove(0); }
-                        }
-                        RecordView {
-                            label: @tr("Fastest download");
-                            present: StatsState.has-fastest;
-                            name: StatsState.fastest-name;
-                            domain: StatsState.fastest-domain;
-                            value: StatsState.fastest-value;
-                            remove => { StatsState.ask-remove(1); }
-                        }
-                    }
-                    Card {
-                        title: @tr("All time");
-                        ValueRow { label: @tr("Total downloaded"); value: StatsState.all-bytes; }
-                        if StatsState.all-uploaded != "": ValueRow { label: @tr("Total uploaded"); value: StatsState.all-uploaded; }
-                        if StatsState.all-uploaded != "": ValueRow { label: @tr("Share ratio"); value: StatsState.all-ratio; }
-                        ValueRow { label: @tr("Total files"); value: StatsState.all-files; }
-                        ValueRow { label: @tr("First record"); value: StatsState.since; }
-                    }
-                    HorizontalLayout {
-                        alignment: start;
-                        Rectangle {
-                            width: reset.preferred-width + 24px;
-                            height: Metrics.control;
-                            border-radius: Theme.radius-control;
-                            background: reset-touch.has-hover ? Theme.error.with-alpha(0.08) : transparent;
-                            reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.body; font-weight: Type.medium; }
-                            reset-touch := TouchArea { clicked => { StatsState.confirm-clear = true; } }
-                        }
-                    }
-                }
+                if StatsState.loaded: Totals { wide: root.width >= 900px; of: root.downloaded-in(StatsState.period); }
+                if StatsState.loaded: Cards { wide: root.width >= 900px; }
             }
         }
+    }
+    menu := ContextMenu {
+        x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
+        y: (Metrics.bar + Metrics.control) / 2 + 2px;
+        width: 240px;
+        entries: [{ id: "clear", text: @tr("Reset statistics"), icon: Icons.delete-o }];
+        pick => { StatsState.confirm-clear = true; }
     }
 }
 

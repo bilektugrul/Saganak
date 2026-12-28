@@ -1556,6 +1556,36 @@ export component Spinner inherits Rectangle {
     }
 }
 
+/// One of a few choices in a bar, the chosen one filled.
+export component Choices inherits FlexboxLayout {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    flex-direction: Locale.row;
+    flex-wrap: FlexboxLayoutWrap.no-wrap;
+    cross-axis-alignment: CrossAxisAlignment.center;
+    spacing: 2px;
+    for o[i] in root.options: Rectangle {
+        width: words.preferred-width + 20px;
+        height: 28px;
+        border-radius: Theme.radius-control;
+        background: i == root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+        accessible-role: radio-button;
+        accessible-label: o;
+        accessible-checkable: true;
+        accessible-checked: i == root.selected;
+        accessible-action-default => { root.picked(i); }
+        words := Text {
+            text: o;
+            color: i == root.selected ? Theme.on-secondary-container : Theme.on-surface;
+            font-size: Type.body;
+            font-weight: i == root.selected ? Type.semibold : 400;
+        }
+        KeyFocus { radius: Theme.radius-control; pressed => { root.picked(i); } }
+        touch := TouchArea { clicked => { root.picked(i); } }
+    }
+}
+
 export component Segmented inherits HorizontalLayout {
     in property <[string]> options;
     in property <int> selected;
