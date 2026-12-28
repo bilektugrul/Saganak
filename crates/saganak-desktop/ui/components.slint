@@ -65,21 +65,21 @@ export component IconButton inherits Rectangle {
     /// False for buttons inside a list row, so the list stays one Tab stop.
     in property <bool> tab-stop: true;
     callback clicked();
-    width: Metrics.icon-button;
-    height: Metrics.icon-button;
+    width: Metrics.control;
+    height: Metrics.control;
     accessible-role: button;
     accessible-label: root.tooltip;
     accessible-action-default => { root.clicked(); }
     KeyFocus {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
-        radius: Metrics.icon-button / 2;
+        radius: Metrics.control / 2;
         pressed => { root.clicked(); }
     }
     StateLayer {
-        width: Metrics.icon-state;
-        height: Metrics.icon-state;
-        border-radius: Metrics.icon-state / 2;
+        width: Metrics.control;
+        height: Metrics.control;
+        border-radius: Metrics.control / 2;
         hovered: touch.has-hover && root.enabled;
         pressed: touch.pressed && root.enabled;
         tint: root.tint;
@@ -162,9 +162,9 @@ export component Button inherits Rectangle {
         : root.kind == ButtonKind.danger ? Theme.on-error
         : root.kind == ButtonKind.tonal ? Theme.on-secondary-container
         : Theme.primary;
-    height: Metrics.button-h;
+    height: Metrics.control;
     min-width: 48px;
-    border-radius: Metrics.button-h / 2;
+    border-radius: Metrics.control / 2;
     background: root.kind == ButtonKind.filled ? (root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.tonal ? (root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.danger ? (root.enabled ? Theme.error : Theme.on-surface.with-alpha(0.12))
@@ -199,7 +199,7 @@ export component Button inherits Rectangle {
         if !(root.slim && root.has-icon): Text {
             text: root.text;
             color: root.content;
-            font-size: Type.label-large;
+            font-size: Type.body;
             font-weight: Type.medium;
             vertical-alignment: center;
         }
@@ -262,7 +262,7 @@ export component ExtendedFab inherits Rectangle {
         Text {
             text: root.text;
             color: Theme.on-primary-container;
-            font-size: Type.label-large;
+            font-size: Type.body;
             font-weight: Type.medium;
             vertical-alignment: center;
         }
@@ -311,7 +311,7 @@ export component FilterChip inherits Rectangle {
         Text {
             text: root.text;
             color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
-            font-size: Type.label-large;
+            font-size: Type.body;
             font-weight: Type.medium;
             vertical-alignment: center;
         }
@@ -354,7 +354,7 @@ export component Pill inherits Rectangle {
         Text {
             text: root.text;
             color: root.content;
-            font-size: Type.label-small;
+            font-size: Type.small;
             font-weight: Type.medium;
             vertical-alignment: center;
         }
@@ -473,7 +473,7 @@ component MenuPanel inherits Rectangle {
         }
         // An entry without text is left out, so a menu can drop entries that don't apply.
         for e in root.entries: row := Rectangle {
-            height: e.separator ? 17px : e.text == "" ? 0 : Metrics.menu-item;
+            height: e.separator ? 17px : e.text == "" ? 0 : Metrics.line;
             if e.separator: Divider {
                 y: 8px;
                 background: Theme.outline-variant;
@@ -501,7 +501,7 @@ component MenuPanel inherits Rectangle {
                         horizontal-stretch: 1;
                         text: e.text;
                         color: Theme.on-surface;
-                        font-size: Type.label-large;
+                        font-size: Type.body;
                         vertical-alignment: center;
                     }
                     if !Locale.rtl && e.sub: Icon {
@@ -603,7 +603,7 @@ export component ContextMenu inherits PopupWindow {
         }
         for s in root.submenus: Rectangle {
             width: 0;
-            min-height: s.entries.length * Metrics.menu-item + 16px;
+            min-height: s.entries.length * Metrics.line + 16px;
         }
     }
     for s in root.submenus: MenuPanel {
@@ -642,7 +642,7 @@ export component Snackbar inherits Rectangle {
             horizontal-stretch: 1;
             text: root.text;
             color: Theme.inverse-on-surface;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -655,7 +655,7 @@ export component Snackbar inherits Rectangle {
             label := Text {
                 text: root.action;
                 color: Theme.inverse-primary;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
@@ -747,7 +747,7 @@ export component SearchField inherits Rectangle {
                     text <=> root.text;
                     accessible-label: root.placeholder;
                     color: Theme.on-surface;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     single-line: true;
                     edited => { root.edited(self.text); }
                     accepted => { root.chosen(); }
@@ -757,7 +757,7 @@ export component SearchField inherits Rectangle {
                     height: 100%;
                     text: root.placeholder;
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -868,7 +868,7 @@ export component TextField inherits Rectangle {
                 color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
                 selection-background-color: Theme.primary.with-alpha(0.3);
                 selection-foreground-color: Theme.on-surface;
-                font-size: Type.body-large;
+                font-size: Type.body;
                 edited => { root.edited(self.text); }
                 accepted => { root.accepted(); }
             }
@@ -878,7 +878,7 @@ export component TextField inherits Rectangle {
             y: input.y;
             text: root.placeholder;
             color: Theme.on-surface-variant;
-            font-size: Type.body-large;
+            font-size: Type.body;
         }
         if root.has-trailing: IconButton {
             x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
@@ -897,7 +897,7 @@ export component TextField inherits Rectangle {
                 text: root.label;
                 color: !root.enabled ? Theme.on-surface.with-alpha(0.38)
                     : root.has-focus || root.error ? root.accent : Theme.on-surface-variant;
-                font-size: root.floated ? Type.body-small : Type.body-large;
+                font-size: root.floated ? Type.small : Type.body;
             }
             animate y { duration: Theme.reduce-motion ? 0ms : 120ms; }
         }
@@ -908,7 +908,7 @@ export component TextField inherits Rectangle {
         width: parent.width - 32px;
         text: root.supporting;
         color: root.error ? Theme.error : Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         overflow: elide;
     }
 }
@@ -934,7 +934,7 @@ export component CheckRow inherits Rectangle {
         }
         root.toggled(on);
     }
-    height: Metrics.check-h;
+    height: Metrics.control;
     min-width: row.preferred-width;
     preferred-width: row.preferred-width;
     accessible-role: checkbox;
@@ -976,7 +976,7 @@ export component CheckRow inherits Rectangle {
         Text {
             text: root.text;
             color: root.enabled ? root.content : root.content.with-alpha(0.38);
-            font-size: Type.body-medium;
+            font-size: Type.body;
             vertical-alignment: center;
         }
         if Locale.rtl: Rectangle {
@@ -1130,7 +1130,7 @@ export component Dropdown inherits Rectangle {
             height: parent.height;
             text: root.options[root.current];
             color: Theme.on-surface;
-            font-size: Type.body-large;
+            font-size: Type.body;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -1148,7 +1148,7 @@ export component Dropdown inherits Rectangle {
             label-text := Text {
                 text: root.label;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
             }
         }
     }
@@ -1179,7 +1179,7 @@ export component Dropdown inherits Rectangle {
                         x: Locale.at(12px, self.width, parent.width);
                         text: option;
                         color: Theme.on-surface;
-                        font-size: Type.label-large;
+                        font-size: Type.body;
                         vertical-alignment: center;
                     }
                     option-touch := TouchArea {
@@ -1232,7 +1232,7 @@ export component Segmented inherits HorizontalLayout {
             Text {
                 text: o;
                 color: i == root.selected ? Theme.on-secondary-container : Theme.on-surface;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }

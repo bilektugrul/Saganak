@@ -43,6 +43,9 @@ export global Theme {
     in-out property <color> inverse-on-surface: #808080;
     in-out property <color> inverse-primary: #808080;
     in-out property <length> radius: 20px;
+    /// Buttons, fields, chips and rows; and windows, menus, cards and groups.
+    out property <length> radius-control: root.radius * 0.2;
+    out property <length> radius-window: root.radius * 0.4;
     out property <length> radius-extra-small: root.radius * 0.3;
     out property <length> radius-small: root.radius * 0.5;
     out property <length> radius-medium: root.radius * 0.7;
@@ -59,30 +62,31 @@ export global Theme {
     in-out property <[ExtraColumn]> extra-columns;
 }
 
-/// The Material 3 type scale.
+/// The text sizes.
 export global Type {
     out property <string> mono: Platform.os == OperatingSystemType.macos ? "Menlo"
         : Platform.os == OperatingSystemType.windows ? "Consolas" : "DejaVu Sans Mono";
-    out property <length> title-large: 22px;
-    out property <length> title-medium: 16px;
-    out property <length> title-small: 14px;
-    out property <length> body-large: 16px;
-    out property <length> body-medium: 14px;
-    out property <length> body-small: 12px;
-    out property <length> label-large: 14px;
-    out property <length> label-medium: 12px;
-    out property <length> label-small: 11px;
+    out property <length> title: 16px;
+    out property <length> group: 14px;
+    out property <length> body: 13px;
+    out property <length> small: 12px;
+    out property <length> number: 24px;
     out property <int> medium: 500;
     out property <int> semibold: 600;
 }
 
-/// Control sizes, smaller with the Compact density.
+/// The sizes of controls and rows, by the list density.
 export global Metrics {
-    out property <length> icon-button: Theme.density < 2 ? 36px : 48px;
-    out property <length> icon-state: Theme.density < 2 ? 32px : 40px;
-    out property <length> button-h: Theme.density < 2 ? 32px : 40px;
-    out property <length> field-h: Theme.density < 2 ? 40px : 56px;
-    out property <length> field-pad: Theme.density < 2 ? 20px : 32px;
-    out property <length> menu-item: Theme.density < 2 ? 32px : 48px;
-    out property <length> check-h: Theme.density < 2 ? 32px : 40px;
+    pure function by(tight: length, normal: length, roomy: length) -> length {
+        Theme.density == 0 ? tight : Theme.density == 1 ? normal : roomy
+    }
+    out property <length> row: root.by(26px, 32px, 48px);
+    out property <length> line: root.by(26px, 28px, 40px);
+    out property <length> control: root.by(28px, 32px, 40px);
+    out property <length> bar: root.by(40px, 44px, 52px);
+    out property <length> header: root.by(26px, 28px, 32px);
+    out property <length> tab: root.by(32px, 34px, 40px);
+    out property <length> icon: root.by(16px, 16px, 20px);
+    out property <length> field-h: root.by(40px, 40px, 48px);
+    out property <length> field-pad: root.by(20px, 20px, 24px);
 }

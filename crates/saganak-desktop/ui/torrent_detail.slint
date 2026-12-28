@@ -67,7 +67,7 @@ component TabItem inherits Rectangle {
     label := Text {
         text: root.text;
         color: root.current ? Theme.primary : Theme.on-surface-variant;
-        font-size: Type.label-large;
+        font-size: Type.body;
         font-weight: Type.medium;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -185,13 +185,13 @@ component FilesTab inherits VerticalLayout {
     Text {
         text: TorrentDetailState.files-known ? TorrentDetailState.file-summary : @tr("The file list isn't known yet.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     if TorrentDetailState.files-known: Text {
         text: @tr("Files with a higher priority are downloaded first");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     menu := ContextMenu {

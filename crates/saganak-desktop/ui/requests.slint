@@ -120,7 +120,7 @@ component RequestCard inherits Rectangle {
                 Text {
                     text: root.item.title;
                     color: Theme.on-surface;
-                    font-size: Type.title-small;
+                    font-size: Type.body;;
                     font-weight: Type.medium;
                     wrap: word-wrap;
                     overflow: elide;
@@ -129,7 +129,7 @@ component RequestCard inherits Rectangle {
                 Text {
                     text: root.item.sender + " · " + root.item.when + (root.item.hosts != "" ? " · " + root.item.hosts : "");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     overflow: elide;
                 }
             }
@@ -149,13 +149,13 @@ component RequestCard inherits Rectangle {
                 for link in root.item.links: Text {
                     text: link;
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     overflow: elide;
                 }
                 if root.item.more > 0: Text {
                     text: @tr("and {n} more link" | "and {n} more links" % root.item.more);
                     color: Theme.primary;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                 }
             }
         }
@@ -233,13 +233,13 @@ component AnsweredItem inherits Rectangle {
             Text {
                 text: root.item.title;
                 color: Theme.on-surface;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 overflow: elide;
             }
             Text {
                 text: root.item.sender + " · " + root.state(root.item.state) + " · " + root.item.when;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 overflow: elide;
             }
         }
@@ -277,13 +277,13 @@ component SentItem inherits Rectangle {
             Text {
                 text: root.item.title;
                 color: Theme.on-surface;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 overflow: elide;
             }
             Text {
                 text: root.item.device + " · " + root.state(root.item.state, root.item.error) + " · " + root.item.when;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 overflow: elide;
             }
         }
@@ -352,7 +352,8 @@ export component RequestsPane inherits Rectangle {
                 horizontal-stretch: 1;
                 text: @tr("Incoming download requests");
                 color: Theme.on-surface;
-                font-size: Type.title-large;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -389,13 +390,13 @@ export component RequestsPane inherits Rectangle {
                     source: Icons.inbox-o;
                     colorize: Theme.outline;
                 }
-                Text { text: @tr("No requests waiting"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.title-medium; }
+                Text { text: @tr("No requests waiting"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
                 Text {
                     text: @tr("What you send from the browser extension and your devices arrives here first.");
                     horizontal-alignment: center;
                     wrap: word-wrap;
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
             }
             scroll := ScrollView {
@@ -415,7 +416,7 @@ export component RequestsPane inherits Rectangle {
                     if RequestsState.count == 0: Text {
                         text: @tr("No requests waiting");
                         color: Theme.on-surface-variant;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                     }
                     for row[i] in RequestsState.waiting: RequestCard {
                         item: row;
@@ -432,7 +433,7 @@ export component RequestsPane inherits Rectangle {
                         text: @tr("Sent to your devices");
                         height: 32px;
                         color: Theme.primary;
-                        font-size: Type.label-large;
+                        font-size: Type.body;
                         font-weight: Type.medium;
                         vertical-alignment: bottom;
                     }
@@ -441,7 +442,7 @@ export component RequestsPane inherits Rectangle {
                         text: @tr("History");
                         height: 32px;
                         color: Theme.primary;
-                        font-size: Type.label-large;
+                        font-size: Type.body;
                         font-weight: Type.medium;
                         vertical-alignment: bottom;
                     }

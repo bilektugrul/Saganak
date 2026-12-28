@@ -48,7 +48,7 @@ export component LanguageDialog inherits DialogFrame {
         VerticalLayout {
             padding: 24px;
             spacing: 12px;
-            Text { text: @tr("Choose a language"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Choose a language"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             SearchField {
                 init => { self.focus-input(); }
                 placeholder: @tr("Search languages");
@@ -65,7 +65,7 @@ export component LanguageDialog inherits DialogFrame {
                 vertical-stretch: 1;
                 text: @tr("No language matches");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -89,7 +89,7 @@ export component LanguageDialog inherits DialogFrame {
                             Text {
                                 text: row.code == "" ? @tr("System ({})", row.name) : row.name;
                                 color: Theme.on-surface;
-                                font-size: Type.body-large;
+                                font-size: Type.body;
                                 overflow: elide;
                             }
                             if row.code != "" && (row.english != row.name || !row.complete): Text {
@@ -97,7 +97,7 @@ export component LanguageDialog inherits DialogFrame {
                                     : row.machine ? row.english + " · " + @tr("machine translation, {}% done", row.share)
                                     : row.english + " · " + @tr("{}% done", row.share);
                                 color: Theme.on-surface-variant;
-                                font-size: Type.body-small;
+                                font-size: Type.small;
                                 overflow: elide;
                             }
                         }
@@ -108,7 +108,7 @@ export component LanguageDialog inherits DialogFrame {
             Text {
                 text: @tr("Missing texts show in English. Corrections to any translation are welcome.");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
             if LanguageState.own: CheckRow {

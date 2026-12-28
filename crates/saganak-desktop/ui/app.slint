@@ -63,7 +63,7 @@ component RailItem inherits Rectangle {
                 count := Text {
                     text: root.badge > 99 ? "99+" : "" + root.badge;
                     color: Theme.on-error;
-                    font-size: Type.label-small;
+                    font-size: Type.small;
                     font-weight: Type.medium;
                 }
             }
@@ -73,7 +73,7 @@ component RailItem inherits Rectangle {
             horizontal-alignment: center;
             overflow: elide;
             color: root.selected ? Theme.on-surface : Theme.on-surface-variant;
-            font-size: Type.label-medium;
+            font-size: Type.small;
             font-weight: Type.medium;
         }
     }
@@ -120,7 +120,8 @@ component Dialog inherits DialogFrame {
                 horizontal-alignment: center;
                 wrap: word-wrap;
                 color: Theme.on-surface;
-                font-size: 24px;
+                font-size: Type.title;
+                font-weight: Type.semibold;
             }
             @children
             HorizontalLayout {
@@ -151,7 +152,7 @@ export component AppWindow inherits Window {
     min-width: 720px;
     min-height: 480px;
     background: Theme.background;
-    default-font-size: 14px;
+    default-font-size: Type.body;
     default-font-family: Locale.font;
 
     out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
@@ -713,7 +714,7 @@ export component AppWindow inherits Window {
             ending-col := VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
-                Text { text: @tr("All downloads finished"); color: Theme.on-surface; font-size: 24px; }
+                Text { text: @tr("All downloads finished"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 Text {
                     text: root.ending == 1 ? @tr("Sağanak will quit in {} seconds.", root.ending-seconds)
                         : root.ending == 2 ? @tr("The computer will sleep in {} seconds.", root.ending-seconds)
@@ -795,8 +796,8 @@ export component AppWindow inherits Window {
                 Radio { checked: root.delete-mode == i; y: (parent.height - self.height) / 2; }
                 VerticalLayout {
                     alignment: center;
-                    Text { text: choice.title; color: Theme.on-surface; font-size: Type.body-large; }
-                    Text { text: choice.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+                    Text { text: choice.title; color: Theme.on-surface; font-size: Type.body; }
+                    Text { text: choice.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
                 }
             }
         }
@@ -804,13 +805,13 @@ export component AppWindow inherits Window {
             text: @tr("These were there before Sağanak, so they won't be deleted:") + "\n" + root.delete-spared;
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
         if root.delete-keeps && root.delete-mode != 2: Text {
             text: @tr("Deleted records stay in Deleted, where you can restore them.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
     }
 
@@ -830,7 +831,7 @@ export component AppWindow inherits Window {
             text: @tr("They can't be restored. Files are not touched.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
 
@@ -849,7 +850,7 @@ export component AppWindow inherits Window {
             text: @tr("All {n} record is deleted for good. Files are not touched." | "All {n} records are deleted for good. Files are not touched." % root.empty-count);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
 
@@ -866,7 +867,7 @@ export component AppWindow inherits Window {
             text: @tr("{n} request will be rejected. Nothing is downloaded." | "{n} requests will be rejected. Nothing is downloaded." % RequestsState.count);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
 
@@ -886,7 +887,7 @@ export component AppWindow inherits Window {
             text: root.restart-lost != "" ? @tr("The downloaded {} will be deleted and the download will start over.", root.restart-lost) : @tr("The download will start over.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
 
@@ -909,7 +910,7 @@ export component AppWindow inherits Window {
                 : @tr("The servers of these {0} downloads do not support resuming. If you stop, the {1} downloaded so far is lost and the downloads start over later.", root.pause-confirm-count, root.pause-confirm-lost);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
     if root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
@@ -923,7 +924,7 @@ export component AppWindow inherits Window {
             text: root.firewall-devices ? @tr("Windows asks for permission once to add a firewall rule for Sağanak.") : @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
     if root.links-ask && !root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
@@ -937,7 +938,7 @@ export component AppWindow inherits Window {
             text: @tr(".torrent files and magnet links you click will open in Sağanak. You can change this under Settings, Torrents.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
     if root.quit-confirm > 0 || root.quit-sharing > 0: Dialog {
@@ -958,13 +959,13 @@ export component AppWindow inherits Window {
             text: @tr("{n} torrent is being shared and stops when Sağanak closes." | "{n} torrents are being shared and stop when Sağanak closes." % root.quit-sharing);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
         if root.quit-confirm > 0: Text {
             text: @tr("{n} running download can't resume and will start over next time." | "{n} running downloads can't resume and will start over next time." % root.quit-confirm);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
     }
     if root.snack-shown: Snackbar {
@@ -997,7 +998,8 @@ export component AppWindow inherits Window {
                     text: @tr("Drop links to download them");
                     horizontal-alignment: center;
                     color: Theme.on-primary-container;
-                    font-size: Type.title-large;
+                    font-size: Type.title;
+                    font-weight: Type.semibold;
                 }
             }
         }

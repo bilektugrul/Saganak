@@ -210,8 +210,8 @@ export global AddState {
 
 component SectionLabel inherits Text {
     color: Theme.on-surface;
-    font-size: Type.title-small;
-    font-weight: Type.medium;
+    font-size: Type.group;
+    font-weight: Type.semibold;
 }
 
 component PickRow inherits HorizontalLayout {
@@ -249,14 +249,14 @@ component ProbeCard inherits Rectangle {
                 text: AddState.resume == 0 ? @tr("Resuming is supported")
                     : AddState.resume == 1 ? @tr("Resuming is NOT supported") : @tr("Resume support unknown");
                 color: root.content;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
             }
             Text {
                 text: AddState.size != "" ? AddState.size : @tr("Size unknown");
                 color: root.content;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
@@ -267,9 +267,9 @@ component ProbeCard inherits Rectangle {
                 : @tr("The server did not answer clearly. The download will still be attempted.");
             wrap: word-wrap;
             color: root.content;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
-        if AddState.mime != "": Text { text: AddState.mime; color: root.content; font-size: Type.body-small; }
+        if AddState.mime != "": Text { text: AddState.mime; color: root.content; font-size: Type.small; }
         if AddState.resume == 1: CheckRow {
             text: @tr("I understand, download anyway");
             checked <=> AddState.accept-no-resume;
@@ -291,14 +291,14 @@ component StreamCard inherits Rectangle {
                 horizontal-stretch: 1;
                 text: AddState.stream-live ? @tr("Live broadcast") : AddState.dash ? @tr("DASH stream") : @tr("HLS stream");
                 color: Theme.on-primary-container;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
             }
             Text {
                 text: AddState.stream-live ? @tr("● LIVE") : AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
                 color: Theme.on-primary-container;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
@@ -309,13 +309,13 @@ component StreamCard inherits Rectangle {
                 + (AddState.stream-duration != "" ? AddState.stream-duration + " · " : "")
                 + @tr("{n} piece" | "{n} pieces" % AddState.stream-segments) + " · " + AddState.stream-format;
             color: Theme.on-primary-container;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
         Text {
             text: AddState.stream-live ? @tr("Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording.") : @tr("Resuming is supported; pieces are downloaded over multiple connections.");
             color: Theme.on-primary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if AddState.audio.length > 1: SectionLabel { text: @tr("Audio tracks"); color: Theme.on-primary-container; }
@@ -327,14 +327,14 @@ component StreamCard inherits Rectangle {
         if AddState.audio.length <= 1 && AddState.audio-count > 0: Text {
             text: @tr("{} separate audio tracks; merged with the video after download.", AddState.audio-count);
             color: Theme.on-primary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if AddState.subtitles.length > 0: SectionLabel { text: @tr("Subtitles (embedded in the video)"); color: Theme.on-primary-container; }
         if AddState.subtitles.length > 0 && !AddState.can-mux: Text {
             text: @tr("Embedding subtitles needs ffmpeg.");
             color: Theme.on-primary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
         if AddState.subtitles.length > 0 && AddState.can-mux: PickRow {
             picks: AddState.subtitles;
@@ -359,14 +359,14 @@ component VideoCard inherits Rectangle {
                 horizontal-stretch: 1;
                 text: AddState.video-title != "" ? AddState.video-title : @tr("Video");
                 color: Theme.on-primary-container;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 wrap: word-wrap;
             }
             if AddState.video-live: Text {
                 text: @tr("● LIVE");
                 color: Theme.on-primary-container;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 font-weight: Type.medium;
             }
         }
@@ -376,20 +376,20 @@ component VideoCard inherits Rectangle {
                 + (AddState.video-chapters > 0 ? @tr("{n} chapter" | "{n} chapters" % AddState.video-chapters) + " · " : "")
                 + AddState.video-site;
             color: Theme.on-primary-container;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
         Text {
             text: AddState.video-separate ? @tr("Video and sound come separately; they are downloaded over multiple connections and put together.")
                 : @tr("Downloaded over multiple connections; pausing and resuming are supported.");
             color: Theme.on-primary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if !AddState.can-mux: Text {
             text: @tr("ffmpeg isn't installed, so only qualities with video and sound in one file are offered.");
             color: Theme.on-primary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if AddState.subtitles.length > 0: SectionLabel { text: @tr("Subtitles (embedded in the video)"); color: Theme.on-primary-container; }
@@ -401,7 +401,7 @@ component VideoCard inherits Rectangle {
         if AddState.subtitles.length > 0 && !AddState.can-mux: Text {
             text: @tr("Embedding subtitles needs ffmpeg.");
             color: Theme.on-primary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
     }
 }
@@ -434,15 +434,15 @@ component ListCard inherits Rectangle {
                     horizontal-stretch: 1;
                     text: AddState.list-title != "" ? AddState.list-title : @tr("Playlist");
                     color: Theme.on-primary-container;
-                    font-size: Type.title-small;
-                    font-weight: Type.medium;
+                    font-size: Type.group;
+                    font-weight: Type.semibold;
                     overflow: elide;
                 }
             }
             Text {
                 text: AddState.list-info;
                 color: Theme.on-primary-container;
-                font-size: Type.body-medium;
+                font-size: Type.body;
             }
             TextField {
                 label: @tr("Search in the list");
@@ -510,7 +510,7 @@ component ListCard inherits Rectangle {
                             min-width: 0;
                             text: r.number + ". " + r.title;
                             color: r.available ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
-                            font-size: Type.body-medium;
+                            font-size: Type.body;
                             horizontal-alignment: Locale.start;
                             vertical-alignment: center;
                             overflow: elide;
@@ -530,7 +530,7 @@ component ListCard inherits Rectangle {
                         Text {
                             text: r.duration;
                             color: Theme.on-surface-variant;
-                            font-size: Type.body-small;
+                            font-size: Type.small;
                             vertical-alignment: center;
                         }
                     }
@@ -538,7 +538,7 @@ component ListCard inherits Rectangle {
                 if AddState.list-rows.length == 0: Text {
                     text: AddState.list-loading ? @tr("Reading the list…") : @tr("No videos");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -571,7 +571,7 @@ component ListCard inherits Rectangle {
                         Text {
                             text: n.page + 1;
                             color: n.current ? Theme.on-primary : Theme.on-primary-container;
-                            font-size: Type.label-large;
+                            font-size: Type.body;
                         }
                         page-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -590,13 +590,13 @@ component ListCard inherits Rectangle {
                     horizontal-stretch: 1;
                     text: AddState.list-page-label;
                     color: Theme.on-primary-container;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     vertical-alignment: center;
                 }
                 Text {
                     text: AddState.list-chosen-text;
                     color: Theme.on-primary-container;
-                    font-size: Type.label-large;
+                    font-size: Type.body;
                     font-weight: Type.medium;
                     vertical-alignment: center;
                 }
@@ -607,7 +607,7 @@ component ListCard inherits Rectangle {
                 Text {
                     text: AddState.list-loading-text;
                     color: Theme.on-primary-container;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                 }
             }
             if !AddState.list-loading && AddState.list-more: HorizontalLayout {
@@ -616,7 +616,7 @@ component ListCard inherits Rectangle {
                     horizontal-stretch: 1;
                     text: AddState.list-more-text;
                     color: Theme.on-primary-container;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     vertical-alignment: center;
                     wrap: word-wrap;
                 }
@@ -625,7 +625,7 @@ component ListCard inherits Rectangle {
             if AddState.list-error != "": Text {
                 text: AddState.list-error;
                 color: Theme.error;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
             if AddState.list-confirm != "": Rectangle {
@@ -640,7 +640,7 @@ component ListCard inherits Rectangle {
                         horizontal-stretch: 1;
                         text: AddState.list-confirm;
                         color: Theme.on-surface;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                         vertical-alignment: center;
                         wrap: word-wrap;
                     }
@@ -658,7 +658,7 @@ component ListCard inherits Rectangle {
             Text {
                 text: @tr("Each video becomes its own download; its quality is chosen when it starts.");
                 color: Theme.on-primary-container;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
         }
@@ -680,14 +680,14 @@ component HelperCard inherits Rectangle {
                 horizontal-stretch: 1;
                 text: @tr("This is a video page");
                 color: Theme.on-secondary-container;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
             }
         }
         Text {
             text: @tr("Reading video pages needs yt-dlp, a free program (about 18 MB). Sağanak downloads it from its official release and checks its signature before using it.");
             color: Theme.on-secondary-container;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -705,7 +705,7 @@ component HelperCard inherits Rectangle {
             Text {
                 text: AddState.helper-progress;
                 color: Theme.on-secondary-container;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 vertical-alignment: center;
                 wrap: word-wrap;
             }
@@ -728,8 +728,8 @@ component ZipCard inherits Rectangle {
             Text {
                 text: @tr("Archive contents");
                 color: Theme.on-surface;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 horizontal-stretch: 1;
             }
             if AddState.zip-state == 0 || AddState.zip-state == 3: Button {
@@ -752,7 +752,7 @@ component ZipCard inherits Rectangle {
         Text {
             text: AddState.zip-state == 0 ? @tr("Pick files to download only them; Sağanak unpacks them into a folder named after the archive.") : AddState.zip-note;
             color: AddState.zip-state == 3 ? Theme.error : Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if AddState.zip-state == 2: ListView {
@@ -776,7 +776,7 @@ component OutputCard inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 10px;
-        Text { text: @tr("Output"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+        Text { text: @tr("Output"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
         HorizontalLayout {
             spacing: 8px;
             Dropdown {
@@ -794,7 +794,7 @@ component OutputCard inherits Rectangle {
         if AddState.format-audio: Text {
             text: @tr("Only the sound is kept; Sağanak converts it with ffmpeg after the download.");
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         CheckRow {
@@ -829,7 +829,7 @@ component OutputCard inherits Rectangle {
             Text {
                 text: AddState.clip-note;
                 color: AddState.clip-error ? Theme.error : Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
             if !AddState.format-audio: Text {
@@ -837,7 +837,7 @@ component OutputCard inherits Rectangle {
                     ? @tr("A quick cut keeps the video as it is and starts at the nearest key frame, a few seconds early at most.")
                     : @tr("An exact cut encodes the video again; it takes longer.");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
         }
@@ -968,14 +968,14 @@ export component AddDialog inherits DialogFrame {
                     Text {
                         text: AddState.page != "" ? @tr("Download from a page") : @tr("New download");
                         color: Theme.on-surface;
-                        font-size: Type.title-medium;
-                        font-weight: Type.medium;
+                        font-size: Type.title;
+                        font-weight: Type.semibold;
                         horizontal-stretch: 1;
                     }
                     if AddState.waiting > 0: Text {
                         text: @tr("{n} more waiting" | "{n} more waiting" % AddState.waiting);
                         color: Theme.on-surface-variant;
-                        font-size: Type.body-small;
+                        font-size: Type.small;
                         vertical-alignment: center;
                     }
                 }
@@ -997,7 +997,7 @@ export component AddDialog inherits DialogFrame {
                 if AddState.source != "": Text {
                     text: @tr("Sent from: {}", AddState.source);
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     overflow: elide;
                 }
                 links := TextField {
@@ -1021,7 +1021,7 @@ export component AddDialog inherits DialogFrame {
                         Text {
                             text: @tr("This looks like a new link for “{}”, which stopped. Use it to continue that download?", AddState.refresh-name);
                             color: Theme.on-tertiary-container;
-                            font-size: Type.body-medium;
+                            font-size: Type.body;
                             wrap: word-wrap;
                         }
                         HorizontalLayout {
@@ -1034,7 +1034,7 @@ export component AddDialog inherits DialogFrame {
                     spacing: 12px;
                     alignment: start;
                     Spinner { y: (parent.height - self.height) / 2; }
-                    Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
+                    Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
                 }
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
                     border-radius: Theme.radius-medium;
@@ -1106,7 +1106,7 @@ export component AddDialog inherits DialogFrame {
                 if !AddState.torrent-mode: VerticalLayout {
                     HorizontalLayout {
                         spacing: 12px;
-                        Text { text: @tr("Connections"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
+                        Text { text: @tr("Connections"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
                         Slider {
                             horizontal-stretch: 1;
                             minimum: 1;
@@ -1118,8 +1118,8 @@ export component AddDialog inherits DialogFrame {
                             min-width: 20px;
                             text: AddState.single-reason == 0 ? AddState.connections : "1";
                             color: Theme.primary;
-                            font-size: Type.title-small;
-                            font-weight: Type.medium;
+                            font-size: Type.group;
+                            font-weight: Type.semibold;
                             vertical-alignment: center;
                         }
                     }
@@ -1129,7 +1129,7 @@ export component AddDialog inherits DialogFrame {
                             : AddState.single-reason == 2 ? @tr("The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.")
                             : @tr("The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."));
                         color: Theme.error;
-                        font-size: Type.body-small;
+                        font-size: Type.small;
                         wrap: word-wrap;
                     }
                 }
@@ -1140,7 +1140,7 @@ export component AddDialog inherits DialogFrame {
                         horizontal-stretch: 1;
                         text: AddState.location;
                         color: Theme.on-surface;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                         overflow: elide;
                         vertical-alignment: center;
                     }
@@ -1164,11 +1164,11 @@ export component AddDialog inherits DialogFrame {
             spacing: 10px;
             HorizontalLayout {
                 spacing: 8px;
-                Text { horizontal-stretch: 1; text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
+                Text { horizontal-stretch: 1; text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 if AddState.queue-place != "": Text {
                     text: AddState.queue-place;
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     vertical-alignment: center;
                 }
             }
@@ -1200,7 +1200,7 @@ export component AddDialog inherits DialogFrame {
                                 horizontal-stretch: 1;
                                 text: AddState.location;
                                 color: Theme.on-surface;
-                                font-size: Type.body-medium;
+                                font-size: Type.body;
                                 overflow: elide;
                                 vertical-alignment: center;
                             }
@@ -1305,7 +1305,7 @@ export component ScheduleDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 16px;
-            Text { text: @tr("Schedule"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Schedule"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             MonthGrid {
                 title: root.month-title;
                 weekdays: root.weekdays;

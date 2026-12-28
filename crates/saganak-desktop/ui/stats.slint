@@ -107,8 +107,8 @@ component Tile inherits Rectangle {
         padding-left: 14px;
         padding-right: 14px;
         alignment: center;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
-        Text { text: root.value; color: Theme.on-surface; font-size: Type.title-medium; overflow: elide; }
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
+        Text { text: root.value; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; overflow: elide; }
     }
 }
 
@@ -120,7 +120,7 @@ component Card inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 10px;
-        Text { text: root.title; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+        Text { text: root.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
         @children
     }
 }
@@ -128,7 +128,7 @@ component Card inherits Rectangle {
 component Empty inherits Text {
     text: @tr("No data for this period");
     color: Theme.on-surface-variant;
-    font-size: Type.body-small;
+    font-size: Type.small;
 }
 
 component Rank inherits VerticalLayout {
@@ -146,10 +146,10 @@ component Rank inherits VerticalLayout {
             horizontal-stretch: 1;
             text: root.item.category >= 0 ? Labels.category(root.item.category) : root.item.title;
             color: Theme.on-surface;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             overflow: elide;
         }
-        Text { text: root.item.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+        Text { text: root.item.value; color: Theme.on-surface; font-size: Type.body; font-weight: Type.medium; }
     }
     Rectangle {
         height: 6px;
@@ -160,7 +160,7 @@ component Rank inherits VerticalLayout {
     Text {
         text: @tr("{n} file" | "{n} files" % root.item.files);
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
     }
 }
 
@@ -174,14 +174,14 @@ component RecordView inherits HorizontalLayout {
     spacing: 8px;
     VerticalLayout {
         horizontal-stretch: 1;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
-        if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body-medium; }
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
+        if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body; }
         if root.present: HorizontalLayout {
             spacing: 8px;
-            Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
-            Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+            Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+            Text { text: root.value; color: Theme.on-surface; font-size: Type.body; font-weight: Type.medium; }
         }
-        if root.present: Text { text: root.domain; color: Theme.on-surface-variant; font-size: Type.body-small; }
+        if root.present: Text { text: root.domain; color: Theme.on-surface-variant; font-size: Type.small; }
     }
     if root.present: VerticalLayout {
         alignment: center;
@@ -192,8 +192,8 @@ component RecordView inherits HorizontalLayout {
 component ValueRow inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
-    Text { horizontal-stretch: 1; text: root.label; color: Theme.on-surface; font-size: Type.body-medium; }
-    Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+    Text { horizontal-stretch: 1; text: root.label; color: Theme.on-surface; font-size: Type.body; }
+    Text { text: root.value; color: Theme.on-surface; font-size: Type.body; font-weight: Type.medium; }
 }
 
 component Chart inherits VerticalLayout {
@@ -223,7 +223,7 @@ component Chart inherits VerticalLayout {
             ? root.bars[root.shown].detail
             : @tr("Peak: {} · click a bar for details", StatsState.show-uploads ? StatsState.upload-peak : StatsState.chart-peak);
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
     }
     area := Rectangle {
         height: 140px;
@@ -254,7 +254,7 @@ component Chart inherits VerticalLayout {
             x: i * area.slot + (area.slot - self.width) / 2;
             text: bar.label;
             color: Theme.on-surface-variant;
-            font-size: Type.label-small;
+            font-size: Type.small;
         }
     }
 }
@@ -279,7 +279,8 @@ export component MonthGrid inherits VerticalLayout {
             horizontal-alignment: center;
             vertical-alignment: center;
             color: Theme.on-surface;
-            font-size: Type.title-medium;
+            font-size: Type.title;
+            font-weight: Type.semibold;
         }
         IconButton { icon: Icons.chevron-right; tooltip: @tr("Next month"); clicked => { root.shift(1); } }
     }
@@ -289,7 +290,7 @@ export component MonthGrid inherits VerticalLayout {
             text: w;
             horizontal-alignment: center;
             color: Theme.on-surface-variant;
-            font-size: Type.label-medium;
+            font-size: Type.small;
         }
     }
     grid := Rectangle {
@@ -333,7 +334,7 @@ export component MonthGrid inherits VerticalLayout {
                     color: c.selected ? Theme.on-primary
                         : !c.enabled ? Theme.on-surface.with-alpha(0.3)
                         : c.in-month ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.6);
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
                 touch := TouchArea {
                     enabled: c.enabled;
@@ -367,13 +368,13 @@ export component CalendarDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 20px;
             spacing: 8px;
-            Text { text: @tr("Pick dates"); color: Theme.on-surface-variant; font-size: Type.label-large; }
+            Text { text: @tr("Pick dates"); color: Theme.on-surface-variant; font-size: Type.body; }
             Text {
                 text: StatsState.picked-label == "" ? @tr("Pick a day, or the first and last day of a range")
                     : StatsState.picked-days == 0 ? StatsState.picked-label
                     : StatsState.picked-label + " · " + @tr("{n} day" | "{n} days" % StatsState.picked-days);
                 color: Theme.on-surface;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             days := MonthGrid {
@@ -424,7 +425,7 @@ export component StatsPane inherits Rectangle {
         HorizontalLayout {
             height: 64px;
             padding-left: 24px;
-            Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
+            Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
         }
         stats-scroll := ScrollView {
             vertical-stretch: 1;
@@ -459,18 +460,18 @@ export component StatsPane inherits Rectangle {
                 if !StatsState.recording: Text {
                     text: @tr("Statistics are turned off in the settings; nothing new is recorded.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     wrap: word-wrap;
                 }
                 if !StatsState.loaded: Rectangle { height: 96px; Spinner { } }
                 if StatsState.loaded: VerticalLayout {
                     spacing: 14px;
                     VerticalLayout {
-                        Text { text: StatsState.bytes; color: Theme.primary; font-size: 36px; }
+                        Text { text: StatsState.bytes; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; }
                         Text {
                             text: root.downloaded-in(StatsState.period);
                             color: Theme.on-surface-variant;
-                            font-size: Type.body-medium;
+                            font-size: Type.body;
                         }
                     }
                     HorizontalLayout {
@@ -538,7 +539,7 @@ export component StatsPane inherits Rectangle {
                             height: 40px;
                             border-radius: 20px;
                             background: reset-touch.has-hover ? Theme.error.with-alpha(0.08) : transparent;
-                            reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.label-large; font-weight: Type.medium; }
+                            reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.body; font-weight: Type.medium; }
                             reset-touch := TouchArea { mouse-cursor: pointer; clicked => { StatsState.confirm-clear = true; } }
                         }
                     }

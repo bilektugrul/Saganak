@@ -54,22 +54,22 @@ export component BrowserRows inherits VerticalLayout {
                 Text {
                     text: row.initial;
                     color: row.gecko ? Theme.on-tertiary-container : Theme.on-secondary-container;
-                    font-size: Type.title-small;
-                    font-weight: Type.medium;
+                    font-size: Type.group;
+                    font-weight: Type.semibold;
                 }
             }
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 2px;
                 alignment: center;
-                Text { text: row.name; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+                Text { text: row.name; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
                 Text {
                     text: row.state == 0 ? @tr("Connected") : row.state == 1 ? @tr("Update available") : row.state == 2 ? @tr("Not installed") : @tr("Needs repair");
                     color: row.state == 0 ? Theme.primary : row.state == 3 ? Theme.error : Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
-                if row.detail != "": Text { text: row.detail; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
-                if row.error != "": Text { text: row.error; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+                if row.detail != "": Text { text: row.detail; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
+                if row.error != "": Text { text: row.error; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
             }
             if row.busy: Spinner { size: 24px; y: (parent.height - 24px) / 2 - 12px; }
             if !row.busy && row.state != 0 && !row.manual: Button {
@@ -100,7 +100,7 @@ component CopyLine inherits Rectangle {
             horizontal-stretch: 1;
             text: root.value;
             color: Theme.on-surface;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -117,13 +117,13 @@ component Step inherits HorizontalLayout {
         height: 28px;
         border-radius: 14px;
         background: Theme.primary-container;
-        Text { text: root.number; color: Theme.on-primary-container; font-size: Type.label-large; }
+        Text { text: root.number; color: Theme.on-primary-container; font-size: Type.body; }
     }
     Text {
         horizontal-stretch: 1;
         text: root.text;
         color: Theme.on-surface;
-        font-size: Type.body-medium;
+        font-size: Type.body;
         vertical-alignment: center;
         wrap: word-wrap;
     }
@@ -150,19 +150,19 @@ export component ExtensionOffer inherits DialogFrame {
                 HorizontalLayout {
                     spacing: 12px;
                     Icon { source: Icons.extension-o; colorize: Theme.primary; y: 4px; }
-                    Text { text: @tr("Add Sağanak to your browser"); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; horizontal-stretch: 1; }
+                    Text { text: @tr("Add Sağanak to your browser"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; wrap: word-wrap; horizontal-stretch: 1; }
                 }
                 Text {
                     text: @tr("The extension sends downloads, videos and links from the browser to Sağanak with one click.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     wrap: word-wrap;
                 }
                 BrowserRows { }
                 if ExtensionState.connected != "": Text {
                     text: @tr("Connected to {}", ExtensionState.connected);
                     color: Theme.primary;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
                 HorizontalLayout {
                     spacing: 8px;
@@ -176,13 +176,13 @@ export component ExtensionOffer inherits DialogFrame {
                 Text {
                     text: @tr("You can add it later from Settings › Browser Extension.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     wrap: word-wrap;
                 }
             }
             if ExtensionState.page == 1: VerticalLayout {
                 spacing: 12px;
-                Text { text: @tr("Add it to {}", ExtensionState.steps-browser); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; }
+                Text { text: @tr("Add it to {}", ExtensionState.steps-browser); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; wrap: word-wrap; }
                 Step { number: 1; text: @tr("Open the extensions page:"); }
                 CopyLine { value: ExtensionState.steps-address; }
                 Step { number: 2; text: @tr("Turn on Developer mode in its corner."); }

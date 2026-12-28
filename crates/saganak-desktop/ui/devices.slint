@@ -85,8 +85,8 @@ export component DeviceItem inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
             alignment: center;
-            Text { text: root.device.name; color: Theme.on-surface; font-size: Type.body-large; overflow: elide; }
-            Text { text: @tr("Last seen: {}", root.device.seen); color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+            Text { text: root.device.name; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+            Text { text: @tr("Last seen: {}", root.device.seen); color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
         }
         IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Rename"); clicked => { DevicesState.rename(root.device.id); } }
         IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Remove"); clicked => { DevicesState.remove(root.device.id); } }
@@ -117,11 +117,11 @@ component FoundItem inherits Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
             alignment: center;
-            Text { text: root.open ? root.device.name : root.device.address; color: root.open ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; overflow: elide; }
+            Text { text: root.open ? root.device.name : root.device.address; color: root.open ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
             Text {
                 text: root.open ? root.device.address : @tr("Its Remote Control settings aren't open");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 overflow: elide;
             }
         }
@@ -163,7 +163,8 @@ export component DeviceDialog inherits DialogFrame {
                     : root.stage == DeviceStage.failed ? @tr("Not paired")
                     : @tr("Add a device");
                 color: Theme.on-surface;
-                font-size: 24px;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 wrap: word-wrap;
             }
             if root.stage == DeviceStage.find: VerticalLayout {
@@ -171,7 +172,7 @@ export component DeviceDialog inherits DialogFrame {
                 Text {
                     text: @tr("Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     wrap: word-wrap;
                 }
                 Rectangle {
@@ -186,7 +187,7 @@ export component DeviceDialog inherits DialogFrame {
                                 : @tr("No device found");
                             horizontal-alignment: center;
                             color: Theme.on-surface-variant;
-                            font-size: Type.body-medium;
+                            font-size: Type.body;
                         }
                     }
                     if DevicesState.found.length > 0: list := ScrollView {
@@ -214,14 +215,14 @@ export component DeviceDialog inherits DialogFrame {
             if root.stage == DeviceStage.waiting: HorizontalLayout {
                 spacing: 16px;
                 Spinner { size: 28px; }
-                Text { text: @tr("Connecting to the other device…"); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                Text { text: @tr("Connecting to the other device…"); color: Theme.on-surface-variant; font-size: Type.body; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
             }
             if root.stage == DeviceStage.number: VerticalLayout {
                 spacing: 12px;
                 Text {
                     text: @tr("Compare it with the number on the screen of {}. If they differ, someone else may be in between.", DevicesState.other-name);
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     wrap: word-wrap;
                 }
                 Text {
@@ -229,33 +230,33 @@ export component DeviceDialog inherits DialogFrame {
                     accessible-label: DevicesState.number-spoken;
                     horizontal-alignment: center;
                     color: Theme.on-surface;
-                    font-size: 44px;
-                    font-weight: Type.medium;
+                    font-size: Type.number;
+                    font-weight: Type.semibold;
                     letter-spacing: 4px;
                 }
                 Text {
                     text: DevicesState.starts ? @tr("What it sends starts right away, as chosen in these settings.") : @tr("What it sends waits in Requests until you accept it.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     wrap: word-wrap;
                 }
                 if !DevicesState.receiving: Text {
                     text: @tr("Pairing turns on \"Receive requests\" and leaves it on. Browser extensions on your network that know the pairing code can then send requests too.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     wrap: word-wrap;
                 }
             }
             if root.stage == DeviceStage.done: Text {
                 text: @tr("You can send downloads to each other now.");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             if root.stage == DeviceStage.failed: Text {
                 text: root.problem(DevicesState.error);
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             if root.stage == DeviceStage.rename: TextField {
@@ -266,7 +267,7 @@ export component DeviceDialog inherits DialogFrame {
             if root.stage == DeviceStage.remove: Text {
                 text: @tr("It can no longer send requests here, and what still waits to be sent to it is dropped. To use it again, pair it again.");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -278,7 +279,7 @@ export component DeviceDialog inherits DialogFrame {
                 if root.stage == DeviceStage.number && DevicesState.confirmed: Text {
                     text: @tr("Waiting for the other device…");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     vertical-alignment: center;
                 }
                 if root.stage != DeviceStage.number || DevicesState.confirmed: Button {

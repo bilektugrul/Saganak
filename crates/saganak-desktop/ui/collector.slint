@@ -53,12 +53,12 @@ export component CollectorDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 12px;
-            Text { text: @tr("Link collector"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Link collector"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             Text {
                 text: @tr("Lists every file a page links to. Pick the ones you want; they open in the add window together.");
                 wrap: word-wrap;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
             }
             TextField {
                 label: @tr("Page address");
@@ -78,7 +78,7 @@ export component CollectorDialog inherits DialogFrame {
             if CollectorState.state == 3: Text {
                 text: CollectorState.note;
                 color: Theme.error;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
             if CollectorState.state == 2: HorizontalLayout {
@@ -107,7 +107,7 @@ export component CollectorDialog inherits DialogFrame {
             if CollectorState.state == 2: Text {
                 text: CollectorState.note;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
             }
             if CollectorState.state == 2: ListView {
                 min-height: 120px;
@@ -126,8 +126,8 @@ export component CollectorDialog inherits DialogFrame {
                         VerticalLayout {
                             alignment: center;
                             spacing: 2px;
-                            Text { text: link.name; color: Theme.on-surface; font-size: Type.body-large; overflow: elide; }
-                            Text { text: link.detail; color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+                            Text { text: link.name; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+                            Text { text: link.detail; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
                         }
                     }
                 }

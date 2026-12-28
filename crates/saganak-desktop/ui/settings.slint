@@ -544,11 +544,11 @@ component ToggleRow inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; wrap: word-wrap; }
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body; wrap: word-wrap; }
             if root.description != "": Text {
                 text: root.description;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 wrap: word-wrap;
             }
         }
@@ -564,7 +564,7 @@ component ToggleRow inherits Rectangle {
 
 component Label inherits Text {
     color: Theme.on-surface;
-    font-size: Type.body-large;
+    font-size: Type.body;
 }
 
 component SliderRow inherits Rectangle {
@@ -582,9 +582,9 @@ component SliderRow inherits Rectangle {
     lay := VerticalLayout {
         HorizontalLayout {
             Label { horizontal-stretch: 1; text: root.title; }
-            Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.title-small; font-weight: Type.medium; }
+            Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.group; font-weight: Type.semibold; }
         }
-        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
         slider := Slider {
             minimum: root.minimum;
             maximum: root.maximum;
@@ -616,8 +616,8 @@ component RadioRow inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
-            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body; }
+            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
         }
         @children
         if Locale.rtl: Icon {
@@ -645,7 +645,7 @@ component CheckLine inherits Rectangle {
             source: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
             colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
         }
-        Text { horizontal-stretch: 1; text: root.text; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; }
+        Text { horizontal-stretch: 1; text: root.text; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
         if Locale.rtl: Icon {
             y: (parent.height - self.height) / 2;
             source: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
@@ -663,7 +663,7 @@ component Group inherits Rectangle {
     lay := VerticalLayout {
         spacing: 4px;
         Label { text: root.title; }
-        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
         @children
     }
 }
@@ -704,7 +704,7 @@ component CategoryItem inherits Rectangle {
         Text {
             text: root.text;
             color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
-            font-size: Type.label-large;
+            font-size: Type.body;
             font-weight: Type.medium;
             vertical-alignment: center;
         }
@@ -911,7 +911,7 @@ export global SettingsIndex {
 
 component SectionHeader inherits Text {
     color: Theme.on-surface-variant;
-    font-size: Type.label-medium;
+    font-size: Type.small;
     font-weight: Type.medium;
 }
 
@@ -935,8 +935,8 @@ component LinkRow inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
-            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body; }
+            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
         }
         if !Locale.rtl && root.outward: Icon { y: (parent.height - self.height) / 2; size: 18px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
         if Locale.rtl: Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
@@ -1012,7 +1012,7 @@ component General inherits VerticalLayout {
         if SettingsState.backup-message != "": Text {
             text: SettingsState.backup-message;
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
     }
@@ -1134,7 +1134,7 @@ component Queues inherits VerticalLayout {
     Text {
         text: @tr("A queue is a line of downloads with its own limit. Queues run side by side with the main queue; a stopped queue starts none of its downloads.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     Anchored {
@@ -1148,8 +1148,8 @@ component Queues inherits VerticalLayout {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    Text { text: @tr("Main queue"); color: Theme.on-surface; font-size: Type.body-large; }
-                    Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+                    Text { text: @tr("Main queue"); color: Theme.on-surface; font-size: Type.body; }
+                    Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
                 }
                 Button {
                     y: (parent.height - self.height) / 2;
@@ -1175,14 +1175,14 @@ component Queues inherits VerticalLayout {
         Text {
             text: @tr("The add window starts with this queue; downloads from the browser and the phone go straight into it.");
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
     }
     if SettingsState.queues.length == 0: Text {
         text: @tr("No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-medium;
+        font-size: Type.body;
         wrap: word-wrap;
     }
     for q[i] in SettingsState.queues: Rectangle {
@@ -1197,8 +1197,8 @@ component Queues inherits VerticalLayout {
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                Text { text: q.name; color: q.running ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; overflow: elide; }
-                Text { text: root.summary(q); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+                Text { text: q.name; color: q.running ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
+                Text { text: root.summary(q); color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
             }
             Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
@@ -1282,7 +1282,7 @@ component Files inherits VerticalLayout {
     Group {
         anchor: "files-default-location";
         title: @tr("Default location");
-        Text { text: SettingsState.location; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        Text { text: SettingsState.location; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
@@ -1365,7 +1365,7 @@ component Deleting inherits VerticalLayout {
         Text {
             text: @tr("Records older than this are deleted for good.");
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
     }
@@ -1401,7 +1401,7 @@ component VideoPrefs inherits VerticalLayout {
     Text {
         text: @tr("What to pick by default when a video page offers several qualities. Each download can still be changed in the add window.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-medium;
+        font-size: Type.body;
         wrap: word-wrap;
     }
     Anchored {
@@ -1491,13 +1491,13 @@ component HelperStatusCard inherits Rectangle {
                 text: SettingsState.ytdlp-source == 3 ? @tr("yt-dlp isn't installed")
                     : "yt-dlp " + SettingsState.ytdlp-version;
                 color: root.fg;
-                font-size: Type.title-medium;
-                font-weight: Type.medium;
+                font-size: Type.title;
+                font-weight: Type.semibold;
             }
             if SettingsState.ytdlp-pinned != "": Text {
                 text: @tr("Pinned");
                 color: Theme.primary;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
@@ -1508,19 +1508,19 @@ component HelperStatusCard inherits Rectangle {
                 : SettingsState.ytdlp-source == 2 ? @tr("Found on the system: {}", SettingsState.ytdlp-path)
                 : @tr("It reads video pages (YouTube, Vimeo, X and over a thousand more). Sağanak downloads it from its official release and checks its signature.");
             color: root.soft;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
         if SettingsState.ytdlp-checked != "": Text {
             text: SettingsState.ytdlp-checked;
             color: SettingsState.ytdlp-warning ? Theme.error : root.soft;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if SettingsState.ytdlp-latest != "": Text {
             text: @tr("A newer version is out: {}", SettingsState.ytdlp-latest);
             color: Theme.primary;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             font-weight: Type.medium;
         }
         if SettingsState.ytdlp-busy: LinearProgress {
@@ -1530,7 +1530,7 @@ component HelperStatusCard inherits Rectangle {
         if SettingsState.ytdlp-message != "": Text {
             text: SettingsState.ytdlp-message;
             color: root.soft;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -1583,7 +1583,7 @@ component Ytdlp inherits VerticalLayout {
             Text {
                 text: SettingsState.ytdlp-downgrade;
                 color: Theme.on-error-container;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -1636,7 +1636,7 @@ component Ytdlp inherits VerticalLayout {
                 horizontal-stretch: 1;
                 text: @tr("Staying on {}; it isn't updated until you let go of it.", SettingsState.ytdlp-pinned);
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 vertical-alignment: center;
                 wrap: word-wrap;
             }
@@ -1715,12 +1715,12 @@ component Ytdlp inherits VerticalLayout {
                 : SettingsState.node-source == 0 ? @tr("Node.js {} · Sağanak's own copy", SettingsState.node-version)
                 : @tr("Node.js {}", SettingsState.node-version);
             color: Theme.on-surface;
-            font-size: Type.body-large;
+            font-size: Type.body;
         }
         if SettingsState.node-message != "": Text {
             text: SettingsState.node-message;
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -1748,7 +1748,7 @@ component Ytdlp inherits VerticalLayout {
             HorizontalLayout {
                 padding-left: 8px;
                 spacing: 8px;
-                Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; vertical-alignment: center; }
+                Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; vertical-alignment: center; }
                 Icon { y: (parent.height - self.height) / 2; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
             }
         }
@@ -1811,7 +1811,7 @@ component Ytdlp inherits VerticalLayout {
                         horizontal-stretch: 1;
                         text: @tr("Sağanak's helper programs take {} on disk.", SettingsState.ytdlp-disk);
                         color: Theme.on-surface-variant;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                         vertical-alignment: center;
                         wrap: word-wrap;
                     }
@@ -1886,7 +1886,7 @@ component Connection inherits VerticalLayout {
         text: SettingsState.torrent-network.adapter-works ? @tr("Torrents wait while it is gone. The names of trackers may still be looked up outside it.")
             : @tr("This system can't hold torrents to an adapter yet, so they don't start while one is chosen.");
         color: SettingsState.torrent-network.adapter-works ? Theme.on-surface-variant : Theme.error;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     ToggleRow {
@@ -1998,7 +1998,7 @@ component Torrents inherits VerticalLayout {
     Group {
         anchor: "torrents-folder";
         title: @tr("Torrent folder");
-        Text { text: SettingsState.torrent-dir; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        Text { text: SettingsState.torrent-dir; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
@@ -2012,7 +2012,7 @@ component Torrents inherits VerticalLayout {
         Text {
             text: SettingsState.torrent-more.incomplete-dir != "" ? SettingsState.torrent-more.incomplete-dir : @tr("New torrents can wait in another folder and move to their own once they are finished");
             color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -2181,8 +2181,8 @@ component ListState inherits VerticalLayout {
     in property <bool> busy;
     callback update();
     spacing: 4px;
-    if root.line != "": Text { text: root.line; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
-    if root.error != "": Text { text: root.error; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+    if root.line != "": Text { text: root.line; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
+    if root.error != "": Text { text: root.error; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
     HorizontalLayout {
         alignment: start;
         Button { text: root.busy ? @tr("Updating…") : @tr("Update now"); enabled: !root.busy; clicked => { root.update(); } }
@@ -2200,14 +2200,14 @@ component BitTorrent inherits VerticalLayout {
             width: parent.width - 24px;
             text: @tr("Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you.");
             color: Theme.on-secondary-container;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
     }
     if SettingsState.torrent-system-proxy: Text {
         text: @tr("Torrents don't use the system proxy");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     Label { text: @tr("Privacy"); }
@@ -2295,7 +2295,7 @@ component BitTorrent inherits VerticalLayout {
         anchor: "bittorrent-ip-filter";
         title: @tr("Block peers from a list");
         description: @tr("Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped.");
-        if SettingsState.torrent-network.filter-path != "": Text { text: SettingsState.torrent-network.filter-path; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        if SettingsState.torrent-network.filter-path != "": Text { text: SettingsState.torrent-network.filter-path; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
@@ -2468,7 +2468,7 @@ component BitTorrent inherits VerticalLayout {
     if SettingsState.torrent-protocol > 0: Text {
         text: @tr("µTP is experimental and can be slower");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     ToggleRow {
@@ -2553,10 +2553,10 @@ component BitTorrent inherits VerticalLayout {
     Group {
         anchor: "bittorrent-banned";
         title: @tr("Banned peers");
-        if SettingsState.torrent-banned.length == 0: Text { text: @tr("Nobody is banned. Ban someone from a torrent's Peers tab."); color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        if SettingsState.torrent-banned.length == 0: Text { text: @tr("Nobody is banned. Ban someone from a torrent's Peers tab."); color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
         for ip in SettingsState.torrent-banned: HorizontalLayout {
             spacing: 8px;
-            Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; overflow: elide; }
+            Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; overflow: elide; }
             Button { text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
         }
     }
@@ -2580,7 +2580,7 @@ component ConnectionTest inherits HorizontalLayout {
         vertical-alignment: center;
         text: SettingsState.connection-test;
         color: SettingsState.connection-test-ok ? Theme.primary : Theme.error;
-        font-size: Type.body-medium;
+        font-size: Type.body;
         wrap: word-wrap;
     }
 }
@@ -2662,7 +2662,7 @@ component Proxy inherits VerticalLayout {
             Text {
                 text: @tr("Use the proxy for");
                 color: Theme.on-surface;
-                font-size: Type.body-large;
+                font-size: Type.body;
             }
             HorizontalLayout {
                 alignment: start;
@@ -2717,13 +2717,13 @@ component Proxy inherits VerticalLayout {
     if SettingsState.torrent-more.proxy < 2: Text {
         text: @tr("Many HTTP proxies refuse everything but web pages; peers can't be reached through those");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     if SettingsState.torrent-more.proxy >= 2: Text {
         text: @tr("Peers will see your real IP address");
         color: Theme.error;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
 }
@@ -2787,7 +2787,7 @@ component Dns inherits VerticalLayout {
                 : SettingsState.dns-protocol == 1 ? @tr("Encrypted on its own port (853); some networks block that port.")
                 : @tr("Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else.");
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if SettingsState.dns-provider == 4: TextField {
@@ -2826,7 +2826,7 @@ component Remote inherits VerticalLayout {
     Text {
         text: @tr("Pair your computers and phones to send downloads from one to another.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     Anchored {
@@ -2851,7 +2851,7 @@ component Remote inherits VerticalLayout {
     Text {
         text: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     ToggleRow {
@@ -2881,12 +2881,12 @@ component Remote inherits VerticalLayout {
         VerticalLayout {
             padding: 14px;
             spacing: 6px;
-            Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.body-small; }
-            Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
-            Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.body-small; }
+            Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.small; }
+            Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
+            Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.small; }
             HorizontalLayout {
                 spacing: 12px;
-                Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; letter-spacing: 2px; vertical-alignment: center; }
+                Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; letter-spacing: 2px; vertical-alignment: center; }
                 Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
                 Rectangle { horizontal-stretch: 1; }
             }
@@ -2902,8 +2902,8 @@ component ServerFact inherits VerticalLayout {
     preferred-width: 0px;
     min-width: 0px;
     spacing: 2px;
-    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-small; }
-    Text { text: root.value; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
+    Text { text: root.value; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
 }
 
 component ServerCard inherits Rectangle {
@@ -2933,7 +2933,7 @@ component ServerCard inherits Rectangle {
                 horizontal-stretch: 1;
                 alignment: center;
                 spacing: 4px;
-                Text { text: root.server.host; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; overflow: elide; }
+                Text { text: root.server.host; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; overflow: elide; }
                 HorizontalLayout {
                     alignment: start;
                     Rectangle {
@@ -2946,7 +2946,7 @@ component ServerCard inherits Rectangle {
                                 : root.limited ? @tr("Slowed down")
                                 : @tr("Connection limit only");
                             color: root.banned ? Theme.on-error-container : root.limited ? Theme.on-tertiary-container : Theme.on-surface-variant;
-                            font-size: Type.label-small;
+                            font-size: Type.small;
                             font-weight: Type.medium;
                         }
                     }
@@ -2975,7 +2975,7 @@ component ServerLimits inherits VerticalLayout {
     Text {
         text: @tr("When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads; the wait between requests shrinks again an hour after the last ban. Forget a server to start fresh with it.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     if SettingsState.servers.length == 0: VerticalLayout {
@@ -2987,15 +2987,15 @@ component ServerLimits inherits VerticalLayout {
             alignment: center;
             Icon { source: Icons.dns-o; colorize: Theme.on-surface-variant; width: 40px; height: 40px; }
         }
-        Text { text: @tr("No server has set a limit yet"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.title-small; }
-        Text { text: @tr("Servers that slow Sağanak down show up here."); horizontal-alignment: center; color: Theme.on-surface-variant; font-size: Type.body-small; }
+        Text { text: @tr("No server has set a limit yet"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
+        Text { text: @tr("Servers that slow Sağanak down show up here."); horizontal-alignment: center; color: Theme.on-surface-variant; font-size: Type.small; }
     }
     if SettingsState.servers.length > 0: HorizontalLayout {
         Text {
             horizontal-stretch: 1;
             text: @tr("{n} server" | "{n} servers" % SettingsState.servers.length);
             color: Theme.on-surface-variant;
-            font-size: Type.label-large;
+            font-size: Type.body;
             vertical-alignment: center;
         }
         Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.delete-o; text: @tr("Forget all"); clicked => { SettingsState.servers-forget-all(); } }
@@ -3020,13 +3020,13 @@ component SiteRules inherits VerticalLayout {
     Text {
         text: @tr("A rule sets how downloads from a site are made. It also covers the site's subdomains; values chosen in the add window win over the rule.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     if SettingsState.rules.length == 0: Text {
         text: @tr("No site rules yet.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-medium;
+        font-size: Type.body;
     }
     for r[i] in SettingsState.rules: Rectangle {
         height: max(56px, row.preferred-height);
@@ -3040,8 +3040,8 @@ component SiteRules inherits VerticalLayout {
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                Text { text: r.site; color: r.enabled ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; }
-                Text { text: root.summary(r); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+                Text { text: r.site; color: r.enabled ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body; }
+                Text { text: root.summary(r); color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
             }
             Switch { y: (parent.height - self.height) / 2; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
@@ -3072,13 +3072,13 @@ component Browser inherits VerticalLayout {
     Text {
         text: @tr("The Sağanak extension sends downloads, videos and links from the browser to the app.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
     if ExtensionState.rows.length == 0: Text {
         text: @tr("No browser Sağanak knows was found.");
         color: Theme.on-surface-variant;
-        font-size: Type.body-medium;
+        font-size: Type.body;
     }
     BrowserRows { }
     Anchored {
@@ -3121,8 +3121,8 @@ component About inherits VerticalLayout {
         Image { width: 56px; height: 56px; source: @image-url("../assets/saganak.svg"); }
         VerticalLayout {
             alignment: center;
-            Text { text: "Sağanak"; color: Theme.on-surface; font-size: Type.title-large; }
-            Text { text: SettingsState.development ? @tr("Development build {}", SettingsState.version) : @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
+            Text { text: "Sağanak"; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
+            Text { text: SettingsState.development ? @tr("Development build {}", SettingsState.version) : @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body; }
         }
     }
     LinkRow {
@@ -3151,20 +3151,20 @@ component About inherits VerticalLayout {
         text: @tr("Translated by {}", LanguageState.translators);
         wrap: word-wrap;
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
     }
     Text {
         text: @tr("Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes.");
         wrap: word-wrap;
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
     }
     HorizontalLayout {
         alignment: start;
         Text {
             text: @tr("Made with Slint");
             color: Theme.primary;
-            font-size: Type.body-small;
+            font-size: Type.small;
             KeyFocus { radius: 4px; pressed => { SettingsState.open-url("https://slint.dev"); } }
             TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url("https://slint.dev"); } }
         }
@@ -3198,13 +3198,13 @@ component SearchResultItem inherits Rectangle {
         VerticalLayout {
             alignment: center;
             HorizontalLayout {
-                if root.hit == "": Text { horizontal-stretch: 1; text: root.before; color: root.ink; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
-                if root.hit != "": Text { text: root.before; color: root.ink; font-size: Type.label-large; font-weight: 400; overflow: elide; }
-                if root.hit != "": Text { text: root.hit; color: root.ink; font-size: Type.label-large; font-weight: 700; }
-                if root.hit != "": Text { horizontal-stretch: 1; text: root.after; color: root.ink; font-size: Type.label-large; font-weight: 400; overflow: elide; }
+                if root.hit == "": Text { horizontal-stretch: 1; text: root.before; color: root.ink; font-size: Type.body; font-weight: Type.medium; overflow: elide; }
+                if root.hit != "": Text { text: root.before; color: root.ink; font-size: Type.body; font-weight: 400; overflow: elide; }
+                if root.hit != "": Text { text: root.hit; color: root.ink; font-size: Type.body; font-weight: 700; }
+                if root.hit != "": Text { horizontal-stretch: 1; text: root.after; color: root.ink; font-size: Type.body; font-weight: 400; overflow: elide; }
             }
-            Text { text: root.place; color: root.soft; font-size: Type.body-small; overflow: elide; }
-            if root.snippet != "": Text { text: root.snippet; color: root.soft; font-size: Type.body-small; overflow: elide; }
+            Text { text: root.place; color: root.soft; font-size: Type.small; overflow: elide; }
+            if root.snippet != "": Text { text: root.snippet; color: root.soft; font-size: Type.small; overflow: elide; }
         }
     }
 }
@@ -3365,7 +3365,7 @@ export component SettingsPane inherits Rectangle {
                 height: 64px;
                 padding-left: 24px;
                 padding-right: 24px;
-                Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
+                Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
             }
             flick := ScrollView {
                 vertical-stretch: 1;
@@ -3429,7 +3429,7 @@ export component SettingsPane inherits Rectangle {
         y: 0;
         width: 260px;
         height: parent.height;
-        HorizontalLayout { padding-left: 24px; padding-right: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
+        HorizontalLayout { padding-left: 24px; padding-right: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; } }
         Rectangle { height: 52px; }
         if SettingsState.search-text != "": results-scroll := ScrollView {
             vertical-stretch: 1;
@@ -3452,7 +3452,7 @@ export component SettingsPane inherits Rectangle {
                     Text {
                         text: SettingsState.search-fuzzy ? @tr("Did you mean") : @tr("{n} result" | "{n} results" % SettingsState.search-results.length);
                         color: Theme.on-surface-variant;
-                        font-size: Type.label-medium;
+                        font-size: Type.small;
                         vertical-alignment: center;
                     }
                 }
@@ -3472,14 +3472,14 @@ export component SettingsPane inherits Rectangle {
                     Text {
                         text: @tr("No settings match “{}”", SettingsState.search-text);
                         color: Theme.on-surface;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                         horizontal-alignment: center;
                         wrap: word-wrap;
                     }
                     Text {
                         text: @tr("Try fewer letters, or the word in English or Turkish");
                         color: Theme.on-surface-variant;
-                        font-size: Type.body-small;
+                        font-size: Type.small;
                         horizontal-alignment: center;
                         wrap: word-wrap;
                     }
@@ -3546,7 +3546,7 @@ export component SettingsDialogs inherits Rectangle {
             queue := VerticalLayout {
                 padding: 24px;
                 spacing: 16px;
-                Text { text: SettingsState.queue-index < 0 ? @tr("Add queue") : @tr("Edit queue"); color: Theme.on-surface; font-size: 24px; }
+                Text { text: SettingsState.queue-index < 0 ? @tr("Add queue") : @tr("Edit queue"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 TextField {
                     label: @tr("Name");
                     text <=> SettingsState.queue-name;
@@ -3589,12 +3589,12 @@ export component SettingsDialogs inherits Rectangle {
             delete := VerticalLayout {
                 padding: 24px;
                 spacing: 16px;
-                Text { text: @tr("Delete the queue {}?", SettingsState.deleting-queue-name); wrap: word-wrap; color: Theme.on-surface; font-size: Type.title-medium; }
+                Text { text: @tr("Delete the queue {}?", SettingsState.deleting-queue-name); wrap: word-wrap; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 Text {
                     text: @tr("Its {n} unfinished download moves to the main queue." | "Its {n} unfinished downloads move to the main queue." % SettingsState.deleting-queue-count);
                     wrap: word-wrap;
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
                 HorizontalLayout {
                     alignment: end;
@@ -3661,11 +3661,11 @@ export component SettingsDialogs inherits Rectangle {
             VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
-                Text { text: @tr("Open-source libraries"); color: Theme.on-surface; font-size: 24px; }
+                Text { text: @tr("Open-source libraries"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 Text {
                     text: @tr("Sağanak is built on these libraries; click one to open its page.");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     wrap: word-wrap;
                 }
                 ListView {
@@ -3681,8 +3681,8 @@ export component SettingsDialogs inherits Rectangle {
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 alignment: center;
-                                Text { text: lib.version == "" ? lib.name : lib.name + " " + lib.version; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
-                                Text { text: lib.license; color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+                                Text { text: lib.version == "" ? lib.name : lib.name + " " + lib.version; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+                                Text { text: lib.license; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
                             }
                         }
                     }
@@ -3706,7 +3706,7 @@ export component SettingsDialogs inherits Rectangle {
             agent := VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
-                Text { text: SettingsState.agent-index < 0 ? @tr("Add user agent") : @tr("Edit user agent"); color: Theme.on-surface; font-size: 24px; }
+                Text { text: SettingsState.agent-index < 0 ? @tr("Add user agent") : @tr("Edit user agent"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 TextField {
                     label: @tr("Name");
                     text <=> SettingsState.agent-name;
@@ -3740,7 +3740,7 @@ export component SettingsDialogs inherits Rectangle {
             rule := VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
-                Text { text: SettingsState.rule-index < 0 ? @tr("Add site rule") : @tr("Edit site rule"); color: Theme.on-surface; font-size: 24px; }
+                Text { text: SettingsState.rule-index < 0 ? @tr("Add site rule") : @tr("Edit site rule"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                 TextField {
                     label: @tr("Site");
                     placeholder: "example.com";
@@ -3758,7 +3758,7 @@ export component SettingsDialogs inherits Rectangle {
                 TextField { label: "Referer"; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
                 Group {
                     title: @tr("Folder");
-                    Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: char-wrap; }
+                    Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body; wrap: char-wrap; }
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;

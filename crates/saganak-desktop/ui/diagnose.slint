@@ -37,8 +37,8 @@ export component DiagnoseDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 12px;
-            Text { text: @tr("Connection check"); color: Theme.on-surface; font-size: 24px; }
-            Text { text: DiagnoseState.url; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: char-wrap; }
+            Text { text: @tr("Connection check"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
+            Text { text: DiagnoseState.url; color: Theme.on-surface-variant; font-size: Type.small; wrap: char-wrap; }
             for step in DiagnoseState.steps: HorizontalLayout {
                 spacing: 12px;
                 Rectangle {
@@ -57,10 +57,10 @@ export component DiagnoseDialog inherits DialogFrame {
                     spacing: 2px;
                     horizontal-stretch: 1;
                     HorizontalLayout {
-                        Text { text: step.title; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; horizontal-stretch: 1; }
-                        Text { text: step.time; color: Theme.on-surface-variant; font-size: Type.body-small; }
+                        Text { text: step.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; horizontal-stretch: 1; }
+                        Text { text: step.time; color: Theme.on-surface-variant; font-size: Type.small; }
                     }
-                    if step.detail != "": Text { text: step.detail; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: char-wrap; }
+                    if step.detail != "": Text { text: step.detail; color: Theme.on-surface-variant; font-size: Type.small; wrap: char-wrap; }
                 }
             }
             if DiagnoseState.running: HorizontalLayout {
@@ -77,14 +77,14 @@ export component DiagnoseDialog inherits DialogFrame {
                     Text {
                         text: DiagnoseState.advice-title;
                         color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
-                        font-size: Type.title-small;
-                        font-weight: Type.medium;
+                        font-size: Type.group;
+                        font-weight: Type.semibold;
                         wrap: word-wrap;
                     }
                     Text {
                         text: DiagnoseState.advice;
                         color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                         wrap: word-wrap;
                     }
                 }

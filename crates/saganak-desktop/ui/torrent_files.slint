@@ -127,7 +127,7 @@ export component FileLine inherits Rectangle {
                 height: parent.height;
                 text: root.item.name;
                 color: root.item.check == 0 ? Theme.on-surface-variant : Theme.on-surface;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 horizontal-alignment: Locale.start;
                 overflow: elide;
                 vertical-alignment: center;
@@ -143,7 +143,7 @@ export component FileLine inherits Rectangle {
                     width: parent.width - 12px;
                     text: root.item.name;
                     color: Theme.on-surface;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     vertical-alignment: center;
                     single-line: true;
                     init => { self.focus(); self.select-all(); }
@@ -161,7 +161,7 @@ export component FileLine inherits Rectangle {
         Text {
             text: root.item.size;
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             vertical-alignment: center;
             horizontal-alignment: Locale.end;
             min-width: 72px;
@@ -186,7 +186,7 @@ export component FileLine inherits Rectangle {
                 text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
                     : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
                 color: root.item.priority == 0 ? Theme.on-surface-variant : Theme.on-surface;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

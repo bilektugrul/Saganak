@@ -38,7 +38,7 @@ export component InfoRow inherits VerticalLayout {
     spacing: 2px;
     HorizontalLayout {
         alignment: start;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; font-weight: Type.medium; }
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; font-weight: Type.medium; }
     }
     ContextMenuArea {
         height: value-text.preferred-height;
@@ -58,7 +58,7 @@ export component InfoRow inherits VerticalLayout {
             wrap: char-wrap;
             color: Theme.on-surface;
             selection-background-color: Theme.primary.with-alpha(0.35);
-            font-size: root.mono ? Type.body-small : Type.body-medium;
+            font-size: root.mono ? Type.small : Type.body;
             font-family: root.mono ? Type.mono : "";
         }
     }

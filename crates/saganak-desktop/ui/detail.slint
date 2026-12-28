@@ -31,7 +31,8 @@ export component SelectionSummaryPane inherits Rectangle {
         Text {
             text: @tr("{n} download selected" | "{n} downloads selected" % root.summary.count);
             color: Theme.on-surface;
-            font-size: Type.title-large;
+            font-size: Type.title;
+            font-weight: Type.semibold;
         }
         Rectangle {
             border-radius: 16px;
@@ -43,7 +44,8 @@ export component SelectionSummaryPane inherits Rectangle {
                     Text {
                         text: @tr("Percent" => "{}%", Math.round(root.summary.progress * 100));
                         color: Theme.primary;
-                        font-size: 32px;
+                        font-size: Type.number;
+                        font-weight: Type.semibold;
                     }
                     Text {
                         horizontal-stretch: 1;
@@ -51,7 +53,7 @@ export component SelectionSummaryPane inherits Rectangle {
                         horizontal-alignment: Locale.end;
                         vertical-alignment: center;
                         color: Theme.on-surface-variant;
-                        font-size: Type.body-medium;
+                        font-size: Type.body;
                     }
                 }
                 LinearProgress { progress: root.summary.progress; }
@@ -65,8 +67,8 @@ export component SelectionSummaryPane inherits Rectangle {
                     ]: VerticalLayout {
                         horizontal-stretch: 1;
                         spacing: 2px;
-                        Text { text: c.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
-                        Text { text: c.n; color: Theme.on-surface; font-size: Type.title-medium; }
+                        Text { text: c.label; color: Theme.on-surface-variant; font-size: Type.small; }
+                        Text { text: c.n; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
                     }
                 }
             }
@@ -227,8 +229,8 @@ component Stat inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
     horizontal-stretch: 1;
-    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-small; }
-    Text { text: root.value; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
+    Text { text: root.value; color: Theme.on-surface; font-size: Type.body; }
 }
 
 /// The download's latest log records, folded until opened, with a way to its whole log.
@@ -241,7 +243,7 @@ component LogCard inherits Section {
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 12px;
-                Text { horizontal-stretch: 1; text: @tr("Log"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; vertical-alignment: center; }
+                Text { horizontal-stretch: 1; text: @tr("Log"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; vertical-alignment: center; }
                 Icon {
                     y: (parent.height - self.height) / 2;
                     source: DetailState.log-open ? Icons.expand-less : Icons.expand-more;
@@ -293,14 +295,14 @@ component PartLine inherits VerticalLayout {
             horizontal-stretch: 1;
             text: root.title;
             color: root.dim ? Theme.on-surface-variant : Theme.on-surface;
-            font-size: Type.label-medium;
+            font-size: Type.small;
             font-weight: Type.medium;
             overflow: elide;
         }
         Text {
             text: root.part.state == 7 ? "" : root.part.known ? @tr("Percent" => "{}%", Math.round(root.part.fraction * 100)) : "—";
             color: Theme.on-surface;
-            font-size: Type.label-medium;
+            font-size: Type.small;
         }
     }
     LinearProgress {
@@ -313,10 +315,10 @@ component PartLine inherits VerticalLayout {
             horizontal-stretch: 1;
             text: root.part.track != 3 && root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {0} · {1}", root.part.worker, root.state-text) : root.state-text + root.downloaded-text;
             color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 || root.part.state == 8 ? Theme.error : Theme.on-surface-variant;
-            font-size: Type.label-medium;
+            font-size: Type.small;
             overflow: elide;
         }
-        if root.part.bytes != "": Text { text: root.part.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; }
+        if root.part.bytes != "": Text { text: root.part.bytes; color: Theme.on-surface-variant; font-size: Type.small; }
     }
 }
 
@@ -331,11 +333,11 @@ component SourceLine inherits VerticalLayout {
             horizontal-stretch: 1;
             text: root.source.host;
             color: root.source.unused ? Theme.on-surface-variant : Theme.on-surface;
-            font-size: Type.label-medium;
+            font-size: Type.small;
             font-weight: Type.medium;
             overflow: elide;
         }
-        Text { text: root.source.downloaded; color: Theme.on-surface-variant; font-size: Type.body-small; }
+        Text { text: root.source.downloaded; color: Theme.on-surface-variant; font-size: Type.small; }
     }
     Text {
         text: (root.source.unused ? @tr("Not used for now")
@@ -343,13 +345,13 @@ component SourceLine inherits VerticalLayout {
                 : @tr("Waiting"))
             + (root.source.limit > 0 ? " · " + @tr("allows at most {}", root.source.limit) : "");
         color: root.source.unused ? Theme.error : root.source.speed != "" ? Theme.primary : Theme.on-surface-variant;
-        font-size: Type.label-medium;
+        font-size: Type.small;
         overflow: elide;
     }
     if root.source.error != "": Text {
         text: root.source.error;
         color: Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: char-wrap;
     }
 }
@@ -370,14 +372,14 @@ component PartsCard inherits Section {
                 horizontal-stretch: 1;
                 text: DetailState.parts-connections-view ? @tr("Tracks and Connections") : @tr("Parts");
                 color: Theme.on-surface;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
             }
             Text {
                 text: @tr("{0} / {1} connections working", DetailState.parts-receiving, DetailState.parts-connections);
                 color: Theme.on-surface-variant;
-                font-size: Type.label-medium;
+                font-size: Type.small;
                 vertical-alignment: center;
             }
             if root.collapsible: IconButton {
@@ -392,7 +394,7 @@ component PartsCard inherits Section {
                 : @tr("The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes.", DetailState.server-limit);
             wrap: word-wrap;
             color: Theme.tertiary;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
         VerticalLayout {
             padding-right: 8px;
@@ -400,21 +402,21 @@ component PartsCard inherits Section {
             if DetailState.parts-tracks.length > 0: Text {
                 text: @tr("Tracks");
                 color: Theme.on-surface-variant;
-                font-size: Type.label-medium;
+                font-size: Type.small;
                 font-weight: Type.medium;
             }
             for p in DetailState.parts-tracks: PartLine { part: p; }
             if DetailState.parts-sources.length > 0: Text {
                 text: @tr("Sources");
                 color: Theme.on-surface-variant;
-                font-size: Type.label-medium;
+                font-size: Type.small;
                 font-weight: Type.medium;
             }
             for s in DetailState.parts-sources: SourceLine { source: s; }
             if DetailState.parts-tracks.length > 0 || DetailState.parts-sources.length > 0: Text {
                 text: @tr("Connections");
                 color: Theme.on-surface-variant;
-                font-size: Type.label-medium;
+                font-size: Type.small;
                 font-weight: Type.medium;
             }
             for p in DetailState.parts-working: PartLine { part: p; }
@@ -431,8 +433,8 @@ component PartsCard inherits Section {
                             ? @tr("{n} part waiting" | "{n} parts waiting" % waiting.count)
                             : @tr("{n} part stopped" | "{n} parts stopped" % waiting.count);
                         color: DetailState.parts-reply != "" ? Theme.error : Theme.on-surface;
-                        font-size: Type.title-small;
-                        font-weight: Type.medium;
+                        font-size: Type.group;
+                        font-weight: Type.semibold;
                     }
                     if DetailState.running: Text {
                         text: DetailState.parts-retry-in != ""
@@ -440,14 +442,14 @@ component PartsCard inherits Section {
                             : @tr("Working connections take these parts over as they finish.");
                         wrap: word-wrap;
                         color: Theme.on-surface-variant;
-                        font-size: Type.body-small;
+                        font-size: Type.small;
                     }
-                    if DetailState.parts-reply != "": Text { text: @tr("Server response"); color: Theme.on-surface-variant; font-size: Type.label-small; }
+                    if DetailState.parts-reply != "": Text { text: @tr("Server response"); color: Theme.on-surface-variant; font-size: Type.small; }
                     if DetailState.parts-reply != "": Text {
                         text: DetailState.parts-reply;
                         wrap: char-wrap;
                         color: Theme.on-surface;
-                        font-size: Type.body-small;
+                        font-size: Type.small;
                         font-family: Type.mono;
                     }
                 }
@@ -468,11 +470,11 @@ component PartsCard inherits Section {
                         horizontal-stretch: 1;
                         text: @tr("{n} part finished" | "{n} parts finished" % DetailState.parts-done);
                         color: Theme.on-surface;
-                        font-size: Type.title-small;
-                        font-weight: Type.medium;
+                        font-size: Type.group;
+                        font-weight: Type.semibold;
                         vertical-alignment: center;
                     }
-                    Text { text: DetailState.parts-done-bytes; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
+                    Text { text: DetailState.parts-done-bytes; color: Theme.on-surface-variant; font-size: Type.small; vertical-alignment: center; }
                 }
             }
             if !root.open: Rectangle {
@@ -481,7 +483,7 @@ component PartsCard inherits Section {
                     x: 0;
                     text: @tr("Show all parts");
                     color: Theme.primary;
-                    font-size: Type.label-medium;
+                    font-size: Type.small;
                     font-weight: Type.medium;
                     vertical-alignment: center;
                 }
@@ -507,17 +509,17 @@ component MergeCard inherits Section {
             spacing: 10px;
             Icon { y: (parent.height - self.height) / 2; source: Icons.layers-o; colorize: Theme.primary; }
             VerticalLayout {
-                Text { text: @tr("Merging the file"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
+                Text { text: @tr("Merging the file"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
                 Text {
                     text: @tr("Step {0} of {1} · {2}", DetailState.merge-step, DetailState.merge-stages.length, root.step-name(DetailState.merge-stage));
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                 }
             }
         }
         HorizontalLayout {
-            Text { horizontal-stretch: 1; text: DetailState.merge-percent; color: Theme.primary; font-size: 36px; }
-            Text { text: DetailState.merge-amount; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: bottom; }
+            Text { horizontal-stretch: 1; text: DetailState.merge-percent; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; }
+            Text { text: DetailState.merge-amount; color: Theme.on-surface; font-size: Type.body; vertical-alignment: bottom; }
         }
         Rectangle {
             height: 8px;
@@ -548,13 +550,13 @@ component MergeCard inherits Section {
                     if step-chip.state != 2: Text {
                         text: i + 1;
                         color: step-chip.state == 1 ? Theme.on-primary-container : Theme.on-surface-variant;
-                        font-size: Type.label-medium;
+                        font-size: Type.small;
                         vertical-alignment: center;
                     }
                     Text {
                         text: root.step-name(stage);
                         color: step-chip.state == 1 ? Theme.on-primary-container : Theme.on-surface-variant;
-                        font-size: Type.label-medium;
+                        font-size: Type.small;
                         vertical-alignment: center;
                     }
                 }
@@ -572,7 +574,7 @@ component MergeCard inherits Section {
                 + (DetailState.merge-subtitles > 0 ? " · " + @tr("{} subtitles", DetailState.merge-subtitles) : "");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
     }
 }
@@ -583,11 +585,11 @@ component ProgressCard inherits Section {
         padding: 16px;
         spacing: 12px;
         HorizontalLayout {
-            Text { horizontal-stretch: 1; text: DetailState.percent; color: Theme.primary; font-size: 36px; }
+            Text { horizontal-stretch: 1; text: DetailState.percent; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; }
             Text {
                 text: DetailState.sizes != "" ? DetailState.sizes : @tr("Size unknown");
                 color: Theme.on-surface;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 vertical-alignment: bottom;
             }
         }
@@ -618,8 +620,8 @@ component ErrorCard inherits Rectangle {
         Text {
             text: DetailState.retrying ? @tr("Server didn't respond, retrying") : Labels.error(DetailState.error-kind);
             color: root.content;
-            font-size: Type.title-small;
-            font-weight: Type.medium;
+            font-size: Type.group;
+            font-weight: Type.semibold;
             wrap: word-wrap;
         }
         if DetailState.error-kind == 1 || DetailState.error-kind == 3 || DetailState.error-kind == 13 || DetailState.http-code > 0: Text {
@@ -630,14 +632,14 @@ component ErrorCard inherits Rectangle {
                 : @tr("The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped.");
             wrap: word-wrap;
             color: root.content;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
-        if DetailState.reply != "": Text { text: @tr("Server response"); color: root.content.with-alpha(0.8); font-size: Type.label-medium; }
+        if DetailState.reply != "": Text { text: @tr("Server response"); color: root.content.with-alpha(0.8); font-size: Type.small; }
         if DetailState.reply != "": Text {
             text: DetailState.reply;
             wrap: char-wrap;
             color: root.content;
-            font-size: Type.body-small;
+            font-size: Type.small;
             font-family: Type.mono;
         }
         if DetailState.error-kind == 3: HorizontalLayout {
@@ -674,15 +676,15 @@ component MissingCard inherits Rectangle {
                 horizontal-stretch: 1;
                 text: @tr("The file was moved or deleted");
                 color: Theme.on-error-container;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 wrap: word-wrap;
             }
         }
         Text {
             text: @tr("It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.");
             color: Theme.on-error-container;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -711,7 +713,8 @@ export component DetailPane inherits Rectangle {
                 horizontal-stretch: 1;
                 text: @tr("Details");
                 color: Theme.on-surface;
-                font-size: Type.title-large;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
             }
             if DetailState.found: IconButton { y: (64px - self.height) / 2; icon: Icons.content-copy-o; tooltip: @tr("Copy link"); clicked => { DetailState.act("copy"); } }
@@ -746,13 +749,13 @@ export component DetailPane inherits Rectangle {
                             text: DetailState.name;
                             wrap: word-wrap;
                             color: Theme.on-surface;
-                            font-size: Type.title-medium;
-                            font-weight: Type.medium;
+                            font-size: Type.title;
+                            font-weight: Type.semibold;
                         }
                         Text {
                             text: DetailState.file-missing ? @tr("File not found") : DetailState.error-kind >= 0 ? Labels.error(DetailState.error-kind) : Labels.status(DetailState.status);
                             color: DetailState.error-kind >= 0 || DetailState.file-missing ? Theme.error : Theme.on-surface-variant;
-                            font-size: Type.body-medium;
+                            font-size: Type.body;
                         }
                     }
                 }
@@ -891,7 +894,7 @@ export component RefreshDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 16px;
-            Text { text: @tr("Refresh link"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Refresh link"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             if root.confirming: Text {
                 text: @tr("The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file.");
                 wrap: word-wrap;
@@ -943,11 +946,11 @@ export component LimitsDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 12px;
-            Text { text: @tr("Speed & connections"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Speed & connections"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             TextField { label: @tr("Speed limit (KB/s)"); text <=> root.limit; supporting: @tr("Empty or 0 = unlimited"); }
             Text { text: @tr("Connections") + ": " + root.connections; color: Theme.on-surface; }
             Slider { minimum: 1; maximum: 32; value <=> root.connections; }
-            Text { text: @tr("The connection count applies right away; streams use it from their next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.body-small; }
+            Text { text: @tr("The connection count applies right away; streams use it from their next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.small; }
             HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
@@ -976,12 +979,12 @@ export component MirrorsDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 12px;
-            Text { text: @tr("Sources"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Sources"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             Text {
                 text: @tr("Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes.");
                 wrap: word-wrap;
                 color: Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
             }
             TextField {
                 label: @tr("Other sources (one link per line)");
@@ -1026,7 +1029,7 @@ export component ChecksumDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 12px;
-            Text { text: @tr("Verify checksum"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: @tr("Verify checksum"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
             HorizontalLayout {
                 height: 40px;
                 for k[i] in root.kinds: Rectangle {
@@ -1041,19 +1044,19 @@ export component ChecksumDialog inherits DialogFrame {
                     Text {
                         text: k;
                         color: i == root.kind ? Theme.on-secondary-container : Theme.on-surface;
-                        font-size: Type.label-medium;
+                        font-size: Type.small;
                         font-weight: Type.medium;
                     }
                     TouchArea { mouse-cursor: pointer; clicked => { root.kind = i; } }
                 }
             }
             TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }
-            if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.body-small; font-family: Type.mono; }
+            if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.small; font-family: Type.mono; }
             if root.verdict >= 0: Text {
                 text: root.verdict == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
                 color: root.verdict == 1 ? Theme.primary : Theme.error;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
+                font-size: Type.group;
+                font-weight: Type.semibold;
             }
             HorizontalLayout {
                 alignment: end;

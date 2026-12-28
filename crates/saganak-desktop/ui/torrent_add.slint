@@ -79,7 +79,7 @@ export component TorrentStatus inherits VerticalLayout {
         spacing: 12px;
         alignment: start;
         Spinner { y: (parent.height - self.height) / 2; }
-        Text { text: @tr("Reading the torrent…"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
+        Text { text: @tr("Reading the torrent…"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
     }
     if TorrentAddState.phase == 1: Card {
         tint: Theme.secondary-container;
@@ -90,18 +90,19 @@ export component TorrentStatus inherits VerticalLayout {
                 horizontal-stretch: 1;
                 text: @tr("Looking up the file list");
                 color: Theme.on-secondary-container;
-                font-size: Type.title-small;
+                font-size: Type.group;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
             }
         }
-        Text { text: TorrentAddState.lookup-line; color: Theme.on-secondary-container; font-size: Type.body-medium; wrap: word-wrap; }
+        Text { text: TorrentAddState.lookup-line; color: Theme.on-secondary-container; font-size: Type.body; wrap: word-wrap; }
         Text {
             text: @tr("Looking up the file list shares this magnet's hash with the network");
             color: Theme.on-secondary-container.with-alpha(0.8);
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
-        if TorrentAddState.lookup-hint != "": Text { text: TorrentAddState.lookup-hint; color: Theme.on-secondary-container; font-size: Type.body-small; wrap: word-wrap; }
+        if TorrentAddState.lookup-hint != "": Text { text: TorrentAddState.lookup-hint; color: Theme.on-secondary-container; font-size: Type.small; wrap: word-wrap; }
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
@@ -111,7 +112,7 @@ export component TorrentStatus inherits VerticalLayout {
     }
     if TorrentAddState.error != "": Card {
         tint: Theme.error-container;
-        Text { text: TorrentAddState.error; color: Theme.on-error-container; font-size: Type.body-medium; wrap: word-wrap; }
+        Text { text: TorrentAddState.error; color: Theme.on-error-container; font-size: Type.body; wrap: word-wrap; }
         if TorrentAddState.duplicate > 0: HorizontalLayout {
             alignment: start;
             Button {
@@ -135,8 +136,8 @@ component Fact inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     spacing: 12px;
-    Text { width: 96px; text: root.label; color: Theme.on-surface-variant; font-size: Type.body-small; }
-    Text { horizontal-stretch: 1; text: root.value; color: Theme.on-surface; font-size: Type.body-small; wrap: char-wrap; }
+    Text { width: 96px; text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
+    Text { horizontal-stretch: 1; text: root.value; color: Theme.on-surface; font-size: Type.small; wrap: char-wrap; }
 }
 
 /// The name, layout and facts beside the file list.
@@ -156,13 +157,13 @@ export component TorrentOptions inherits VerticalLayout {
         picked(i) => { TorrentAddState.layout-picked(); }
     }
     if TorrentAddState.apart-dir != "": CheckRow { text: @tr("Keep it in {} until it is finished", TorrentAddState.apart-dir); checked <=> TorrentAddState.apart; }
-    if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+    if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
     if TorrentAddState.long-paths: Card {
         tint: Theme.tertiary-container;
         Text {
             text: @tr("Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them.");
             color: Theme.on-tertiary-container;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
         if TorrentAddState.can-shorten: HorizontalLayout {
@@ -171,7 +172,7 @@ export component TorrentOptions inherits VerticalLayout {
         }
     }
     Card {
-        Text { text: @tr("Torrent information"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+        Text { text: @tr("Torrent information"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
         Fact { label: @tr("Size"); value: TorrentAddState.info-free != "" ? @tr("{0} ({1} free on disk)", TorrentAddState.info-size, TorrentAddState.info-free) : TorrentAddState.info-size; }
         Fact { label: @tr("Files"); value: TorrentAddState.info-files; }
         Fact { label: @tr("Info hash"); value: TorrentAddState.info-hash; }
@@ -218,7 +219,7 @@ export component TorrentFilesPane inherits VerticalLayout {
     Text {
         text: TorrentAddState.selection;
         color: TorrentAddState.no-room || TorrentAddState.nothing-selected ? Theme.error : Theme.on-surface-variant;
-        font-size: Type.body-small;
+        font-size: Type.small;
         wrap: word-wrap;
     }
 }

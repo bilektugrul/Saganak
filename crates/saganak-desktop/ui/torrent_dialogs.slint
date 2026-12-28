@@ -40,8 +40,8 @@ component AnswerCard inherits Rectangle {
     VerticalLayout {
         padding: 14px;
         spacing: 2px;
-        Text { text: root.title; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
-        Text { text: root.detail; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        Text { text: root.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
+        Text { text: root.detail; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -63,7 +63,8 @@ export component ShareAskDialog inherits DialogFrame {
             Text {
                 text: ShareAskState.count == 1 ? @tr("Share this torrent back?") : @tr("{} torrents finished. Share them back?", ShareAskState.count);
                 color: Theme.on-surface;
-                font-size: 24px;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 wrap: word-wrap;
             }
             VerticalLayout {
@@ -71,19 +72,19 @@ export component ShareAskDialog inherits DialogFrame {
                 for name in ShareAskState.names: Text {
                     text: name;
                     color: Theme.on-surface;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                     overflow: elide;
                 }
                 if ShareAskState.more > 0: Text {
                     text: @tr("and {} more", ShareAskState.more);
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
             }
             Text {
                 text: @tr("Sharing uploads the files to others who are downloading them. Your IP address stays visible to them meanwhile.");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             AnswerCard {
@@ -153,10 +154,11 @@ export component TorrentDialog inherits DialogFrame {
                     : root.kind == 4 ? @tr("Remove this tracker?") : root.kind == 5 ? @tr("Ban this peer?")
                     : root.renames ? @tr("Rename the torrent") : root.kind == 8 ? @tr("Move the files?") : @tr("Check the files again?");
                 color: Theme.on-surface;
-                font-size: 24px;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 wrap: word-wrap;
             }
-            if root.asks: Text { text: TorrentDialogState.detail; color: Theme.on-surface; font-size: Type.body-medium; wrap: char-wrap; }
+            if root.asks: Text { text: TorrentDialogState.detail; color: Theme.on-surface; font-size: Type.body; wrap: char-wrap; }
             Text {
                 text: root.kind == 1 ? @tr("One address per line. An empty line starts the next tier, which is asked when the one before doesn't answer. Private keys are shown here.")
                     : root.kind == 2 ? @tr("One address per line. They are added as tiers of their own.")
@@ -167,7 +169,7 @@ export component TorrentDialog inherits DialogFrame {
                     : root.kind == 6 ? @tr("Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while.")
                     : @tr("Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings.");
                 color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
+                font-size: Type.body;
                 wrap: word-wrap;
             }
             if !root.asks: TextField {
@@ -178,7 +180,7 @@ export component TorrentDialog inherits DialogFrame {
                 accepted => { TorrentDialogState.apply(); }
                 error: TorrentDialogState.message != "";
             }
-            if TorrentDialogState.message != "": Text { text: TorrentDialogState.message; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+            if TorrentDialogState.message != "": Text { text: TorrentDialogState.message; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
             HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
@@ -210,7 +212,7 @@ export component TorrentLimitsDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 24px;
             spacing: 16px;
-            Text { text: TorrentTabsState.dialog-title; color: Theme.on-surface; font-size: 24px; overflow: elide; }
+            Text { text: TorrentTabsState.dialog-title; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; overflow: elide; }
             scroll := ScrollView {
                 preferred-height: fields.preferred-height;
                 min-height: 80px;

@@ -88,7 +88,8 @@ component TopBar inherits HorizontalLayout {
         horizontal-stretch: 1;
         text: root.title;
         color: Theme.on-surface;
-        font-size: Type.title-large;
+        font-size: Type.title;
+        font-weight: Type.semibold;
         vertical-alignment: center;
     }
 }
@@ -104,7 +105,7 @@ component Note inherits Rectangle {
         text: root.text;
         wrap: word-wrap;
         color: Theme.on-secondary-container;
-        font-size: Type.body-medium;
+        font-size: Type.body;
     }
 }
 
@@ -114,8 +115,8 @@ component Legend inherits HorizontalLayout {
     in property <int> count;
     spacing: 6px;
     Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 5px; background: root.dot; }
-    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
-    Text { text: root.count; color: Theme.on-surface; font-size: Type.body-small; font-weight: 600; vertical-alignment: center; }
+    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; vertical-alignment: center; }
+    Text { text: root.count; color: Theme.on-surface; font-size: Type.small; font-weight: 600; vertical-alignment: center; }
 }
 
 component Centered inherits Rectangle {
@@ -159,21 +160,21 @@ component Line inherits Rectangle {
                 text: "#" + (root.item.index + 1);
                 color: Theme.on-surface-variant;
                 font-family: Type.mono;
-                font-size: Type.label-large;
+                font-size: Type.body;
                 vertical-alignment: center;
             }
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                Text { text: root.item.range; color: Theme.on-surface; font-size: Type.body-medium; }
+                Text { text: root.item.range; color: Theme.on-surface; font-size: Type.body; }
                 Text {
                     text: root.item.source != "" ? root.status-text + " · " + root.item.source : root.status-text;
                     color: root.failed ? Theme.error : Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: Type.small;
                     overflow: elide;
                 }
             }
-            if root.item.bytes != "": Text { text: root.item.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
+            if root.item.bytes != "": Text { text: root.item.bytes; color: Theme.on-surface-variant; font-size: Type.small; vertical-alignment: center; }
             if root.failed: IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.refresh;
@@ -194,12 +195,12 @@ component Summary inherits Rectangle {
         padding: 16px;
         spacing: 12px;
         HorizontalLayout {
-            Text { text: StreamState.done; color: Theme.primary; font-size: 36px; vertical-alignment: bottom; }
-            Text { text: " / " + StreamState.total; color: Theme.on-surface-variant; font-size: 22px; vertical-alignment: bottom; horizontal-stretch: 1; }
+            Text { text: StreamState.done; color: Theme.primary; font-size: Type.number; font-weight: Type.semibold; vertical-alignment: bottom; }
+            Text { text: " / " + StreamState.total; color: Theme.on-surface-variant; font-size: Type.body; vertical-alignment: bottom; horizontal-stretch: 1; }
             VerticalLayout {
                 alignment: end;
-                Text { text: StreamState.duration; color: Theme.on-surface; font-size: Type.title-medium; horizontal-alignment: Locale.end; }
-                if StreamState.bytes != "": Text { text: StreamState.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; horizontal-alignment: Locale.end; }
+                Text { text: StreamState.duration; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; horizontal-alignment: Locale.end; }
+                if StreamState.bytes != "": Text { text: StreamState.bytes; color: Theme.on-surface-variant; font-size: Type.small; horizontal-alignment: Locale.end; }
             }
         }
         timeline := Rectangle {
@@ -241,7 +242,8 @@ component ReviewCard inherits Rectangle {
             Text {
                 text: @tr("{} segments failed", StreamState.failed);
                 color: Theme.on-error-container;
-                font-size: Type.title-medium;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 vertical-alignment: center;
             }
         }
@@ -249,7 +251,7 @@ component ReviewCard inherits Rectangle {
             text: @tr("The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video.");
             wrap: word-wrap;
             color: Theme.on-error-container;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
         HorizontalLayout {
             spacing: 8px;
@@ -306,7 +308,7 @@ export component StreamPane inherits Rectangle {
                     Text {
                         text: t != "" ? t : i == 0 ? @tr("Video") : @tr("Audio {}", i);
                         color: i == StreamState.track ? Theme.on-secondary-container : Theme.on-surface;
-                        font-size: Type.label-large;
+                        font-size: Type.body;
                         font-weight: Type.medium;
                         overflow: elide;
                     }
@@ -335,7 +337,7 @@ export component StreamPane inherits Rectangle {
                 if StreamState.rows.length == 0: Text {
                     text: @tr("No segments match this filter");
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-medium;
+                    font-size: Type.body;
                 }
                 list := ListView {
                     x: 8px;
@@ -372,7 +374,8 @@ component SourceView inherits Rectangle {
                 horizontal-stretch: 1;
                 text: root.s.host;
                 color: Theme.on-surface;
-                font-size: Type.title-medium;
+                font-size: Type.title;
+                font-weight: Type.semibold;
                 font-family: Type.mono;
                 overflow: elide;
             }
@@ -382,13 +385,13 @@ component SourceView inherits Rectangle {
                 : root.s.active > 0 ? @tr("In use · {} connections now", root.s.active)
                 : @tr("Available");
             color: root.banned ? Theme.error : Theme.on-surface-variant;
-            font-size: Type.body-medium;
+            font-size: Type.body;
         }
         HorizontalLayout {
             spacing: 16px;
             alignment: start;
             Legend { dot: Theme.primary; label: @tr("Segments"); count: root.s.segments; }
-            if root.s.bytes != "": Text { text: root.s.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
+            if root.s.bytes != "": Text { text: root.s.bytes; color: Theme.on-surface-variant; font-size: Type.small; vertical-alignment: center; }
             if root.s.refused > 0: Legend { dot: Theme.error; label: @tr("Refused"); count: root.s.refused; }
             if root.s.errors > 0: Legend { dot: Theme.error; label: @tr("Errors"); count: root.s.errors; }
         }
@@ -397,12 +400,12 @@ component SourceView inherits Rectangle {
                 ? @tr("Learned limit: {0} connections · at least {1} s between requests", root.s.limit, root.s.interval)
                 : @tr("Learned limit: {} connections", root.s.limit);
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
         }
         if root.s.last-error != "": Text {
             text: @tr("Last error: {}", root.s.last-error);
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
     }
@@ -452,7 +455,7 @@ export component StreamDialogs inherits Rectangle {
             inner := VerticalLayout {
                 padding: 24px;
                 spacing: 16px;
-                Text { text: @tr("Merge with missing segments?"); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; }
+                Text { text: @tr("Merge with missing segments?"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; wrap: word-wrap; }
                 Text {
                     text: @tr("{0} failed segments ({1}) will be skipped. They cannot be added after merging.", StreamState.failed, StreamState.failed-duration);
                     wrap: word-wrap;

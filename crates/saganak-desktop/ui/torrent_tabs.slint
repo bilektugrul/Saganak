@@ -93,7 +93,7 @@ export global TorrentTabsState {
 
 component Small inherits Text {
     color: Theme.on-surface-variant;
-    font-size: Type.body-small;
+    font-size: Type.small;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -117,7 +117,7 @@ component TrackerLine inherits Rectangle {
         Text {
             text: root.item.url;
             color: root.item.tone == 3 ? Theme.on-surface-variant : Theme.on-surface;
-            font-size: Type.body-medium;
+            font-size: Type.body;
             overflow: elide;
         }
         HorizontalLayout {
@@ -127,7 +127,7 @@ component TrackerLine inherits Rectangle {
                 horizontal-stretch: 1;
                 text: root.item.state;
                 color: root.item.tone == 1 ? Theme.primary : root.item.tone == 2 ? Theme.error : Theme.on-surface-variant;
-                font-size: Type.body-small;
+                font-size: Type.small;
                 overflow: elide;
             }
             if root.item.seeds != "": Small { text: @tr("Seeds {}", root.item.seeds); }
@@ -137,7 +137,7 @@ component TrackerLine inherits Rectangle {
         if root.item.message != "": Text {
             text: root.item.message;
             color: Theme.on-surface-variant;
-            font-size: Type.body-small;
+            font-size: Type.small;
             wrap: word-wrap;
         }
     }
@@ -184,7 +184,7 @@ export component TrackersTab inherits VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
                 height: 32px;
-                Text { width: 45%; text: s.name; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; overflow: elide; }
+                Text { width: 45%; text: s.name; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; overflow: elide; }
                 Small { horizontal-stretch: 1; text: s.state; }
             }
         }
@@ -221,7 +221,7 @@ component PeerLine inherits Rectangle {
             horizontal-stretch: 1;
             alignment: center;
             spacing: 2px;
-            Text { text: root.item.addr; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+            Text { text: root.item.addr; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
             HorizontalLayout {
                 spacing: 8px;
                 Small { text: root.item.client != "" ? root.item.client : @tr("Unknown client"); }
@@ -308,7 +308,7 @@ export component PiecesTab inherits VerticalLayout {
         body := VerticalLayout {
             padding: 16px;
             spacing: 12px;
-            Text { text: TorrentTabsState.pieces-line; color: Theme.on-surface; font-size: Type.body-medium; wrap: word-wrap; }
+            Text { text: TorrentTabsState.pieces-line; color: Theme.on-surface; font-size: Type.body; wrap: word-wrap; }
             Image {
                 width: root.width - 32px;
                 height: self.width * TorrentTabsState.pieces-aspect;
@@ -328,8 +328,8 @@ export component PiecesTab inherits VerticalLayout {
 
 component Head inherits Text {
     color: Theme.on-surface;
-    font-size: Type.title-small;
-    font-weight: Type.medium;
+    font-size: Type.group;
+    font-weight: Type.semibold;
 }
 
 /// How long to share and the own speed limits, for the open torrent or those chosen in the list.

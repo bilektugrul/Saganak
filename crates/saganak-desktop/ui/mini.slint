@@ -60,14 +60,14 @@ export component MiniWindow inherits Window {
                 Text {
                     text: root.active ? root.speed : @tr("Nothing downloading");
                     color: Theme.on-surface;
-                    font-size: Type.title-small;
+                    font-size: 14px;
                     font-weight: Type.medium;
                     overflow: elide;
                 }
                 Text {
                     text: root.active ? root.summary : "Sağanak";
                     color: Theme.on-surface-variant;
-                    font-size: Type.body-small;
+                    font-size: 12px;
                     overflow: elide;
                 }
                 if root.active: LinearProgress { progress: root.progress; }
