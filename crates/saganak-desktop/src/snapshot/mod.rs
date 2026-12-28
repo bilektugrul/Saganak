@@ -350,6 +350,7 @@ fn dialogs_answer_keys() {
 #[test]
 fn the_list_answers_keys_and_the_mouse() {
     let (window, app) = open_dark();
+    check_list_keys(&app, &window);
     check_list_input(&app, &window);
     check_long_list(&app, &window);
 }
@@ -800,6 +801,34 @@ fn check_list_typing(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[], "r");
     chord(window, &[Key::Control], "x");
     assert_eq!(*typed.borrow(), "br");
+}
+
+/// What each key does to the chosen downloads.
+fn check_list_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let (enter, delete) = (SharedString::from(Key::Return), SharedString::from(Key::Delete));
+    let keys: [(&[Key], &str, &str); 11] = [
+        (&[], " ", "toggle"),
+        (&[], &enter, "activate"),
+        (&[Key::Alt], &enter, "details"),
+        (&[], &delete, "delete"),
+        (&[Key::Shift], &delete, "delete-files"),
+        (&[Key::Control], "c", "copy"),
+        (&[Key::Control], "z", "undo"),
+        (&[Key::Control], "p", "pause"),
+        (&[Key::Control], "r", "resume"),
+        (&[Key::Control], "o", "open"),
+        (&[Key::Control, Key::Shift], "O", "folder"),
+    ];
+    let done = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&done);
+    app.on_list_key(move |action| log.borrow_mut().push(action.into()));
+    app.invoke_restore_focus();
+    for (mods, text, _) in keys {
+        chord(window, mods, text);
+    }
+    assert_eq!(*done.borrow(), keys.map(|(_, _, action)| action));
+    app.on_list_key(|_| {});
 }
 
 fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {

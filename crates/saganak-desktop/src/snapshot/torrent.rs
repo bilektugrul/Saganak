@@ -121,6 +121,25 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     super::chord(window, &[], " ");
     super::chord(window, &[Key::Control], "a");
     assert_eq!(*keys.borrow(), [(1, false), (6, false), (10, true)]);
+    keys.borrow_mut().clear();
+    for key in [
+        Key::UpArrow,
+        Key::PageUp,
+        Key::PageDown,
+        Key::Home,
+        Key::End,
+        Key::LeftArrow,
+        Key::RightArrow,
+        Key::Return,
+        Key::F2,
+    ] {
+        super::press(window, key);
+    }
+    assert_eq!(
+        *keys.borrow(),
+        [0, 2, 3, 4, 5, 7, 8, 9, 11].map(|k| (k, false)),
+        "the keys of the tree"
+    );
     super::right_click(window, x, y + 28.0);
     save(window, "detail-torrent-files-menu.png", 1900, 1100);
     super::press(window, Key::Escape);
