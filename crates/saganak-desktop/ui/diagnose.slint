@@ -1,7 +1,7 @@
 import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, DialogFrame, Button, Spinner } from "components.slint";
+import { Icon, DialogBox, Spinner } from "components.slint";
 
 export struct DiagnoseStep {
     title: string,
@@ -22,78 +22,65 @@ export global DiagnoseState {
 }
 
 /// Why a server can't be reached: each step with its result, then what to do.
-export component DiagnoseDialog inherits DialogFrame {
+export component DiagnoseDialog inherits DialogBox {
     cancel => { DiagnoseState.open = false; }
-    width: 100%;
-    height: 100%;
-    Rectangle {
-        width: min(parent.width - 48px, 560px);
-        height: min(parent.height - 48px, inner.preferred-height);
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        inner := VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Text { text: @tr("Connection check"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            Text { text: DiagnoseState.url; color: Theme.on-surface-variant; font-size: Type.small; wrap: char-wrap; }
-            for step in DiagnoseState.steps: HorizontalLayout {
-                spacing: 12px;
-                Rectangle {
-                    width: 28px;
-                    height: 28px;
-                    y: 2px;
-                    border-radius: 14px;
-                    background: step.ok ? Theme.primary-container : Theme.error-container;
-                    Icon {
-                        size: 16px;
-                        source: step.ok ? Icons.check : Icons.close;
-                        colorize: step.ok ? Theme.on-primary-container : Theme.on-error-container;
-                    }
-                }
-                VerticalLayout {
-                    spacing: 2px;
-                    horizontal-stretch: 1;
-                    HorizontalLayout {
-                        Text { text: step.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; horizontal-stretch: 1; }
-                        Text { text: step.time; color: Theme.on-surface-variant; font-size: Type.small; }
-                    }
-                    if step.detail != "": Text { text: step.detail; color: Theme.on-surface-variant; font-size: Type.small; wrap: char-wrap; }
-                }
+    title: @tr("Connection check");
+    box-width: 560px;
+    confirm-text: @tr("Check again");
+    can-confirm: !DiagnoseState.running;
+    can-accept: false;
+    dismiss-text: @tr("Close");
+    accept => { DiagnoseState.again(); }
+    property <bool> running: DiagnoseState.running;
+    changed running => { self.focus(); }
+    Text { text: DiagnoseState.url; color: Theme.on-surface-variant; font-size: Type.small; wrap: char-wrap; }
+    for step in DiagnoseState.steps: HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            width: 28px;
+            height: 28px;
+            y: 2px;
+            border-radius: 14px;
+            background: step.ok ? Theme.primary-container : Theme.error-container;
+            Icon {
+                size: 16px;
+                source: step.ok ? Icons.check : Icons.close;
+                colorize: step.ok ? Theme.on-primary-container : Theme.on-error-container;
             }
-            if DiagnoseState.running: HorizontalLayout {
-                spacing: 12px;
-                Spinner { size: 24px; }
-                Text { text: @tr("Checking…"); color: Theme.on-surface; vertical-alignment: center; }
-            }
-            if !DiagnoseState.running && DiagnoseState.advice-title != "": Rectangle {
-                border-radius: Theme.radius-window;
-                background: DiagnoseState.fine ? Theme.secondary-container : Theme.tertiary-container;
-                VerticalLayout {
-                    padding: 14px;
-                    spacing: 4px;
-                    Text {
-                        text: DiagnoseState.advice-title;
-                        color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
-                        font-size: Type.group;
-                        font-weight: Type.semibold;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: DiagnoseState.advice;
-                        color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
-                        font-size: Type.body;
-                        wrap: word-wrap;
-                    }
-                }
-            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
             HorizontalLayout {
-                alignment: end;
-                spacing: 8px;
-                Button { text: @tr("Check again"); enabled: !DiagnoseState.running; clicked => { DiagnoseState.again(); } }
-                Button { text: @tr("Close"); clicked => { DiagnoseState.open = false; } }
+                Text { text: step.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; horizontal-stretch: 1; }
+                Text { text: step.time; color: Theme.on-surface-variant; font-size: Type.small; }
+            }
+            if step.detail != "": Text { text: step.detail; color: Theme.on-surface-variant; font-size: Type.small; wrap: char-wrap; }
+        }
+    }
+    if DiagnoseState.running: HorizontalLayout {
+        spacing: 12px;
+        Spinner { size: 24px; }
+        Text { text: @tr("Checking…"); color: Theme.on-surface; vertical-alignment: center; }
+    }
+    if !DiagnoseState.running && DiagnoseState.advice-title != "": Rectangle {
+        border-radius: Theme.radius-window;
+        background: DiagnoseState.fine ? Theme.secondary-container : Theme.tertiary-container;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 4px;
+            Text {
+                text: DiagnoseState.advice-title;
+                color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
+                font-size: Type.group;
+                font-weight: Type.semibold;
+                wrap: word-wrap;
+            }
+            Text {
+                text: DiagnoseState.advice;
+                color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
+                font-size: Type.body;
+                wrap: word-wrap;
             }
         }
     }
