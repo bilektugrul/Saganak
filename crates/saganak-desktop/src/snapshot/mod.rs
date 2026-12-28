@@ -1475,7 +1475,7 @@ fn check_add_keys() {
     let s = Rc::clone(&submitted);
     add.on_submit(move || s.set(s.get() + 1));
     let c = Rc::clone(&cancelled);
-    add.on_cancel(move || c.set(c.get() + 1));
+    w.on_cancelled(move || c.set(c.get() + 1));
     add.set_link_count(1);
     add.set_probe_state(0);
     add.set_video_link(false);
