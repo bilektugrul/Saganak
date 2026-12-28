@@ -1036,7 +1036,6 @@ fn check_ticks(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
             })
             .collect()
     };
-    let before = add.get_list_rows();
     let model = ModelRc::new(VecModel::from(rows(false)));
     add.set_list_rows(model.clone());
     window.set_size(slint::PhysicalSize::new(1180, 1600));
@@ -1067,7 +1066,6 @@ fn check_ticks(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
     assert!(draw() == ticked, "ticked again");
     crate::app::keep_rows(&add.get_list_rows(), rows(false), |_| {});
     assert!(draw() == clear, "the box follows the list");
-    add.set_list_rows(before);
 }
 
 pub(super) fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
