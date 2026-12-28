@@ -404,7 +404,7 @@ fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i3
     let primary = app.global::<crate::Theme>().get_primary();
     let ring_in_categories = |pixels: &[Rgb8Pixel]| {
         pixels.chunks(1180).skip(120).any(|row| {
-            row[..260]
+            row[60..260]
                 .iter()
                 .any(|p| p.r == primary.red() && p.g == primary.green() && p.b == primary.blue())
         })
