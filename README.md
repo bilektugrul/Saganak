@@ -27,8 +27,7 @@
 | [**Where things are kept**](#where-things-are-kept) | [**Building**](#building-from-source) | [**Architecture**](#architecture) | [**Translations**](#translations) | [**License**](#license) |
 
 > [!NOTE]
-> This README describes the latest release,
-> [0.7.1](https://github.com/bilektugrul/Saganak/releases/tag/v0.7.1).
+> This README describes the [latest release](https://github.com/bilektugrul/Saganak/releases/latest).
 
 ## Features
 
