@@ -228,7 +228,7 @@ export component FileTree inherits VerticalLayout {
         max-height: root.note == "" ? 100000px : 0px;
         clip: true;
         keys := FocusScope {
-            accessible-role: list;
+            accessible-role: AccessibleRole.list;
             accessible-label: @tr("Files");
             function key(k: int, e: KeyEvent) -> EventResult {
                 root.pressed(k, e.modifiers.control, e.modifiers.shift);

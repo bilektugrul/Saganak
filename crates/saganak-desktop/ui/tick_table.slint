@@ -66,7 +66,7 @@ export component TickTable inherits Rectangle {
         keys := FocusScope {
             vertical-stretch: 1;
             focus-on-click: false;
-            accessible-role: list;
+            accessible-role: AccessibleRole.list;
             accessible-label: root.name;
             accessible-delegate-focus: root.focused;
             key-pressed(e) => {

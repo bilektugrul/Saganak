@@ -450,7 +450,7 @@ export component CheckDropdown inherits FieldBox {
         forward-focus: keys;
         property <int> at;
         keys := FocusScope {
-            accessible-role: list;
+            accessible-role: AccessibleRole.list;
             accessible-label: root.name;
             accessible-delegate-focus: menu.at;
             function go(i: int) {
