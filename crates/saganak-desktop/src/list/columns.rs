@@ -37,7 +37,7 @@ const DAY_MS: u64 = 86_400_000;
 
 /// The chosen extra columns in their order, each with the name of its title and its width.
 pub fn chosen(columns: &[ListColumn]) -> impl Iterator<Item = (ListColumn, &'static str, u16)> {
-    EXTRAS.iter().filter(|(c, ..)| columns.contains(c)).copied()
+    EXTRAS.iter().filter(move |(c, ..)| columns.contains(c)).copied()
 }
 
 /// Whether the column needs the torrent's sharing counters.
