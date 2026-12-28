@@ -427,7 +427,7 @@ msgstr "Sayaçlı bağlantıda indirme yapma"
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
 msgid "User agent"
-msgstr "Kullanıcı ajanı (User-Agent)"
+msgstr "Kullanıcı ajanı"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
