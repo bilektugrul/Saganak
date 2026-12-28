@@ -173,6 +173,18 @@ fn ui_id(id: DownloadId) -> i32 {
     i32::try_from(id.0).unwrap_or(-1)
 }
 
+/// Rows without parts share the empty model: a new one never equals another, and every refresh would draw them again.
+fn segment_bars(parts: Vec<(f32, f32, bool)>) -> ModelRc<SegmentBar> {
+    if parts.is_empty() {
+        return ModelRc::default();
+    }
+    let bars: Vec<SegmentBar> = parts
+        .into_iter()
+        .map(|(start, end, open)| SegmentBar { start, end, open })
+        .collect();
+    ModelRc::new(VecModel::from(bars))
+}
+
 pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: bool, f: &Formats<'_>) -> DownloadRow {
     let r = list::row(d, live, f);
     let scheduled = d
@@ -197,12 +209,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         focused: false,
         progress: r.progress,
         indeterminate: r.indeterminate,
-        segments: ModelRc::new(VecModel::from(
-            r.segments
-                .into_iter()
-                .map(|(start, end, open)| SegmentBar { start, end, open })
-                .collect::<Vec<_>>(),
-        )),
+        segments: segment_bars(r.segments),
         single: r.single,
         no_resume: r.no_resume,
         checksum_bad: r.checksum_bad,
@@ -1695,5 +1702,28 @@ impl Presenter {
         bind!(w, on, on_mirrors_apply, |p| p.apply_mirrors());
         bind!(w, on, on_checksum_calculate, |p| p.calculate_checksum());
         bind!(w, on, on_checksum_expected_edited, |p| p.checksum_edited());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unchanged_download_makes_an_equal_row() {
+        let f = Formats {
+            decimal: '.',
+            bits: false,
+            units: DurationUnits {
+                day: "d",
+                hour: "h",
+                minute: "m",
+                second: "s",
+            },
+        };
+        let mut d = Download::new("https://example.com/a.zip", "a.zip", 1);
+        d.status = Status::Completed;
+        d.total_bytes = Some(10);
+        assert!(ui_row(&d, None, false, false, &f) == ui_row(&d, None, false, false, &f));
     }
 }
