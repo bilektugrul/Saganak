@@ -1,0 +1,149 @@
+import { Locale, Text } from "locale.slint";
+import { ListView } from "std-widgets.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { CheckRow } from "components.slint";
+import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
+
+/// A row that can be ticked; `index` is its place in the whole list, of which the table may show a part.
+export struct TickRow {
+    index: int,
+    number: string,
+    text: string,
+    second: string,
+    third: string,
+    available: bool,
+    checked: bool,
+    // What a screen reader says.
+    label: string,
+}
+
+/// Rows to tick in a table. It is one Tab stop: the arrow keys go through the rows, Space ticks the one they are on.
+export component TickTable inherits Rectangle {
+    in property <string> name;
+    in property <[TickRow]> rows;
+    in property <string> number-title;
+    in property <string> text-title;
+    in property <string> second-title;
+    in property <string> third-title;
+    /// A column without a width isn't there.
+    in property <length> number-width;
+    in property <length> second-width;
+    in property <length> third-width;
+    /// Numbers stand at the end of their column.
+    in property <bool> second-end;
+    /// The box in the header: −1 none, 0 empty, 1 partly, 2 ticked.
+    in property <int> all: -1;
+    in property <string> all-name;
+    /// Shown instead of rows.
+    in property <string> note;
+    callback toggled(/* index */ int, bool, /* shift */ bool);
+    callback toggled-all();
+    callback check-all();
+    property <int> focused;
+    property <length> text-width: max(60px, list.visible-width - 36px - root.number-width - root.second-width - root.third-width);
+    property <[TableColumn]> columns: [
+        { title: "", x: 0px, width: 36px },
+        { title: root.number-title, x: 36px, width: root.number-width, at-end: true },
+        { title: root.text-title, x: 36px + root.number-width, width: root.text-width },
+        { title: root.second-title, x: 36px + root.number-width + root.text-width, width: root.second-width, at-end: root.second-end },
+        { title: root.third-title, x: 36px + root.number-width + root.text-width + root.second-width, width: root.third-width },
+    ];
+    public function focus-table() { keys.focus(); }
+    public function focus-row(i: int) {
+        root.focused = max(0, min(root.rows.length - 1, i));
+        if (root.rows.length > 0) { list.ensure-row-visible(root.focused, ScrollBehavior.instant); }
+    }
+    property <int> length: root.rows.length;
+    changed length => { root.focused = max(0, min(root.length - 1, root.focused)); }
+    min-height: Metrics.header + 5 * Metrics.line + 2px;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    clip: true;
+    VerticalLayout {
+        padding: 1px;
+        head := PlainHeader { columns: root.columns; }
+        keys := FocusScope {
+            vertical-stretch: 1;
+            focus-on-click: false;
+            accessible-role: list;
+            accessible-label: root.name;
+            accessible-delegate-focus: root.focused;
+            key-pressed(e) => {
+                let page = max(1, floor(list.visible-height / Metrics.line) - 1);
+                if (e.modifiers.control && !e.modifiers.shift && e.text.to-lowercase() == "a") { root.check-all(); return accept; }
+                if (e.modifiers.control || e.modifiers.alt || root.rows.length == 0) { return reject; }
+                if (e.text == Key.UpArrow) { root.focus-row(root.focused - 1); return accept; }
+                if (e.text == Key.DownArrow) { root.focus-row(root.focused + 1); return accept; }
+                if (e.text == Key.PageUp) { root.focus-row(root.focused - page); return accept; }
+                if (e.text == Key.PageDown) { root.focus-row(root.focused + page); return accept; }
+                if (e.text == Key.Home) { root.focus-row(0); return accept; }
+                if (e.text == Key.End) { root.focus-row(root.rows.length - 1); return accept; }
+                if (e.text == " ") {
+                    let row = root.rows[root.focused];
+                    if (row.available) { root.toggled(row.index, !row.checked, e.modifiers.shift); }
+                    return accept;
+                }
+                reject
+            }
+            list := ListView {
+                horizontal-scrollbar-policy: always-off;
+                for r[i] in root.rows: TableRow {
+                    width: list.visible-width;
+                    height: Metrics.line;
+                    index: i;
+                    show-focus: keys.has-focus && i == root.focused;
+                    accessible-role: checkbox;
+                    accessible-label: r.label;
+                    accessible-checked: r.checked;
+                    accessible-enabled: r.available;
+                    accessible-action-default => { if (r.available) { root.toggled(r.index, !r.checked, false); } }
+                    clicked(_, shift) => {
+                        keys.focus();
+                        root.focused = i;
+                        if (r.available) { root.toggled(r.index, !r.checked, shift); }
+                    }
+                    CheckRow {
+                        x: Locale.at(6px, self.width, parent.width);
+                        width: 24px;
+                        height: parent.height;
+                        checked: r.checked;
+                        enabled: r.available;
+                        controlled: true;
+                        tab-stop: false;
+                        toggled(on) => {
+                            keys.focus();
+                            root.focused = i;
+                            root.toggled(r.index, on, self.shift);
+                        }
+                    }
+                    if root.number-width > 0px: Cell { column: root.columns[1]; text: r.number; tint: r.available ? Theme.on-surface-variant : Theme.on-surface.with-alpha(0.42); }
+                    Cell { column: root.columns[2]; text: r.text; tint: r.available ? Theme.on-surface : Theme.on-surface.with-alpha(0.42); }
+                    if root.second-width > 0px: Cell { column: root.columns[3]; text: r.second; tint: root.second-end && r.available ? Theme.on-surface : Theme.on-surface-variant; }
+                    if root.third-width > 0px: Cell { column: root.columns[4]; text: r.third; tint: Theme.on-surface-variant; }
+                }
+            }
+            if root.rows.length == 0: Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.note;
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.all >= 0: CheckRow {
+        x: Locale.at(7px, self.width, parent.width);
+        y: 1px;
+        width: 24px;
+        height: Metrics.header;
+        accessible-label: root.all-name;
+        checked: root.all == 2;
+        partial: root.all == 1;
+        controlled: true;
+        enabled: root.rows.length > 0;
+        toggled => { root.toggled-all(); }
+    }
+}

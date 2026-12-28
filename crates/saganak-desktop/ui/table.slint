@@ -217,7 +217,7 @@ export component PlainHeader inherits Rectangle {
                 vertical-alignment: center;
                 overflow: elide;
             }
-            if i > 0: Rectangle {
+            if i > 0 && c.width > 0px: Rectangle {
                 x: Locale.at(0px, 1px, parent.width);
                 width: 1px;
                 height: parent.height - 12px;

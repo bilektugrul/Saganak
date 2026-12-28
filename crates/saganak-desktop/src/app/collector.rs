@@ -9,7 +9,7 @@ use saganak_service::PageLink;
 use slint::{ComponentHandle, SharedString};
 
 use super::{Presenter, keep_rows, later};
-use crate::{CollectedLink, CollectorState};
+use crate::{CollectorState, TickRow};
 
 const CATEGORIES: [FileCategory; 6] = [
     FileCategory::Video,
@@ -112,20 +112,25 @@ impl Presenter {
         let c = w.global::<CollectorState>();
         FOUND.with_borrow_mut(|f| {
             f.shown = (0..f.links.len()).filter(|i| f.matches(&f.links[*i])).collect();
-            let rows: Vec<CollectedLink> = f
+            let rows: Vec<TickRow> = f
                 .shown
                 .iter()
-                .map(|i| {
+                .enumerate()
+                .map(|(row, i)| {
                     let link = &f.links[*i];
                     let host = host_of(&link.url);
-                    CollectedLink {
-                        name: link.name.as_str().into(),
-                        detail: match &link.text {
-                            Some(t) => format!("{t} · {host}"),
-                            None => host,
-                        }
-                        .into(),
+                    let from = match &link.text {
+                        Some(t) => format!("{t} · {host}"),
+                        None => host,
+                    };
+                    TickRow {
+                        index: i32::try_from(row).unwrap_or(i32::MAX),
+                        label: format!("{}, {from}", link.name).into(),
+                        text: link.name.as_str().into(),
+                        second: from.into(),
+                        available: true,
                         checked: f.on[*i],
+                        ..TickRow::default()
                     }
                 })
                 .collect();
