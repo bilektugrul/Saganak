@@ -29,18 +29,24 @@ component FilterItem inherits Rectangle {
     in property <bool> drop-target;
     callback clicked();
     callback dropped();
-    height: Metrics.control;
+    height: Metrics.line;
     border-radius: Theme.radius-control;
     border-width: drop.has-drag ? 2px : 0;
     border-color: Theme.primary;
     background: drop.has-drag ? Theme.primary-container
         : root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+    if root.selected: Rectangle {
+        x: Locale.at(0px, self.width, parent.width);
+        width: 3px;
+        height: parent.height - 14px;
+        border-radius: 1.5px;
+        background: Theme.primary;
+    }
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 12px;
-        spacing: 12px;
+        padding-left: 9px;
+        padding-right: 8px;
+        spacing: 8px;
         Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
             colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
@@ -99,21 +105,16 @@ component FilterSidebar inherits Rectangle {
     horizontal-scrollbar-policy: always-off;
     VerticalLayout {
         width: 200px;
-        padding-bottom: 8px;
-        padding-left: 12px;
-        padding-right: 4px;
-        padding-top: 8px;
-        spacing: 2px;
+        padding: 8px;
         alignment: start;
-        HorizontalLayout { padding-left: 16px; Text { text: @tr("Status"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
+        HorizontalLayout { padding-left: 8px; Text { text: @tr("Status"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
         FilterItem { text: @tr("All"); icon: Icons.download-o; selected: root.status-filter == 0; clicked => { root.set-status(0); } }
         FilterItem { text: @tr("Active"); icon: Icons.play-arrow; selected: root.status-filter == 1; clicked => { root.set-status(1); } }
         FilterItem { text: @tr("Completed"); icon: Icons.check; selected: root.status-filter == 2; clicked => { root.set-status(2); } }
         FilterItem { text: @tr("Paused"); icon: Icons.pause; selected: root.status-filter == 3; clicked => { root.set-status(3); } }
-        FilterItem { text: @tr("Failed"); icon: Icons.refresh; selected: root.status-filter == 4; clicked => { root.set-status(4); } }
+        FilterItem { text: @tr("Failed"); icon: Icons.error-outline-o; selected: root.status-filter == 4; clicked => { root.set-status(4); } }
         if root.show-deleted: FilterItem { text: @tr("Deleted"); icon: Icons.delete-o; selected: root.status-filter == 5; clicked => { root.set-status(5); } }
-        Rectangle { height: 12px; }
-        HorizontalLayout { padding-left: 16px; Text { text: @tr("Categories"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
+        HorizontalLayout { padding-left: 8px; Text { text: @tr("Categories"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
         FilterItem { text: Labels.category(-1); icon: Icons.select-all; selected: root.category-filter == -1; clicked => { root.set-category(-1); } }
         for c in root.categories-present: FilterItem {
             text: Labels.category(c);
@@ -121,8 +122,7 @@ component FilterSidebar inherits Rectangle {
             selected: root.category-filter == c;
             clicked => { root.set-category(root.category-filter == c ? -1 : c); }
         }
-        if root.queue-names.length > 0: Rectangle { height: 12px; }
-        if root.queue-names.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Queues"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
+        if root.queue-names.length > 0: HorizontalLayout { padding-left: 8px; Text { text: @tr("Queues"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
         if root.queue-names.length > 0: FilterItem {
             text: @tr("Main queue");
             icon: Icons.list;
@@ -139,8 +139,7 @@ component FilterSidebar inherits Rectangle {
             clicked => { root.set-queue(root.queue-filter == i + 1 ? -1 : i + 1); }
             dropped => { root.drop-on-queue(i + 1); }
         }
-        if root.torrent-filters.length > 0: Rectangle { height: 12px; }
-        if root.torrent-filters.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Torrents"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
+        if root.torrent-filters.length > 0: HorizontalLayout { padding-left: 8px; Text { text: @tr("Torrents"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
         for f in root.torrent-filters: FilterItem {
             text: f.text;
             icon: Icons.magnet-o;
@@ -148,8 +147,7 @@ component FilterSidebar inherits Rectangle {
             selected: root.torrent-filter == f.key;
             clicked => { root.set-torrent-filter(f.key); }
         }
-        if root.tracker-filters.length > 0: Rectangle { height: 12px; }
-        if root.tracker-filters.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Trackers"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
+        if root.tracker-filters.length > 0: HorizontalLayout { padding-left: 8px; Text { text: @tr("Trackers"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
         for f in root.tracker-filters: FilterItem {
             text: f.text;
             icon: Icons.link-o;
@@ -239,7 +237,7 @@ component OfferBar inherits Rectangle {
             overflow: elide;
         }
         if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.text; text: root.dismiss-text; clicked => { root.dismiss(); } }
-        if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; text: root.accept-text; clicked => { root.accept(); } }
+        if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.outlined; text: root.accept-text; clicked => { root.accept(); } }
     }
     Rectangle {
         y: parent.height - 1px;
@@ -621,13 +619,13 @@ export component DownloadsPane inherits Rectangle {
                     if root.hides-some || root.status-filter != 5: Rectangle { height: 12px; }
                     if root.hides-some: HorizontalLayout {
                         alignment: center;
-                        Button { text: @tr("Clear filters"); clicked => { root.clear-filters(); } }
+                        Button { text: @tr("Clear filters"); kind: ButtonKind.outlined; clicked => { root.clear-filters(); } }
                     }
                     if !root.hides-some && root.status-filter != 5: HorizontalLayout {
                         alignment: center;
                         spacing: 8px;
                         Button { text: @tr("Add"); icon: Icons.add; has-icon: true; kind: ButtonKind.filled; clicked => { root.add(); } }
-                        Button { text: @tr("Open torrent file…"); icon: Icons.magnet-o; has-icon: true; clicked => { root.open-torrent(); } }
+                        Button { text: @tr("Open torrent file…"); icon: Icons.magnet-o; has-icon: true; kind: ButtonKind.outlined; clicked => { root.open-torrent(); } }
                     }
                 }
                 list-keys := FocusScope {
@@ -699,12 +697,13 @@ export component DownloadsPane inherits Rectangle {
                             }
                         }
                     }
-                    // Right to left the rows begin at the right end, and stay as far from it when they get wider.
+                    // Right to left the rows begin at the right end, and stay as far from it when they get wider. When they
+                    // get narrower the list itself brings them back in reach.
                     property <length> overflow: max(0px, Table.row-width(root.name-width) - list.visible-width);
                     property <length> last-overflow;
                     function follow-overflow() {
                         if (Locale.rtl) {
-                            list.content-x = min(0px, max(-self.overflow, list.content-x - (self.overflow - self.last-overflow)));
+                            list.content-x = max(-self.overflow, list.content-x - max(0px, self.overflow - self.last-overflow));
                         }
                         self.last-overflow = self.overflow;
                     }
