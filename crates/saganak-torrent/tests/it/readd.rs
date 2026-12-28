@@ -261,8 +261,7 @@ impl FileBackend for SlowRead {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_piece_being_checked_at_the_pause_is_fetched_again() {
+async fn pause_during_a_check(add_again: bool) {
     let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
     let (data, root) = (
         saganak_tempdir::tempdir().expect("ok"),
@@ -277,10 +276,13 @@ async fn a_piece_being_checked_at_the_pause_is_fetched_again() {
         reading: AtomicBool::new(false),
         go_on: AtomicBool::new(false),
     });
-    let mut add = spec(&swarm, root.path());
-    add.placement.backend = Arc::clone(&disk) as Arc<dyn FileBackend>;
-    add.down_bps = NonZeroU32::new(100_000);
-    engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+    let add = || {
+        let mut add = spec(&swarm, root.path());
+        add.placement.backend = Arc::clone(&disk) as Arc<dyn FileBackend>;
+        add.down_bps = NonZeroU32::new(100_000);
+        Box::new(add)
+    };
+    engine.call(|r| Command::Add(add(), r)).await.expect("added");
     wait(&engine, key, |s| s.have > 0).await;
     disk.armed.store(true, Ordering::SeqCst);
     let checking = async {
@@ -293,12 +295,188 @@ async fn a_piece_being_checked_at_the_pause_is_fetched_again() {
         .expect("a piece is checked");
     engine.call(|r| Command::Pause(key, r)).await.expect("paused");
     disk.go_on.store(true, Ordering::SeqCst);
-    engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
+    if add_again {
+        engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
+    } else {
+        engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
+    }
     wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
     assert_eq!(
         std::fs::read(root.path().join("Pack/a.bin")).expect("ok"),
         swarm.content.bytes_of(0)
     );
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_piece_being_checked_at_the_pause_is_fetched_again() {
+    pause_during_a_check(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_piece_being_checked_is_fetched_again_when_added_again() {
+    pause_during_a_check(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_in_the_engine_keeps_its_working_names() {
+    let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let add = |part_ext| {
+        let mut add = spec(&swarm, root.path());
+        add.placement.part_ext = part_ext;
+        add.down_bps = NonZeroU32::new(100_000);
+        Box::new(add)
+    };
+    engine.call(|r| Command::Add(add(true), r)).await.expect("added");
+    wait(&engine, key, |s| s.have > 0).await;
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    engine.call(|r| Command::Add(add(false), r)).await.expect("resumed");
+    wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
+    let file = root.path().join("Pack/a.bin");
+    renamed(&file).await;
+    assert_eq!(std::fs::read(&file).expect("ok"), swarm.content.bytes_of(0));
+    assert!(!root.path().join("Pack/a.bin.part").exists());
+    swarm.stop();
+}
+
+fn in_folder(root: &std::path::Path) -> Vec<(String, u64)> {
+    let mut files: Vec<_> = std::fs::read_dir(root.join("Pack"))
+        .expect("ok")
+        .map(|f| {
+            let f = f.expect("ok");
+            (
+                f.file_name().to_string_lossy().into_owned(),
+                f.metadata().expect("ok").len(),
+            )
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+/// Fetches the whole torrent from the engine, with the seeders gone.
+async fn fetch_from(engine: &EngineHandle, swarm: &Swarm, root: &std::path::Path) {
+    for seeder in &swarm.seeders {
+        seeder.session.cancellation_token().cancel();
+    }
+    let listen = engine.status().borrow().listen.expect("listening");
+    let folder = saganak_tempdir::tempdir().expect("ok");
+    let leecher = crate::common::session(folder.path(), |o| o.disable_trackers = true).await;
+    let handle = crate::common::add(&leecher, &swarm.content.torrent, crate::common::from_peer(listen)).await;
+    let fetched = tokio::time::timeout(Duration::from_secs(20), handle.wait_until_completed()).await;
+    assert!(
+        matches!(fetched, Ok(Ok(()))),
+        "shared {} bytes of {:?}",
+        handle.stats().progress_bytes,
+        in_folder(root)
+    );
+    leecher.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_resumed_torrent_shares_the_files_it_finishes() {
+    let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let add = || {
+        let mut add = spec(&swarm, root.path());
+        add.placement.part_ext = true;
+        add.down_bps = NonZeroU32::new(100_000);
+        Box::new(add)
+    };
+    engine.call(|r| Command::Add(add(), r)).await.expect("added");
+    wait(&engine, key, |s| s.have > 0).await;
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
+    wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
+    renamed(&root.path().join("Pack/a.bin")).await;
+    fetch_from(&engine, &swarm, root.path()).await;
+    assert_eq!(in_folder(root.path()), [("a.bin".to_owned(), 400_000)]);
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_file_selected_after_a_resume_is_whole() {
+    let swarm = Swarm::new(&[("a.bin", 400_000), ("b.bin", 200_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let add = || {
+        let mut add = spec(&swarm, root.path());
+        add.placement.part_ext = true;
+        add.wanted = [0].into();
+        add.down_bps = NonZeroU32::new(100_000);
+        Box::new(add)
+    };
+    engine.call(|r| Command::Add(add(), r)).await.expect("added");
+    wait(&engine, key, |s| s.have > 0).await;
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
+    let wanted = [0, 1].into();
+    engine
+        .call(|reply| Command::SetFiles { key, wanted, reply })
+        .await
+        .expect("selected");
+    wait(&engine, key, |s| s.have == 600_000 && s.finished).await;
+    renamed(&root.path().join("Pack/a.bin")).await;
+    renamed(&root.path().join("Pack/b.bin")).await;
+    for (i, name) in ["a.bin", "b.bin"].into_iter().enumerate() {
+        let file = root.path().join("Pack").join(name);
+        assert!(
+            std::fs::read(&file).expect("ok") == swarm.content.bytes_of(i),
+            "{name} is whole"
+        );
+    }
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_file_finished_before_a_pause_stays_finished() {
+    let swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 200_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let add = || {
+        let mut add = spec(&swarm, root.path());
+        add.placement.part_ext = true;
+        add.wanted = [0].into();
+        Box::new(add)
+    };
+    engine.call(|r| Command::Add(add(), r)).await.expect("added");
+    wait(&engine, key, |s| s.finished).await;
+    renamed(&root.path().join("Pack/a.bin")).await;
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
+    let wanted = [0, 1].into();
+    engine
+        .call(|reply| Command::SetFiles { key, wanted, reply })
+        .await
+        .expect("selected");
+    wait(&engine, key, |s| s.have == 300_000 && s.finished).await;
+    renamed(&root.path().join("Pack/b.bin")).await;
+    fetch_from(&engine, &swarm, root.path()).await;
+    let whole = [("a.bin".to_owned(), 100_000), ("b.bin".to_owned(), 200_000)];
+    assert_eq!(in_folder(root.path()), whole);
     swarm.stop();
 }
 
