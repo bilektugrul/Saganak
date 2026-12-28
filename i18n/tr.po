@@ -7362,6 +7362,11 @@ msgid "Mixed"
 msgstr "Karışık"
 
 #: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Priority"
+msgstr "Öncelik"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileLine"
 msgid "Collapse"
 msgstr "Daralt"

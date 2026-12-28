@@ -7327,6 +7327,11 @@ msgid "Mixed"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Priority"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileLine"
 msgid "Collapse"
 msgstr ""

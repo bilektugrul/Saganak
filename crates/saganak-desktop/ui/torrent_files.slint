@@ -161,9 +161,6 @@ export component FileRow inherits TableRow {
         text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
             : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
         tint: root.item.priority == 1 || root.item.priority == 0 ? Theme.on-surface-variant : Theme.on-surface;
-        accessible-role: button;
-        accessible-label: self.text;
-        accessible-action-default => { prio.clicked(); }
         Icon {
             x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
             y: (parent.height - self.height) / 2;
@@ -171,6 +168,9 @@ export component FileRow inherits TableRow {
             colorize: Theme.on-surface-variant;
         }
         prio := TouchArea {
+            accessible-role: button;
+            accessible-label: @tr("Priority");
+            accessible-action-default => { self.clicked(); }
             clicked => { root.priority-clicked(root.columns[3].x, root.height); }
         }
     }

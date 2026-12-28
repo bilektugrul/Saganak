@@ -124,19 +124,20 @@ export component StripButton inherits Rectangle {
     in property <string> text;
     in property <color> content: Theme.on-error-container;
     callback clicked();
-    y: (parent.height - self.height) / 2;
     width: label.preferred-width + 20px;
-    height: Metrics.control - 4px;
-    border-radius: Theme.radius-control;
-    border-width: 1px;
-    border-color: root.content.with-alpha(0.4);
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
-    StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: root.content; }
-    label := Text { text: root.text; color: root.content; font-size: Type.body; horizontal-alignment: center; vertical-alignment: center; }
-    KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
-    touch := TouchArea { clicked => { root.clicked(); } }
+    Rectangle {
+        height: Metrics.control - 4px;
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: root.content.with-alpha(0.4);
+        StateLayer { border-radius: parent.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: root.content; }
+        label := Text { text: root.text; color: root.content; font-size: Type.body; horizontal-alignment: center; vertical-alignment: center; }
+        KeyFocus { radius: parent.border-radius; pressed => { root.clicked(); } }
+        touch := TouchArea { clicked => { root.clicked(); } }
+    }
 }
 
 /// A label and its value; the value can be selected and copied whole, also where it is cut short.

@@ -240,22 +240,24 @@ export component Cell inherits Rectangle {
     /// More than fits, told when the mouse rests on it.
     in property <string> tip;
     property <string> full: root.tip != "" ? root.tip : root.text;
-    x: Locale.at(root.column.x, self.width, parent.width);
-    width: root.column.width;
-    height: 100%;
-    label := Text {
-        x: Table.pad;
-        width: max(0px, parent.width - 2 * Table.pad);
-        height: 100%;
-        text: root.text;
-        color: root.tint;
-        font-size: Type.body;
-        horizontal-alignment: root.column.at-end ? Locale.end : Locale.start;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    if root.tip != "" || label.preferred-width > label.width: Tooltip {
-        text: @markdown("\{root.full}");
+    Rectangle {
+        x: Locale.at(root.column.x, self.width, root.width);
+        width: root.column.width;
+        label := Text {
+            x: Table.pad;
+            width: max(0px, parent.width - 2 * Table.pad);
+            height: 100%;
+            text: root.text;
+            color: root.tint;
+            font-size: Type.body;
+            horizontal-alignment: root.column.at-end ? Locale.end : Locale.start;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.tip != "" || label.preferred-width > label.width: Tooltip {
+            text: @markdown("\{root.full}");
+        }
+        @children
     }
 }
 
@@ -264,17 +266,14 @@ export component ProgressCell inherits Rectangle {
     in property <TableColumn> column;
     /// 0 to 1, below 0 when it isn't known.
     in property <float> progress: -1;
-    x: Locale.at(root.column.x, self.width, parent.width);
-    width: root.column.width;
-    height: 100%;
-    if root.width >= 100px && root.progress >= 0: LinearProgress {
-        x: Locale.at(Table.pad, self.width, parent.width);
-        width: parent.width - 2 * Table.pad - 48px;
+    if root.column.width >= 100px && root.progress >= 0: LinearProgress {
+        x: Locale.at(root.column.x + Table.pad, self.width, root.width);
+        width: root.column.width - 2 * Table.pad - 48px;
         progress: root.progress;
     }
     Text {
-        x: Table.pad;
-        width: parent.width - 2 * Table.pad;
+        x: Locale.at(root.column.x + Table.pad, self.width, root.width);
+        width: root.column.width - 2 * Table.pad;
         height: 100%;
         text: root.progress < 0 ? "—" : @tr("Percent" => "{}%", Math.round(root.progress * 100));
         color: Theme.on-surface;
