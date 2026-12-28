@@ -428,6 +428,7 @@ export component AppWindow inherits Window {
         Rectangle {
             SideBar {
                 x: Locale.at(0px, self.width, parent.width);
+                y: 0;
                 width: root.side-width;
                 height: parent.height - status.height;
                 narrow: root.narrow;
