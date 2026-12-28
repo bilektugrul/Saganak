@@ -9,6 +9,7 @@ use librqbit::api::TorrentIdOrHash;
 use librqbit::limits::LimitsConfig;
 use librqbit::storage::{BoxStorageFactory, StorageFactoryExt as _};
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, ManagedTorrentState, Session};
+use saganak_domain::torrent::RelPath;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::time::Instant;
 
@@ -301,7 +302,19 @@ impl Actor {
         Ok((session, handle))
     }
 
-    async fn add(&mut self, spec: AddSpec) -> Result<(), TorrentError> {
+    /// Whether a torrent still here has other files, limits or trackers than it is added with now.
+    fn outdated(&self, key: &HashKey, terms: &Terms, paths: &[Option<RelPath>], wanted: &BTreeSet<u32>) -> bool {
+        let Some(known) = self.torrents.get(key) else {
+            return false;
+        };
+        let placed = self
+            .registry
+            .get(key)
+            .is_some_and(|p| p.paths == paths && p.wanted.read().is_ok_and(|w| *w == *wanted));
+        !placed || known.terms != *terms
+    }
+
+    async fn add(&mut self, mut spec: AddSpec) -> Result<(), TorrentError> {
         if spec.wanted.is_empty() {
             return Err(TorrentError::NothingSelected);
         }
@@ -311,6 +324,10 @@ impl Actor {
         if self.session.is_none() {
             let why = self.status.borrow().start_error.clone();
             return Err(TorrentError::Engine(format!("the engine didn't start: {why:?}")));
+        }
+        let here = self.torrents.contains_key(&spec.key);
+        if let Some(old) = here.then(|| self.registry.get(&spec.key)).flatten() {
+            spec.placement.follow(&old);
         }
         let files = u32::try_from(spec.placement.paths.len()).unwrap_or(u32::MAX);
         spec.placement
@@ -328,15 +345,7 @@ impl Actor {
             up_bps: spec.up_bps,
             peer_limit: spec.peer_limit,
         };
-        // One paused here is still there with the files, limits and trackers it had.
-        let differs = self.torrents.get(&spec.key).is_some_and(|known| {
-            let wanted = self
-                .registry
-                .get(&spec.key)
-                .map(|p| p.wanted.read().is_ok_and(|w| *w == spec.wanted));
-            known.terms != terms || wanted != Some(true)
-        });
-        if differs {
+        if self.outdated(&spec.key, &terms, &spec.placement.paths, &spec.wanted) {
             self.release(spec.key).await?;
         }
         self.registry.register(spec.key, spec.placement);

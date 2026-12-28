@@ -11,7 +11,7 @@ mod parts;
 mod space;
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 pub use backend::{FileBackend, OpenMode, PathBackend};
 pub use factory::{SaganakStorage, SaganakStorageFactory, StorageRegistry};
@@ -37,4 +37,50 @@ pub struct TorrentPlacement {
     /// The user let files from before the download be used; they are written in place.
     pub use_existing: bool,
     pub preallocate: bool,
+}
+
+impl TorrentPlacement {
+    /// Takes over how a torrent still in the engine names its files, and which of them are finished.
+    pub(crate) fn follow(&mut self, old: &Self) {
+        self.part_ext = old.part_ext;
+        if Arc::ptr_eq(&self.files, &old.files) {
+            return;
+        }
+        let done = old.files.lock().unwrap_or_else(PoisonError::into_inner).done.clone();
+        self.files.lock().unwrap_or_else(PoisonError::into_inner).done = done;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::torrent::FileDone;
+
+    use super::*;
+
+    fn placement(files: &Arc<Mutex<TorrentFiles>>, part_ext: bool) -> TorrentPlacement {
+        TorrentPlacement {
+            backend: Arc::new(PathBackend::new(".")),
+            paths: vec![Some(RelPath::from_parts(&["a"]))],
+            wanted: Arc::default(),
+            files: Arc::clone(files),
+            parts: Parts::new("parts"),
+            part_ext,
+            use_existing: false,
+            preallocate: false,
+        }
+    }
+
+    #[test]
+    fn a_new_placement_follows_the_one_in_use() {
+        let (old, new) = (Arc::default(), Arc::default());
+        let before = placement(&old, true);
+        before.files.lock().unwrap().done = vec![FileDone::Done];
+        let mut after = placement(&new, false);
+        after.follow(&before);
+        assert!(after.part_ext);
+        assert_eq!(new.lock().unwrap().done, [FileDone::Done]);
+        let mut same = placement(&old, true);
+        same.follow(&before);
+        assert_eq!(old.lock().unwrap().done, [FileDone::Done]);
+    }
 }
