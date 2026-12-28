@@ -13,7 +13,7 @@ use crate::{AppWindow, DetailState};
 
 const MB: u64 = 1 << 20;
 
-fn live(d: &Download, speed: u64, eta: i64, parts: u64) -> LiveStats {
+fn live(d: &Download, speed: u64, eta: u64, parts: u64) -> LiveStats {
     let total = d.total_bytes.unwrap_or_default();
     let part = total / parts;
     let threads: Vec<ThreadStats> = (0..parts)
@@ -36,7 +36,7 @@ fn live(d: &Download, speed: u64, eta: i64, parts: u64) -> LiveStats {
         total: Some(total),
         speed,
         eta: Some(eta),
-        connections: i32::try_from(parts).unwrap(),
+        connections: threads.len(),
         segments: threads.iter().map(|t| t.segment).collect(),
         history: (0..40u64).map(|i| (9 + (i * 7) % 9) * MB).collect(),
         threads,
