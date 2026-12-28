@@ -6,18 +6,18 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
-use saganak_domain::settings::ListColumn;
+use saganak_domain::settings::{ListColumn, SortOrder};
 use saganak_domain::torrent::ShareLimits;
 use saganak_i18n::texts;
 use saganak_service::torrent::SharingState;
 use saganak_torrent::status::{EngineStatus, StartError};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ModelRc, SharedString, VecModel};
 
 use super::{ListState, Presenter, later};
-use crate::list::Formats;
 use crate::list::columns::{self, Facts};
 use crate::list::torrent_filters::{self, Hosts, TorrentFilter};
-use crate::{AppWindow, DownloadRow, ExtraColumn, MenuEntry, SideFilter, Theme};
+use crate::list::{Figures, Formats};
+use crate::{AppWindow, DownloadRow, SideFilter};
 
 /// How long the engine runs before nobody reaching it means something.
 const INCOMING_AFTER: Duration = Duration::from_secs(300);
@@ -31,6 +31,7 @@ pub struct TorrentList {
     read_for: HashMap<DownloadId, u64>,
     reading: bool,
     columns: Vec<ListColumn>,
+    sort_by_ratio: bool,
     limits: ShareLimits,
     /// Counters of torrents that don't run; those only change together with the download.
     sharing: HashMap<DownloadId, (Status, u64, SharingState)>,
@@ -41,6 +42,10 @@ pub struct TorrentList {
 }
 
 impl TorrentList {
+    fn needs_sharing(&self) -> bool {
+        self.sort_by_ratio || columns::needs_sharing(&self.columns)
+    }
+
     pub fn shows(&self, d: &Download, live: &saganak_service::torrent::LiveMap) -> bool {
         self.filter
             .as_ref()
@@ -78,6 +83,23 @@ pub fn totals(s: &ListState) -> (u64, u64, usize) {
     (down, up, sharing)
 }
 
+/// Adds what is known of a torrent to what it is sorted by.
+pub fn figures(s: &ListState, id: DownloadId, own: Figures) -> Figures {
+    let some = |n: u64| (n > 0).then_some(n);
+    let ratio = s.extra.sharing.get(&id).map(|(_, _, x)| u64::from(x.ratio_percent));
+    let Some(live) = s.torrents.get(&id) else {
+        return Figures { ratio, ..own };
+    };
+    Figures {
+        speed: some(live.down).or(own.speed),
+        up: some(live.up),
+        ratio,
+        seeds: Some(u64::from(live.seeds)),
+        peers: Some(u64::from(live.peers)),
+        ..own
+    }
+}
+
 /// Adds the row's extra columns and what its sharing does.
 pub fn fill(row: &mut DownloadRow, d: &Download, s: &ListState, f: &Formats<'_>) {
     let x = Facts {
@@ -112,10 +134,8 @@ impl Presenter {
         let mut guard = self.state.borrow_mut();
         let s = &mut *guard;
         let extra = &mut s.extra;
-        extra.columns = columns::chosen(&settings.list_columns)
-            .into_iter()
-            .map(|c| c.0)
-            .collect();
+        extra.columns = columns::chosen(&settings.list_columns).map(|c| c.0).collect();
+        extra.sort_by_ratio = settings.sort_order == SortOrder::Ratio;
         extra.limits = settings.torrent_share_limits;
         if extra.yes.is_empty() {
             extra.yes = texts().get("column_yes", &[]);
@@ -125,7 +145,7 @@ impl Presenter {
         } else {
             HashMap::new()
         };
-        if columns::needs_sharing(&extra.columns) {
+        if extra.needs_sharing() {
             for d in s.items.iter().filter(|d| d.torrent.is_some()) {
                 self.read_sharing(extra, d);
             }
@@ -149,7 +169,7 @@ impl Presenter {
     pub(super) fn renew_sharing(&self, ids: &[DownloadId]) {
         let mut guard = self.state.borrow_mut();
         let s = &mut *guard;
-        if columns::needs_sharing(&s.extra.columns) {
+        if s.extra.needs_sharing() {
             for d in s.items.iter().filter(|d| ids.contains(&d.id)) {
                 self.read_sharing(&mut s.extra, d);
             }
@@ -249,43 +269,6 @@ impl Presenter {
                 .iter()
                 .filter(|d| ids.contains(&d.id))
                 .any(|d| s.extra.shows(d, &s.torrents) != s.shown.contains_key(&d.id))
-    }
-
-    pub(super) fn paint_extra_columns(&self, w: &AppWindow) {
-        let columns = self.settings.borrow().list_columns.clone();
-        let extra: Vec<ExtraColumn> = columns::chosen(&columns)
-            .into_iter()
-            .map(|(_, title, width, from)| ExtraColumn {
-                title: texts().get(title, &[]).into(),
-                width: f32::from(width),
-                from: f32::from(from),
-            })
-            .collect();
-        w.global::<Theme>()
-            .set_extra_columns(ModelRc::new(VecModel::from(extra)));
-        let entries: Vec<MenuEntry> = columns::EXTRAS
-            .iter()
-            .map(|(c, title, _)| MenuEntry {
-                id: c.as_str().into(),
-                text: texts().get(title, &[]).into(),
-                check: if columns.contains(c) { 2 } else { 1 },
-                ..MenuEntry::default()
-            })
-            .collect();
-        w.set_extra_column_entries(ModelRc::new(VecModel::from(entries)));
-    }
-
-    pub(super) fn extra_column_picked(&self, name: &str) {
-        let Ok(column) = name.parse::<ListColumn>() else { return };
-        self.service.update_settings(|s| {
-            if s.list_columns.contains(&column) {
-                s.list_columns.retain(|c| *c != column);
-            } else {
-                s.list_columns.push(column);
-                s.list_columns
-                    .sort_by_key(|c| ListColumn::ALL.iter().position(|x| x == c));
-            }
-        });
     }
 
     pub(super) fn paint_engine_line(&self, w: &AppWindow) {

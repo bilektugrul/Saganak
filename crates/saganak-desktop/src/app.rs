@@ -4,18 +4,19 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::queues::WhenDone;
 use saganak_domain::requests::RequestId;
-use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_domain::settings::{DeleteMode, Settings, SortOrder};
 use saganak_i18n::texts;
 use saganak_service::{DownloadService, LiveStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::adding::{AddView, Request};
+use crate::list::table::TableLayout;
 use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
 use crate::selection::{self, Move, Pick, Selection};
@@ -39,6 +40,7 @@ mod schedule;
 pub mod settings_page;
 pub mod settings_search;
 mod shortcuts;
+pub mod table;
 mod tray_actions;
 pub use tray_actions::close_to_tray;
 #[cfg(windows)]
@@ -121,6 +123,8 @@ struct ListState {
     refresh_request: Option<RequestId>,
     snack: undo::SnackAction,
     type_ahead: crate::type_ahead::TypeAhead,
+    /// When a list sorted by a live figure was last put in order.
+    sorted_at: Option<Instant>,
 }
 
 impl ListState {
@@ -132,6 +136,17 @@ impl ListState {
             &self.items
         }
     }
+
+    /// The downloads to show, in order.
+    fn sorted(&self, sort: (SortOrder, bool)) -> Vec<DownloadId> {
+        let figures = |id| table::figures(self, id);
+        let shown = list::visible(self.source(), &self.filter, sort.0, sort.1, &figures)
+            .into_iter()
+            .filter(|d| !self.undo.hidden.contains(&d.id));
+        #[cfg(feature = "torrent")]
+        let shown = shown.filter(|d| self.extra.shows(d, &self.torrents));
+        shown.map(|d| d.id).collect()
+    }
 }
 
 pub struct Presenter {
@@ -141,6 +156,7 @@ pub struct Presenter {
     state: RefCell<ListState>,
     rows: Rc<VecModel<DownloadRow>>,
     settings: RefCell<Settings>,
+    table: RefCell<TableLayout>,
     adding: AddView,
     #[cfg(feature = "torrent")]
     tabs: RefCell<torrent_tabs::Tabs>,
@@ -232,6 +248,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         status: r.status,
         error_kind: r.error_kind,
         sizes: r.sizes.into(),
+        total: r.total.into(),
         speed: r.speed.into(),
         eta: r.eta.into(),
         connections: r.connections,
@@ -275,18 +292,7 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     let t = w.global::<Theme>();
     paint_theme(&t, &scheme, s);
     t.set_reduce_motion(crate::os::motion::reduced());
-    {
-        use saganak_domain::settings::ListColumn;
-        let has = |c: ListColumn| s.list_columns.contains(&c);
-        t.set_col_size(has(ListColumn::Size));
-        t.set_col_speed(has(ListColumn::Speed));
-        t.set_col_eta(has(ListColumn::TimeLeft));
-        t.set_col_added(has(ListColumn::Added));
-        t.set_col_site(has(ListColumn::Site));
-    }
     w.set_show_map(s.show_segment_map);
-    w.set_sort_order(list::sort_index(s.sort_order));
-    w.set_sort_reversed(s.sort_reversed);
 }
 
 /// Changes the rows in place, so the focus, a menu or a scroll isn't lost; a new model would build every row again.
@@ -375,6 +381,7 @@ impl Presenter {
             state: RefCell::default(),
             rows,
             settings: RefCell::new(settings),
+            table: RefCell::default(),
             adding: AddView::new(window, service_for_add, rt_for_add, default_dir),
             #[cfg(feature = "torrent")]
             tabs: RefCell::default(),
@@ -645,42 +652,30 @@ impl Presenter {
         };
         #[cfg(feature = "torrent")]
         self.prepare_torrent_rows();
-        let (rows, present, shown, selected, deleted) = {
+        let (rows, present, selected, focused, deleted) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
-            let source = if s.filter.status == StatusFilter::Deleted {
-                &s.deleted
-            } else {
-                &s.items
-            };
-            let mut visible = list::visible(source, &s.filter, sort.0, sort.1);
-            visible.retain(|d| !s.undo.hidden.contains(&d.id));
-            #[cfg(feature = "torrent")]
-            visible.retain(|d| s.extra.shows(d, &s.torrents));
-            let order: Vec<DownloadId> = visible.iter().map(|d| d.id).collect();
+            let order = s.sorted(sort);
             s.selection.prune(&s.order, &order);
+            s.shown = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+            s.order = order;
+            s.sorted_at = Some(Instant::now());
+            let source = ById::new(s.source(), s.order.len());
             let rows: Vec<DownloadRow> = self.with_formats(|f| {
-                visible
+                s.order
                     .iter()
-                    .map(|d| list_row_with(d, s, s.live.get(&d.id), f))
+                    .filter_map(|&id| Some(list_row_with(source.get(id)?, s, s.live.get(&id), f)))
                     .collect()
             });
-            let shown: HashMap<DownloadId, usize> = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
-            s.order = order;
-            let present: Vec<i32> = list::categories_present(source, s.filter.category)
+            let present: Vec<i32> = list::categories_present(s.source(), s.filter.category)
                 .into_iter()
                 .map(list::category_index)
                 .collect();
             w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
-            (rows, present, shown, s.selection.selected.len(), s.deleted.len())
+            let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
+            (rows, present, s.selection.selected.len(), focused, s.deleted.len())
         };
-        let same_order = {
-            let mut s = self.state.borrow_mut();
-            let same = rows.len() == self.rows.row_count() && s.shown == shown;
-            s.shown = shown;
-            same
-        };
-        if same_order {
+        if rows.len() == self.rows.row_count() {
             for (i, row) in rows.into_iter().enumerate() {
                 if self.rows.row_data(i).as_ref() != Some(&row) {
                     self.rows.set_row_data(i, row);
@@ -689,6 +684,7 @@ impl Presenter {
         } else {
             self.rows.set_vec(rows);
         }
+        w.set_focused_row(focused.and_then(|r| i32::try_from(r).ok()).unwrap_or(-1));
         w.set_keep_deleted(keep);
         w.set_deleted_count(i32::try_from(deleted).unwrap_or(i32::MAX));
         w.set_categories_present(ModelRc::new(VecModel::from(present)));
@@ -760,6 +756,7 @@ impl Presenter {
                 self.rows.set_row_data(index, row);
             }
         }
+        self.keep_sorted();
         self.show_detail();
         self.update_taskbar();
         self.paint_status_line();
@@ -777,8 +774,7 @@ impl Presenter {
         if let Some(w) = self.window() {
             apply_settings(&w, &self.settings.borrow());
             self.paint_queues(&w);
-            #[cfg(feature = "torrent")]
-            self.paint_extra_columns(&w);
+            self.paint_columns(&w);
         }
         self.apply_mini();
         self.paint_mini();
@@ -1173,8 +1169,6 @@ impl Presenter {
         {
             bind!(w, on, on_set_torrent_filter, |p, key: SharedString| p
                 .torrent_filter_picked(&key));
-            bind!(w, on, on_extra_column_picked, |p, name: SharedString| p
-                .extra_column_picked(&name));
         }
         bind!(w, on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
         bind!(w, on, on_list_step, |p,
@@ -1251,11 +1245,11 @@ impl Presenter {
             p.refresh();
         });
         bind!(w, &on, on_set_status, |p, s: i32| p.set_status(s));
-        bind!(w, &on, on_sort_header, |p, column: i32| {
-            p.service.update_settings(|x| {
-                (x.sort_order, x.sort_reversed) = list::header_sort(x.sort_order, x.sort_reversed, column);
-            });
-        });
+        bind!(w, &on, on_sort_header, |p, column: i32| p.sort_by_column(column));
+        bind!(w, &on, on_column_resized, |p, column: i32, width: f32, name: f32| p
+            .resize_column(column, width, name));
+        bind!(w, &on, on_reset_column, |p, column: i32| p.reset_column(column));
+        bind!(w, &on, on_column_picked, |p, id: SharedString| p.column_picked(&id));
         bind!(w, &on, on_set_sort, |p, s: i32| {
             p.service.update_settings(|x| {
                 x.sort_order = list::sort_at(s);

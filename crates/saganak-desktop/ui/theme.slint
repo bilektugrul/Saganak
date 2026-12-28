@@ -1,10 +1,3 @@
-/// A column of the compact list after the fixed ones; it shows when the list is at least `from` wide.
-export struct ExtraColumn {
-    title: string,
-    width: length,
-    from: length,
-}
-
 /// The colour roles and shapes of the theme; set from Rust when the settings change.
 export global Theme {
     in-out property <bool> dark;
@@ -48,13 +41,6 @@ export global Theme {
     out property <length> radius-window: root.radius * 0.4;
     /// The list density: 0 compact, 1 normal, 2 comfortable.
     in-out property <int> density: 1;
-    // The compact list's columns.
-    in-out property <bool> col-size: true;
-    in-out property <bool> col-speed: true;
-    in-out property <bool> col-eta: true;
-    in-out property <bool> col-added;
-    in-out property <bool> col-site;
-    in-out property <[ExtraColumn]> extra-columns;
 }
 
 /// The text sizes.

@@ -749,7 +749,7 @@ export global SettingsIndex {
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
         { category: Cat.appearance, anchor: "appearance-interface-size", reveal: "", title: @tr("Appearance" => "Interface size"), description: @tr("Appearance" => "Makes every window larger or smaller than the display's own scale"), keywords: "scale size zoom boyut ölçek büyüt" },
         { category: Cat.appearance, anchor: "appearance-list-density", reveal: "", title: @tr("Appearance" => "List density"), description: "", keywords: "density compact yoğunluk sıkı liste" },
-        { category: Cat.appearance, anchor: "appearance-columns-compact-list", reveal: "", title: @tr("Appearance" => "Columns in the compact list"), description: "", keywords: "columns sütun liste" },
+        { category: Cat.appearance, anchor: "appearance-columns-compact-list", reveal: "", title: @tr("Appearance" => "List columns"), description: "", keywords: "columns sütun liste" },
         { category: Cat.appearance, anchor: "appearance-segment-map", reveal: "", title: @tr("Appearance" => "Segment map"), description: @tr("Appearance" => "Show each connection's progress in the list"), keywords: "segment map parça harita" },
         { category: Cat.appearance, anchor: "appearance-mini-window", reveal: "", title: @tr("Appearance" => "Mini window"), description: @tr("Appearance" => "A small always-on-top window with the total speed and running downloads"), keywords: "mini window küçük pencere" },
         { category: Cat.appearance, anchor: "appearance-corner-radius", reveal: "", title: @tr("Appearance" => "Corner radius"), description: @tr("Appearance" => "How round the corners of cards, buttons and windows are"), keywords: "corner radius köşe yuvarlak" },
@@ -1064,7 +1064,7 @@ component Appearance inherits VerticalLayout {
     }
     Group {
         anchor: "appearance-columns-compact-list";
-        title: @tr("Columns in the compact list");
+        title: @tr("List columns");
         HorizontalLayout {
             spacing: 4px;
             CheckRow { text: @tr("Size"); checked: SettingsState.col-size; toggled(v) => { SettingsState.set-bool("col-size", v); } }

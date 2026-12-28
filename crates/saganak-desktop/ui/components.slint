@@ -412,32 +412,24 @@ export component Pill inherits Rectangle {
 export component LinearProgress inherits Rectangle {
     in property <float> progress;
     in property <bool> indeterminate;
+    in property <color> tint: Theme.primary;
+    in property <color> track: Theme.secondary-container;
     height: 4px;
-    property <length> filled: root.width * clamp(root.progress, 0, 1);
-    property <length> gap: root.progress <= 0 || root.progress >= 1 ? 0 : 4px;
+    border-radius: self.height / 2;
+    background: root.track;
+    clip: true;
     if !root.indeterminate: Rectangle {
         x: 0;
-        width: root.filled;
+        width: root.width * clamp(root.progress, 0, 1);
         border-radius: root.height / 2;
-        background: Theme.primary;
-    }
-    if !root.indeterminate: Rectangle {
-        x: root.filled + root.gap;
-        width: max(0, root.width - root.filled - root.gap);
-        border-radius: root.height / 2;
-        background: Theme.secondary-container;
+        background: root.tint;
     }
     if root.indeterminate: Rectangle {
+        property <float> phase: mod(animation-tick() / 1500ms, 1);
+        x: (root.width * 1.4) * self.phase - root.width * 0.4;
+        width: root.width * 0.4;
         border-radius: root.height / 2;
-        background: Theme.secondary-container;
-        clip: true;
-        Rectangle {
-            property <float> phase: mod(animation-tick() / 1500ms, 1);
-            x: (root.width * 1.4) * self.phase - root.width * 0.4;
-            width: root.width * 0.4;
-            border-radius: root.height / 2;
-            background: Theme.primary;
-        }
+        background: root.tint;
     }
 }
 
@@ -478,7 +470,7 @@ export struct MenuEntry {
     text: string,
     icon: image,
     separator: bool,
-    // 1 for an empty check box, 2 for a ticked one.
+    // 1 for an empty check box, 2 for a ticked one; 3 and 4 the same for one choice of several.
     check: int,
     // Opens the submenu of this entry instead of being picked.
     sub: bool,
@@ -574,7 +566,7 @@ component MenuPanel inherits Rectangle {
                         spacing: 10px;
                         if !Locale.rtl: Icon {
                             y: (parent.height - self.height) / 2;
-                            source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
+                            source: e.check == 4 ? Icons.radio-button-checked : e.check == 3 ? Icons.radio-button-unchecked : e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
                             colorize: row.soft;
                         }
                         if Locale.rtl && e.sub: Icon {
@@ -609,7 +601,7 @@ component MenuPanel inherits Rectangle {
                         }
                         if Locale.rtl: Icon {
                             y: (parent.height - self.height) / 2;
-                            source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
+                            source: e.check == 4 ? Icons.radio-button-checked : e.check == 3 ? Icons.radio-button-unchecked : e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
                             colorize: row.soft;
                         }
                     }

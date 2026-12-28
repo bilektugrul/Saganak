@@ -1115,7 +1115,7 @@ msgid_plural "{n} downloads selected"
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/detail.slint
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Percent"
 msgid "{}%"
@@ -2222,301 +2222,396 @@ msgctxt "desktop:DiagnoseDialog"
 msgid "Checking…"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Queued"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Scheduled"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Connecting"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Downloading"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Waiting for network"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Verifying"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Merging"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Paused"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Completed"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Failed"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Getting file list"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Checking"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Moving"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Needs review"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Waiting to know whether to share"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing stopped"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · ratio limit"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · time limit"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · nobody needed it"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · others share it"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing paused (metered)"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing paused in the background"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Waiting to share"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Files changed on disk"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "This system can't bind torrents to the chosen adapter"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Torrents can't use this proxy"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The proxy can't be reached"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The chosen network adapter is gone"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The torrent port is in use"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The disk is almost full"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The disk isn't connected"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "No files are selected"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Other files are in the way"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Needs a certificate"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "I2P isn't running"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Network error; retry limit reached"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The link may have expired; refresh the link"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The server returned an error"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Bot check required"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The file changed on the server; it will be downloaded again"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The server does not support resuming"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Storage error (space or permission)"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Checksum mismatch; the file may be corrupt"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The system ended the background time limit"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The system did not allow starting in the background"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The torrent's files are no longer where they were saved"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Torrent error"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The file's download quota on the server is used up; try again later"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Unexpected error"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Video"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Music"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Document"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Archive"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "App"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Image"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Other"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "All"
 msgstr ""
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "{n} connection"
 msgid_plural "{n} connections"
 msgstr[0] ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:NameCell"
+msgid "No resume"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Unfinished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "file kept"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Recording {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "File not found"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Moving {}%"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Checking {}%"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "{} peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Waiting to check"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Stalled"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "ratio {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "stops at {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Deleted {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Restore"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Find the file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Show in folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Stop recording"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Pause"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Resume"
+msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:FilterSidebar"
@@ -2576,116 +2671,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:FilterSidebar"
 msgid "Trackers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Unfinished"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "file kept"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Recording {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "File not found"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Moving {}%"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Checking {}%"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "{} peers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Waiting to check"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Stalled"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "ratio {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "stops at {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Deleted {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Restore"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Find the file"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Show in folder"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Stop recording"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Pause"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Resume"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Single connection"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "No resume"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Moved or deleted"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Checksum mismatch"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -2806,36 +2791,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Name"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Size"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Left"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Added"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Site"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "{n} download request is waiting"
 msgid_plural "{n} download requests are waiting"
 msgstr[0] ""
@@ -2927,6 +2882,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Clear filters"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Open torrent file…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Downloads"
 msgstr ""
 
@@ -2983,6 +2948,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Magnet link with trackers (private keys too)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Name"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3087,11 +3057,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "More columns…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "New download…"
 msgstr ""
 
@@ -3107,31 +3072,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Newest"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Oldest"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "By name"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "By size"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "By progress"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "Resume all"
 msgstr ""
 
@@ -3143,6 +3083,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Link collector…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Sort by"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3763,7 +3708,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Columns in the compact list"
+msgid "List columns"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -9484,6 +9429,81 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_filter_trackerless"
 msgid "Trackerless"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_name"
+msgid "Name"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_size"
+msgid "Size"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_progress"
+msgid "Progress"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_status"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_speed"
+msgid "Speed"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_left"
+msgid "Time Left"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_added"
+msgid "Added"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_site"
+msgid "Site"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:columns_more"
+msgid "More columns…"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:columns_reset"
+msgid "Reset widths"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_newest"
+msgid "Newest"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_oldest"
+msgid "Oldest"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_name"
+msgid "By name"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_size"
+msgid "By size"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_progress"
+msgid "By progress"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

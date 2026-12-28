@@ -52,6 +52,7 @@ impl Presenter {
                 self.rows.set_row_data(index, row);
             }
         }
+        self.keep_sorted();
         self.show_detail();
         self.update_taskbar();
         self.paint_status_line();

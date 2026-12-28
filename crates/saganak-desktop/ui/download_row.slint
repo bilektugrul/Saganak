@@ -1,0 +1,443 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, LinearProgress, SegmentMap, SegmentBar } from "components.slint";
+import { Table, TableColumn, TableRow } from "table.slint";
+
+export struct DownloadRow {
+    id: int,
+    name: string,
+    status: int,
+    error-kind: int,
+    sizes: string,
+    // The whole size alone.
+    total: string,
+    speed: string,
+    eta: string,
+    connections: int,
+    category: int,
+    selected: bool,
+    // Has the keyboard focus in the list.
+    focused: bool,
+    progress: float,
+    indeterminate: bool,
+    segments: [SegmentBar],
+    single: bool,
+    no-resume: bool,
+    checksum-bad: bool,
+    file-missing: bool,
+    // A live broadcast being recorded; `eta` then holds the recorded time.
+    recording: bool,
+    added: string,
+    site: string,
+    scheduled: string,
+    // When it was deleted, for a record in Deleted; empty for a live download.
+    deleted: string,
+    file-kept: bool,
+    has-page: bool,
+    torrent: bool,
+    up-speed: string,
+    peers: int,
+    seeds: int,
+    // Why a torrent waits, as `Labels.wait` numbers it; -1 when it doesn't.
+    wait: int,
+    // Checking progress in thousandths; -1 when not checking.
+    checking: int,
+    stalled: bool,
+    ratio: string,
+    // Why a finished torrent isn't shared, as `Labels.share-stop` numbers it; -1 when that doesn't matter.
+    share-stop: int,
+    // The ratio its sharing stops at; empty without one.
+    ratio-limit: string,
+    // The texts of the columns from kind 100 on.
+    extras: [string],
+}
+
+/// Download states, in the order the presenter numbers them.
+export global Labels {
+    pure public function status(s: int) -> string {
+        if (s == 0) { return @tr("Queued"); }
+        if (s == 1) { return @tr("Scheduled"); }
+        if (s == 2) { return @tr("Connecting"); }
+        if (s == 3) { return @tr("Downloading"); }
+        if (s == 4) { return @tr("Waiting for network"); }
+        if (s == 5) { return @tr("Verifying"); }
+        if (s == 6) { return @tr("Merging"); }
+        if (s == 7) { return @tr("Paused"); }
+        if (s == 8) { return @tr("Completed"); }
+        if (s == 9) { return @tr("Failed"); }
+        if (s == 11) { return @tr("Getting file list"); }
+        if (s == 12) { return @tr("Checking"); }
+        if (s == 13) { return @tr("Sharing"); }
+        if (s == 14) { return @tr("Moving"); }
+        return @tr("Needs review");
+    }
+
+    // Connecting, downloading, waiting, verifying, merging, getting a file list, checking or moving.
+    pure public function is-running(s: int) -> bool {
+        return (s >= 2 && s <= 6) || s == 11 || s == 12 || s == 14;
+    }
+
+    pure public function share-stop(s: int) -> string {
+        if (s == 0) { return @tr("Waiting to know whether to share"); }
+        if (s == 1) { return @tr("Sharing stopped"); }
+        if (s == 2) { return @tr("Shared · ratio limit"); }
+        if (s == 3) { return @tr("Shared · time limit"); }
+        if (s == 4) { return @tr("Shared · nobody needed it"); }
+        if (s == 5) { return @tr("Shared · others share it"); }
+        if (s == 6) { return @tr("Sharing paused (metered)"); }
+        if (s == 7) { return @tr("Sharing paused in the background"); }
+        if (s == 8) { return @tr("Waiting to share"); }
+        return @tr("Files changed on disk");
+    }
+    pure public function wait(w: int) -> string {
+        if (w == 0) { return @tr("Waiting for network"); }
+        if (w == 1) { return @tr("This system can't bind torrents to the chosen adapter"); }
+        if (w == 2) { return @tr("Torrents can't use this proxy"); }
+        if (w == 3) { return @tr("The proxy can't be reached"); }
+        if (w == 4) { return @tr("The chosen network adapter is gone"); }
+        if (w == 5) { return @tr("The torrent port is in use"); }
+        if (w == 6) { return @tr("The disk is almost full"); }
+        if (w == 7) { return @tr("The disk isn't connected"); }
+        if (w == 8) { return @tr("No files are selected"); }
+        if (w == 9) { return @tr("Other files are in the way"); }
+        if (w == 10) { return @tr("Needs a certificate"); }
+        return @tr("I2P isn't running");
+    }
+
+    pure public function can-pause(s: int) -> bool {
+        return s <= 6 || (s >= 11 && s <= 14);
+    }
+
+    pure public function error(e: int) -> string {
+        if (e == 0) { return @tr("Network error; retry limit reached"); }
+        if (e == 1) { return @tr("The link may have expired; refresh the link"); }
+        if (e == 2) { return @tr("The server returned an error"); }
+        if (e == 3) { return @tr("Bot check required"); }
+        if (e == 4) { return @tr("The file changed on the server; it will be downloaded again"); }
+        if (e == 5) { return @tr("The server does not support resuming"); }
+        if (e == 6) { return @tr("Storage error (space or permission)"); }
+        if (e == 7) { return @tr("Checksum mismatch; the file may be corrupt"); }
+        if (e == 8) { return @tr("The system ended the background time limit"); }
+        if (e == 9) { return @tr("The system did not allow starting in the background"); }
+        if (e == 11) { return @tr("The torrent's files are no longer where they were saved"); }
+        if (e == 12) { return @tr("Torrent error"); }
+        if (e == 13) { return @tr("The file's download quota on the server is used up; try again later"); }
+        return @tr("Unexpected error");
+    }
+
+    pure public function category(c: int) -> string {
+        if (c == 0) { return @tr("Video"); }
+        if (c == 1) { return @tr("Music"); }
+        if (c == 2) { return @tr("Document"); }
+        if (c == 3) { return @tr("Archive"); }
+        if (c == 4) { return @tr("App"); }
+        if (c == 5) { return @tr("Image"); }
+        if (c == 6) { return @tr("Other"); }
+        return @tr("All");
+    }
+
+    pure public function category-icon(c: int) -> image {
+        if (c == 0) { return Icons.movie-o; }
+        if (c == 1) { return Icons.music-note-o; }
+        if (c == 2) { return Icons.description-o; }
+        if (c == 3) { return Icons.archive-o; }
+        if (c == 4) { return Icons.android-o; }
+        if (c == 5) { return Icons.image-o; }
+        return Icons.insert-drive-file-o;
+    }
+
+    pure public function connections(n: int) -> string {
+        return @tr("{n} connection" | "{n} connections" % n);
+    }
+}
+
+// Status numbers used below.
+export global S {
+    out property <int> downloading: 3;
+    out property <int> paused: 7;
+    out property <int> completed: 8;
+    out property <int> failed: 9;
+}
+
+/// The file's icon and name; in the comfortable list also a second line with everything about it.
+component NameCell inherits Rectangle {
+    in property <DownloadRow> item;
+    in property <string> subtitle;
+    in property <bool> failed;
+    in property <bool> no-resume;
+    callback toggled();
+    property <bool> roomy: Theme.density == 2;
+    property <length> text-x: Table.pad + Metrics.icon + 8px;
+    property <length> text-width: max(0px, root.width - root.text-x - Table.pad - (root.no-resume ? 24px : 0px));
+    Rectangle {
+        x: Locale.at(0px, self.width, parent.width);
+        width: root.text-x;
+        height: 100%;
+        Icon {
+            x: Locale.at(Table.pad, self.width, parent.width);
+            source: root.item.torrent ? Icons.magnet-o : Labels.category-icon(root.item.category);
+            colorize: root.item.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+        // Chooses the row without the keyboard, for touch screens.
+        if root.roomy: TouchArea {
+            clicked => { root.toggled(); }
+        }
+    }
+    Text {
+        x: Locale.at(root.text-x, self.width, parent.width);
+        y: root.roomy ? 5px : 0;
+        width: root.text-width;
+        height: root.roomy ? 20px : parent.height;
+        text: root.item.name;
+        color: root.item.deleted != "" ? Theme.on-surface-variant : Theme.on-surface;
+        font-size: Type.body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.roomy: Text {
+        x: Locale.at(root.text-x, self.width, parent.width);
+        y: 25px;
+        width: root.text-width;
+        height: 18px;
+        text: root.subtitle;
+        color: root.failed ? Theme.error : Theme.on-surface-variant;
+        font-size: Type.small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.no-resume: lost := Rectangle {
+        x: Locale.at(parent.width - Table.pad - self.width, self.width, parent.width);
+        width: 16px;
+        Icon {
+            size: 16px;
+            source: Icons.sync-disabled-o;
+            colorize: Theme.on-surface-variant;
+        }
+        property <string> meaning: @tr("No resume");
+        Tooltip { text: @markdown("\{lost.meaning}"); }
+    }
+}
+
+/// How far the download is: a bar or the parts of its connections, and the percentage.
+component ProgressCell inherits Rectangle {
+    in property <DownloadRow> item;
+    in property <bool> show-map;
+    in property <color> tint;
+    property <length> bar-width: max(0px, root.width - 2 * Table.pad - 36px - 8px);
+    property <bool> map: root.show-map && root.item.segments.length > 1;
+    if root.map: SegmentMap {
+        x: Locale.at(Table.pad, self.width, parent.width);
+        width: root.bar-width;
+        segments: root.item.segments;
+    }
+    if !root.map: LinearProgress {
+        x: Locale.at(Table.pad, self.width, parent.width);
+        width: root.bar-width;
+        height: 5px;
+        progress: root.item.progress;
+        indeterminate: root.item.indeterminate;
+        tint: root.tint;
+        track: Theme.outline-variant;
+    }
+    if !root.item.indeterminate: Text {
+        x: Locale.at(parent.width - Table.pad - self.width, self.width, parent.width);
+        width: 36px;
+        height: 100%;
+        text: @tr("Percent" => "{}%", round(root.item.progress * 100));
+        color: Theme.on-surface;
+        font-size: Type.body;
+        horizontal-alignment: Locale.end;
+        vertical-alignment: center;
+    }
+}
+
+component StatusCell inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint;
+    in property <color> ink;
+    in property <string> text;
+    /// All of it, for the tooltip.
+    in property <string> full;
+    Icon {
+        x: Locale.at(Table.pad, self.width, parent.width);
+        size: 14px;
+        source: root.icon;
+        colorize: root.tint;
+    }
+    label := Text {
+        x: Locale.at(Table.pad + 20px, self.width, parent.width);
+        width: max(0px, parent.width - 2 * Table.pad - 20px);
+        height: 100%;
+        text: root.text;
+        color: root.ink;
+        font-size: Type.body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.full != root.text || label.preferred-width > label.width: Tooltip {
+        text: @markdown("\{root.full}");
+    }
+}
+
+/// A download in the table.
+export component DownloadLine inherits TableRow {
+    in property <DownloadRow> item;
+    in property <length> name-width;
+    in property <bool> show-map;
+    /// How far the rows are scrolled sideways and how much of them shows, for the button that stays at the end.
+    in property <length> content-x;
+    in property <length> visible-width;
+    /// The list's length, for screen readers.
+    in property <int> count;
+    callback primary-action();
+    property <bool> finished: root.item.status == S.completed;
+    property <bool> gone: root.item.deleted != "";
+    property <bool> failed: !root.gone && (root.item.status == S.failed || root.item.file-missing || root.item.checksum-bad);
+    property <string> gone-state: (root.finished ? Labels.status(S.completed) : @tr("Unfinished"))
+        + (root.item.file-kept ? " · " + @tr("file kept") : "");
+    selected: root.item.selected;
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    accessible-description: root.gone ? root.gone-state
+        : Labels.status(root.item.status)
+            + (root.item.indeterminate || root.finished ? "" : " · " + @tr("Percent" => "{}%", round(root.item.progress * 100)))
+            + (root.item.speed != "" ? " · " + root.item.speed : "")
+            + (root.item.eta != "" ? " · " + root.item.eta : "");
+    accessible-item-selectable: true;
+    accessible-item-selected: root.item.selected;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-action-default => { root.activated(); }
+    /// What the status column says; speeds and sizes have columns of their own.
+    property <string> state-text: {
+        if (root.gone) { return root.gone-state; }
+        if (root.item.recording) { return @tr("Recording {}", root.item.eta); }
+        if (root.item.file-missing) { return @tr("File not found"); }
+        if (root.item.checksum-bad) { return Labels.error(7); }
+        if (root.item.torrent && root.torrent-state != "") { return root.torrent-state; }
+        if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
+        if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
+        if (root.item.status == 1 && root.item.scheduled != "") { return root.item.scheduled; }
+        return Labels.status(root.item.status);
+    }
+    property <string> torrent-state: {
+        if (root.finished) { return root.item.share-stop < 0 ? "" : Labels.share-stop(root.item.share-stop); }
+        if (root.item.checking >= 0 && root.item.status == 14) { return @tr("Moving {}%", floor(root.item.checking / 10)); }
+        if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }
+        if (root.item.status == 11) { return Labels.status(11) + " · " + @tr("{} peers", root.item.peers); }
+        if (root.item.status == 12) { return @tr("Waiting to check"); }
+        if (root.item.wait >= 0) { return Labels.wait(root.item.wait); }
+        if (root.item.status == S.downloading && root.item.stalled) {
+            return @tr("Stalled") + " · " + @tr("{} peers", root.item.peers);
+        }
+        return "";
+    }
+    /// Everything about a running torrent, for the second line and the status column's tooltip.
+    property <string> torrent-text: {
+        if (root.item.status == S.downloading && !root.item.stalled) {
+            return root.item.sizes
+                + (root.item.speed != "" ? " · ↓ " + root.item.speed : "")
+                + (root.item.up-speed != "" ? " · ↑ " + root.item.up-speed : "")
+                + " · " + @tr("{} peers", root.item.peers)
+                + (root.item.eta != "" ? " · " + root.item.eta : "");
+        }
+        if (root.item.status == 13) {
+            return root.item.sizes + " · " + Labels.status(13)
+                + (root.item.up-speed != "" ? " · ↑ " + root.item.up-speed : "")
+                + (root.item.ratio != "" ? " · " + @tr("ratio {}", root.item.ratio) : "")
+                + (root.item.ratio-limit != "" ? " · " + @tr("stops at {}", root.item.ratio-limit) : "");
+        }
+        return root.torrent-state == "" ? "" : root.item.sizes + " · " + root.torrent-state;
+    }
+    property <string> subtitle: {
+        if (root.gone) {
+            return @tr("Deleted {}", root.item.deleted) + (root.item.sizes != "" ? " · " + root.item.sizes : "")
+                + " · " + root.gone-state;
+        }
+        if (root.item.recording) {
+            return @tr("Recording {}", root.item.eta) + " · " + root.item.sizes
+                + (root.item.speed != "" ? " · " + root.item.speed : "");
+        }
+        if (root.item.file-missing) { return root.item.sizes + " · " + @tr("File not found"); }
+        if (root.item.torrent && root.torrent-text != "") { return root.torrent-text; }
+        if (root.item.status == S.downloading) {
+            return root.item.sizes
+                + (root.item.speed != "" ? " · " + root.item.speed : "")
+                + (root.item.eta != "" ? " · " + root.item.eta : "")
+                + (root.item.connections > 0 ? " · " + Labels.connections(root.item.connections) : "");
+        }
+        if (root.finished) { return root.item.sizes + " · " + Labels.status(root.item.status); }
+        if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
+        if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
+        return root.item.sizes + " · " + Labels.status(root.item.status);
+    }
+    pure function state-icon() -> image {
+        if (root.gone) { return Icons.delete-o; }
+        if (root.item.file-missing || root.item.checksum-bad) { return Icons.warning-amber-o; }
+        if (root.item.status == S.failed || (root.item.status == S.paused && root.item.error-kind >= 0)) { return Icons.error-outline-o; }
+        if (root.finished) { return Icons.check; }
+        if (root.item.status == 13) { return Icons.share; }
+        if (root.item.status == S.paused || root.item.status == 10) { return Icons.pause; }
+        if (root.item.wait >= 0 || root.item.status <= 1 || root.item.status == 12) { return Icons.schedule-o; }
+        return Icons.play-arrow;
+    }
+    pure function cell(kind: int) -> string {
+        if (kind == 1) { return root.item.total; }
+        if (kind == 4) { return root.item.status == S.downloading ? root.item.speed : ""; }
+        if (kind == 5) { return root.item.status == S.downloading && !root.item.recording ? root.item.eta : ""; }
+        if (kind == 6) { return root.item.added; }
+        if (kind == 7) { return root.item.site; }
+        return kind >= 100 ? root.item.extras[kind - 100] : "";
+    }
+    for c in Table.columns: Rectangle {
+        x: Locale.at(c.kind == 0 ? Table.edge : Table.edge + root.name-width + c.x, self.width, parent.width);
+        width: c.kind == 0 ? root.name-width : c.width;
+        height: 100%;
+        clip: true;
+        if c.kind == 0: NameCell {
+            item: root.item;
+            subtitle: root.subtitle;
+            failed: root.failed;
+            no-resume: root.item.no-resume && !root.finished && !root.gone;
+            toggled => { root.clicked(true, false); }
+        }
+        if c.kind == 2 && !root.finished && !root.gone: ProgressCell {
+            item: root.item;
+            show-map: root.show-map;
+            tint: root.failed ? Theme.error : Labels.is-running(root.item.status) ? Theme.primary : Theme.on-surface-variant.with-alpha(0.7);
+        }
+        if c.kind == 3: StatusCell {
+            icon: root.state-icon();
+            tint: root.failed ? Theme.error : root.item.selected ? Theme.on-secondary-container
+                : !root.gone && (Labels.is-running(root.item.status) || root.item.status == 13) ? Theme.primary : Theme.on-surface-variant;
+            ink: root.failed ? Theme.error : Theme.on-surface;
+            text: root.state-text;
+            full: root.item.torrent && !root.gone && root.item.status == 13 ? root.torrent-text : root.state-text;
+        }
+        if c.kind != 0 && c.kind != 2 && c.kind != 3: Text {
+            x: Table.pad;
+            width: parent.width - 2 * Table.pad;
+            height: 100%;
+            text: root.cell(c.kind);
+            color: c.at-end ? Theme.on-surface : Theme.on-surface-variant;
+            font-size: Type.body;
+            horizontal-alignment: c.at-end ? Locale.end : Locale.start;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if Theme.density == 2: Rectangle {
+        x: -root.content-x + (Locale.rtl ? 0px : root.visible-width - self.width);
+        width: Table.end-room;
+        height: 100%;
+        background: Theme.background;
+        Rectangle { background: root.fill; }
+        IconButton {
+            tab-stop: false;
+            icon: root.gone ? Icons.restore-from-trash-o : root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : Labels.can-pause(root.item.status) ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
+            tooltip: root.gone ? @tr("Restore") : root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.item.recording ? @tr("Stop recording") : Labels.can-pause(root.item.status) ? @tr("Pause") : @tr("Resume");
+            clicked => { root.primary-action(); }
+        }
+    }
+}

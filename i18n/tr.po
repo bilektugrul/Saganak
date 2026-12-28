@@ -1131,7 +1131,7 @@ msgstr[0] "{n} indirme seçili"
 msgstr[1] "{n} indirme seçili"
 
 #: crates/saganak-desktop/ui/detail.slint
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Percent"
 msgid "{}%"
@@ -2244,302 +2244,397 @@ msgctxt "desktop:DiagnoseDialog"
 msgid "Checking…"
 msgstr "Denetleniyor…"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Queued"
 msgstr "Sırada"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Scheduled"
 msgstr "Zamanlandı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Connecting"
 msgstr "Bağlanıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Downloading"
 msgstr "İndiriliyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Waiting for network"
 msgstr "Ağ bekleniyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Verifying"
 msgstr "Doğrulanıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Merging"
 msgstr "Birleştiriliyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Paused"
 msgstr "Duraklatıldı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Completed"
 msgstr "Tamamlandı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Failed"
 msgstr "Başarısız"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Getting file list"
 msgstr "Dosya listesi alınıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Checking"
 msgstr "Denetleniyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing"
 msgstr "Paylaşılıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Moving"
 msgstr "Taşınıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Needs review"
 msgstr "Kontrol bekliyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Waiting to know whether to share"
 msgstr "Paylaşım için cevabın bekleniyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing stopped"
 msgstr "Paylaşım durduruldu"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · ratio limit"
 msgstr "Paylaşıldı · oran sınırı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · time limit"
 msgstr "Paylaşıldı · süre sınırı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · nobody needed it"
 msgstr "Paylaşıldı · alan kalmadı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Shared · others share it"
 msgstr "Paylaşıldı · başkaları paylaşıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing paused (metered)"
 msgstr "Paylaşım duraklatıldı (kotalı bağlantı)"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Sharing paused in the background"
 msgstr "Paylaşım arka planda duraklatıldı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Waiting to share"
 msgstr "Paylaşmak için bekliyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Files changed on disk"
 msgstr "Dosyalar diskte değişmiş"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "This system can't bind torrents to the chosen adapter"
 msgstr "Bu sistem torrentleri seçilen bağdaştırıcıya bağlayamıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Torrents can't use this proxy"
 msgstr "Torrentler bu vekil sunucuyu kullanamıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The proxy can't be reached"
 msgstr "Vekil sunucuya ulaşılamıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The chosen network adapter is gone"
 msgstr "Seçilen ağ bağdaştırıcısı yok"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The torrent port is in use"
 msgstr "Torrent portu kullanımda"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The disk is almost full"
 msgstr "Disk neredeyse dolu"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The disk isn't connected"
 msgstr "Disk bağlı değil"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "No files are selected"
 msgstr "Hiçbir dosya seçili değil"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Other files are in the way"
 msgstr "Başka dosyalar engel oluyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Needs a certificate"
 msgstr "Sertifika gerekiyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "I2P isn't running"
 msgstr "I2P çalışmıyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Network error; retry limit reached"
 msgstr "Ağ hatası; yeniden deneme sınırı aşıldı"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The link may have expired; refresh the link"
 msgstr "Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The server returned an error"
 msgstr "Sunucu hata döndürdü"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Bot check required"
 msgstr "Robot doğrulaması gerekiyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The file changed on the server; it will be downloaded again"
 msgstr "Sunucudaki dosya değişmiş; baştan indirilecek"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The server does not support resuming"
 msgstr "Sunucu devam ettirmeyi desteklemiyor"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Storage error (space or permission)"
 msgstr "Depolama hatası (yer veya izin)"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Checksum mismatch; the file may be corrupt"
 msgstr "Özet uyuşmuyor; dosya bozuk olabilir"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The system ended the background time limit"
 msgstr "Sistem arka plan süresini doldurdu"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The system did not allow starting in the background"
 msgstr "Sistem arka planda başlatmaya izin vermedi"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The torrent's files are no longer where they were saved"
 msgstr "Torrentin dosyaları kaydedildikleri yerde değil"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Torrent error"
 msgstr "Torrent hatası"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "The file's download quota on the server is used up; try again later"
 msgstr "Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Unexpected error"
 msgstr "Beklenmeyen hata"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Video"
 msgstr "Video"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Music"
 msgstr "Müzik"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Document"
 msgstr "Belge"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Archive"
 msgstr "Arşiv"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "App"
 msgstr "Uygulama"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Image"
 msgstr "Görsel"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Other"
 msgstr "Diğer"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "All"
 msgstr "Tümü"
 
-#: crates/saganak-desktop/ui/downloads.slint
+#: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "{n} connection"
 msgid_plural "{n} connections"
 msgstr[0] "{n} bağlantı"
 msgstr[1] "{n} bağlantı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:NameCell"
+msgid "No resume"
+msgstr "Devam yok"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Unfinished"
+msgstr "Bitmemiş"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "file kept"
+msgstr "dosya duruyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Recording {}"
+msgstr "Kaydediliyor {}"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "File not found"
+msgstr "Dosya bulunamadı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Moving {}%"
+msgstr "Taşınıyor %{}"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Checking {}%"
+msgstr "Denetleniyor %{}"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "{} peers"
+msgstr "{} eş"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Waiting to check"
+msgstr "Denetlenmeyi bekliyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Stalled"
+msgstr "Takıldı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "ratio {}"
+msgstr "oran {}"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "stops at {}"
+msgstr "{} olunca durur"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Deleted {}"
+msgstr "{} tarihinde silindi"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Restore"
+msgstr "Geri yükle"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Find the file"
+msgstr "Dosyayı bul"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Stop recording"
+msgstr "Kaydı durdur"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Resume"
+msgstr "Devam et"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:FilterSidebar"
@@ -2600,116 +2695,6 @@ msgstr "Torrentler"
 msgctxt "desktop:FilterSidebar"
 msgid "Trackers"
 msgstr "İzleyiciler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Unfinished"
-msgstr "Bitmemiş"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "file kept"
-msgstr "dosya duruyor"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Recording {}"
-msgstr "Kaydediliyor {}"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "File not found"
-msgstr "Dosya bulunamadı"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Moving {}%"
-msgstr "Taşınıyor %{}"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Checking {}%"
-msgstr "Denetleniyor %{}"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "{} peers"
-msgstr "{} eş"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Waiting to check"
-msgstr "Denetlenmeyi bekliyor"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Stalled"
-msgstr "Takıldı"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "ratio {}"
-msgstr "oran {}"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "stops at {}"
-msgstr "{} olunca durur"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Deleted {}"
-msgstr "{} tarihinde silindi"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Restore"
-msgstr "Geri yükle"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Find the file"
-msgstr "Dosyayı bul"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Show in folder"
-msgstr "Klasörde göster"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Stop recording"
-msgstr "Kaydı durdur"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Pause"
-msgstr "Duraklat"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Resume"
-msgstr "Devam et"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Single connection"
-msgstr "Tek bağlantı"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "No resume"
-msgstr "Devam yok"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Moved or deleted"
-msgstr "Taşınmış ya da silinmiş"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadCard"
-msgid "Checksum mismatch"
-msgstr "Özet uyuşmuyor"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -2830,36 +2815,6 @@ msgstr "Boşalt"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Name"
-msgstr "Ad"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Size"
-msgstr "Boyut"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Speed"
-msgstr "Hız"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Left"
-msgstr "Kalan"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Added"
-msgstr "Eklenme"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Site"
-msgstr "Site"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "{n} download request is waiting"
 msgid_plural "{n} download requests are waiting"
 msgstr[0] "{n} indirme isteği bekliyor"
@@ -2952,6 +2907,16 @@ msgstr "Silinen indirmeler tutulmuyor. Ayarlar › Silme'den açabilirsiniz."
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Clear filters"
+msgstr "Süzgeçleri temizle"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Open torrent file…"
+msgstr "Torrent dosyası aç…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Downloads"
 msgstr "İndirmeler"
 
@@ -3009,6 +2974,11 @@ msgstr "Magnet bağlantısı"
 msgctxt "desktop:DownloadsPane"
 msgid "Magnet link with trackers (private keys too)"
 msgstr "İzleyicili magnet (özel anahtarlar dahil)"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Name"
+msgstr "Ad"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3112,11 +3082,6 @@ msgstr "Aç"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "More columns…"
-msgstr "Diğer sütunlar…"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "New download…"
 msgstr "Yeni indirme…"
 
@@ -3132,31 +3097,6 @@ msgstr "Bitenleri listeden kaldır"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Newest"
-msgstr "En yeni"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Oldest"
-msgstr "En eski"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "By name"
-msgstr "Ada göre"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "By size"
-msgstr "Boyuta göre"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "By progress"
-msgstr "İlerlemeye göre"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "Resume all"
 msgstr "Tümünü sürdür"
 
@@ -3169,6 +3109,11 @@ msgstr "Tümünü duraklat"
 msgctxt "desktop:DownloadsPane"
 msgid "Link collector…"
 msgstr "Bağlantı toplayıcı…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Sort by"
+msgstr "Sırala"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3789,8 +3734,8 @@ msgstr "Liste yoğunluğu"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Columns in the compact list"
-msgstr "Sıkı listedeki sütunlar"
+msgid "List columns"
+msgstr "Liste sütunları"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
@@ -9525,6 +9470,81 @@ msgstr "Dosyası eksik"
 msgctxt "core:torrent_filter_trackerless"
 msgid "Trackerless"
 msgstr "İzleyicisiz"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_name"
+msgid "Name"
+msgstr "Ad"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_size"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_progress"
+msgid "Progress"
+msgstr "İlerleme"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_status"
+msgid "Status"
+msgstr "Durum"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_speed"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_left"
+msgid "Time Left"
+msgstr "Kalan"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_added"
+msgid "Added"
+msgstr "Eklendi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_site"
+msgid "Site"
+msgstr "Kaynak"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:columns_more"
+msgid "More columns…"
+msgstr "Diğer sütunlar…"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:columns_reset"
+msgid "Reset widths"
+msgstr "Genişlikleri sıfırla"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_newest"
+msgid "Newest"
+msgstr "En yeni"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_oldest"
+msgid "Oldest"
+msgstr "En eski"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_name"
+msgid "By name"
+msgstr "Ada göre"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_size"
+msgid "By size"
+msgstr "Boyuta göre"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:sort_progress"
+msgid "By progress"
+msgstr "İlerlemeye göre"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_upload"
@@ -17846,6 +17866,142 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Unfinished"
+#~ msgstr "Bitmemiş"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "file kept"
+#~ msgstr "dosya duruyor"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Recording {}"
+#~ msgstr "Kaydediliyor {}"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "File not found"
+#~ msgstr "Dosya bulunamadı"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Moving {}%"
+#~ msgstr "Taşınıyor %{}"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Checking {}%"
+#~ msgstr "Denetleniyor %{}"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "{} peers"
+#~ msgstr "{} eş"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Waiting to check"
+#~ msgstr "Denetlenmeyi bekliyor"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Stalled"
+#~ msgstr "Takıldı"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "ratio {}"
+#~ msgstr "oran {}"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "stops at {}"
+#~ msgstr "{} olunca durur"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Deleted {}"
+#~ msgstr "{} tarihinde silindi"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Restore"
+#~ msgstr "Geri yükle"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Find the file"
+#~ msgstr "Dosyayı bul"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Show in folder"
+#~ msgstr "Klasörde göster"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Stop recording"
+#~ msgstr "Kaydı durdur"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Pause"
+#~ msgstr "Duraklat"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Resume"
+#~ msgstr "Devam et"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Single connection"
+#~ msgstr "Tek bağlantı"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "No resume"
+#~ msgstr "Devam yok"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Moved or deleted"
+#~ msgstr "Taşınmış ya da silinmiş"
+
+#~ msgctxt "desktop:DownloadCard"
+#~ msgid "Checksum mismatch"
+#~ msgstr "Özet uyuşmuyor"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Size"
+#~ msgstr "Boyut"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Speed"
+#~ msgstr "Hız"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Left"
+#~ msgstr "Kalan"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Added"
+#~ msgstr "Eklenme"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Site"
+#~ msgstr "Site"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "More columns…"
+#~ msgstr "Diğer sütunlar…"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Newest"
+#~ msgstr "En yeni"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Oldest"
+#~ msgstr "En eski"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "By name"
+#~ msgstr "Ada göre"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "By size"
+#~ msgstr "Boyuta göre"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "By progress"
+#~ msgstr "İlerlemeye göre"
+
+#~ msgctxt "desktop:Appearance"
+#~ msgid "Columns in the compact list"
+#~ msgstr "Sıkı listedeki sütunlar"
 
 #~ msgctxt "desktop:DownloadsPane"
 #~ msgid "Select"
