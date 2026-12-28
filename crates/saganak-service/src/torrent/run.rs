@@ -194,7 +194,7 @@ impl Inner {
             &[&self.log.duration(asked.elapsed().as_secs().max(1))],
             None,
         );
-        let _ = self.db.torrents().put_blob(key, None, &bytes, now_ms());
+        self.save_torrent(key, None, &bytes);
         Ok(bytes)
     }
 

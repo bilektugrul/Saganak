@@ -1,10 +1,12 @@
 //! Where a torrent's file comes from: a file, a link, a magnet or a bare hash.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use saganak_domain::request::RequestOptions;
 use saganak_domain::torrent::magnet::{self, Magnet};
+use saganak_engine::now_ms;
 use saganak_torrent::LeaseKind;
 use saganak_torrent::command::Command;
 use saganak_torrent::lookup::LookupProgress;
@@ -48,6 +50,17 @@ impl Drop for LookupRoutes {
 
 static NEXT_LOOKUP: AtomicU64 = AtomicU64::new(1);
 
+const KEPT: usize = 32;
+const KEPT_BYTES: usize = 64 << 20;
+
+/// Drops torrent files until one of `more` bytes fits; a larger one is kept alone.
+fn make_room(kept: &mut HashMap<String, Arc<Vec<u8>>>, more: usize) {
+    while kept.len() >= KEPT || kept.values().map(|b| b.len()).sum::<usize>() + more > KEPT_BYTES {
+        let Some(old) = kept.keys().next().cloned() else { break };
+        kept.remove(&old);
+    }
+}
+
 pub fn parse_magnet(text: &str) -> Result<Magnet, TorrentAddError> {
     magnet::parse(text)
         .ok()
@@ -66,12 +79,16 @@ impl Inner {
 
     pub(crate) fn remember_torrent(&self, key: String, bytes: Arc<Vec<u8>>) {
         let mut blobs = lock(&self.torrent.blobs);
-        if blobs.len() >= 32
-            && let Some(old) = blobs.keys().next().cloned()
-        {
-            blobs.remove(&old);
-        }
+        blobs.remove(&key);
+        make_room(&mut blobs, bytes.len());
         blobs.insert(key, bytes);
+    }
+
+    /// Saves a listed torrent's file; the copy in memory is no longer needed then.
+    pub(crate) fn save_torrent(&self, key: &str, v2: Option<&str>, bytes: &[u8]) {
+        if self.db.torrents().put_blob(key, v2, bytes, now_ms()).is_ok() {
+            lock(&self.torrent.blobs).remove(key);
+        }
     }
 
     pub(crate) async fn fetch_torrent(&self, url: &str, options: &RequestOptions) -> Result<Vec<u8>, TorrentAddError> {
@@ -211,6 +228,18 @@ mod tests {
         fn loopback_torrents(&self) -> bool {
             true
         }
+    }
+
+    #[test]
+    fn kept_torrents_stay_within_their_limits() {
+        let mut kept = HashMap::new();
+        for i in 0..100 {
+            make_room(&mut kept, 1000);
+            kept.insert(i.to_string(), Arc::new(vec![0; 1000]));
+        }
+        assert_eq!(kept.len(), KEPT);
+        make_room(&mut kept, KEPT_BYTES + 1);
+        assert!(kept.is_empty());
     }
 
     fn service(dir: &std::path::Path) -> DownloadService {

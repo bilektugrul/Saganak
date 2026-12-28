@@ -326,7 +326,7 @@ impl Inner {
         self.drop_deleted(replaced);
         let hash = meta.hash;
         let v2 = hash.v2.map(|_| hash.key());
-        let _ = self.db.torrents().put_blob(&hash.key(), v2.as_deref(), &bytes, now);
+        self.save_torrent(&hash.key(), v2.as_deref(), &bytes);
         let files = TorrentFiles {
             priorities,
             renamed: add.renamed.clone(),
