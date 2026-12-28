@@ -1166,6 +1166,14 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "a");
     assert_eq!(*calls.borrow(), ["select-all"], "after closing the search");
     calls.borrow_mut().clear();
+    let languages = app.global::<crate::LanguageState>();
+    languages.set_open(true);
+    settle(window, 50);
+    languages.set_open(false);
+    settle(window, 50);
+    chord(window, &[Key::Control], "a");
+    assert_eq!(*calls.borrow(), ["select-all"], "after the languages");
+    calls.borrow_mut().clear();
     app.set_selected_count(0);
     app.invoke_focus_search();
     settle(window, 50);
