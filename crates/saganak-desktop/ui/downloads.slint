@@ -191,7 +191,7 @@ component FilterItem inherits Rectangle {
     callback clicked();
     callback dropped();
     height: Metrics.control;
-    border-radius: self.height / 2;
+    border-radius: Theme.radius-control;
     border-width: drop.has-drag ? 2px : 0;
     border-color: Theme.primary;
     background: drop.has-drag ? Theme.primary-container
@@ -455,7 +455,7 @@ component DownloadCard inherits Rectangle {
         if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
         return root.item.sizes + " · " + Labels.status(root.item.status);
     }
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: root.item.selected ? Theme.secondary-container : Theme.surface-container-low;
     border-width: root.show-focus ? 2px : 0;
     border-color: Theme.primary;
@@ -491,7 +491,7 @@ component DownloadCard inherits Rectangle {
                 width: root.compact ? 34px : 42px;
                 height: self.width;
                 y: (parent.height - self.height) / 2;
-                border-radius: self.width / 2;
+                border-radius: Theme.radius-control;
                 background: root.item.selected ? Theme.primary : Theme.primary-container;
                 TouchArea {
                     mouse-cursor: pointer;
@@ -648,7 +648,7 @@ component OfferCard inherits HorizontalLayout {
     padding-bottom: Theme.density < 2 ? 0 : 2px;
     Rectangle {
         height: row.preferred-height;
-        border-radius: Theme.radius-large;
+        border-radius: Theme.radius-window;
         background: root.fill;
         row := HorizontalLayout {
             padding-left: 14px;
@@ -660,7 +660,7 @@ component OfferCard inherits HorizontalLayout {
                 width: Theme.density < 2 ? 34px : 42px;
                 height: self.width;
                 y: (parent.height - self.height) / 2;
-                border-radius: self.width / 2;
+                border-radius: Theme.radius-control;
                 background: root.ink.with-alpha(0.12);
                 Icon {
                     size: Theme.density < 2 ? 18px : 22px;

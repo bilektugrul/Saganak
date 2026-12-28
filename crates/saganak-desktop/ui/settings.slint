@@ -429,7 +429,7 @@ component Switch inherits Rectangle {
     callback toggled(bool);
     width: 52px;
     height: 32px;
-    border-radius: 16px;
+    border-radius: self.height / 2;
     background: root.checked ? Theme.primary : Theme.surface-container-highest;
     border-width: root.checked ? 0 : 2px;
     border-color: Theme.outline;
@@ -483,7 +483,7 @@ export global SettingsJump {
 component Glow inherits Rectangle {
     in property <string> anchor;
     property <bool> lit;
-    border-radius: 12px;
+    border-radius: Theme.radius-control;
     background: Theme.primary.with-alpha(root.lit ? 0.14 : 0);
     animate background { duration: Theme.reduce-motion ? 0ms : 300ms; easing: ease-in-out; }
     property <bool> wanted: root.anchor != "" && SettingsJump.anchor == root.anchor;
@@ -517,10 +517,10 @@ component ToggleRow inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: 8px; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus {
         enabled: root.enabled;
-        radius: 8px;
+        radius: Theme.radius-control;
         pressed => { root.toggled(!root.checked); }
     }
     touch := TouchArea {
@@ -602,8 +602,8 @@ component RadioRow inherits Rectangle {
     callback picked();
     height: max(48px, row.preferred-height);
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: 8px; pressed => { root.picked(); } }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: Theme.radius-control; pressed => { root.picked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
     row := HorizontalLayout {
         padding: 6px;
@@ -633,8 +633,8 @@ component CheckLine inherits Rectangle {
     in property <bool> checked;
     callback toggled(bool);
     height: 40px;
-    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: 8px; pressed => { root.toggled(!root.checked); } }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: Theme.radius-control; pressed => { root.toggled(!root.checked); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
     HorizontalLayout {
         padding-left: Locale.rtl ? 0px : 6px;
@@ -687,9 +687,9 @@ component CategoryItem inherits Rectangle {
     in property <bool> selected;
     callback clicked();
     height: 40px;
-    border-radius: 20px;
+    border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
-    StateLayer { border-radius: 22px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     HorizontalLayout {
@@ -924,8 +924,8 @@ component LinkRow inherits Rectangle {
     callback clicked();
     height: max(56px, row.preferred-height);
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: 8px; pressed => { root.clicked(); } }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: Theme.radius-control; pressed => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     row := HorizontalLayout {
         padding: 8px;
@@ -1187,8 +1187,8 @@ component Queues inherits VerticalLayout {
     }
     for q[i] in SettingsState.queues: Rectangle {
         height: max(56px, row.preferred-height);
-        StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-        KeyFocus { radius: 8px; pressed => { SettingsState.queue-edit(i); } }
+        StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+        KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.queue-edit(i); } }
         touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.queue-edit(i); } }
         row := HorizontalLayout {
             padding: 8px;
@@ -1471,7 +1471,7 @@ component VideoPrefs inherits VerticalLayout {
 
 /// The status card at the top of the yt-dlp page.
 component HelperStatusCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: SettingsState.ytdlp-source == 3 ? Theme.secondary-container : Theme.surface-container;
     height: col.preferred-height;
     property <color> fg: SettingsState.ytdlp-source == 3 ? Theme.on-secondary-container : Theme.on-surface;
@@ -1574,7 +1574,7 @@ component Ytdlp inherits VerticalLayout {
     init => { SettingsState.ytdlp-action("refresh"); }
     HelperStatusCard { }
     if SettingsState.ytdlp-downgrade != "": Rectangle {
-        border-radius: Theme.radius-medium;
+        border-radius: Theme.radius-window;
         background: Theme.error-container;
         height: dg.preferred-height;
         dg := VerticalLayout {
@@ -1742,8 +1742,8 @@ component Ytdlp inherits VerticalLayout {
     VerticalLayout {
         Rectangle {
             height: 40px;
-            StateLayer { border-radius: 8px; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
-            KeyFocus { radius: 8px; pressed => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
+            StateLayer { border-radius: Theme.radius-control; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
+            KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
             adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
             HorizontalLayout {
                 padding-left: 8px;
@@ -2193,7 +2193,7 @@ component BitTorrent inherits VerticalLayout {
     spacing: 14px;
     Rectangle {
         height: note.preferred-height + 24px;
-        border-radius: 12px;
+        border-radius: Theme.radius-window;
         background: Theme.secondary-container;
         note := Text {
             x: 12px;
@@ -2876,7 +2876,7 @@ component Remote inherits VerticalLayout {
         toggled(v) => { SettingsState.set-bool("accept-requests", v); }
     }
     if SettingsState.remote-control || SettingsState.receive-links: Rectangle {
-        border-radius: Theme.radius-medium;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container;
         VerticalLayout {
             padding: 14px;
@@ -2910,7 +2910,7 @@ component ServerCard inherits Rectangle {
     in property <ServerItem> server;
     property <bool> banned: root.server.banned-until != "";
     property <bool> limited: root.banned || root.server.pace != "";
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
     height: body.preferred-height;
     body := VerticalLayout {
@@ -2922,7 +2922,7 @@ component ServerCard inherits Rectangle {
                 width: 40px;
                 height: 40px;
                 y: (parent.height - self.height) / 2;
-                border-radius: 20px;
+                border-radius: Theme.radius-control;
                 background: root.banned ? Theme.error-container : root.limited ? Theme.tertiary-container : Theme.secondary-container;
                 Icon {
                     source: Icons.dns-o;
@@ -3030,8 +3030,8 @@ component SiteRules inherits VerticalLayout {
     }
     for r[i] in SettingsState.rules: Rectangle {
         height: max(56px, row.preferred-height);
-        StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-        KeyFocus { radius: 8px; pressed => { SettingsState.rule-edit(i); } }
+        StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+        KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.rule-edit(i); } }
         touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.rule-edit(i); } }
         row := HorizontalLayout {
             padding: 8px;
@@ -3165,7 +3165,7 @@ component About inherits VerticalLayout {
             text: @tr("Made with Slint");
             color: Theme.primary;
             font-size: Type.small;
-            KeyFocus { radius: 4px; pressed => { SettingsState.open-url("https://slint.dev"); } }
+            KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.open-url("https://slint.dev"); } }
             TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url("https://slint.dev"); } }
         }
     }
@@ -3184,7 +3184,7 @@ component SearchResultItem inherits Rectangle {
     property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
     property <color> soft: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
     height: max(52px, row.preferred-height);
-    border-radius: root.snippet == "" ? 26px : 16px;
+    border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -3540,7 +3540,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: min(parent.width - 48px, 440px);
             height: min(parent.height - 48px, queue.preferred-height);
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             queue := VerticalLayout {
@@ -3583,7 +3583,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: min(parent.width - 48px, 400px);
             height: delete.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             delete := VerticalLayout {
@@ -3611,7 +3611,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: 400px;
             height: stats.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             stats := VerticalLayout {
@@ -3633,7 +3633,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: 400px;
             height: reset.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             reset := VerticalLayout {
@@ -3655,7 +3655,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: min(parent.width - 48px, 640px);
             height: min(parent.height - 48px, 640px);
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             VerticalLayout {
@@ -3672,7 +3672,7 @@ export component SettingsDialogs inherits Rectangle {
                     vertical-stretch: 1;
                     for lib in SettingsState.libraries: Rectangle {
                         height: 48px;
-                        StateLayer { border-radius: 8px; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
+                        StateLayer { border-radius: Theme.radius-control; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
                         lib-touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url(lib.url); } }
                         HorizontalLayout {
                             padding-left: 8px;
@@ -3700,7 +3700,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: 480px;
             height: agent.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             agent := VerticalLayout {
@@ -3734,7 +3734,7 @@ export component SettingsDialogs inherits Rectangle {
         Rectangle {
             width: min(parent.width - 48px, 520px);
             height: min(parent.height - 48px, rule.preferred-height);
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             rule := VerticalLayout {

@@ -86,7 +86,7 @@ component RequestCard inherits Rectangle {
     accessible-item-selected: root.focused;
     accessible-item-index: root.index;
     accessible-item-count: root.count;
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: root.focused ? Theme.surface-container-high : Theme.surface-container-low;
     border-width: root.focused ? 2px : 0;
     border-color: Theme.primary;
@@ -103,7 +103,7 @@ component RequestCard inherits Rectangle {
                 Rectangle {
                     width: Theme.density < 2 ? 34px : 42px;
                     height: self.width;
-                    border-radius: self.width / 2;
+                    border-radius: Theme.radius-control;
                     background: Theme.primary-container;
                     Icon {
                         size: Theme.density < 2 ? 18px : 22px;

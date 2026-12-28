@@ -31,7 +31,7 @@ export component DiagnoseDialog inherits DialogFrame {
         height: min(parent.height - 48px, inner.preferred-height);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -69,7 +69,7 @@ export component DiagnoseDialog inherits DialogFrame {
                 Text { text: @tr("Checking…"); color: Theme.on-surface; vertical-alignment: center; }
             }
             if !DiagnoseState.running && DiagnoseState.advice-title != "": Rectangle {
-                border-radius: Theme.radius-medium;
+                border-radius: Theme.radius-window;
                 background: DiagnoseState.fine ? Theme.secondary-container : Theme.tertiary-container;
                 VerticalLayout {
                     padding: 14px;

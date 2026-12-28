@@ -39,7 +39,7 @@ export global ExtensionState {
 export component BrowserRows inherits VerticalLayout {
     spacing: 8px;
     for row[i] in ExtensionState.rows: Rectangle {
-        border-radius: Theme.radius-medium;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container;
         height: line.preferred-height;
         line := HorizontalLayout {
@@ -49,7 +49,7 @@ export component BrowserRows inherits VerticalLayout {
                 width: 36px;
                 height: 36px;
                 y: (parent.height - self.height) / 2 - 12px;
-                border-radius: 18px;
+                border-radius: Theme.radius-control;
                 background: row.gecko ? Theme.tertiary-container : Theme.secondary-container;
                 Text {
                     text: row.initial;
@@ -89,7 +89,7 @@ export component BrowserRows inherits VerticalLayout {
 
 component CopyLine inherits Rectangle {
     in property <string> value;
-    border-radius: 8px;
+    border-radius: Theme.radius-control;
     background: Theme.surface-container;
     height: l.preferred-height;
     l := HorizontalLayout {
@@ -115,7 +115,7 @@ component Step inherits HorizontalLayout {
     Rectangle {
         width: 28px;
         height: 28px;
-        border-radius: 14px;
+        border-radius: Theme.radius-control;
         background: Theme.primary-container;
         Text { text: root.number; color: Theme.on-primary-container; font-size: Type.body; }
     }
@@ -139,7 +139,7 @@ export component ExtensionOffer inherits DialogFrame {
         height: min(parent.height - 48px, inner.preferred-height);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         clip: true;
         inner := VerticalLayout {

@@ -35,7 +35,7 @@ export component SelectionSummaryPane inherits Rectangle {
             font-weight: Type.semibold;
         }
         Rectangle {
-            border-radius: 16px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-low;
             VerticalLayout {
                 padding: 16px;
@@ -421,7 +421,7 @@ component PartsCard inherits Section {
             }
             for p in DetailState.parts-working: PartLine { part: p; }
             if (root.open ? DetailState.parts-refused : DetailState.parts-waiting-total) > 0: Rectangle {
-                border-radius: Theme.radius-medium;
+                border-radius: Theme.radius-window;
                 background: Theme.surface-container-highest;
                 height: waiting.preferred-height;
                 waiting := VerticalLayout {
@@ -458,7 +458,7 @@ component PartsCard inherits Section {
                 for p in DetailState.parts-waiting: PartLine { part: p; }
             }
             if DetailState.parts-done > 0: Rectangle {
-                border-radius: Theme.radius-medium;
+                border-radius: Theme.radius-window;
                 background: Theme.surface-container-highest;
                 height: 44px;
                 HorizontalLayout {
@@ -540,7 +540,7 @@ component MergeCard inherits Section {
                 property <int> state: i + 1 < DetailState.merge-step ? 2 : i + 1 == DetailState.merge-step ? 1 : 0;
                 height: 28px;
                 width: chip.preferred-width;
-                border-radius: 14px;
+                border-radius: Theme.radius-control;
                 background: self.state == 1 ? Theme.primary-container : Theme.surface-container-highest;
                 chip := HorizontalLayout {
                     padding-left: 10px;
@@ -611,7 +611,7 @@ component ProgressCard inherits Section {
 
 component ErrorCard inherits Rectangle {
     property <color> content: DetailState.retrying ? Theme.on-tertiary-container : Theme.on-error-container;
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: DetailState.retrying ? Theme.tertiary-container : Theme.error-container;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -663,7 +663,7 @@ component ActionButton inherits Button {
 }
 
 component MissingCard inherits Rectangle {
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.error-container;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -762,7 +762,7 @@ export component DetailPane inherits Rectangle {
                 if DetailState.file-missing: MissingCard { }
                 if DetailState.has-preview && !DetailState.file-missing: Rectangle {
                     height: min(self.width * 0.6, 360px);
-                    border-radius: Theme.radius-medium;
+                    border-radius: Theme.radius-window;
                     background: Theme.surface-container;
                     clip: true;
                     Image {
@@ -888,7 +888,7 @@ export component RefreshDialog inherits DialogFrame {
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -940,7 +940,7 @@ export component LimitsDialog inherits DialogFrame {
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -973,7 +973,7 @@ export component MirrorsDialog inherits DialogFrame {
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -1023,7 +1023,7 @@ export component ChecksumDialog inherits DialogFrame {
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -1036,10 +1036,10 @@ export component ChecksumDialog inherits DialogFrame {
                     horizontal-stretch: 1;
                     border-width: 1px;
                     border-color: Theme.outline;
-                    border-top-left-radius: i == 0 ? 20px : 0;
-                    border-bottom-left-radius: i == 0 ? 20px : 0;
-                    border-top-right-radius: i == root.kinds.length - 1 ? 20px : 0;
-                    border-bottom-right-radius: i == root.kinds.length - 1 ? 20px : 0;
+                    border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
+                    border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
+                    border-top-right-radius: i == root.kinds.length - 1 ? Theme.radius-control : 0px;
+                    border-bottom-right-radius: i == root.kinds.length - 1 ? Theme.radius-control : 0px;
                     background: i == root.kind ? Theme.secondary-container : transparent;
                     Text {
                         text: k;

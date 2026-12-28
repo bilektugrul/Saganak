@@ -100,7 +100,7 @@ component Tile inherits Rectangle {
     horizontal-stretch: 1;
     preferred-width: 100px;
     min-width: 0;
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
     height: 64px;
     VerticalLayout {
@@ -114,7 +114,7 @@ component Tile inherits Rectangle {
 
 component Card inherits Rectangle {
     in property <string> title;
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -362,7 +362,7 @@ export component CalendarDialog inherits DialogFrame {
     Rectangle {
         width: 360px;
         height: inner.preferred-height;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -537,7 +537,7 @@ export component StatsPane inherits Rectangle {
                         Rectangle {
                             width: reset.preferred-width + 24px;
                             height: 40px;
-                            border-radius: 20px;
+                            border-radius: Theme.radius-control;
                             background: reset-touch.has-hover ? Theme.error.with-alpha(0.08) : transparent;
                             reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.body; font-weight: Type.medium; }
                             reset-touch := TouchArea { mouse-cursor: pointer; clicked => { StatsState.confirm-clear = true; } }
@@ -560,7 +560,7 @@ export component StatsDialogs inherits Rectangle {
         Rectangle {
             width: 400px;
             height: remove.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             remove := VerticalLayout {
@@ -586,7 +586,7 @@ export component StatsDialogs inherits Rectangle {
         Rectangle {
             width: 400px;
             height: inner.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             inner := VerticalLayout {

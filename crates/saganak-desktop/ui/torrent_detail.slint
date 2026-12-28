@@ -63,7 +63,7 @@ component TabItem inherits Rectangle {
     accessible-label: root.text;
     accessible-item-selected: root.current;
     accessible-action-default => { root.clicked(); }
-    StateLayer { border-radius: Theme.radius-small; hovered: touch.has-hover; pressed: touch.pressed; }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; }
     label := Text {
         text: root.text;
         color: root.current ? Theme.primary : Theme.on-surface-variant;
@@ -93,7 +93,7 @@ export component TorrentTabs inherits Rectangle {
         TorrentDetailState.tab-picked(i);
     }
     KeyFocus {
-        radius: Theme.radius-small;
+        radius: Theme.radius-control;
         arrows: true;
         stepped(d, vertical) => { root.pick(mod(TorrentDetailState.tab + d + root.names.length, root.names.length)); }
     }
@@ -127,7 +127,7 @@ component FilesTab inherits VerticalLayout {
     }
     Rectangle {
         height: clamp(TorrentDetailState.file-rows.length * 36px + 2px, 110px, 470px);
-        border-radius: Theme.radius-medium;
+        border-radius: Theme.radius-window;
         border-width: 1px;
         border-color: Theme.outline-variant;
         clip: true;

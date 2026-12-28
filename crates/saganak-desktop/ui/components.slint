@@ -73,13 +73,13 @@ export component IconButton inherits Rectangle {
     KeyFocus {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
-        radius: Metrics.control / 2;
+        radius: Theme.radius-control;
         pressed => { root.clicked(); }
     }
     StateLayer {
         width: Metrics.control;
         height: Metrics.control;
-        border-radius: Metrics.control / 2;
+        border-radius: Theme.radius-control;
         hovered: touch.has-hover && root.enabled;
         pressed: touch.pressed && root.enabled;
         tint: root.tint;
@@ -164,7 +164,7 @@ export component Button inherits Rectangle {
         : Theme.primary;
     height: Metrics.control;
     min-width: 48px;
-    border-radius: Metrics.control / 2;
+    border-radius: Theme.radius-control;
     background: root.kind == ButtonKind.filled ? (root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.tonal ? (root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.danger ? (root.enabled ? Theme.error : Theme.on-surface.with-alpha(0.12))
@@ -237,7 +237,7 @@ export component ExtendedFab inherits Rectangle {
     in property <image> icon;
     callback clicked();
     height: 56px;
-    border-radius: 16px;
+    border-radius: Theme.radius-window;
     background: Theme.primary-container;
     drop-shadow-blur: 6px;
     drop-shadow-offset-y: 3px;
@@ -285,7 +285,7 @@ export component FilterChip inherits Rectangle {
     in property <bool> has-icon: false;
     callback clicked();
     height: 32px;
-    border-radius: 8px;
+    border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
     border-width: root.selected ? 0 : 1px;
     border-color: Theme.outline-variant;
@@ -337,7 +337,7 @@ export component Pill inherits Rectangle {
     in property <image> icon;
     in property <color> container;
     in property <color> content;
-    border-radius: Theme.radius-small;
+    border-radius: Theme.radius-control;
     background: root.container;
     HorizontalLayout {
         padding-left: 8px;
@@ -460,7 +460,7 @@ component MenuPanel inherits Rectangle {
     callback entered(string, length);
     callback unfold(string, length);
     background: Theme.surface-container;
-    border-radius: 4px;
+    border-radius: Theme.radius-window;
     drop-shadow-blur: 8px;
     drop-shadow-offset-y: 2px;
     drop-shadow-color: #00000040;
@@ -628,7 +628,7 @@ export component Snackbar inherits Rectangle {
     in property <string> action;
     callback action-clicked();
     height: 48px;
-    border-radius: 4px;
+    border-radius: Theme.radius-window;
     background: Theme.inverse-surface;
     drop-shadow-blur: 8px;
     drop-shadow-color: #00000040;
@@ -650,7 +650,7 @@ export component Snackbar inherits Rectangle {
             width: label.preferred-width + 24px;
             y: 6px;
             height: 36px;
-            border-radius: 18px;
+            border-radius: Theme.radius-control;
             background: touch.has-hover ? Theme.inverse-primary.with-alpha(0.12) : transparent;
             label := Text {
                 text: root.action;
@@ -668,7 +668,7 @@ export component Snackbar inherits Rectangle {
 }
 
 export component Card inherits Rectangle {
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
 }
 
@@ -689,7 +689,7 @@ export component SearchField inherits Rectangle {
         input.select-all();
     }
     height: 40px;
-    border-radius: 20px;
+    border-radius: Theme.radius-control;
     background: Theme.surface-container-high;
     border-width: input.has-focus ? 2px : 0;
     border-color: Theme.primary;
@@ -733,7 +733,7 @@ export component SearchField inherits Rectangle {
                 Rectangle {
                     width: 28px;
                     height: 28px;
-                    border-radius: 14px;
+                    border-radius: Theme.radius-control;
                     background: clear.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                     Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
@@ -775,7 +775,7 @@ export component SearchField inherits Rectangle {
                 Rectangle {
                     width: 28px;
                     height: 28px;
-                    border-radius: 14px;
+                    border-radius: Theme.radius-control;
                     background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                     Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
@@ -812,7 +812,7 @@ export component TextField inherits Rectangle {
         height: root.height - (root.supporting != "" ? 20px : 0);
         min-height: max(Metrics.field-h, max(root.multiline ? root.min-lines-height : 0, input.preferred-height) + Metrics.field-pad);
         preferred-height: self.min-height;
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
         border-width: root.has-focus ? 2px : 1px;
         border-color: !root.enabled ? Theme.on-surface.with-alpha(0.12)
             : root.has-focus || root.error ? root.accent
@@ -949,7 +949,7 @@ export component CheckRow inherits Rectangle {
             StateLayer {
                 width: 40px;
                 height: 40px;
-                border-radius: 20px;
+                border-radius: Theme.radius-control;
                 hovered: touch.has-hover && root.enabled;
                 pressed: touch.pressed && root.enabled;
                 tint: root.checked ? Theme.primary : root.content;
@@ -984,7 +984,7 @@ export component CheckRow inherits Rectangle {
             StateLayer {
                 width: 40px;
                 height: 40px;
-                border-radius: 20px;
+                border-radius: Theme.radius-control;
                 hovered: touch.has-hover && root.enabled;
                 pressed: touch.pressed && root.enabled;
                 tint: root.checked ? Theme.primary : root.content;
@@ -1012,7 +1012,7 @@ export component CheckRow inherits Rectangle {
     KeyFocus {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
-        radius: 8px;
+        radius: Theme.radius-control;
         pressed => {
             root.shift = false;
             root.toggle();
@@ -1048,7 +1048,7 @@ export component Slider inherits Rectangle {
     KeyFocus {
         enabled: root.enabled;
         arrows: true;
-        radius: 8px;
+        radius: Theme.radius-control;
         stepped(d, vertical) => {
             let v = max(root.minimum, min(root.maximum, root.value + (vertical ? -d : d)));
             if (v != root.value) {
@@ -1110,7 +1110,7 @@ export component Dropdown inherits Rectangle {
     accessible-value: root.options[root.current];
     KeyFocus {
         arrows: true;
-        radius: 4px;
+        radius: Theme.radius-control;
         pressed => { menu.show(); }
         stepped(d) => {
             let i = max(0, min(root.options.length - 1, root.current + d));
@@ -1121,7 +1121,7 @@ export component Dropdown inherits Rectangle {
         }
     }
     Rectangle {
-        border-radius: 4px;
+        border-radius: Theme.radius-control;
         border-width: 1px;
         border-color: touch.has-hover ? Theme.on-surface : Theme.outline;
         Text {
@@ -1161,7 +1161,7 @@ export component Dropdown inherits Rectangle {
         width: root.width;
         Rectangle {
             background: Theme.surface-container;
-            border-radius: 4px;
+            border-radius: Theme.radius-window;
             drop-shadow-blur: 8px;
             drop-shadow-offset-y: 2px;
             drop-shadow-color: #00000040;
@@ -1220,10 +1220,10 @@ export component Segmented inherits HorizontalLayout {
         horizontal-stretch: 1;
         border-width: 1px;
         border-color: Theme.outline;
-        border-top-left-radius: i == 0 ? 20px : 0;
-        border-bottom-left-radius: i == 0 ? 20px : 0;
-        border-top-right-radius: i == root.options.length - 1 ? 20px : 0;
-        border-bottom-right-radius: i == root.options.length - 1 ? 20px : 0;
+        border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
+        border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
+        border-top-right-radius: i == root.options.length - 1 ? Theme.radius-control : 0px;
+        border-bottom-right-radius: i == root.options.length - 1 ? Theme.radius-control : 0px;
         background: i == root.selected ? Theme.secondary-container : transparent;
         HorizontalLayout {
             alignment: center;
@@ -1238,7 +1238,7 @@ export component Segmented inherits HorizontalLayout {
             }
         }
         KeyFocus {
-            radius: 20px;
+            radius: Theme.radius-control;
             pressed => { root.picked(i); }
         }
         TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }

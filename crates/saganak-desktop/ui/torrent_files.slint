@@ -135,7 +135,7 @@ export component FileLine inherits Rectangle {
             if root.editing: Rectangle {
                 width: parent.width;
                 height: parent.height - 6px;
-                border-radius: 4px;
+                border-radius: Theme.radius-control;
                 border-width: 1px;
                 border-color: Theme.primary;
                 input := TextInput {
@@ -178,7 +178,7 @@ export component FileLine inherits Rectangle {
             width: 112px;
             height: 28px;
             y: (parent.height - self.height) / 2;
-            border-radius: 14px;
+            border-radius: Theme.radius-control;
             background: prio-touch.has-hover ? Theme.secondary-container : Theme.surface-container-highest;
             accessible-role: button;
             accessible-label: prio-text.text;

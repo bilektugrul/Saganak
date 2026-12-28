@@ -42,7 +42,7 @@ export component LanguageDialog inherits DialogFrame {
     Rectangle {
         width: min(parent.width - 48px, 440px);
         height: min(parent.height - 48px, 600px);
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         VerticalLayout {
@@ -76,8 +76,8 @@ export component LanguageDialog inherits DialogFrame {
                     accessible-role: list-item;
                     accessible-label: row.name;
                     accessible-item-selected: row.selected;
-                    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-                    KeyFocus { radius: 8px; pressed => { LanguageState.pick(row.code); } }
+                    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+                    KeyFocus { radius: Theme.radius-control; pressed => { LanguageState.pick(row.code); } }
                     touch := TouchArea { mouse-cursor: pointer; clicked => { LanguageState.pick(row.code); } }
                     HorizontalLayout {
                         padding-left: 8px;

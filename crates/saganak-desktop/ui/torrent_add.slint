@@ -62,7 +62,7 @@ export global TorrentAddState {
 
 component Card inherits Rectangle {
     in property <color> tint: Theme.surface-container-highest;
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: root.tint;
     height: lay.preferred-height;
     lay := VerticalLayout {
@@ -200,7 +200,7 @@ export component TorrentFilesPane inherits VerticalLayout {
     Rectangle {
         vertical-stretch: 1;
         min-height: 120px;
-        border-radius: Theme.radius-medium;
+        border-radius: Theme.radius-window;
         border-width: 1px;
         border-color: Theme.outline-variant;
         ListView {

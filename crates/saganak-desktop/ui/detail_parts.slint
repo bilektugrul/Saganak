@@ -6,7 +6,7 @@ export component SpeedGraph inherits Rectangle {
     in property <string> commands;
     in property <int> points;
     height: 80px;
-    border-radius: Theme.radius-small;
+    border-radius: Theme.radius-control;
     background: Theme.surface-container;
     clip: true;
     if root.points > 1: Path {
@@ -22,7 +22,7 @@ export component SpeedGraph inherits Rectangle {
 }
 
 export component Section inherits Rectangle {
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
 }
 

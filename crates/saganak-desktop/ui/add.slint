@@ -233,7 +233,7 @@ component ProbeCard inherits Rectangle {
         : AddState.resume == 1 ? Theme.error-container : Theme.tertiary-container;
     property <color> content: AddState.resume == 0 ? Theme.on-primary-container
         : AddState.resume == 1 ? Theme.on-error-container : Theme.on-tertiary-container;
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: self.container;
     VerticalLayout {
         padding: 16px;
@@ -279,7 +279,7 @@ component ProbeCard inherits Rectangle {
 }
 
 component StreamCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: Theme.primary-container;
     VerticalLayout {
         padding: 16px;
@@ -346,7 +346,7 @@ component StreamCard inherits Rectangle {
 
 /// A video page yt-dlp read: what it is, and what will be downloaded.
 component VideoCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: Theme.primary-container;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -408,7 +408,7 @@ component VideoCard inherits Rectangle {
 
 /// A playlist or channel: its videos in pages of 50 to tick, how to name them and which quality to take.
 component ListCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: Theme.primary-container;
     height: col.preferred-height;
     forward-focus: keys;
@@ -488,7 +488,7 @@ component ListCard inherits Rectangle {
             }
             Rectangle {
                 height: min(12, max(6, AddState.list-rows.length)) * 40px + 4px;
-                border-radius: 8px;
+                border-radius: Theme.radius-control;
                 background: Theme.surface;
                 clip: true;
                 ListView {
@@ -566,7 +566,7 @@ component ListCard inherits Rectangle {
                     if n.page >= 0: Rectangle {
                         width: 32px;
                         height: 32px;
-                        border-radius: 16px;
+                        border-radius: Theme.radius-control;
                         background: n.current ? Theme.primary : (page-touch.has-hover ? Theme.on-primary-container.with-alpha(0.08) : transparent);
                         Text {
                             text: n.page + 1;
@@ -629,7 +629,7 @@ component ListCard inherits Rectangle {
                 wrap: word-wrap;
             }
             if AddState.list-confirm != "": Rectangle {
-                border-radius: 8px;
+                border-radius: Theme.radius-control;
                 background: Theme.surface;
                 height: confirm.preferred-height;
                 confirm := HorizontalLayout {
@@ -667,7 +667,7 @@ component ListCard inherits Rectangle {
 
 /// A video page, but the program that reads video pages (yt-dlp) isn't installed yet.
 component HelperCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: Theme.secondary-container;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -715,7 +715,7 @@ component HelperCard inherits Rectangle {
 
 /// The files in a ZIP on the server; only the checked ones are downloaded and unpacked.
 component ZipCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     border-width: 1px;
     border-color: Theme.outline-variant;
     height: col.preferred-height;
@@ -769,7 +769,7 @@ component ZipCard inherits Rectangle {
 
 /// How the file comes out: container, audio bit rate, a part of the video, subtitles, chapters and a cover.
 component OutputCard inherits Rectangle {
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     border-width: 1px;
     border-color: Theme.outline-variant;
     height: col.preferred-height;
@@ -947,7 +947,7 @@ export component AddDialog inherits DialogFrame {
             : min(body.preferred-height + footer.preferred-height + 56px, root.height - 48px, 760px);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-large + 8px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         drop-shadow-blur: 12px;
         drop-shadow-color: #00000050;
@@ -1012,7 +1012,7 @@ export component AddDialog inherits DialogFrame {
                     trailing-clicked => { AddState.paste(); }
                 }
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.refresh-name != "": Rectangle {
-                    border-radius: Theme.radius-large;
+                    border-radius: Theme.radius-window;
                     background: Theme.tertiary-container;
                     height: refresh-col.preferred-height;
                     refresh-col := VerticalLayout {
@@ -1037,7 +1037,7 @@ export component AddDialog inherits DialogFrame {
                     Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
                 }
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
-                    border-radius: Theme.radius-medium;
+                    border-radius: Theme.radius-window;
                     background: Theme.error-container;
                     HorizontalLayout {
                         padding-left: 16px;
@@ -1299,7 +1299,7 @@ export component ScheduleDialog inherits DialogFrame {
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {

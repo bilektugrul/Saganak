@@ -113,7 +113,7 @@ export component LogEntryItem inherits Rectangle {
                 Rectangle {
                     width: cat.preferred-width + 12px;
                     height: 18px;
-                    border-radius: 4px;
+                    border-radius: Theme.radius-control;
                     background: Theme.surface-container-highest;
                     cat := Text { text: root.category(root.item.category); color: Theme.on-surface-variant; font-size: Type.small; }
                 }
@@ -133,7 +133,7 @@ export component LogEntryItem inherits Rectangle {
                 overflow: elide;
             }
             if root.item.detail != "" && root.item.expanded: Rectangle {
-                border-radius: Theme.radius-small;
+                border-radius: Theme.radius-control;
                 background: Theme.surface-container-highest;
                 height: detail.preferred-height + 16px;
                 detail := TextInput {
@@ -264,7 +264,7 @@ export component LogDialogs inherits Rectangle {
         Rectangle {
             width: 400px;
             height: inner.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             inner := VerticalLayout {

@@ -96,7 +96,7 @@ component TopBar inherits HorizontalLayout {
 
 component Note inherits Rectangle {
     in property <string> text;
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.secondary-container;
     height: label.preferred-height + 32px;
     label := Text {
@@ -148,7 +148,7 @@ component Line inherits Rectangle {
     Rectangle {
         y: 3px;
         height: 50px;
-        border-radius: 12px;
+        border-radius: Theme.radius-control;
         background: root.failed ? Theme.error-container.with-alpha(0.45) : Theme.surface-container-low;
         HorizontalLayout {
             padding-left: 12px;
@@ -188,7 +188,7 @@ component Line inherits Rectangle {
 }
 
 component Summary inherits Rectangle {
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -230,7 +230,7 @@ component Summary inherits Rectangle {
 }
 
 component ReviewCard inherits Rectangle {
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: Theme.error-container;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -300,10 +300,10 @@ export component StreamPane inherits Rectangle {
                     horizontal-stretch: 1;
                     border-width: 1px;
                     border-color: Theme.outline;
-                    border-top-left-radius: i == 0 ? 20px : 0;
-                    border-bottom-left-radius: i == 0 ? 20px : 0;
-                    border-top-right-radius: i == StreamState.tracks.length - 1 ? 20px : 0;
-                    border-bottom-right-radius: i == StreamState.tracks.length - 1 ? 20px : 0;
+                    border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
+                    border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
+                    border-top-right-radius: i == StreamState.tracks.length - 1 ? Theme.radius-control : 0px;
+                    border-bottom-right-radius: i == StreamState.tracks.length - 1 ? Theme.radius-control : 0px;
                     background: i == StreamState.track ? Theme.secondary-container : transparent;
                     Text {
                         text: t != "" ? t : i == 0 ? @tr("Video") : @tr("Audio {}", i);
@@ -329,7 +329,7 @@ export component StreamPane inherits Rectangle {
                 vertical-stretch: 1;
                 min-height: 128px;
                 max-height: StreamState.rows.length * 56px + 16px;
-                border-radius: Theme.radius-medium;
+                border-radius: Theme.radius-window;
                 border-width: 1px;
                 border-color: Theme.outline-variant;
                 property <int> token: StreamState.scroll-token;
@@ -355,7 +355,7 @@ export component StreamPane inherits Rectangle {
 component SourceView inherits Rectangle {
     in property <SourceCard> s;
     property <bool> banned: root.s.waiting != "";
-    border-radius: Theme.radius-large;
+    border-radius: Theme.radius-window;
     background: root.banned ? Theme.error-container.with-alpha(0.45) : Theme.surface-container-low;
     height: col.preferred-height;
     col := VerticalLayout {
@@ -449,7 +449,7 @@ export component StreamDialogs inherits Rectangle {
         Rectangle {
             width: min(460px, root.width - 64px);
             height: inner.preferred-height;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             TouchArea { }
             inner := VerticalLayout {

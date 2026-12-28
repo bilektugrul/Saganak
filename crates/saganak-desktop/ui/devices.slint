@@ -72,7 +72,7 @@ export global DevicesState {
 export component DeviceItem inherits Rectangle {
     in property <DeviceRow> device;
     height: max(56px, row.preferred-height);
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-window;
     background: Theme.surface-container-low;
     row := HorizontalLayout {
         padding-left: 14px;
@@ -97,7 +97,7 @@ component FoundItem inherits Rectangle {
     in property <FoundRow> device;
     property <bool> open: root.device.name != "";
     height: 56px;
-    border-radius: 8px;
+    border-radius: Theme.radius-control;
     accessible-role: button;
     accessible-label: root.open ? root.device.name : root.device.address;
     accessible-enabled: root.open;
@@ -105,8 +105,8 @@ component FoundItem inherits Rectangle {
     function picked() {
         if (root.open) { DevicesState.pair(root.device.address); }
     }
-    StateLayer { border-radius: 8px; hovered: touch.has-hover && root.open; pressed: touch.pressed && root.open; tint: Theme.on-surface; }
-    KeyFocus { enabled: root.open; radius: 8px; pressed => { root.picked(); } }
+    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover && root.open; pressed: touch.pressed && root.open; tint: Theme.on-surface; }
+    KeyFocus { enabled: root.open; radius: Theme.radius-control; pressed => { root.picked(); } }
     touch := TouchArea { enabled: root.open; mouse-cursor: pointer; clicked => { root.picked(); } }
     HorizontalLayout {
         padding-left: 8px;
@@ -149,7 +149,7 @@ export component DeviceDialog inherits DialogFrame {
         height: body.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         body := VerticalLayout {

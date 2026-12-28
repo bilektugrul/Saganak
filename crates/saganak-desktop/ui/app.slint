@@ -44,7 +44,7 @@ component RailItem inherits Rectangle {
             x: (parent.width - self.width) / 2;
             width: 56px;
             height: 32px;
-            border-radius: 16px;
+            border-radius: Theme.radius-control;
             background: root.selected ? Theme.secondary-container
                 : touch.pressed ? Theme.on-surface.with-alpha(0.12)
                 : touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
@@ -104,7 +104,7 @@ component Dialog inherits DialogFrame {
         height: body.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         body := VerticalLayout {
@@ -709,7 +709,7 @@ export component AppWindow inherits Window {
             height: ending-col.preferred-height;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             background: Theme.surface-container-high;
             ending-col := VerticalLayout {
                 padding: 24px;
@@ -783,7 +783,7 @@ export component AppWindow inherits Window {
             { title: @tr("Files only"), description: @tr("Files are deleted; the record stays in the list so you can download it again.") },
         ]: Rectangle {
             height: choice-row.preferred-height;
-            border-radius: Theme.radius-small;
+            border-radius: Theme.radius-control;
             background: choice-touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
             choice-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -983,7 +983,7 @@ export component AppWindow inherits Window {
             y: 24px;
             width: parent.width - 48px;
             height: parent.height - 48px;
-            border-radius: 28px;
+            border-radius: Theme.radius-window;
             border-width: 2px;
             border-color: Theme.primary;
             background: Theme.primary-container.with-alpha(0.85);

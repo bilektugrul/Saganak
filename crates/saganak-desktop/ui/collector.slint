@@ -47,7 +47,7 @@ export component CollectorDialog inherits DialogFrame {
         height: min(parent.height - 48px, inner.preferred-height);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {

@@ -23,18 +23,18 @@ component AnswerCard inherits Rectangle {
     in property <string> detail;
     callback clicked();
     horizontal-stretch: 1;
-    border-radius: Theme.radius-medium;
+    border-radius: Theme.radius-control;
     background: Theme.surface-container-highest;
     accessible-role: button;
     accessible-label: root.title + ". " + root.detail;
     accessible-action-default => { root.clicked(); }
     StateLayer {
-        border-radius: Theme.radius-medium;
+        border-radius: Theme.radius-control;
         hovered: touch.has-hover;
         pressed: touch.pressed;
     }
     KeyFocus {
-        radius: Theme.radius-medium;
+        radius: Theme.radius-control;
         pressed => { root.clicked(); }
     }
     VerticalLayout {
@@ -54,7 +54,7 @@ export component ShareAskDialog inherits DialogFrame {
         height: min(parent.height - 48px, inner.preferred-height);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         clip: true;
         inner := VerticalLayout {
@@ -143,7 +143,7 @@ export component TorrentDialog inherits DialogFrame {
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container-high;
         TouchArea { }
         inner := VerticalLayout {
@@ -206,7 +206,7 @@ export component TorrentLimitsDialog inherits DialogFrame {
         height: min(parent.height - 48px, inner.preferred-height);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 28px;
+        border-radius: Theme.radius-window;
         background: Theme.surface-container;
         TouchArea { }
         inner := VerticalLayout {
