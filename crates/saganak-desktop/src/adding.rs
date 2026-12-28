@@ -673,7 +673,7 @@ impl AddView {
         a.set_audio_count(i32::try_from(stream.audio.len()).unwrap_or(0));
         a.set_can_mux(stream.can_mux);
         self.refresh_picks(a, stream);
-        self.show_qualities(a, stream);
+        self.show_qualities(a, stream, decimal);
     }
 
     fn refresh_picks(&self, a: &AddState<'_>, stream: &Stream) {

@@ -26,13 +26,13 @@ fn part(start: &str, end: &str, length: Option<u64>) -> Option<(u64, u64)> {
     (end > start).then_some((start, end))
 }
 
-fn quality_label(resolution: Option<&str>, bandwidth: u64) -> String {
+fn quality_label(resolution: Option<&str>, bandwidth: u64, decimal: char) -> String {
     let height = resolution
         .and_then(|r| r.split(['x', 'X']).nth(1))
         .and_then(|h| h.trim().parse::<u32>().ok());
     #[allow(clippy::cast_precision_loss)]
     let rate = if bandwidth >= 1_000_000 {
-        format!("{:.1} Mbit/s", bandwidth as f64 / 1_000_000.0)
+        format!("{:.1} Mbit/s", bandwidth as f64 / 1_000_000.0).replace('.', &decimal.to_string())
     } else if bandwidth > 0 {
         format!("{} kbit/s", bandwidth / 1000)
     } else {
@@ -205,7 +205,7 @@ impl AddView {
     }
 
     /// Shows the stream's qualities and notes its length for the part fields.
-    pub(super) fn show_qualities(&self, a: &AddState<'_>, stream: &Stream) {
+    pub(super) fn show_qualities(&self, a: &AddState<'_>, stream: &Stream, decimal: char) {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let length = (stream.video.media.duration() * 1000.0) as u64;
         {
@@ -219,7 +219,7 @@ impl AddView {
             stream
                 .video_options
                 .iter()
-                .map(|v| quality_label(v.resolution.as_deref(), v.bandwidth)),
+                .map(|v| quality_label(v.resolution.as_deref(), v.bandwidth, decimal)),
         ));
         let current = stream
             .video_options
@@ -324,8 +324,9 @@ mod tests {
 
     #[test]
     fn names_qualities() {
-        assert_eq!(quality_label(Some("1920x1080"), 4_200_000), "1080p · 4.2 Mbit/s");
-        assert_eq!(quality_label(None, 800_000), "800 kbit/s");
-        assert_eq!(quality_label(Some("640x360"), 0), "360p");
+        assert_eq!(quality_label(Some("1920x1080"), 4_200_000, '.'), "1080p · 4.2 Mbit/s");
+        assert_eq!(quality_label(None, 5_200_000, ','), "5,2 Mbit/s");
+        assert_eq!(quality_label(None, 800_000, '.'), "800 kbit/s");
+        assert_eq!(quality_label(Some("640x360"), 0, '.'), "360p");
     }
 }
