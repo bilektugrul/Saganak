@@ -1,6 +1,8 @@
-import { Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
-import { DialogBox, CheckRow, KeyFocus, StateLayer, TextField } from "components.slint";
+import { Icons } from "icons.slint";
+import { DialogBox, CheckRow, Icon, KeyFocus, TextField } from "components.slint";
+import { FramedList } from "form.slint";
 import { ScrollView } from "std-widgets.slint";
 import { ShareLimitFields, TorrentTabsState } from "torrent_tabs.slint";
 
@@ -18,30 +20,57 @@ export global ShareAskState {
     callback answer(int);
 }
 
-component AnswerCard inherits Rectangle {
+component AnswerRow inherits Rectangle {
     in property <string> title;
     in property <string> detail;
+    in property <int> index;
+    in-out property <int> called;
     callback clicked();
-    horizontal-stretch: 1;
-    border-radius: Theme.radius-control;
-    background: Theme.surface-container-highest;
+    callback stepped(int);
+    property <bool> asked: root.called == root.index;
+    changed asked => {
+        if (root.asked) {
+            keys.focus-by-keys();
+            root.called = -1;
+        }
+    }
+    public function focus-row() { keys.focus-by-keys(); }
+    height: 44px;
+    background: keys.has-focus ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+    property <color> ink: keys.has-focus ? Theme.on-secondary-container : Theme.on-surface;
     accessible-role: button;
     accessible-label: root.title + ". " + root.detail;
     accessible-action-default => { root.clicked(); }
-    StateLayer {
-        border-radius: Theme.radius-control;
-        hovered: touch.has-hover;
-        pressed: touch.pressed;
+    if root.index > 0: Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+    Text {
+        x: Locale.at(10px, self.width, parent.width);
+        y: 5px;
+        width: parent.width - 44px;
+        text: root.title;
+        color: root.ink;
+        font-size: Type.body;
+        overflow: elide;
     }
-    KeyFocus {
+    Text {
+        x: Locale.at(10px, self.width, parent.width);
+        y: 23px;
+        width: parent.width - 44px;
+        text: root.detail;
+        color: keys.has-focus ? root.ink : Theme.on-surface-variant;
+        font-size: Type.small;
+        overflow: elide;
+    }
+    Icon {
+        x: Locale.at(parent.width - self.width - 10px, self.width, parent.width);
+        size: 16px;
+        source: Locale.rtl ? Icons.chevron-left : Icons.chevron-right;
+        colorize: root.ink;
+    }
+    keys := KeyFocus {
         radius: Theme.radius-control;
+        arrows: true;
         pressed => { root.clicked(); }
-    }
-    VerticalLayout {
-        padding: 14px;
-        spacing: 2px;
-        Text { text: root.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-        Text { text: root.detail; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
+        stepped(d, _) => { root.stepped(d); }
     }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
@@ -72,23 +101,46 @@ export component ShareAskDialog inherits DialogBox {
         font-size: Type.body;
         wrap: word-wrap;
     }
-    AnswerCard {
-        title: @tr("Share for a while");
-        detail: ShareAskState.ratio != "" && ShareAskState.time != "" ? @tr("Until the ratio is {0} or {1} pass", ShareAskState.ratio, ShareAskState.time)
-            : ShareAskState.ratio != "" ? @tr("Until the ratio is {}", ShareAskState.ratio)
-            : ShareAskState.time != "" ? @tr("For {}", ShareAskState.time)
-            : @tr("Within the limits from the settings");
-        clicked => { ShareAskState.answer(0); }
+    property <int> called: -1;
+    function go(from: int, by: int) { root.called = max(0, min(2, from + by)); }
+    FramedList {
+        first := AnswerRow {
+            index: 0;
+            called <=> root.called;
+            title: @tr("Share for a while");
+            detail: ShareAskState.ratio != "" && ShareAskState.time != "" ? @tr("Until the ratio is {0} or {1} pass", ShareAskState.ratio, ShareAskState.time)
+                : ShareAskState.ratio != "" ? @tr("Until the ratio is {}", ShareAskState.ratio)
+                : ShareAskState.time != "" ? @tr("For {}", ShareAskState.time)
+                : @tr("Within the limits from the settings");
+            clicked => { ShareAskState.answer(0); }
+            stepped(d) => { root.go(0, d); }
+        }
+        AnswerRow {
+            index: 1;
+            called <=> root.called;
+            title: @tr("Always share");
+            detail: @tr("Until you stop it");
+            clicked => { ShareAskState.answer(1); }
+            stepped(d) => { root.go(1, d); }
+        }
+        AnswerRow {
+            index: 2;
+            called <=> root.called;
+            title: @tr("Don't share");
+            detail: @tr("Nothing more is uploaded");
+            clicked => { ShareAskState.answer(2); }
+            stepped(d) => { root.go(2, d); }
+        }
     }
-    AnswerCard {
-        title: @tr("Always share");
-        detail: @tr("Until you stop it");
-        clicked => { ShareAskState.answer(1); }
-    }
-    AnswerCard {
-        title: @tr("Don't share");
-        detail: @tr("Nothing more is uploaded");
-        clicked => { ShareAskState.answer(2); }
+    // It opens by itself: an Enter typed at that moment for something else must not be an answer.
+    property <bool> settled;
+    Timer {
+        interval: 800ms;
+        running: !root.settled;
+        triggered => {
+            root.settled = true;
+            if (root.has-focus) { first.focus-row(); }
+        }
     }
     CheckRow {
         text: @tr("Remember my answer");

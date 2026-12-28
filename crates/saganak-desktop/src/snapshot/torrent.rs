@@ -352,8 +352,18 @@ fn render_share_ask(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_more(1);
     st.set_ratio("1,00".into());
     st.set_time("1g".into());
+    let answers = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = std::rc::Rc::clone(&answers);
+    st.on_answer(move |i| log.borrow_mut().push(i));
     st.set_open(true);
+    settle(window, 50);
+    super::press(window, slint::platform::Key::Return);
+    assert!(answers.borrow().is_empty(), "an Enter as it opens is no answer");
+    settle(window, 1000);
     save(window, "torrent-share-ask.png", 900, 700);
+    super::press(window, slint::platform::Key::DownArrow);
+    super::press(window, slint::platform::Key::Return);
+    assert_eq!(*answers.borrow(), [1]);
     st.set_open(false);
     app.set_firewall_ask(true);
     save(window, "torrent-firewall-ask.png", 900, 600);
