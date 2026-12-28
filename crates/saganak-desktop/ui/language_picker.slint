@@ -1,7 +1,7 @@
 import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, KeyFocus, Button, CheckRow, SearchField, StateLayer, DialogFrame } from "components.slint";
+import { Icon, KeyFocus, CheckRow, SearchField, StateLayer, DialogBox, Button, ButtonKind } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LanguageRow {
@@ -37,92 +37,84 @@ export global LanguageState {
     out property <string> summary: root.automatic ? @tr("LanguageDialog" => "System ({})", root.name) : root.name;
 }
 
-export component LanguageDialog inherits DialogFrame {
+export component LanguageDialog inherits DialogBox {
     cancel => { LanguageState.open = false; }
-    Rectangle {
-        width: min(parent.width - 48px, 440px);
-        height: min(parent.height - 48px, 600px);
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-            Text { text: @tr("Choose a language"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-            SearchField {
-                init => { self.focus-input(); }
-                placeholder: @tr("Search languages");
-                navigable: true;
-                edited(t) => { LanguageState.search(t); }
-                released => { LanguageState.open = false; }
-                chosen => {
-                    if (self.text != "" && LanguageState.rows.length > 0) {
-                        LanguageState.pick(LanguageState.rows[0].code);
-                    }
-                }
-            }
-            if LanguageState.rows.length == 0: Text {
-                vertical-stretch: 1;
-                text: @tr("No language matches");
-                color: Theme.on-surface-variant;
-                font-size: Type.body;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            if LanguageState.rows.length > 0: ListView {
-                vertical-stretch: 1;
-                for row in LanguageState.rows: Rectangle {
-                    height: 56px;
-                    accessible-role: list-item;
-                    accessible-label: row.name;
-                    accessible-item-selected: row.selected;
-                    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-                    KeyFocus { radius: Theme.radius-control; pressed => { LanguageState.pick(row.code); } }
-                    touch := TouchArea { clicked => { LanguageState.pick(row.code); } }
-                    HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
-                        spacing: 12px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            Text {
-                                text: row.code == "" ? @tr("System ({})", row.name) : row.name;
-                                color: Theme.on-surface;
-                                font-size: Type.body;
-                                overflow: elide;
-                            }
-                            if row.code != "" && (row.english != row.name || !row.complete): Text {
-                                text: row.complete ? row.english
-                                    : row.machine ? row.english + " · " + @tr("machine translation, {}% done", row.share)
-                                    : row.english + " · " + @tr("{}% done", row.share);
-                                color: Theme.on-surface-variant;
-                                font-size: Type.small;
-                                overflow: elide;
-                            }
-                        }
-                        if row.selected: Icon { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.primary; }
-                    }
-                }
-            }
-            Text {
-                text: @tr("Missing texts show in English. Corrections to any translation are welcome.");
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                wrap: word-wrap;
-            }
-            if LanguageState.own: CheckRow {
-                text: @tr("Mark untranslated texts");
-                checked: LanguageState.marking;
-                toggled(v) => { LanguageState.mark(v); }
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                if LanguageState.own: Button { text: @tr("Reload translations"); clicked => { LanguageState.reload(); } }
-                Button { text: @tr("Help translate"); clicked => { LanguageState.help(); } }
-                Rectangle { horizontal-stretch: 1; }
-                Button { text: @tr("Close"); clicked => { LanguageState.open = false; } }
+    title: @tr("Choose a language");
+    dismiss-text: @tr("Close");
+    extra-text: @tr("Help translate");
+    extra-clicked => { LanguageState.help(); }
+    SearchField {
+        init => { self.focus-input(); }
+        placeholder: @tr("Search languages");
+        navigable: true;
+        edited(t) => { LanguageState.search(t); }
+        released => { LanguageState.open = false; }
+        chosen => {
+            if (self.text != "" && LanguageState.rows.length > 0) {
+                LanguageState.pick(LanguageState.rows[0].code);
             }
         }
+    }
+    if LanguageState.rows.length == 0: Text {
+        vertical-stretch: 1;
+        preferred-height: 392px;
+        text: @tr("No language matches");
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if LanguageState.rows.length > 0: ListView {
+        min-height: 112px;
+        preferred-height: 392px;
+        vertical-stretch: 1;
+        for row in LanguageState.rows: Rectangle {
+            height: 56px;
+            accessible-role: list-item;
+            accessible-label: row.name;
+            accessible-item-selected: row.selected;
+            StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+            KeyFocus { radius: Theme.radius-control; pressed => { LanguageState.pick(row.code); } }
+            touch := TouchArea { clicked => { LanguageState.pick(row.code); } }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text {
+                        text: row.code == "" ? @tr("System ({})", row.name) : row.name;
+                        color: Theme.on-surface;
+                        font-size: Type.body;
+                        overflow: elide;
+                    }
+                    if row.code != "" && (row.english != row.name || !row.complete): Text {
+                        text: row.complete ? row.english
+                            : row.machine ? row.english + " · " + @tr("machine translation, {}% done", row.share)
+                            : row.english + " · " + @tr("{}% done", row.share);
+                        color: Theme.on-surface-variant;
+                        font-size: Type.small;
+                        overflow: elide;
+                    }
+                }
+                if row.selected: Icon { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.primary; }
+            }
+        }
+    }
+    Text {
+        text: @tr("Missing texts show in English. Corrections to any translation are welcome.");
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        wrap: word-wrap;
+    }
+    if LanguageState.own: CheckRow {
+        text: @tr("Mark untranslated texts");
+        checked: LanguageState.marking;
+        toggled(v) => { LanguageState.mark(v); }
+    }
+    if LanguageState.own: HorizontalLayout {
+        alignment: start;
+        Button { kind: ButtonKind.outlined; text: @tr("Reload translations"); clicked => { LanguageState.reload(); } }
     }
 }
