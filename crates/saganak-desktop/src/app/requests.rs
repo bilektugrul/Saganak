@@ -13,9 +13,10 @@ use saganak_service::{AcceptHow, AcceptQueue, Accepted, RequestPayload};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 
 use super::undo::SnackAction;
-use super::{Presenter, later};
+use super::{Presenter, keep_rows, later};
 use crate::adding::{Request, now_ms};
 use crate::calendar::{self, Names};
+use crate::selection::{Move, Pick, Selection};
 use crate::{AnsweredRow, RequestRow, RequestsState, list};
 
 /// How many links of a request are named before and after it is unfolded.
@@ -48,6 +49,8 @@ struct Page {
     unfolded: BTreeSet<RequestId>,
     /// The waiting requests in the order they are shown.
     order: Vec<RequestId>,
+    /// Which of them are chosen.
+    selection: Selection<RequestId>,
     /// When the page opened by itself, or another key was pressed soon after that.
     guard: Option<Instant>,
     /// The page opened by itself, so the last answer goes back to the downloads.
@@ -135,6 +138,13 @@ pub fn request_row(r: &IncomingRequest, links: &Links, unfolded: bool, listed: b
         } else {
             i32::try_from(total.saturating_sub(shown)).unwrap_or(i32::MAX)
         },
+        url: links
+            .url
+            .as_deref()
+            .map(saganak_service::mask)
+            .unwrap_or_default()
+            .into(),
+        selected: false,
     }
 }
 
@@ -188,15 +198,14 @@ fn dialog_open(w: &crate::AppWindow) -> bool {
         || w.global::<crate::TorrentTabsState>().get_dialog()
 }
 
-/// Replaces the rows; the cards stay when they show the same requests.
-fn set_rows(st: &RequestsState<'_>, rows: Vec<RequestRow>, same: bool) {
-    let shown = st.get_waiting();
-    if same && shown.row_count() == rows.len() {
-        for (i, row) in rows.into_iter().enumerate() {
-            shown.set_row_data(i, row);
-        }
-    } else {
-        st.set_waiting(model(rows));
+/// Keeps what is still there chosen; when nothing is left of it, the request the keys act on is.
+fn keep_chosen(s: &mut Selection<RequestId>, old: &[RequestId], new: &[RequestId]) {
+    let focus = next_focus(old, new, s.focus);
+    s.selected.retain(|id| new.contains(id));
+    s.anchor = s.anchor.filter(|id| new.contains(id));
+    s.focus = focus;
+    if let (true, Some(id)) = (s.selected.is_empty(), focus) {
+        s.pick(new, id, Pick::Only);
     }
 }
 
@@ -229,22 +238,74 @@ impl Presenter {
                     request_row(r, &links, page.unfolded.contains(&r.id), listed, &t)
                 })
                 .collect();
-            (rows, std::mem::replace(&mut page.order, order.clone()))
+            let old = std::mem::replace(&mut page.order, order.clone());
+            keep_chosen(&mut page.selection, &old, &order);
+            (rows, old)
         });
         let Some(w) = self.window() else { return };
         let st = RequestsState::get(&w);
-        let focus = next_focus(&old, &order, Some(id_of(st.get_focused())));
         let same = old == order;
-        set_rows(&st, rows, same);
+        keep_rows(&st.get_waiting(), rows, |m| st.set_waiting(m));
         st.set_answered(model(answered.iter().map(|r| answered_row(r, &t)).collect()));
         st.set_count(i32::try_from(order.len()).unwrap_or(i32::MAX));
-        st.set_focused(focus.map_or(-1, ui_id));
+        Self::paint_chosen(&st);
         if !same && w.get_section() == 4 && !w.get_modal_open() {
             w.invoke_restore_focus();
         }
         self.paint_status_line();
         if order.is_empty() && PAGE.with_borrow_mut(|p| std::mem::take(&mut p.go_back)) && w.get_section() == 4 {
             w.set_section(0);
+        }
+    }
+
+    /// Marks the chosen requests and tells the page about them.
+    fn paint_chosen(st: &RequestsState<'_>) {
+        let (order, chosen) = PAGE.with_borrow(|p| (p.order.clone(), p.selection.clone()));
+        let rows = st.get_waiting();
+        let mut only = None;
+        for (i, id) in order.iter().enumerate() {
+            let Some(mut row) = rows.row_data(i) else { break };
+            row.selected = chosen.selected.contains(id);
+            if row.selected && chosen.selected.len() == 1 {
+                only = Some(row.clone());
+            }
+            rows.set_row_data(i, row);
+        }
+        st.set_shown(only.unwrap_or_default());
+        st.set_selected_count(i32::try_from(chosen.selected.len()).unwrap_or(i32::MAX));
+        st.set_focused(chosen.focus.map_or(-1, ui_id));
+        let at = chosen.focus.and_then(|f| order.iter().position(|id| *id == f));
+        st.set_focused_row(at.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1));
+    }
+
+    fn choose_requests(&self, change: impl FnOnce(&mut Selection<RequestId>, &[RequestId])) {
+        PAGE.with_borrow_mut(|p| change(&mut p.selection, &p.order));
+        if let Some(w) = self.window() {
+            Self::paint_chosen(&RequestsState::get(&w));
+        }
+    }
+
+    pub(super) fn request_clicked(&self, id: RequestId, ctrl: bool, shift: bool) {
+        self.choose_requests(|s, order| {
+            s.pick(order, id, Pick::of(ctrl, shift));
+        });
+    }
+
+    /// Does what a button or a menu entry says with the chosen requests.
+    pub(super) fn request_act(&self, what: &str) {
+        let ids: Vec<RequestId> = PAGE.with_borrow(|p| {
+            let chosen = &p.selection.selected;
+            p.order.iter().filter(|id| chosen.contains(id)).copied().collect()
+        });
+        match (what, ids.as_slice()) {
+            (_, []) => {}
+            ("accept", [id]) => self.accept_request(*id),
+            ("accept", _) => self.accept_listed(ids, ""),
+            ("options", [id]) => self.request_options(*id),
+            ("browser", [id]) => self.reject_to_browser(*id),
+            ("options" | "browser", _) => {}
+            ("reject", _) => self.reject(ids),
+            (how, _) => self.accept_listed(ids, how),
         }
     }
 
@@ -265,7 +326,8 @@ impl Presenter {
         };
         w.set_section(4);
         if let Some(id) = focus.filter(|id| PAGE.with_borrow(|p| p.order.contains(id))) {
-            RequestsState::get(&w).set_focused(ui_id(id));
+            RequestsState::get(&w).set_history(false);
+            self.choose_requests(|s, order| s.pick(order, id, Pick::Only));
         }
         true
     }
@@ -328,33 +390,23 @@ impl Presenter {
         if key == "other" || (held && answers) {
             return;
         }
-        let Some(w) = self.window() else { return };
-        let st = RequestsState::get(&w);
-        let order = PAGE.with_borrow(|p| p.order.clone());
-        let at = order.iter().position(|id| ui_id(*id) == st.get_focused());
-        let last = order.len().saturating_sub(1);
+        let (key, extend) = key.strip_suffix("-extend").map_or((key, false), |k| (k, true));
         let to = match key {
-            "up" => at.map_or(0, |i| i.saturating_sub(1)),
-            "down" => at.map_or(0, |i| (i + 1).min(last)),
-            "home" => 0,
-            "end" => last,
-            "accept-all" => return self.accept_listed(order, ""),
-            "undo" => return self.undo_request(),
-            _ => {
-                if let Some(id) = at.map(|i| order[i]) {
-                    match key {
-                        "accept" => self.accept_request(id),
-                        "options" => self.request_options(id),
-                        "reject" => self.reject(vec![id]),
-                        _ => {}
-                    }
-                }
-                return;
+            "up" => Move::Up,
+            "down" => Move::Down,
+            "home" => Move::Home,
+            "end" => Move::End,
+            "all" => return self.choose_requests(|s, order| s.all(order)),
+            "accept-all" => {
+                let order = PAGE.with_borrow(|p| p.order.clone());
+                return self.accept_listed(order, "");
             }
+            "undo" => return self.undo_request(),
+            _ => return self.request_act(key),
         };
-        if let Some(id) = order.get(to) {
-            st.set_focused(ui_id(*id));
-        }
+        self.choose_requests(|s, order| {
+            s.step(order, to, extend, false);
+        });
     }
 
     pub(super) fn accept_request(&self, id: RequestId) {
@@ -559,6 +611,21 @@ mod tests {
         assert!(guarded(Some(now), now));
         assert!(guarded(Some(now), now + GUARD.saturating_sub(Duration::from_millis(1))));
         assert!(!guarded(Some(now), now + GUARD));
+    }
+
+    #[test]
+    fn answered_requests_leave_the_choice_and_the_nearest_takes_it() {
+        let ids = |v: &[i64]| v.iter().copied().map(RequestId).collect::<Vec<_>>();
+        let (old, mut s) = (ids(&[4, 3, 2, 1]), Selection::default());
+        s.pick(&old, RequestId(3), Pick::Only);
+        s.pick(&old, RequestId(2), Pick::Range);
+        keep_chosen(&mut s, &old, &ids(&[5, 4, 2, 1]));
+        assert_eq!(s.selected, ids(&[2]).into_iter().collect());
+        keep_chosen(&mut s, &ids(&[5, 4, 2, 1]), &ids(&[5, 4, 1]));
+        assert_eq!(
+            (s.selected, s.focus),
+            (ids(&[1]).into_iter().collect(), Some(RequestId(1)))
+        );
     }
 
     #[test]

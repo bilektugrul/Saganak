@@ -334,13 +334,16 @@ export component AppWindow inherits Window {
     pure function rail-place(s: int) -> int { return s == 4 ? 1 : s == 0 ? 0 : s + 1; }
     pure function rail-section(p: int) -> int { return p == 1 ? 4 : p == 0 ? 0 : p - 1; }
     pure function request-key(text: string, ctrl: bool, shift: bool) -> string {
-        if (text == Key.UpArrow) { return "up"; }
-        if (text == Key.DownArrow) { return "down"; }
-        if (text == Key.Home) { return "home"; }
-        if (text == Key.End) { return "end"; }
+        if (ctrl && (text == "z" || text == "Z")) { return "undo"; }
+        // The waiting requests are out of sight then.
+        if (RequestsState.history) { return ""; }
+        if (text == Key.UpArrow) { return shift ? "up-extend" : "up"; }
+        if (text == Key.DownArrow) { return shift ? "down-extend" : "down"; }
+        if (text == Key.Home) { return shift ? "home-extend" : "home"; }
+        if (text == Key.End) { return shift ? "end-extend" : "end"; }
+        if (ctrl && (text == "a" || text == "A")) { return "all"; }
         if (text == Key.Return) { return !ctrl ? "accept" : shift ? "accept-all" : "options"; }
         if (text == Key.Delete) { return "reject"; }
-        if (ctrl && (text == "z" || text == "Z")) { return "undo"; }
         return "";
     }
 
@@ -388,7 +391,7 @@ export component AppWindow inherits Window {
                     return reject;
                 }
                 keys.focus();
-                if (!e.repeat || key == "up" || key == "down") { RequestsState.key(key); }
+                if (!e.repeat || e.text == Key.UpArrow || e.text == Key.DownArrow) { RequestsState.key(key); }
                 return accept;
             }
             if (root.section != 0) { return reject; }

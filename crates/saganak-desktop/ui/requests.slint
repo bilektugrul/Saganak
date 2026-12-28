@@ -1,9 +1,10 @@
-import { Text } from "locale.slint";
-import { ScrollView } from "std-widgets.slint";
+import { Locale, Text } from "locale.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Pill, ContextMenu, MenuEntry } from "components.slint";
-import { PageBar } from "command_bar.slint";
+import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry } from "components.slint";
+import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
+import { LabelColumn } from "form.slint";
 import { Labels } from "download_row.slint";
 
 export struct RequestRow {
@@ -24,6 +25,9 @@ export struct RequestRow {
     // The first links of several, and how many more there are.
     links: [string],
     more: int,
+    // The address of a single link.
+    url: string,
+    selected: bool,
 }
 
 export struct AnsweredRow {
@@ -54,13 +58,17 @@ export global RequestsState {
     in property <int> count;
     /// The request the keys act on, or -1.
     in-out property <int> focused: -1;
+    in property <int> focused-row;
+    in property <int> selected-count;
+    /// The only one chosen; empty when there are none or several.
+    in property <RequestRow> shown;
     in-out property <bool> confirm-reject-all;
+    /// What was sent and answered is on show instead of what waits.
+    in-out property <bool> history;
 
-    callback accept(int);
-    callback accept-how(int, string);
-    callback options(int);
-    callback reject(int);
-    callback reject-to-browser(int);
+    callback clicked(int, /* ctrl */ bool, /* shift */ bool);
+    /// Does something with the chosen ones: accept, reject, options, browser, or the way to accept them.
+    callback act(string);
     callback restore(int);
     callback retry-sent(int);
     callback cancel-sent(int);
@@ -70,144 +78,68 @@ export global RequestsState {
     callback key(string);
 }
 
-component RequestCard inherits Rectangle {
-    in property <RequestRow> item;
-    in property <int> index;
-    in property <int> count;
-    in property <int> reveal-token;
-    callback reveal();
-    callback menu(length, length);
-    property <bool> focused: RequestsState.focused == root.item.id;
-    changed reveal-token => {
-        if (root.focused) { root.reveal(); }
+component Note inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.body;
+}
+
+component FactLine inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <length> label-width;
+    in property <color> tint: Theme.on-surface;
+    height: words.preferred-height;
+    Text {
+        x: Locale.at(0px, self.width, parent.width);
+        y: 0;
+        width: root.label-width;
+        text: root.label;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
     }
-    accessible-role: list-item;
-    accessible-label: root.item.title + ", " + root.item.sender + ", " + root.item.when;
-    accessible-item-selectable: true;
-    accessible-item-selected: root.focused;
-    accessible-item-index: root.index;
-    accessible-item-count: root.count;
-    border-radius: Theme.radius-window;
-    background: root.focused ? Theme.surface-container-high : Theme.surface-container-low;
-    border-width: root.focused ? 2px : 0;
-    border-color: Theme.primary;
-    TouchArea {
-        clicked => { RequestsState.focused = root.item.id; }
+    words := Text {
+        x: Locale.at(root.label-width + 14px, self.width, parent.width);
+        y: 0;
+        width: parent.width - root.label-width - 14px;
+        text: root.value;
+        color: root.tint;
+        font-size: Type.body;
+        wrap: char-wrap;
     }
-    VerticalLayout {
-        padding: Theme.density < 2 ? 10px : 14px;
-        spacing: Theme.density < 2 ? 6px : 10px;
-        HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout {
-                alignment: start;
-                Rectangle {
-                    width: Theme.density < 2 ? 34px : 42px;
-                    height: self.width;
-                    border-radius: Theme.radius-control;
-                    background: Theme.primary-container;
-                    Icon {
-                        size: Theme.density < 2 ? 18px : 22px;
-                        source: root.item.torrent ? Icons.magnet-o : Labels.category-icon(root.item.category);
-                        colorize: Theme.on-primary-container;
-                    }
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                spacing: 2px;
-                min-width: 120px;
-                horizontal-stretch: 1;
-                Text {
-                    text: root.item.title;
-                    color: Theme.on-surface;
-                    font-size: Type.body;
-                    font-weight: Type.medium;
-                    wrap: word-wrap;
-                    overflow: elide;
-                    max-height: 40px;
-                }
-                Text {
-                    text: root.item.sender + " · " + root.item.when + (root.item.hosts != "" ? " · " + root.item.hosts : "");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    overflow: elide;
-                }
-            }
-        }
-        if root.item.links.length > 0: Rectangle {
-            height: links.preferred-height;
-            TouchArea {
-                clicked => {
-                    RequestsState.focused = root.item.id;
-                    RequestsState.expand(root.item.id);
-                }
-            }
-            links := VerticalLayout {
-                padding-left: Theme.density < 2 ? 46px : 54px;
-                spacing: 2px;
-                for link in root.item.links: Text {
-                    text: link;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    overflow: elide;
-                }
-                if root.item.more > 0: Text {
-                    text: @tr("and {n} more link" | "and {n} more links" % root.item.more);
-                    color: Theme.primary;
-                    font-size: Type.small;
-                }
-            }
-        }
-        if root.item.cookies || root.item.listed || root.item.local: HorizontalLayout {
-            padding-left: Theme.density < 2 ? 46px : 54px;
+}
+
+/// What is known of the chosen request, under the list.
+component RequestFacts inherits Rectangle {
+    property <RequestRow> item: RequestsState.shown;
+    background: Theme.surface-container-low;
+    Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+    if RequestsState.selected-count != 1: Note {
+        text: RequestsState.selected-count > 1 ? @tr("{n} request chosen" | "{n} requests chosen" % RequestsState.selected-count) : "";
+    }
+    column := LabelColumn { labels: [@tr("Link"), @tr("Sender"), @tr("Note")]; room: 100000px; }
+    if RequestsState.selected-count == 1: scroll := ScrollView {
+        y: 1px;
+        height: parent.height - 1px;
+        content-width: self.visible-width;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            width: scroll.visible-width;
+            padding: 12px;
+            padding-left: 16px;
+            padding-right: 16px;
             spacing: 6px;
-            alignment: start;
-            if root.item.local: Pill {
-                text: @tr("Local address");
-                icon: Icons.warning-amber-o;
-                container: Theme.error-container;
-                content: Theme.on-error-container;
-            }
-            if root.item.cookies: Pill {
-                text: @tr("Came with sign-in details");
-                icon: Icons.verified-user-o;
-                container: Theme.secondary-container;
-                content: Theme.on-secondary-container;
-            }
-            if root.item.listed: Pill {
-                text: @tr("Already in your list");
-                icon: Icons.info-o;
-                container: Theme.tertiary-container;
-                content: Theme.on-tertiary-container;
-            }
-        }
-        HorizontalLayout {
-            alignment: end;
-            spacing: 8px;
-            Button {
-                text: @tr("Reject");
-                tab-stop: root.focused;
-                clicked => { RequestsState.reject(root.item.id); }
-            }
-            if !root.item.choose: Button {
-                text: @tr("Options…");
-                tab-stop: root.focused;
-                clicked => { RequestsState.options(root.item.id); }
-            }
-            Button {
-                kind: ButtonKind.filled;
-                text: !root.item.choose ? @tr("Accept") : root.item.torrent ? @tr("Choose files…") : @tr("Choose quality…");
-                tab-stop: root.focused;
-                clicked => { RequestsState.accept(root.item.id); }
-            }
-            if !root.item.choose: IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.arrow-drop-down;
-                tooltip: @tr("More ways to accept");
-                tab-stop: root.focused;
-                clicked => {
-                    root.menu(self.absolute-position.x - root.absolute-position.x + self.width, self.absolute-position.y - root.absolute-position.y + self.height);
+            Text { text: root.item.title; color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; wrap: char-wrap; }
+            if root.item.url != "": FactLine { label: @tr("Link"); label-width: column.label-width; value: root.item.url; tint: Theme.primary; }
+            FactLine { label: @tr("Sender"); label-width: column.label-width; value: root.item.sender + " · " + root.item.when; }
+            if root.item.local: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Local address"); tint: Theme.error; }
+            if root.item.cookies: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Came with sign-in details"); }
+            if root.item.listed: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Already in your list"); }
+            for link in root.item.links: Text { text: link; color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
+            if root.item.more > 0: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: @tr("and {n} more link" | "and {n} more links" % root.item.more);
+                    clicked => { RequestsState.expand(root.item.id); }
                 }
             }
         }
@@ -221,7 +153,7 @@ component AnsweredItem inherits Rectangle {
         if (s == 2) { return @tr("Rejected"); }
         return @tr("Expired");
     }
-    height: Theme.density < 2 ? 40px : 48px;
+    height: Metrics.control + 12px;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -265,7 +197,7 @@ component SentItem inherits Rectangle {
         if (error == "version") { return @tr("Not sent: the device has another version of Sağanak"); }
         return @tr("Not sent: the device didn't take it");
     }
-    height: Theme.density < 2 ? 40px : 48px;
+    height: Metrics.control + 12px;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -300,167 +232,247 @@ component SentItem inherits Rectangle {
     }
 }
 
-/// Downloads sent by the browser extension and other devices, waiting to be accepted.
-export component RequestsPane inherits Rectangle {
-    background: Theme.surface;
-    in property <[MenuEntry]> queues;
-    property <bool> empty: RequestsState.count == 0 && RequestsState.answered.length == 0 && RequestsState.sent.length == 0;
-    // The request the open menu is for, or -1 for all of them.
-    property <int> menu-id: -1;
-    property <bool> menu-browser;
-    property <length> menu-x;
-    property <length> menu-y;
-    property <int> reveal-token;
-    property <int> watched: RequestsState.focused;
-    changed watched => { reveal-later.running = true; }
-    // The cards of new requests have their place only after the next layout.
-    reveal-later := Timer {
+component EmptyRequests inherits VerticalLayout {
+    in property <string> title;
+    in property <string> text;
+    alignment: center;
+    padding: 24px;
+    spacing: 8px;
+    Icon { x: (parent.width - self.width) / 2; size: 40px; source: Icons.inbox-o; colorize: Theme.outline; }
+    Text { text: root.title; horizontal-alignment: center; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
+    Text { text: root.text; horizontal-alignment: center; wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.body; }
+}
+
+component RequestTable inherits VerticalLayout {
+    callback menu(length, length);
+    property <bool> small: root.width < 640px;
+    property <length> sender: root.small ? 110px : 150px;
+    property <length> host: root.small ? 0px : 170px;
+    property <length> note: root.small ? 0px : 180px;
+    property <length> when: 100px;
+    property <length> rest: max(120px, list.visible-width - root.sender - root.host - root.note - root.when);
+    property <[TableColumn]> columns: [
+        { title: @tr("Name"), x: 0px, width: root.rest },
+        { title: @tr("Sender"), x: root.rest, width: root.sender },
+        { title: @tr("Source"), x: root.rest + root.sender, width: root.host },
+        { title: @tr("Note"), x: root.rest + root.sender + root.host, width: root.note },
+        { title: @tr("Arrived"), x: root.rest + root.sender + root.host + root.note, width: root.when },
+    ];
+    pure function noted(r: RequestRow) -> string {
+        return r.local ? @tr("Local address") : r.listed ? @tr("Already in your list") : r.choose ? (r.torrent ? @tr("Files to choose") : @tr("Quality to choose"))
+            : r.cookies ? @tr("Came with sign-in details") : "";
+    }
+    property <int> watched: RequestsState.focused-row;
+    changed watched => { later.running = true; }
+    // The rows of new requests have their place only after the next layout.
+    later := Timer {
         interval: 16ms;
         running: false;
         triggered => {
             self.running = false;
-            root.reveal-token += 1;
+            if (RequestsState.focused-row >= 0) { list.ensure-row-visible(RequestsState.focused-row, ScrollBehavior.instant); }
         }
     }
-    function reveal(top: length, height: length) {
-        if (top + scroll.content-y < 0px) {
-            scroll.content-y = -max(0px, top - 8px);
-        } else if (top + height + scroll.content-y > scroll.visible-height) {
-            scroll.content-y = -max(0px, top + height - scroll.visible-height + 8px);
+    PlainHeader { columns: root.columns; }
+    list := ListView {
+        vertical-stretch: 1;
+        for row[i] in RequestsState.waiting: line := TableRow {
+            width: list.visible-width;
+            index: i;
+            selected: row.selected;
+            show-focus: row.id == RequestsState.focused && RequestsState.selected-count != 1;
+            accessible-role: list-item;
+            accessible-label: row.title + ", " + row.sender + ", " + root.noted(row) + ", " + row.when;
+            accessible-item-selectable: true;
+            accessible-item-selected: row.selected;
+            accessible-item-index: i;
+            accessible-item-count: RequestsState.waiting.length;
+            clicked(ctrl, shift) => { RequestsState.clicked(row.id, ctrl, shift); }
+            activated => { RequestsState.act("accept"); }
+            context-menu(x, y) => {
+                if (!row.selected) { RequestsState.clicked(row.id, false, false); }
+                root.menu(line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y);
+            }
+            property <color> ink: row.selected ? Theme.on-secondary-container : Theme.on-surface;
+            property <color> soft: row.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            Icon {
+                x: Locale.at(16px, self.width, parent.width);
+                y: (parent.height - self.height) / 2;
+                source: row.torrent ? Icons.magnet-o : Labels.category-icon(row.category);
+                colorize: line.soft;
+            }
+            Cell { column: { x: 32px, width: root.rest - 32px }; text: row.title; tint: line.ink; }
+            Cell { column: root.columns[1]; text: row.sender; tint: line.ink; }
+            if root.host > 0px: Cell { column: root.columns[2]; text: row.hosts; tint: line.ink; }
+            if root.note > 0px: Cell { column: root.columns[3]; text: root.noted(row); tint: row.local && !row.selected ? Theme.error : line.soft; }
+            Cell { column: root.columns[4]; text: row.when; tint: line.soft; }
         }
     }
-    function picked(how: string) {
-        if (root.menu-id < 0) {
-            RequestsState.accept-all(how);
-        } else {
-            RequestsState.accept-how(root.menu-id, how);
-        }
+}
+
+component Heading inherits Rectangle {
+    in property <string> text;
+    height: 32px;
+    Text {
+        x: Locale.at(16px, self.width, parent.width);
+        text: root.text;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        font-weight: Type.semibold;
     }
-    function open-menu(id: int, x: length, y: length) {
-        root.menu-id = id;
+}
+
+component RequestHistory inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        width: root.visible-width;
+        alignment: start;
+        padding-top: 12px;
+        padding-bottom: 24px;
+        if RequestsState.sent.length > 0: Heading { text: @tr("Sent to your devices"); }
+        for row in RequestsState.sent: SentItem { item: row; }
+        if RequestsState.answered.length > 0: Heading { text: @tr("History"); }
+        for row in RequestsState.answered: AnsweredItem { item: row; }
+    }
+}
+
+component RequestBar inherits Rectangle {
+    in property <bool> has-queues;
+    callback queue-menu(length);
+    callback more-menu();
+    property <bool> any: RequestsState.selected-count > 0;
+    property <bool> one: RequestsState.selected-count == 1;
+    property <bool> waiting: !RequestsState.history;
+    property <bool> slim: root.width < 760px;
+    height: Metrics.bar;
+    background: Theme.surface;
+    FlexboxLayout {
+        x: Locale.at(8px, self.width, parent.width);
+        width: parent.width - 16px;
+        height: parent.height;
+        flex-direction: Locale.row;
+        flex-wrap: FlexboxLayoutWrap.no-wrap;
+        alignment: LayoutAlignment.stretch;
+        cross-axis-alignment: CrossAxisAlignment.center;
+        spacing: 4px;
+        if root.waiting: Button {
+            kind: ButtonKind.filled;
+            has-icon: true;
+            icon: Icons.check;
+            text: root.one && RequestsState.shown.choose ? (RequestsState.shown.torrent ? @tr("Choose files…") : @tr("Choose quality…")) : @tr("Accept");
+            enabled: root.any;
+            clicked => { RequestsState.act("accept"); }
+        }
+        if root.waiting: Button { has-icon: true; icon: Icons.close; slim: root.slim; text: @tr("Reject"); enabled: root.any; clicked => { RequestsState.act("reject"); } }
+        if root.waiting: Rectangle { width: 9px; Rectangle { width: 1px; height: 20px; background: Theme.outline-variant; } }
+        if root.waiting: Button { text: @tr("Options…"); enabled: root.one && !RequestsState.shown.choose; clicked => { RequestsState.act("options"); } }
+        if root.waiting && root.has-queues && !root.slim: Button {
+            text: @tr("Accept into queue");
+            has-trailing: true;
+            trailing-icon: Icons.arrow-drop-down;
+            enabled: root.any;
+            clicked => { root.queue-menu(self.absolute-position.x - root.absolute-position.x); }
+        }
+        if !root.waiting: Text { text: "  " + @tr("Sent and answered"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
+        Rectangle { horizontal-stretch: 1; }
+        Button {
+            text: root.waiting ? @tr("Sent and answered") : @tr("Waiting requests");
+            clicked => { RequestsState.history = !RequestsState.history; }
+        }
+        if root.waiting: IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more-menu(); } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
+}
+
+/// Downloads sent by the browser extension and other devices, waiting to be accepted.
+export component RequestsPane inherits Rectangle {
+    background: Theme.surface;
+    in property <[MenuEntry]> queues;
+    property <length> menu-x;
+    property <length> menu-y;
+    property <bool> has-queues: root.queues.length > 1;
+    // Whether the open menu is about every request.
+    property <bool> of-all;
+    function show-menu(x: length, y: length) {
         root.menu-x = x;
         root.menu-y = y;
-        accept-menu.show();
+        more.show();
     }
     VerticalLayout {
-        PageBar {
-            title: @tr("Incoming download requests");
-            if RequestsState.count > 0: Button {
-                text: @tr("Reject all");
-                clicked => { RequestsState.confirm-reject-all = true; }
+        bar := RequestBar {
+            has-queues: root.has-queues;
+            queue-menu(x) => {
+                root.of-all = false;
+                root.menu-x = x;
+                root.menu-y = bar.height;
+                queue-menu.show();
             }
-            if RequestsState.count > 0: Button {
-                kind: ButtonKind.tonal;
-                text: @tr("Accept all");
-                clicked => { RequestsState.accept-all(""); }
-            }
-            if RequestsState.count > 0: IconButton {
-                icon: Icons.arrow-drop-down;
-                tooltip: @tr("More ways to accept all");
-                clicked => {
-                    root.menu-browser = false;
-                    root.open-menu(-1, self.absolute-position.x - root.absolute-position.x + self.width, self.absolute-position.y - root.absolute-position.y + self.height);
-                }
-            }
+            more-menu => { root.show-menu(Locale.rtl ? 8px : root.width - more.width - 8px, bar.height); }
         }
         Rectangle {
             vertical-stretch: 1;
-            if root.empty: VerticalLayout {
-                alignment: center;
-                padding: 24px;
-                spacing: 8px;
-                Icon {
-                    x: (parent.width - self.width) / 2;
-                    size: 48px;
-                    source: Icons.inbox-o;
-                    colorize: Theme.outline;
-                }
-                Text { text: @tr("No requests waiting"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-                Text {
-                    text: @tr("What you send from the browser extension and your devices arrives here first.");
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                }
+            if !RequestsState.history && RequestsState.count == 0: EmptyRequests {
+                title: @tr("No requests waiting");
+                text: @tr("What you send from the browser extension and your devices arrives here first.");
             }
-            scroll := ScrollView {
-                visible: !root.empty;
-                width: 100%;
-                height: 100%;
-                content-width: self.visible-width;
-                content-height: body.preferred-height;
-                body := VerticalLayout {
-                    width: scroll.visible-width;
-                    alignment: start;
-                    padding-left: 24px;
-                    padding-right: 24px;
-                    padding-top: 12px;
-                    padding-bottom: 24px;
-                    spacing: Theme.density < 2 ? 6px : 10px;
-                    if RequestsState.count == 0: Text {
-                        text: @tr("No requests waiting");
-                        color: Theme.on-surface-variant;
-                        font-size: Type.body;
-                    }
-                    for row[i] in RequestsState.waiting: RequestCard {
-                        item: row;
-                        index: i;
-                        count: RequestsState.waiting.length;
-                        reveal-token: root.reveal-token;
-                        reveal => { root.reveal(self.absolute-position.y - body.absolute-position.y, self.height); }
-                        menu(x, y) => {
-                            root.menu-browser = row.browser;
-                            root.open-menu(row.id, self.absolute-position.x - root.absolute-position.x + x, self.absolute-position.y - root.absolute-position.y + y);
-                        }
-                    }
-                    if RequestsState.sent.length > 0: Text {
-                        text: @tr("Sent to your devices");
-                        height: 32px;
-                        color: Theme.primary;
-                        font-size: Type.body;
-                        font-weight: Type.medium;
-                        vertical-alignment: bottom;
-                    }
-                    for row in RequestsState.sent: SentItem { item: row; }
-                    if RequestsState.answered.length > 0: Text {
-                        text: @tr("History");
-                        height: 32px;
-                        color: Theme.primary;
-                        font-size: Type.body;
-                        font-weight: Type.medium;
-                        vertical-alignment: bottom;
-                    }
-                    for row in RequestsState.answered: AnsweredItem { item: row; }
-                }
+            if RequestsState.history && RequestsState.sent.length == 0 && RequestsState.answered.length == 0: EmptyRequests {
+                title: @tr("Nothing sent or answered yet");
+                text: @tr("What you send to your devices, and the requests you answered, show up here.");
             }
+            if !RequestsState.history && RequestsState.count > 0: RequestTable {
+                y: 0;
+                height: parent.height - facts.height;
+                menu(x, y) => { root.show-menu(x, y + bar.height); }
+            }
+            facts := RequestFacts {
+                y: parent.height - self.height;
+                height: RequestsState.history || RequestsState.count == 0 ? 0px : min(136px, parent.height * 0.4);
+                visible: self.height > 0px;
+            }
+            if RequestsState.history: RequestHistory { }
         }
     }
-
-    accept-menu := ContextMenu {
-        width: 300px;
-        x: max(0px, root.menu-x - self.width);
+    more := ContextMenu {
+        x: max(0px, min(root.menu-x, root.width - self.width));
         y: root.menu-y;
+        width: 300px;
+        property <bool> any: RequestsState.selected-count > 0;
         entries: [
-            { id: "paused", text: @tr("Add paused"), icon: Icons.pause },
-            { id: root.queues.length > 1 ? "queue" : "", text: root.queues.length > 1 ? @tr("Add to queue") : "", icon: Icons.list },
-            { id: "folder", text: @tr("Choose folder…"), icon: Icons.folder-open-o },
-            { id: root.menu-browser ? "browser" : "", text: root.menu-browser ? @tr("Reject and download in the browser") : "", icon: Icons.open-in-new },
+            { id: "paused", text: @tr("Add paused"), icon: Icons.pause, off: !self.any },
+            { id: root.has-queues ? "queue" : "", text: root.has-queues ? @tr("Accept into queue") : "", icon: Icons.list, off: !self.any },
+            { id: "folder", text: @tr("Choose folder…"), icon: Icons.folder-open-o, off: !self.any },
+            { id: "browser", text: RequestsState.selected-count == 1 && RequestsState.shown.browser ? @tr("Reject and download in the browser") : "", icon: Icons.open-in-new },
+            { separator: true },
+            { id: "accept-all", text: @tr("Accept all"), icon: Icons.check, shortcut: "Ctrl+Shift+Enter", off: RequestsState.count == 0 },
+            { id: "all-paused", text: @tr("Accept all, paused"), icon: Icons.pause, off: RequestsState.count == 0 },
+            { id: "all-queue", text: root.has-queues ? @tr("Accept all into a queue") : "", icon: Icons.list, off: RequestsState.count == 0 },
+            { id: "all-folder", text: @tr("Accept all into a folder…"), icon: Icons.folder-open-o, off: RequestsState.count == 0 },
+            { id: "reject-all", text: @tr("Reject all"), icon: Icons.close, off: RequestsState.count == 0 },
         ];
         pick(id) => {
-            if (id == "queue") {
+            if (id == "queue" || id == "all-queue") {
+                root.of-all = id == "all-queue";
                 queue-menu.show();
-            } else if (id == "browser") {
-                RequestsState.reject-to-browser(root.menu-id);
+            } else if (id == "accept-all") {
+                RequestsState.accept-all("");
+            } else if (id == "all-paused") {
+                RequestsState.accept-all("paused");
+            } else if (id == "all-folder") {
+                RequestsState.accept-all("folder");
+            } else if (id == "reject-all") {
+                RequestsState.confirm-reject-all = true;
             } else {
-                root.picked(id);
+                RequestsState.act(id);
             }
         }
     }
     queue-menu := ContextMenu {
-        x: max(0px, root.menu-x - self.width);
+        x: max(0px, min(root.menu-x, root.width - self.width));
         y: root.menu-y;
         entries: root.queues;
-        pick(id) => { root.picked(id); }
+        pick(id) => {
+            if (root.of-all) { RequestsState.accept-all(id); } else { RequestsState.act(id); }
+        }
     }
 }

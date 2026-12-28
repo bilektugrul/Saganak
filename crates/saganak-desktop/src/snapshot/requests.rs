@@ -12,7 +12,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use super::{chord, forced_language, press, save, settle};
 use crate::app::requests::{Links, RowTexts, answered_row, request_row};
 use crate::calendar::Names;
-use crate::{AppWindow, RequestsState};
+use crate::{AppWindow, RequestRow, RequestsState};
 
 const NOW: i64 = 1_798_300_000_000;
 
@@ -50,7 +50,7 @@ fn fill(app: &AppWindow) {
         names: (1..=20).map(|n| format!("holiday-{n:02}.jpg")).collect(),
         ..Links::default()
     };
-    let rows = vec![
+    let mut rows = vec![
         request_row(
             &IncomingRequest {
                 cookies: true,
@@ -101,6 +101,9 @@ fn fill(app: &AppWindow) {
         )
     };
     let st = app.global::<RequestsState>();
+    rows[0].selected = true;
+    st.set_shown(rows[0].clone());
+    st.set_selected_count(1);
     st.set_count(4);
     st.set_focused(4);
     st.set_waiting(ModelRc::new(VecModel::from(rows)));
@@ -120,11 +123,13 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     fill(app);
     let full = save(window, "requests.png", 1180, 760);
     assert_ne!(empty, full);
-    let primary = app.global::<crate::Theme>().get_primary();
+    let chosen = app.global::<crate::Theme>().get_secondary_container();
     assert!(
         full.iter()
-            .any(|p| (p.r, p.g, p.b) == (primary.red(), primary.green(), primary.blue())),
-        "the focused request is outlined"
+            .filter(|p| (p.r, p.g, p.b) == (chosen.red(), chosen.green(), chosen.blue()))
+            .count()
+            > 10_000,
+        "the chosen request is filled"
     );
     theme(app, ThemeMode::Dark);
     save(window, "requests-dark.png", 1180, 760);
@@ -134,6 +139,11 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_confirm_reject_all(true);
     save(window, "requests-reject-all.png", 1180, 760);
     st.set_confirm_reject_all(false);
+    st.set_history(true);
+    save(window, "requests-history.png", 1180, 760);
+    st.set_history(false);
+    st.set_selected_count(0);
+    st.set_shown(RequestRow::default());
     st.set_count(0);
     st.set_focused(-1);
     st.set_waiting(ModelRc::default());
@@ -176,6 +186,16 @@ pub(super) fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ["down", "accept", "reject", "options", "accept-all", "undo"]
     );
     calls.borrow_mut().clear();
+    chord(window, &[Key::Shift], &SharedString::from(Key::DownArrow));
+    chord(window, &[Key::Control], "a");
+    assert_eq!(*calls.borrow(), ["down-extend", "all"]);
+    calls.borrow_mut().clear();
+    st.set_history(true);
+    press(window, Key::Return);
+    press(window, Key::Delete);
+    chord(window, &[Key::Control, Key::Shift], &enter);
+    assert!(calls.borrow().is_empty(), "no answer to requests out of sight");
+    st.set_history(false);
     app.set_delete_count(1);
     settle(window, 50);
     app.invoke_restore_focus();

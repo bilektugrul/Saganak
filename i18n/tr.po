@@ -3465,56 +3465,48 @@ msgid "Nothing downloading"
 msgstr "İndirme yok"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "and {n} more link"
-msgid_plural "and {n} more links"
-msgstr[0] "ve {n} bağlantı daha"
-msgstr[1] "ve {n} bağlantı daha"
+msgctxt "desktop:RequestFacts"
+msgid "{n} request chosen"
+msgid_plural "{n} requests chosen"
+msgstr[0] "{n} istek seçili"
+msgstr[1] "{n} istek seçili"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
+msgctxt "desktop:RequestFacts"
+msgid "Link"
+msgstr "Bağlantı"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "Sender"
+msgstr "Gönderen"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "Note"
+msgstr "Not"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
 msgid "Local address"
 msgstr "Yerel adres"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
+msgctxt "desktop:RequestFacts"
 msgid "Came with sign-in details"
 msgstr "Oturum bilgisiyle geldi"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
+msgctxt "desktop:RequestFacts"
 msgid "Already in your list"
 msgstr "Zaten listenizde"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Reject"
-msgstr "Reddet"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Options…"
-msgstr "Seçenekler…"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Accept"
-msgstr "Kabul et"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Choose files…"
-msgstr "Dosyaları seç…"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Choose quality…"
-msgstr "Kaliteyi seç…"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "More ways to accept"
-msgstr "Diğer kabul seçenekleri"
+msgctxt "desktop:RequestFacts"
+msgid "and {n} more link"
+msgid_plural "and {n} more links"
+msgstr[0] "ve {n} bağlantı daha"
+msgstr[1] "ve {n} bağlantı daha"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:AnsweredItem"
@@ -3597,24 +3589,109 @@ msgid "Cancel"
 msgstr "İptal"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Incoming download requests"
-msgstr "Gelen İndirme İstekleri"
+msgctxt "desktop:RequestTable"
+msgid "Name"
+msgstr "Ad"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Reject all"
-msgstr "Tümünü reddet"
+msgctxt "desktop:RequestTable"
+msgid "Sender"
+msgstr "Gönderen"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Accept all"
-msgstr "Tümünü kabul et"
+msgctxt "desktop:RequestTable"
+msgid "Source"
+msgstr "Kaynak"
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "More ways to accept all"
-msgstr "Tümü için diğer kabul seçenekleri"
+msgctxt "desktop:RequestTable"
+msgid "Note"
+msgstr "Not"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Arrived"
+msgstr "Geldi"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Local address"
+msgstr "Yerel adres"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Already in your list"
+msgstr "Zaten listenizde"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Files to choose"
+msgstr "Dosya seçilecek"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Quality to choose"
+msgstr "Kalite seçilecek"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Came with sign-in details"
+msgstr "Oturum bilgisiyle geldi"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestHistory"
+msgid "Sent to your devices"
+msgstr "Cihazlarınıza gönderilenler"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestHistory"
+msgid "History"
+msgstr "Geçmiş"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Choose files…"
+msgstr "Dosyaları seç…"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Choose quality…"
+msgstr "Kaliteyi seç…"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Accept"
+msgstr "Kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Reject"
+msgstr "Reddet"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Options…"
+msgstr "Seçenekler…"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Accept into queue"
+msgstr "Kuyruğa kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Sent and answered"
+msgstr "Gönderilenler"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Waiting requests"
+msgstr "Bekleyen istekler"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "More"
+msgstr "Diğer"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
@@ -3628,13 +3705,13 @@ msgstr "Tarayıcı eklentisinden ve cihazlarınızdan gönderilenler önce buray
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "Sent to your devices"
-msgstr "Cihazlarınıza gönderilenler"
+msgid "Nothing sent or answered yet"
+msgstr "Henüz gönderilen ya da yanıtlanan yok"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "History"
-msgstr "Geçmiş"
+msgid "What you send to your devices, and the requests you answered, show up here."
+msgstr "Cihazlarınıza gönderdikleriniz ve yanıtladığınız istekler burada görünür."
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
@@ -3643,8 +3720,8 @@ msgstr "Duraklatılmış ekle"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "Add to queue"
-msgstr "Kuyruğa ekle"
+msgid "Accept into queue"
+msgstr "Kuyruğa kabul et"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
@@ -3655,6 +3732,31 @@ msgstr "Klasör seç…"
 msgctxt "desktop:RequestsPane"
 msgid "Reject and download in the browser"
 msgstr "Reddet, tarayıcıda indir"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all"
+msgstr "Tümünü kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all, paused"
+msgstr "Tümünü duraklatılmış kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all into a queue"
+msgstr "Tümünü bir kuyruğa kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all into a folder…"
+msgstr "Tümünü bir klasöre kabul et…"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Reject all"
+msgstr "Tümünü reddet"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsState"
@@ -18135,6 +18237,68 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "and {n} more link"
+#~ msgid_plural "and {n} more links"
+#~ msgstr[0] "ve {n} bağlantı daha"
+#~ msgstr[1] "ve {n} bağlantı daha"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Local address"
+#~ msgstr "Yerel adres"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Came with sign-in details"
+#~ msgstr "Oturum bilgisiyle geldi"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Already in your list"
+#~ msgstr "Zaten listenizde"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Reject"
+#~ msgstr "Reddet"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Options…"
+#~ msgstr "Seçenekler…"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Accept"
+#~ msgstr "Kabul et"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Choose files…"
+#~ msgstr "Dosyaları seç…"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "Choose quality…"
+#~ msgstr "Kaliteyi seç…"
+
+#~ msgctxt "desktop:RequestCard"
+#~ msgid "More ways to accept"
+#~ msgstr "Diğer kabul seçenekleri"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Incoming download requests"
+#~ msgstr "Gelen İndirme İstekleri"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "More ways to accept all"
+#~ msgstr "Tümü için diğer kabul seçenekleri"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Sent to your devices"
+#~ msgstr "Cihazlarınıza gönderilenler"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "History"
+#~ msgstr "Geçmiş"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Add to queue"
+#~ msgstr "Kuyruğa ekle"
 
 #~ msgctxt "desktop:ServerCard"
 #~ msgid "Banned until {}"

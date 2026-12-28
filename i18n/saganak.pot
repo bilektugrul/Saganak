@@ -3439,55 +3439,46 @@ msgid "Nothing downloading"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "and {n} more link"
-msgid_plural "and {n} more links"
+msgctxt "desktop:RequestFacts"
+msgid "{n} request chosen"
+msgid_plural "{n} requests chosen"
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
+msgctxt "desktop:RequestFacts"
+msgid "Link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "Sender"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "Note"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
 msgid "Local address"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
+msgctxt "desktop:RequestFacts"
 msgid "Came with sign-in details"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
+msgctxt "desktop:RequestFacts"
 msgid "Already in your list"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Reject"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Options…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Accept"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Choose files…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "Choose quality…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestCard"
-msgid "More ways to accept"
-msgstr ""
+msgctxt "desktop:RequestFacts"
+msgid "and {n} more link"
+msgid_plural "and {n} more links"
+msgstr[0] ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:AnsweredItem"
@@ -3570,23 +3561,108 @@ msgid "Cancel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Incoming download requests"
+msgctxt "desktop:RequestTable"
+msgid "Name"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Reject all"
+msgctxt "desktop:RequestTable"
+msgid "Sender"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Accept all"
+msgctxt "desktop:RequestTable"
+msgid "Source"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "More ways to accept all"
+msgctxt "desktop:RequestTable"
+msgid "Note"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Arrived"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Local address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Already in your list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Files to choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Quality to choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Came with sign-in details"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestHistory"
+msgid "Sent to your devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestHistory"
+msgid "History"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Choose files…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Choose quality…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Accept"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Reject"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Options…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Accept into queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Sent and answered"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Waiting requests"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "More"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3601,12 +3677,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "Sent to your devices"
+msgid "Nothing sent or answered yet"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "History"
+msgid "What you send to your devices, and the requests you answered, show up here."
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3616,7 +3692,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "Add to queue"
+msgid "Accept into queue"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3627,6 +3703,31 @@ msgstr ""
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
 msgid "Reject and download in the browser"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all, paused"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all into a queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Accept all into a folder…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Reject all"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

@@ -1284,13 +1284,12 @@ impl Presenter {
 
     fn connect_requests(w: &AppWindow, on: &On) {
         let st = w.global::<crate::RequestsState>();
-        bind!(st, on, on_accept, |p, id: i32| p.accept_request(requests::id_of(id)));
-        bind!(st, on, on_accept_how, |p, id: i32, how: SharedString| p
-            .accept_listed(vec![requests::id_of(id)], &how));
-        bind!(st, on, on_options, |p, id: i32| p.request_options(requests::id_of(id)));
-        bind!(st, on, on_reject, |p, id: i32| p.reject(vec![requests::id_of(id)]));
-        bind!(st, on, on_reject_to_browser, |p, id: i32| p
-            .reject_to_browser(requests::id_of(id)));
+        bind!(st, on, on_clicked, |p, id: i32, c: bool, s: bool| p.request_clicked(
+            requests::id_of(id),
+            c,
+            s
+        ));
+        bind!(st, on, on_act, |p, what: SharedString| p.request_act(&what));
         bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
         bind!(st, on, on_restore, |p, id: i32| p
