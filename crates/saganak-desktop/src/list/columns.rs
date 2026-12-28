@@ -20,7 +20,7 @@ pub const EXTRAS: [(ListColumn, &str, u16); 20] = [
     (ListColumn::Popularity, "column_popularity", 80),
     (ListColumn::Uploaded, "column_uploaded", 80),
     (ListColumn::Downloaded, "column_downloaded", 80),
-    (ListColumn::Remaining, "column_remaining", 80),
+    (ListColumn::Remaining, "column_remaining", 96),
     (ListColumn::TimeActive, "column_time_active", 80),
     (ListColumn::SeedingTime, "column_seeding_time", 80),
     (ListColumn::DownLimit, "column_down_limit", 90),

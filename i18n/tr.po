@@ -9589,7 +9589,7 @@ msgstr "İndirilen"
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_remaining"
 msgid "Remaining"
-msgstr "Kalan"
+msgstr "Kalan boyut"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_time_active"
