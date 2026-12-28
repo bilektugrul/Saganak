@@ -4,7 +4,7 @@ import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, SegmentMap, LinearProgress } from "components.slint";
 import { Labels } from "download_row.slint";
-import { LogRow, LogColors, LogState, LogTopic } from "logs.slint";
+import { LogLine } from "logs.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
 import { DetailState, HttpText, PartRow } from "detail.slint";
@@ -400,49 +400,6 @@ export component SpeedTab inherits VerticalLayout {
     }
 }
 
-component LogLine inherits Rectangle {
-    in property <LogRow> item;
-    in property <int> index;
-    in property <[TableColumn]> columns;
-    height: row.height + (detail.visible ? detail.height + 12px : 0px);
-    row := TableRow {
-        y: 0;
-        width: root.width;
-        height: Metrics.line;
-        index: root.index;
-        clicked => { if (root.item.detail != "") { LogState.toggle(root.item.id); } }
-        context-menu => { LogState.copy(root.item.id); }
-        Icon {
-            x: Locale.at(16px, self.width, parent.width);
-            y: (parent.height - self.height) / 2;
-            source: root.item.level == 0 ? Icons.bug-report-o : root.item.level == 1 ? Icons.info-o : root.item.level == 2 ? Icons.warning-amber-o : Icons.error-outline-o;
-            colorize: LogColors.of(root.item.level);
-        }
-        Cell { column: root.columns[1]; text: root.item.time; }
-        Cell { column: root.columns[2]; text: LogTopic.name(root.item.category); tint: Theme.on-surface-variant; }
-        Cell {
-            column: root.columns[3];
-            text: root.item.message + (root.item.repeat > 1 ? " × " + root.item.repeat : "")
-                + (root.item.detail != "" && !root.item.expanded ? " · " + root.item.first-line : "");
-            tint: root.item.level == 3 ? Theme.error : Theme.on-surface;
-        }
-    }
-    detail := TextInput {
-        x: Locale.at(root.columns[3].x + 8px, self.width, parent.width);
-        y: row.height;
-        width: root.columns[3].width - 16px;
-        height: self.preferred-height;
-        visible: root.item.expanded && root.item.detail != "";
-        text: root.item.detail;
-        read-only: true;
-        single-line: false;
-        wrap: char-wrap;
-        color: Theme.on-surface-variant;
-        font-size: Type.small;
-        font-family: Type.mono;
-    }
-}
-
 /// The download's latest log records.
 export component LogTab inherits PanelBody {
     property <length> topic: root.visible-width < 600px ? 0px : 96px;
@@ -450,6 +407,7 @@ export component LogTab inherits PanelBody {
         { x: 8px, width: 34px },
         { title: @tr("Time"), x: 42px, width: 78px },
         { title: @tr("Topic"), x: 120px, width: root.topic },
+        { x: 120px + root.topic },
         { title: @tr("Message"), x: 120px + root.topic, width: root.visible-width - 128px - root.topic },
     ];
     least: Metrics.header + 2 * Metrics.line + Metrics.control + 16px;

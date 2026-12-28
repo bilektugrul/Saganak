@@ -1,13 +1,13 @@
-import { Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { IconButton, FilterChip, SearchField, ContextMenu, DialogBox } from "components.slint";
-import { PageBar } from "command_bar.slint";
+import { Icon, IconButton, Button, FilterChip, Choices, SearchField, ContextMenu, DialogBox } from "components.slint";
+import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
 
 export struct LogRow {
     header: bool,
-    // 0 today, 1 yesterday, 2 another day in `date`.
+    // 0 today, 1 yesterday, 2 another day in `date`, 3 the note under the last one.
     day: int,
     date: string,
     id: int,
@@ -21,13 +21,26 @@ export struct LogRow {
     detail: string,
     first-line: string,
     expanded: bool,
+    // It is about a download, and that one is still in the list.
+    of-download: bool,
+    can-show: bool,
 }
 
 export global LogState {
     in property <bool> loaded;
     in-out property <int> level;
     in property <[LogRow]> rows;
-    in-out property <bool> searching;
+    in-out property <string> query;
+    in-out property <int> search-focus;
+    in-out property <int> selected: -1;
+    /// The row to bring into view, each time the number after it changes.
+    in property <int> reveal-row;
+    in property <int> reveal;
+    /// The row the menu is about, and where it opens.
+    in-out property <LogRow> menu-row;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <int> menu-asked;
     in-out property <bool> confirm-clear;
     in property <bool> verbose;
     in property <string> download-name;
@@ -35,7 +48,10 @@ export global LogState {
     callback level-picked(int);
     callback search-edited(string);
     callback toggle(int);
-    callback copy(int);
+    callback copy(int, /* details */ bool);
+    callback show-download(int);
+    callback only-download(int);
+    callback key(string);
     callback export();
     callback clear();
     callback verbose-toggled();
@@ -65,155 +81,183 @@ export global LogTopic {
     }
 }
 
-component Dot inherits Rectangle {
-    in property <int> level;
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
-    background: LogColors.of(root.level);
+/// A record; its columns are the icon, time, topic, download and message.
+export component LogLine inherits Rectangle {
+    in property <LogRow> item;
+    in property <int> index;
+    in property <[TableColumn]> columns;
+    in property <bool> selected;
+    callback picked();
+    property <bool> open: root.item.expanded && root.item.detail != "";
+    property <color> soft: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+    property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+    height: row.height + (root.open ? detail.height + 20px : 0px);
+    row := TableRow {
+        y: 0;
+        width: root.width;
+        height: Metrics.line;
+        index: root.index;
+        selected: root.selected;
+        accessible-role: list-item;
+        accessible-label: root.item.time + ", " + LogTopic.name(root.item.category) + ", " + root.item.title + ", " + root.item.message;
+        accessible-item-selectable: true;
+        accessible-item-selected: root.selected;
+        clicked => {
+            root.picked();
+            if (root.item.detail != "") { LogState.toggle(root.item.id); }
+        }
+        context-menu(x, y) => {
+            root.picked();
+            LogState.menu-row = root.item;
+            LogState.menu-x = self.absolute-position.x + x;
+            LogState.menu-y = self.absolute-position.y + y;
+            LogState.menu-asked += 1;
+        }
+        Icon {
+            x: Locale.at(16px, self.width, parent.width);
+            y: (parent.height - self.height) / 2;
+            source: root.item.level == 0 ? Icons.bug-report-o : root.item.level == 1 ? Icons.info-o : root.item.level == 2 ? Icons.warning-amber-o : Icons.error-outline-o;
+            colorize: LogColors.of(root.item.level);
+        }
+        Cell { column: root.columns[1]; text: root.item.time; tint: root.ink; }
+        if root.columns[2].width > 0px: Cell { column: root.columns[2]; text: LogTopic.name(root.item.category); tint: root.soft; }
+        if root.columns[3].width > 0px: Cell { column: root.columns[3]; text: root.item.title != "" ? root.item.title : "—"; tint: root.ink; }
+        Cell {
+            column: root.columns[4];
+            text: root.item.message + (root.item.repeat > 1 ? " × " + root.item.repeat : "")
+                + (root.item.detail != "" && !root.item.expanded ? " · " + root.item.first-line : "");
+            tint: root.item.level == 3 && !root.selected ? Theme.error : root.ink;
+        }
+    }
+    if root.open: Rectangle {
+        x: Locale.at(root.columns[3].x + 8px, self.width, parent.width);
+        y: row.height;
+        width: root.width - root.columns[3].x - 16px;
+        height: detail.height + 14px;
+        background: Theme.surface-container-highest;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+    }
+    detail := TextInput {
+        x: Locale.at(root.columns[3].x + 18px, self.width, parent.width);
+        y: row.height + 7px;
+        width: root.width - root.columns[3].x - 36px;
+        height: self.preferred-height;
+        visible: root.open;
+        text: root.item.detail;
+        read-only: true;
+        single-line: false;
+        wrap: char-wrap;
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        font-family: Type.mono;
+    }
 }
 
-export component LogEntryItem inherits Rectangle {
+component PageLine inherits Rectangle {
     in property <LogRow> item;
-    height: root.item.header ? 40px : body.preferred-height + 1px;
-    background: touch.has-hover && !root.item.header ? Theme.on-surface.with-alpha(0.04) : transparent;
-    Text {
-        visible: root.item.header;
-        x: 16px;
-        text: root.item.day == 0 ? @tr("Today") : root.item.day == 1 ? @tr("Yesterday") : root.item.date;
-        color: Theme.primary;
-        font-size: Type.body;
-        font-weight: Type.medium;
-        vertical-alignment: center;
+    in property <int> index;
+    in property <[TableColumn]> columns;
+    height: root.item.header ? 32px : line.height;
+    if root.item.header: Text {
+        x: Locale.at(16px, self.width, parent.width);
+        width: parent.width - 32px;
+        text: root.item.day == 0 ? @tr("Today") : root.item.day == 1 ? @tr("Yesterday") : root.item.day == 2 ? root.item.date
+            : @tr("The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked.");
+        horizontal-alignment: Locale.start;
+        color: Theme.on-surface-variant;
+        font-size: root.item.day == 3 ? Type.small : Type.body;
+        font-weight: root.item.day == 3 ? 400 : Type.semibold;
+        overflow: elide;
     }
-    touch := TouchArea {
-        enabled: !root.item.header;
-        pointer-event(e) => {
-            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { LogState.copy(root.item.id); }
-        }
-        clicked => { if (root.item.detail != "") { LogState.toggle(root.item.id); } }
-    }
-    body := HorizontalLayout {
-        visible: !root.item.header;
+    line := LogLine {
         y: 0;
-        height: self.preferred-height;
-        padding-left: 16px;
-        padding-right: 16px;
-        padding-top: 10px;
-        padding-bottom: 10px;
-        spacing: 10px;
-        VerticalLayout {
-            padding-top: 6px;
-            alignment: start;
-            Dot { level: root.item.level; }
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 2px;
-            alignment: start;
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                Text { text: root.item.time; color: Theme.on-surface-variant; font-size: Type.small; font-family: Type.mono; vertical-alignment: center; }
-                Rectangle {
-                    width: cat.preferred-width + 12px;
-                    height: 18px;
-                    border-radius: Theme.radius-control;
-                    background: Theme.surface-container-highest;
-                    cat := Text { text: LogTopic.name(root.item.category); color: Theme.on-surface-variant; font-size: Type.small; }
-                }
-                if root.item.repeat > 1: Text { text: "×" + root.item.repeat; color: Theme.primary; font-size: Type.small; vertical-alignment: center; }
-            }
-            if root.item.title != "": Text { text: root.item.title; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
-            Text {
-                text: root.item.message;
-                wrap: word-wrap;
-                color: root.item.level == 3 ? Theme.error : Theme.on-surface;
-                font-size: Type.body;
-            }
-            if root.item.detail != "" && !root.item.expanded: Text {
-                text: root.item.first-line;
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                overflow: elide;
-            }
-            if root.item.detail != "" && root.item.expanded: Rectangle {
-                border-radius: Theme.radius-control;
-                background: Theme.surface-container-highest;
-                height: detail.preferred-height + 16px;
-                detail := TextInput {
-                    x: 8px;
-                    width: parent.width - 16px;
-                    text: root.item.detail;
-                    read-only: true;
-                    wrap: word-wrap;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    font-family: Type.mono;
-                    single-line: false;
-                }
-            }
-        }
-    }
-    Rectangle {
+        width: root.width;
         visible: !root.item.header;
-        x: 16px;
-        y: parent.height - 1px;
-        height: 1px;
-        width: parent.width - 16px;
-        background: Theme.outline-variant.with-alpha(0.3);
+        item: root.item;
+        index: root.index;
+        columns: root.columns;
+        selected: LogState.selected == root.item.id;
+        picked => { LogState.selected = root.item.id; }
     }
+}
+
+component LogBar inherits Rectangle {
+    callback released();
+    callback more();
+    public function focus-search() { search.focus-input(); }
+    height: Metrics.bar;
+    property <bool> slim: root.width < 900px;
+    FlexboxLayout {
+        x: Locale.at(16px, self.width, parent.width);
+        width: parent.width - 22px;
+        height: parent.height;
+        flex-direction: Locale.row;
+        flex-wrap: FlexboxLayoutWrap.no-wrap;
+        alignment: LayoutAlignment.stretch;
+        cross-axis-alignment: CrossAxisAlignment.center;
+        spacing: 8px;
+        Text { text: @tr("Log"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
+        Choices {
+            options: [@tr("All"), @tr("Info"), @tr("Warning"), @tr("Error")];
+            selected: LogState.level;
+            picked(i) => { LogState.level-picked(i); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        search := SearchField {
+            width: root.slim ? 190px : 240px;
+            text <=> LogState.query;
+            placeholder: @tr("Search log");
+            hint: "Ctrl+F";
+            navigable: true;
+            edited(t) => { LogState.search-edited(t); }
+            released => { root.released(); }
+            moved(d) => {
+                root.released();
+                LogState.key(d < 0 ? "up" : "down");
+            }
+        }
+        if !root.slim: Button { text: @tr("Export…"); clicked => { LogState.export(); } }
+        if root.slim: IconButton { icon: Icons.share; tooltip: @tr("Export…"); clicked => { LogState.export(); } }
+        IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more(); } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
 }
 
 /// The general log: what each download and the app did, newest first.
 export component LogPane inherits Rectangle {
     background: Theme.surface;
+    /// The keyboard goes back to the records.
+    callback released();
+    property <bool> small: root.width < 760px;
+    property <length> name: root.small ? 150px : 220px;
+    property <[TableColumn]> columns: [
+        { x: 8px, width: 28px },
+        { title: @tr("Time"), x: 36px, width: 78px },
+        { title: @tr("Topic"), x: 114px, width: 96px },
+        { title: @tr("Download"), x: 210px, width: root.name },
+        { title: @tr("Message"), x: 210px + root.name, width: max(100px, root.width - 218px - root.name) },
+    ];
+    property <int> focus-asked: LogState.search-focus;
+    changed focus-asked => { bar.focus-search(); }
     VerticalLayout {
-        PageBar {
-            title: @tr("Log");
-            IconButton {
-                icon: Icons.search;
-                tooltip: @tr("Search log");
-                clicked => {
-                    LogState.searching = !LogState.searching;
-                    if (!LogState.searching) { LogState.search-edited(""); }
-                }
-            }
-            IconButton { icon: Icons.share; tooltip: @tr("Export…"); clicked => { LogState.export(); } }
-            more := IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { log-menu.show(); } }
+        bar := LogBar {
+            released => { root.released(); }
+            more => { log-menu.show(); }
         }
-        if LogState.searching: HorizontalLayout {
-            padding: 8px;
+        if LogState.download-name != "": HorizontalLayout {
             padding-left: 16px;
             padding-right: 16px;
-            padding-bottom: 4px;
-            SearchField {
-                placeholder: @tr("Search log");
-                navigable: true;
-                init => { self.focus-input(); }
-                edited(t) => { LogState.search-edited(t); }
-                released => {
-                    LogState.searching = false;
-                    LogState.search-edited("");
-                }
-            }
-        }
-        HorizontalLayout {
-            padding-left: 16px;
-            spacing: 8px;
             alignment: start;
             height: 36px;
-            FilterChip { y: 4px; text: @tr("All"); selected: LogState.level == 0; clicked => { LogState.level-picked(0); } }
-            FilterChip { y: 4px; text: @tr("Info"); selected: LogState.level == 1; clicked => { LogState.level-picked(1); } }
-            FilterChip { y: 4px; text: @tr("Warning"); selected: LogState.level == 2; clicked => { LogState.level-picked(2); } }
-            FilterChip { y: 4px; text: @tr("Error"); selected: LogState.level == 3; clicked => { LogState.level-picked(3); } }
-            if LogState.download-name != "": FilterChip {
+            FilterChip {
                 y: 4px;
                 text: LogState.download-name + "  ×";
                 selected: true;
                 clicked => { LogState.clear-download(); }
             }
         }
+        PlainHeader { columns: root.columns; }
         if LogState.loaded && LogState.rows.length == 0: VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
@@ -227,32 +271,51 @@ export component LogPane inherits Rectangle {
                 font-size: Type.small;
             }
         }
-        if LogState.rows.length > 0: ListView {
+        if LogState.rows.length > 0: list := ListView {
             vertical-stretch: 1;
-            for r in LogState.rows: LogEntryItem { item: r; }
+            property <int> reveal: LogState.reveal;
+            changed reveal => { self.ensure-row-visible(LogState.reveal-row, ScrollBehavior.instant); }
+            for r[i] in LogState.rows: PageLine { width: list.visible-width; item: r; index: i; columns: root.columns; }
         }
-        if LogState.rows.length > 0: HorizontalLayout {
-            padding-left: 16px;
-            height: 32px;
-            Text {
-            text: @tr("The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked.");
-            color: Theme.on-surface-variant;
-            font-size: Type.small;
-            vertical-alignment: center;
-            }
-        }
+        if !LogState.loaded: Rectangle { vertical-stretch: 1; }
     }
 
     log-menu := ContextMenu {
-        x: parent.width - self.width - 8px;
-        y: Metrics.bar - 4px;
+        x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
+        y: (Metrics.bar + Metrics.control) / 2 + 2px;
         width: 240px;
         entries: [
-            { id: "verbose", text: @tr("Verbose log"), icon: LogState.verbose ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "verbose", text: @tr("Verbose log"), check: LogState.verbose ? 2 : 1 },
             { id: "clear", text: @tr("Clear log"), icon: Icons.delete-o },
         ];
         pick(id) => {
             if (id == "verbose") { LogState.verbose-toggled(); } else if (id == "clear") { LogState.confirm-clear = true; }
+        }
+    }
+}
+
+/// What can be done with a record, here and in the details of a download.
+export component LogMenu inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    property <int> asked: LogState.menu-asked;
+    changed asked => { menu.show(); }
+    property <LogRow> row: LogState.menu-row;
+    menu := ContextMenu {
+        x: max(0px, min(LogState.menu-x, root.width - self.width));
+        y: LogState.menu-y;
+        width: 240px;
+        entries: [
+            { id: "copy", text: @tr("Copy message"), icon: Icons.content-copy-o, shortcut: "Ctrl+C" },
+            { id: "detail", text: root.row.detail != "" ? @tr("Copy with details") : "" },
+            { separator: root.row.of-download },
+            { id: "show", text: root.row.can-show ? @tr("Show the download") : "" },
+            { id: "only", text: root.row.of-download && LogState.download-name == "" ? @tr("Only this download") : "" },
+        ];
+        pick(id) => {
+            if (id == "copy" || id == "detail") { LogState.copy(root.row.id, id == "detail"); }
+            if (id == "show") { LogState.show-download(root.row.id); }
+            if (id == "only") { LogState.only-download(root.row.id); }
         }
     }
 }

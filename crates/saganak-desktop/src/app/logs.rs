@@ -1,14 +1,14 @@
 //! The log screen: queries the records for the chosen level and search, grouped by day.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
 use saganak_domain::download::DownloadId;
 use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use saganak_i18n::texts;
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model};
 
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
@@ -95,6 +95,7 @@ pub fn rows(entries: &[LogEntry], expanded: &BTreeSet<i64>, names: &Names) -> Ve
             detail: detail.into(),
             first_line: detail.lines().next().unwrap_or_default().into(),
             expanded: expanded.contains(&e.id),
+            of_download: e.download_id.is_some(),
             ..LogRow::default()
         });
     }
@@ -167,12 +168,8 @@ impl Presenter {
     fn show_detail_logs(&self) {
         let Some(w) = self.window() else { return };
         let names = Names::new(&texts());
-        let list: Vec<LogRow> = PAGE.with_borrow(|p| {
-            rows(&p.detail_entries, &p.expanded, &names)
-                .into_iter()
-                .filter(|r| !r.header)
-                .collect()
-        });
+        let mut list = PAGE.with_borrow(|p| rows(&p.detail_entries, &p.expanded, &names));
+        list.retain(|r| !r.header);
         let state = w.global::<DetailState>();
         super::keep_rows(&state.get_log_rows(), list, |m| state.set_log_rows(m));
     }
@@ -205,10 +202,85 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let names = Names::new(&texts());
         let s = w.global::<LogState>();
-        PAGE.with_borrow(|p| {
-            s.set_loaded(true);
-            s.set_rows(ModelRc::new(VecModel::from(rows(&p.entries, &p.expanded, &names))));
+        let mut list = PAGE.with_borrow(|p| {
+            let known: HashSet<DownloadId> = self.state.borrow().items.iter().map(|d| d.id).collect();
+            let gone: HashSet<i32> = p
+                .entries
+                .iter()
+                .filter(|e| e.download_id.is_none_or(|id| !known.contains(&id)))
+                .filter_map(|e| i32::try_from(e.id).ok())
+                .collect();
+            let mut list = rows(&p.entries, &p.expanded, &names);
+            for r in list.iter_mut().filter(|r| !r.header) {
+                r.can_show = !gone.contains(&r.id);
+            }
+            list
         });
+        if !list.is_empty() {
+            list.push(LogRow {
+                header: true,
+                day: 3,
+                ..LogRow::default()
+            });
+        }
+        s.set_loaded(true);
+        super::keep_rows(&s.get_rows(), list, |m| s.set_rows(m));
+    }
+
+    /// Walks the records, or does something with the chosen one.
+    pub(super) fn log_key(&self, key: &str) {
+        let Some(w) = self.window() else { return };
+        let s = w.global::<LogState>();
+        let chosen = s.get_selected();
+        let records: Vec<(usize, i32)> = s
+            .get_rows()
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| !r.header)
+            .map(|(i, r)| (i, r.id))
+            .collect();
+        let at = records.iter().position(|(_, id)| *id == chosen);
+        let last = records.len().saturating_sub(1);
+        let to = match key {
+            "up" => at.map_or(0, |i| i.saturating_sub(1)),
+            "down" => at.map_or(0, |i| (i + 1).min(last)),
+            "home" => 0,
+            "end" => last,
+            "toggle" if at.is_some() => return self.log_toggled(chosen),
+            "copy" if at.is_some() => return self.log_copy(chosen, false),
+            _ => return,
+        };
+        if let Some((row, id)) = records.get(to) {
+            s.set_selected(*id);
+            s.set_reveal_row(i32::try_from(*row).unwrap_or(0));
+            s.set_reveal(s.get_reveal().wrapping_add(1));
+        }
+    }
+
+    fn log_entry(id: i32) -> Option<LogEntry> {
+        PAGE.with_borrow(|p| {
+            p.entries
+                .iter()
+                .chain(&p.detail_entries)
+                .find(|e| e.id == i64::from(id))
+                .cloned()
+        })
+    }
+
+    pub(super) fn log_show_download(&self, id: i32) {
+        if let Some(download) = Self::log_entry(id).and_then(|e| e.download_id) {
+            self.show_download(download);
+        }
+    }
+
+    pub(super) fn log_only_download(&self, id: i32) {
+        let Some(w) = self.window() else { return };
+        let Some(entry) = Self::log_entry(id) else { return };
+        PAGE.with_borrow_mut(|p| p.download = entry.download_id.map(|d| d.0));
+        w.global::<LogState>()
+            .set_download_name(entry.title.unwrap_or_default().into());
+        w.set_section(2);
+        self.refresh_logs();
     }
 
     pub(super) fn log_level_picked(&self, level: i32) {
@@ -243,26 +315,17 @@ impl Presenter {
         self.show_detail_logs();
     }
 
+    /// Copies the message; with its details, the time and those as well.
     #[allow(clippy::unused_self)]
-    pub(super) fn log_copy(&self, id: i32) {
-        let text = PAGE.with_borrow(|p| {
-            p.entries
-                .iter()
-                .chain(&p.detail_entries)
-                .find(|e| e.id == i64::from(id))
-                .map(|e| {
-                    let time = calendar::local(e.time).map_or_else(String::new, |z| z.strftime("%H:%M:%S").to_string());
-                    let mut s = format!("{time} {}", e.message);
-                    if let Some(d) = &e.detail {
-                        s.push('\n');
-                        s.push_str(d);
-                    }
-                    s
-                })
-        });
-        if let Some(text) = text {
-            crate::clipboard::set_text(&text);
-        }
+    pub(super) fn log_copy(&self, id: i32, detailed: bool) {
+        let Some(e) = Self::log_entry(id) else { return };
+        let text = if detailed {
+            let time = calendar::local(e.time).map_or_else(String::new, |z| z.strftime("%H:%M:%S").to_string());
+            format!("{time} {}\n{}", e.message, e.detail.unwrap_or_default())
+        } else {
+            e.message
+        };
+        crate::clipboard::set_text(&text);
     }
 
     pub(super) fn log_export(&self) {

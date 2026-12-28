@@ -2405,6 +2405,7 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(1);
     crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
     let downloads = save(window, "stats.png", 1180, 1500);
+    save(window, "stats-1180.png", 1180, 760);
     app.global::<crate::StatsState>().set_show_uploads(true);
     assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
     app.global::<crate::StatsState>().set_show_uploads(false);
@@ -2559,23 +2560,35 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         &entries, &expanded, &names,
     ))));
     save(window, "logs.png", 1180, 700);
-    s.set_searching(true);
-    let pixels = save(window, "logs-search.png", 1180, 700);
-    let edge = app.global::<crate::Theme>().get_primary();
-    let same = |p: &Rgb8Pixel| p.r == edge.red() && p.g == edge.green() && p.b == edge.blue();
-    let column: Vec<bool> = pixels
-        .iter()
-        .skip(1180 - 60)
-        .step_by(1180)
-        .take(120)
-        .map(same)
-        .collect();
-    let height = column.iter().rposition(|e| *e).unwrap_or(0) + 1 - column.iter().position(|e| *e).unwrap_or(0);
-    assert!(
-        MIRRORED.get() || (30..=34).contains(&height),
-        "the search field is one line high, not {height} px"
-    );
-    s.set_searching(false);
+    let keys = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&keys);
+    s.on_key(move |k| log.borrow_mut().push(k.into()));
+    let copied = Rc::new(std::cell::Cell::new(0));
+    let count = Rc::clone(&copied);
+    s.on_copy(move |_, _| count.set(count.get() + 1));
+    app.invoke_restore_focus();
+    press(window, slint::platform::Key::DownArrow);
+    press(window, slint::platform::Key::Return);
+    chord(window, &[slint::platform::Key::Control], "c");
+    chord(window, &[slint::platform::Key::Control], "f");
+    press(window, slint::platform::Key::DownArrow);
+    assert_eq!(*keys.borrow(), ["down", "toggle", "copy", "down"]);
+    s.set_selected(3);
+    save(window, "logs-selected.png", 1180, 700);
+    let mut row = s.get_rows().row_data(2).unwrap();
+    row.of_download = true;
+    row.can_show = true;
+    s.set_menu_row(row);
+    s.set_menu_x(560.0);
+    s.set_menu_y(170.0);
+    s.set_menu_asked(1);
+    settle(window, 50);
+    save(window, "logs-menu.png", 1180, 700);
+    assert_eq!(copied.get(), 0, "nothing is copied before it is asked for");
+    press(window, slint::platform::Key::Escape);
+    settle(window, 50);
+    save(window, "logs-narrow.png", 720, 480);
+    s.set_selected(-1);
     app.set_section(0);
 }
 

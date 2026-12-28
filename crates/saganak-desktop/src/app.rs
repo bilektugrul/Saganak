@@ -1653,7 +1653,10 @@ impl Presenter {
         bind!(ls, on, on_search_edited, |p, t: SharedString| p
             .log_search_edited(t.to_string()));
         bind!(ls, on, on_toggle, |p, id: i32| p.log_toggled(id));
-        bind!(ls, on, on_copy, |p, id: i32| p.log_copy(id));
+        bind!(ls, on, on_copy, |p, id: i32, detailed: bool| p.log_copy(id, detailed));
+        bind!(ls, on, on_show_download, |p, id: i32| p.log_show_download(id));
+        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_download(id));
+        bind!(ls, on, on_key, |p, key: SharedString| p.log_key(&key));
         bind!(ls, on, on_export, |p| p.log_export());
         bind!(ls, on, on_clear, |p| p.log_clear());
         bind!(ls, on, on_clear_download, |p| p.log_clear_download());
