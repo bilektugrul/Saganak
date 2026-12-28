@@ -16,6 +16,7 @@ mod extension_install;
 mod incoming;
 mod list;
 mod locale;
+mod menu_keys;
 mod notifier;
 #[cfg(windows)]
 #[path = "win/mod.rs"]

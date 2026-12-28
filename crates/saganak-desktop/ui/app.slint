@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme, Type, ExtraColumn } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, DialogBox, Snackbar, MenuEntry } from "components.slint";
+import { Icon, DialogBox, Snackbar, MenuEntry, MenuKeys, SubMenu } from "components.slint";
 import { DownloadsPane, DownloadRow, SideFilter, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { TorrentAddState } from "torrent_add.slint";
@@ -24,7 +24,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { Locale, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -110,6 +110,8 @@ export component AppWindow inherits Window {
 
     out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
     callback system-theme-changed();
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
     changed system-dark => { root.system-theme-changed(); }
     // 0 downloads, 1 statistics, 2 logs, 3 settings, 4 requests.
     in-out property <int> section: 0;

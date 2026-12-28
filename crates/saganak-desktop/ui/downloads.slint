@@ -1234,7 +1234,8 @@ export component DownloadsPane inherits Rectangle {
     }
     // The room a submenu may take beside the row's menu.
     property <length> submenu-room: 380px;
-    property <bool> menu-leftwards: root.menu-x + 220px + root.submenu-room > root.menu-span;
+    property <length> menu-width: 250px;
+    property <bool> menu-leftwards: root.menu-x + root.menu-width + root.submenu-room > root.menu-span;
     property <[MenuEntry]> torrent-entries: [
         { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
         { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
@@ -1271,9 +1272,9 @@ export component DownloadsPane inherits Rectangle {
         }
     }
     row-menu := ContextMenu {
-        x: root.menu-leftwards ? min(root.menu-x, root.menu-span - 220px) - self.sub-width : root.menu-x;
+        x: root.menu-leftwards ? min(root.menu-x, root.menu-span - root.menu-width) - self.sub-width : root.menu-x;
         y: root.menu-y;
-        width: 220px + self.sub-width;
+        width: root.menu-width + self.sub-width;
         sub-width: root.submenu-room;
         leftwards: root.menu-leftwards;
         room: root.height - root.menu-y;
@@ -1367,14 +1368,13 @@ export component DownloadsPane inherits Rectangle {
     }
     extra-column-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
-        y: max(0px, min(root.menu-y, root.height - self.height));
+        y: root.menu-y;
         entries: root.extra-column-entries;
         pick(id) => { root.extra-column-picked(id); }
     }
     empty-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
-        y: min(root.menu-y, root.height - 260px);
-        width: 260px;
+        y: root.menu-y;
         entries: root.status-filter == 5 ? [
             { id: "select-all", text: @tr("Select all"), icon: Icons.select-all },
         ] : [

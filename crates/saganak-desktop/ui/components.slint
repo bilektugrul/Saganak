@@ -36,8 +36,17 @@ export component KeyFocus inherits FocusScope {
     focus-on-click: false;
     focus-on-tab-navigation: root.tab-stop;
     property <bool> ring;
-    focus-gained(reason) => { self.ring = reason == FocusReason.tab-navigation; }
-    focus-lost => { self.ring = false; }
+    // A menu takes the focus while it is open; the ring comes back with it.
+    focus-gained(reason) => {
+        if (reason != FocusReason.popup-activation) {
+            self.ring = reason == FocusReason.tab-navigation;
+        }
+    }
+    focus-lost(reason) => {
+        if (reason != FocusReason.popup-activation) {
+            self.ring = false;
+        }
+    }
     key-pressed(e) => {
         if (e.text == " " || e.text == Key.Return) {
             root.pressed();
@@ -473,6 +482,10 @@ export struct MenuEntry {
     check: int,
     // Opens the submenu of this entry instead of being picked.
     sub: bool,
+    // The keys that do the same without the menu.
+    shortcut: string,
+    // Shown greyed out and passed over.
+    off: bool,
 }
 
 /// What opens beside a menu's entry.
@@ -482,83 +495,132 @@ export struct SubMenu {
     entries: [MenuEntry],
 }
 
+/// What a menu's keyboard needs to know about its entries, answered by menu_keys.rs.
+export global MenuKeys {
+    /// The next entry that can be chosen from one on, going round at the ends; -1 for none.
+    pure callback step([MenuEntry], /* from */ int, /* by */ int) -> int;
+    /// The next entry that starts with a letter; the same one when none does.
+    pure callback find([MenuEntry], /* from */ int, /* letter */ string) -> int;
+    /// How far down an entry begins in a menu whose lines are this high.
+    pure callback top([MenuEntry], /* entry */ int, /* line */ length) -> length;
+    /// The place of an entry's submenu among the menu's.
+    pure callback sub-of([SubMenu], /* entry */ string) -> int;
+    /// A menu is never higher than the window.
+    in-out property <length> window-height: 480px;
+}
+
 component MenuPanel inherits Rectangle {
     in property <[MenuEntry]> entries;
-    in property <length> least-width;
-    // The entry whose submenu is open.
-    in property <string> unfolded;
-    callback pick(string);
-    // The mouse came to an entry, and an entry with a submenu was clicked.
-    callback entered(string, length);
-    callback unfold(string, length);
+    in property <int> current: -1;
+    /// Tells the entries of a submenu from the menu's own for screen readers.
+    in property <int> first-index;
+    out property <length> offset: flick.content-y;
+    out property <length> wanted-width: list.preferred-width + 8px;
+    callback entered(int);
+    callback chosen(int);
+    changed current => {
+        let top = MenuKeys.top(root.entries, root.current, Metrics.line);
+        if (root.current >= 0 && top + flick.content-y < 0px) {
+            flick.content-y = -top;
+        } else if (root.current >= 0 && top + Metrics.line + flick.content-y > flick.height) {
+            flick.content-y = flick.height - top - Metrics.line;
+        }
+    }
+    height: min(MenuKeys.top(root.entries, root.entries.length, Metrics.line) + 8px, MenuKeys.window-height - 8px);
     background: Theme.surface-container;
     border-radius: Theme.radius-window;
-    drop-shadow-blur: 8px;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    drop-shadow-blur: 24px;
     drop-shadow-offset-y: 2px;
-    drop-shadow-color: #00000040;
-    VerticalLayout {
-        padding-top: 8px;
-        padding-bottom: 8px;
-        Rectangle {
-            height: 0;
-            min-width: root.least-width;
-        }
-        // An entry without text is left out, so a menu can drop entries that don't apply.
-        for e in root.entries: row := Rectangle {
-            height: e.separator ? 17px : e.text == "" ? 0 : Metrics.line;
-            if e.separator: Divider {
-                y: 8px;
-                background: Theme.outline-variant;
-            }
-            if !e.separator && e.text != "": Rectangle {
-                StateLayer {
-                    hovered: item-touch.has-hover || (e.sub && root.unfolded == e.id);
-                    pressed: item-touch.pressed;
+    drop-shadow-color: #00000060;
+    flick := Flickable {
+        x: 4px;
+        y: 4px;
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        interactive: false;
+        content-width: self.width;
+        content-height: list.preferred-height;
+        list := VerticalLayout {
+            width: flick.width;
+            // An entry without text is left out, so a menu can drop entries that don't apply.
+            for e[i] in root.entries: row := Rectangle {
+                property <bool> chosen: root.current == i;
+                property <color> ink: self.chosen ? Theme.on-secondary-container : Theme.on-surface;
+                property <color> soft: self.chosen ? Theme.on-secondary-container : Theme.on-surface-variant;
+                height: e.separator ? 9px : e.text == "" ? 0 : Metrics.line;
+                if e.separator: Divider {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.width - 8px;
                 }
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    spacing: 12px;
-                    if !Locale.rtl: Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
-                        colorize: Theme.on-surface-variant;
-                    }
-                    if Locale.rtl && e.sub: Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.chevron-right;
-                        colorize: Theme.on-surface-variant;
-                    }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: e.text;
-                        color: Theme.on-surface;
-                        font-size: Type.body;
-                        vertical-alignment: center;
-                    }
-                    if !Locale.rtl && e.sub: Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.chevron-right;
-                        colorize: Theme.on-surface-variant;
-                    }
-                    if Locale.rtl: Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
-                        colorize: Theme.on-surface-variant;
-                    }
-                }
-                item-touch := TouchArea {
-                    changed has-hover => {
-                        if (self.has-hover) {
-                            root.entered(e.id, row.y);
+                if !e.separator && e.text != "": Rectangle {
+                    accessible-role: list-item;
+                    accessible-label: e.text;
+                    accessible-description: e.shortcut;
+                    accessible-enabled: !e.off;
+                    accessible-expandable: e.sub;
+                    accessible-item-index: root.first-index + i;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: row.chosen;
+                    accessible-action-default => { if (!e.off) { root.chosen(i); } }
+                    border-radius: Theme.radius-control;
+                    background: row.chosen ? Theme.secondary-container : transparent;
+                    opacity: e.off ? 0.42 : 1;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 10px;
+                        if !Locale.rtl: Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
+                            colorize: row.soft;
+                        }
+                        if Locale.rtl && e.sub: Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: Icons.chevron-right;
+                            colorize: row.soft;
+                        }
+                        if Locale.rtl && e.shortcut != "": Text {
+                            text: e.shortcut;
+                            color: row.soft;
+                            font-size: Type.small;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: e.text;
+                            color: row.ink;
+                            font-size: Type.body;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if !Locale.rtl && e.shortcut != "": Text {
+                            text: e.shortcut;
+                            color: row.soft;
+                            font-size: Type.small;
+                            vertical-alignment: center;
+                        }
+                        if !Locale.rtl && e.sub: Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: Icons.chevron-right;
+                            colorize: row.soft;
+                        }
+                        if Locale.rtl: Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
+                            colorize: row.soft;
                         }
                     }
-                    clicked => {
-                        if (e.sub) {
-                            root.unfold(e.id, row.y);
-                        } else {
-                            root.pick(e.id);
+                    item-touch := TouchArea {
+                        enabled: !e.off;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                root.entered(i);
+                            }
                         }
+                        clicked => { root.chosen(i); }
                     }
                 }
             }
@@ -576,80 +638,160 @@ export component ContextMenu inherits PopupWindow {
     in property <bool> leftwards;
     // How far down the submenus may reach.
     in property <length> room;
-    property <string> unfolded;
-    property <length> unfolded-y;
-    property <string> next;
-    property <length> next-y;
+    /// Opened with the keyboard: the first entry is chosen from the start.
+    in property <bool> by-keys;
+    // The chosen entry, by the mouse or the keyboard.
+    property <int> current: root.by-keys ? MenuKeys.step(root.entries, -1, 1) : -1;
+    // The entry whose submenu is open, that submenu, and the entry chosen in it.
+    property <int> unfolded: -1;
+    property <int> sub: -1;
+    property <bool> in-sub;
+    property <int> sub-current: -1;
+    property <int> next;
     callback pick(string);
     close-policy: PopupClosePolicy.close-on-click-outside;
-    width: 220px;
+    forward-focus: keys;
+    width: 250px;
+    height: box.preferred-height;
 
-    // The free part belongs to the popup, but a click there is one beside the menu.
-    TouchArea {
-        pointer-event(e) => {
-            if (e.kind == PointerEventKind.down) {
-                root.close();
-            }
-        }
-    }
     // On the way into a submenu the mouse may cross other entries.
     turn := Timer {
         interval: 180ms;
         running: false;
         triggered => {
             self.running = false;
-            root.unfolded = root.next;
-            root.unfolded-y = root.next-y;
+            keys.unfold(root.next);
         }
     }
-    HorizontalLayout {
-        Rectangle { width: root.leftwards ? root.sub-width : 0; }
-        column := VerticalLayout {
-            alignment: LayoutAlignment.start;
-            panel := MenuPanel {
-                least-width: root.width - root.sub-width;
-                entries: root.entries;
-                unfolded: root.unfolded;
-                entered(id, y) => {
-                    root.next = id;
-                    root.next-y = y;
-                    turn.running = root.next != root.unfolded;
-                    if (turn.running) {
-                        turn.restart();
-                    }
+    keys := FocusScope {
+        function unfold(i: int) {
+            root.sub = root.entries[i].sub ? MenuKeys.sub-of(root.submenus, root.entries[i].id) : -1;
+            root.unfolded = root.sub >= 0 ? i : -1;
+            root.in-sub = false;
+            root.sub-current = -1;
+        }
+        function enter-sub() {
+            turn.running = false;
+            self.unfold(root.current);
+            if (root.sub >= 0) {
+                root.in-sub = true;
+                root.sub-current = MenuKeys.step(root.submenus[root.sub].entries, -1, 1);
+            }
+        }
+        function choose(id: string) {
+            root.pick(id);
+            root.close();
+        }
+        function move(from: int, by: int) {
+            turn.running = false;
+            if (root.in-sub) {
+                root.sub-current = MenuKeys.step(root.submenus[root.sub].entries, from, by);
+            } else {
+                self.unfold(-1);
+                root.current = MenuKeys.step(root.entries, from, by);
+            }
+        }
+        accessible-role: list;
+        accessible-delegate-focus: root.in-sub ? (root.sub + 1) * 1000 + root.sub-current : root.current;
+        key-pressed(e) => {
+            let at = root.in-sub ? root.sub-current : root.current;
+            let count = root.in-sub ? root.submenus[root.sub].entries.length : root.entries.length;
+            if (e.text == Key.DownArrow) { self.move(at, 1); return accept; }
+            if (e.text == Key.UpArrow) { self.move(at < 0 ? count : at, -1); return accept; }
+            if (e.text == Key.Home) { self.move(-1, 1); return accept; }
+            if (e.text == Key.End) { self.move(count, -1); return accept; }
+            if (e.text == (Locale.rtl ? Key.LeftArrow : Key.RightArrow)) {
+                if (!root.in-sub && at >= 0 && root.entries[at].sub) { self.enter-sub(); }
+                return accept;
+            }
+            if (e.text == (Locale.rtl ? Key.RightArrow : Key.LeftArrow)) {
+                if (root.in-sub) { self.unfold(-1); }
+                return accept;
+            }
+            if (e.text == Key.Return || e.text == " ") {
+                if (root.in-sub && at >= 0) {
+                    self.choose(root.submenus[root.sub].entries[at].id);
+                } else if (at >= 0 && root.entries[at].sub) {
+                    self.enter-sub();
+                } else if (at >= 0) {
+                    self.choose(root.entries[at].id);
                 }
-                unfold(id, y) => {
-                    turn.running = false;
-                    root.unfolded = id;
-                    root.unfolded-y = y;
+                return accept;
+            }
+            if (e.text == Key.Escape) {
+                if (root.in-sub) { self.unfold(-1); return accept; }
+                return reject;
+            }
+            if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta) {
+                if (root.in-sub) {
+                    root.sub-current = MenuKeys.find(root.submenus[root.sub].entries, at, e.text);
+                } else {
+                    root.current = MenuKeys.find(root.entries, at, e.text);
                 }
-                pick(id) => {
-                    root.pick(id);
+            }
+            accept
+        }
+        // The free part belongs to the popup, but a click there is one beside the menu.
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
                     root.close();
                 }
             }
         }
-        Rectangle {
-            width: root.leftwards ? 0 : root.sub-width;
-            min-height: root.submenus.length == 0 ? 0 : min(root.room, panel.preferred-height + 400px);
+        box := HorizontalLayout {
+            Rectangle { width: root.leftwards ? root.sub-width : 0; }
+            column := VerticalLayout {
+                alignment: LayoutAlignment.start;
+                panel := MenuPanel {
+                    width: root.width - root.sub-width;
+                    entries: root.entries;
+                    current: root.in-sub ? root.unfolded : root.current;
+                    entered(i) => {
+                        root.current = i;
+                        if (root.in-sub) {
+                            root.in-sub = false;
+                            root.sub-current = -1;
+                        }
+                        root.next = i;
+                        turn.running = root.next != root.unfolded;
+                        if (turn.running) {
+                            turn.restart();
+                        }
+                    }
+                    chosen(i) => {
+                        if (root.entries[i].sub) {
+                            turn.running = false;
+                            keys.unfold(i);
+                        } else {
+                            keys.choose(root.entries[i].id);
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                width: root.leftwards ? 0 : root.sub-width;
+                min-height: root.submenus.length == 0 ? 0 : min(root.room, panel.height + 240px);
+            }
+            for s in root.submenus: Rectangle {
+                width: 0;
+                min-height: MenuKeys.top(s.entries, s.entries.length, Metrics.line) + 8px;
+            }
         }
-        for s in root.submenus: Rectangle {
-            width: 0;
-            min-height: s.entries.length * Metrics.line + 16px;
-        }
-    }
-    for s in root.submenus: MenuPanel {
-        visible: root.unfolded == s.of;
-        x: root.leftwards ? root.sub-width - self.width : column.x + column.width;
-        y: max(0px, min(root.unfolded-y - 8px, root.height - self.height));
-        width: self.preferred-width;
-        height: self.preferred-height;
-        least-width: s.width;
-        entries: s.entries;
-        entered => { turn.running = false; }
-        pick(id) => {
-            root.pick(id);
-            root.close();
+        for s[k] in root.submenus: MenuPanel {
+            visible: root.sub == k;
+            x: root.leftwards ? root.sub-width - self.width : column.x + column.width;
+            y: max(0px, min(MenuKeys.top(root.entries, root.unfolded, Metrics.line) + panel.offset, root.height - self.height));
+            width: max(s.width, self.wanted-width);
+            entries: s.entries;
+            current: root.in-sub && root.sub == k ? root.sub-current : -1;
+            first-index: (k + 1) * 1000;
+            entered(i) => {
+                turn.running = false;
+                root.in-sub = true;
+                root.sub-current = i;
+            }
+            chosen(i) => { keys.choose(s.entries[i].id); }
         }
     }
 }
