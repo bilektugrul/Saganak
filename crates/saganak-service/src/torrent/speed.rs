@@ -170,7 +170,13 @@ impl Inner {
             self.limit_files(0);
             own
         } else {
-            let files: Vec<u64> = self.live.borrow().values().map(|l| l.speed).collect();
+            let files: Vec<u64> = self
+                .live
+                .borrow()
+                .iter()
+                .filter(|(id, _)| !active.contains(id))
+                .map(|(_, l)| l.speed)
+                .collect();
             let downloading = active.len() > lock(&self.torrent.seeding).len();
             let (for_files, for_torrents) = share(
                 total,

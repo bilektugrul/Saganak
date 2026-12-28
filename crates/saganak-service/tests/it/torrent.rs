@@ -265,6 +265,46 @@ async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_downloaded_size_moves_between_saves_and_survives_a_pause() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let service = start(dir.path());
+    let slow = SeederOptions {
+        upload_bps: Some(200_000),
+        ..SeederOptions::default()
+    };
+    let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, slow).await;
+    let mut item = add(
+        TorrentSource::File(swarm.content.torrent.clone()),
+        &dir.path().join("torrents"),
+    );
+    item.start = true;
+    let id = service.add_torrent(item).await.unwrap().id;
+    let mut live = service.live();
+    let mut seen = std::collections::BTreeSet::new();
+    let watching = async {
+        while seen.len() < 5 {
+            live.changed().await.unwrap();
+            let now = live.borrow_and_update().get(&id).map_or(0, |l| l.downloaded);
+            if now > 0 {
+                seen.insert(now);
+            }
+        }
+    };
+    let started = tokio::time::Instant::now();
+    tokio::time::timeout(Duration::from_secs(20), watching).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(12), "{:?}", started.elapsed());
+    service.pause(&[id]);
+    let paused = wait_for(&service, id, "paused", |d| d.status == Status::Paused).await;
+    let last = seen.last().copied().unwrap();
+    assert!(
+        paused.downloaded_bytes + 100_000 > last,
+        "{} of {last}",
+        paused.downloaded_bytes
+    );
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn files_someone_else_put_there_wait_for_the_user() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");

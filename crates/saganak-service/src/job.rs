@@ -1194,6 +1194,7 @@ impl Inner {
         }
         // Slowdowns we cause ourselves (a speed limit, a server ban, waiting for a connection) don't count.
         let excluded = merge.is_some()
+            || active.counted_by_engine()
             || run.throttle.rate() > 0
             || self.global_throttle.rate() > 0
             || infos.iter().any(|(_, i)| i.last_error.is_some());

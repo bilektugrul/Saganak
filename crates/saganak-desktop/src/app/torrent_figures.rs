@@ -135,7 +135,11 @@ impl Presenter {
         let Some(live) = live.filter(|_| matches!(d.status, Status::Downloading | Status::Seeding)) else {
             return;
         };
-        let left = d.total_bytes.unwrap_or(0).saturating_sub(d.downloaded_bytes);
+        let done = {
+            let s = self.state.borrow();
+            s.live.get(&d.id).map_or(d.downloaded_bytes, |l| l.downloaded)
+        };
+        let left = d.total_bytes.unwrap_or(0).saturating_sub(done);
         let seconds = match d.status {
             Status::Downloading => left.checked_div(live.down),
             _ => None,

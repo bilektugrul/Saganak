@@ -247,7 +247,8 @@ private fun StatusPage(
 ) {
     val id = item.id
     val live by remember(id) { vm.torrentLive.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-    val downloaded = item.downloadedBytes
+    val running by remember(id) { vm.live.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+    val downloaded = downloadedOf(item, running)
     val total = item.totalBytes
     val wait = item.torrent?.wait?.takeIf { item.status == DownloadStatus.WAITING_NETWORK || item.status == DownloadStatus.PAUSED }
     val uploaded = live?.uploaded ?: details.sharing?.uploaded
@@ -256,7 +257,7 @@ private fun StatusPage(
         Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (missing) MissingCard(onFind, onRestart, onRemove)
             ErrorCard(item, verified = true, onVerify = {})
-            SummaryCard(item, live, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
+            SummaryCard(item, live, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
         }
         FigureRow(
             stringResource(Res.string.torrent_downloaded) to
@@ -287,9 +288,8 @@ private fun StatusPage(
 
 /** The torrent's name, state, progress and speeds. */
 @Composable
-private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, wait: String?, onUseExisting: () -> Unit) {
+private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, downloaded: Long, wait: String?, onUseExisting: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val downloaded = item.downloadedBytes
     val total = item.totalBytes
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainer) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

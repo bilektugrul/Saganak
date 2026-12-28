@@ -56,6 +56,10 @@ impl Drop for TorrentRunGuard {
             return;
         }
         let key = self.progress.key;
+        if !self.progress.checking.load(Ordering::Relaxed) {
+            let have = self.progress.have.load(Ordering::Relaxed);
+            self.hub.repo.update_quiet(self.run.id, |d| d.downloaded_bytes = have);
+        }
         match self.run.stop_reason() {
             Some(StopReason::Shutdown) => {}
             Some(StopReason::UserPause) if self.progress.checking.load(Ordering::Relaxed) && !self.checked_once => {
@@ -371,6 +375,7 @@ impl Inner {
                 progress
                     .checking
                     .store(snap.state == EngineTorrentState::Initializing, Ordering::Relaxed);
+                self.publish_live(run);
                 if snap.downloaded_session > 0 {
                     progress.fetched.store(true, Ordering::Relaxed);
                 }

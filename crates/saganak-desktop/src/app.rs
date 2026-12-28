@@ -654,9 +654,12 @@ impl Presenter {
         let text = {
             let s = self.state.borrow();
             let active = s.items.iter().filter(|d| d.status.can_pause()).count();
+            #[cfg(not(feature = "torrent"))]
             let speed: u64 = s.live.values().map(|l| l.speed).sum();
             #[cfg(feature = "torrent")]
             let (speed, up, sharing) = {
+                let files = s.live.iter().filter(|(id, _)| !s.torrents.contains_key(id));
+                let speed: u64 = files.map(|(_, l)| l.speed).sum();
                 let (down, up, sharing) = torrent_list::totals(&s);
                 (speed + down, up, sharing)
             };
