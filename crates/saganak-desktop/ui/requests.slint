@@ -408,7 +408,7 @@ export component RequestsPane inherits Rectangle {
                 root.menu-y = bar.height;
                 queue-menu.show();
             }
-            more-menu => { root.show-menu(Locale.rtl ? 8px : root.width - more.width - 8px, bar.height); }
+            more-menu => { root.show-menu(Locale.rtl ? 8px : root.width, bar.height); }
         }
         Rectangle {
             vertical-stretch: 1;
@@ -434,7 +434,7 @@ export component RequestsPane inherits Rectangle {
         }
     }
     more := ContextMenu {
-        x: max(0px, min(root.menu-x, root.width - self.width));
+        x: max(0px, min(root.menu-x, root.width - self.width - 8px));
         y: root.menu-y;
         width: 300px;
         property <bool> any: RequestsState.selected-count > 0;
@@ -468,7 +468,7 @@ export component RequestsPane inherits Rectangle {
         }
     }
     queue-menu := ContextMenu {
-        x: max(0px, min(root.menu-x, root.width - self.width));
+        x: max(0px, min(root.menu-x, root.width - self.width - 8px));
         y: root.menu-y;
         entries: root.queues;
         pick(id) => {
