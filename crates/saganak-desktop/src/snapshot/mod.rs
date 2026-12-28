@@ -1011,10 +1011,9 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     add.set_video_link(false);
     add.set_list_none_chosen(false);
     check_ticks(&add, window);
-    add.set_probe_state(0);
-    settle(window, 50);
     press(window, Key::Escape);
-    assert_eq!(cancelled.get(), 1);
+    assert_eq!(cancelled.get(), 1, "Escape on a ticked row");
+    add.set_probe_state(0);
     add.set_waiting(2);
     save(window, "add-waiting.png", 1180, 760);
     add.set_waiting(0);
