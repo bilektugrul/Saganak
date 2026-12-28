@@ -2,7 +2,7 @@ import { Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, Button, ButtonKind, TextField, StateLayer, Spinner, DialogFrame, MenuEntry } from "components.slint";
+import { Icon, IconButton, KeyFocus, TextField, StateLayer, Spinner, DialogBox, MenuEntry } from "components.slint";
 
 export enum DeviceSystem { computer, phone, windows, linux, mac }
 
@@ -128,11 +128,23 @@ component FoundItem inherits Rectangle {
     }
 }
 
-export component DeviceDialog inherits DialogFrame {
+export component DeviceDialog inherits DialogBox {
     property <DeviceStage> stage: DevicesState.stage;
     // Enter never answers whether the numbers are the same, or removes a device.
     can-accept: root.stage == DeviceStage.done || root.stage == DeviceStage.failed;
-    accept => { DevicesState.close(); }
+    accept => {
+        if (root.stage == DeviceStage.find) {
+            DevicesState.pair(DevicesState.address);
+        } else if (root.asking) {
+            DevicesState.answer(true);
+        } else if (root.stage == DeviceStage.rename) {
+            DevicesState.rename-confirmed();
+        } else if (root.stage == DeviceStage.remove) {
+            DevicesState.remove-confirmed();
+        } else {
+            DevicesState.close();
+        }
+    }
     cancel => { DevicesState.close(); }
     pure function problem(error: string) -> string {
         if (error == "closed") { return @tr("The other device can't be found now. Open Settings, Remote Control on it and try again."); }
@@ -144,156 +156,139 @@ export component DeviceDialog inherits DialogFrame {
         if (error == "store") { return @tr("The device couldn't be saved."); }
         return @tr("The pairing was cancelled. Nothing was saved.");
     }
-    Rectangle {
-        width: min(parent.width - 48px, 460px);
-        height: body.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container-high;
-        TouchArea { }
-        body := VerticalLayout {
-            padding: 24px;
-            spacing: 16px;
-            Text {
-                text: root.stage == DeviceStage.rename ? @tr("Rename device")
-                    : root.stage == DeviceStage.remove ? @tr("Remove {}?", DevicesState.other-name)
-                    : root.stage == DeviceStage.number ? @tr("Is it the same number?")
-                    : root.stage == DeviceStage.done ? @tr("Paired with {}", DevicesState.other-name)
-                    : root.stage == DeviceStage.failed ? @tr("Not paired")
-                    : @tr("Add a device");
-                color: Theme.on-surface;
-                font-size: Type.title;
-                font-weight: Type.semibold;
-                wrap: word-wrap;
-            }
-            if root.stage == DeviceStage.find: VerticalLayout {
-                spacing: 12px;
-                Text {
-                    text: @tr("Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network.");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                    wrap: word-wrap;
-                }
-                Rectangle {
-                    height: 180px;
-                    if DevicesState.found.length == 0: VerticalLayout {
-                        alignment: center;
-                        spacing: 8px;
-                        if DevicesState.searching: HorizontalLayout { alignment: center; Spinner { size: 28px; } }
-                        Text {
-                            text: DevicesState.searching ? @tr("Searching the network…")
-                                : DevicesState.no-network ? @tr("This computer isn't on a local network.")
-                                : @tr("No device found");
-                            horizontal-alignment: center;
-                            color: Theme.on-surface-variant;
-                            font-size: Type.body;
-                        }
-                    }
-                    if DevicesState.found.length > 0: list := ScrollView {
-                        width: 100%;
-                        height: 100%;
-                        content-width: self.visible-width;
-                        content-height: rows.preferred-height;
-                        rows := VerticalLayout {
-                            width: list.visible-width;
-                            alignment: start;
-                            for f in DevicesState.found: FoundItem { device: f; }
-                        }
-                    }
-                }
-                TextField {
-                    label: @tr("Or enter its address");
-                    placeholder: "192.168.1.20";
-                    text <=> DevicesState.address;
-                    error: DevicesState.address-wrong;
-                    supporting: DevicesState.address-wrong ? @tr("Not an address on the local network") : "";
-                    edited => { DevicesState.address-wrong = false; }
-                    accepted => { if (DevicesState.address != "") { DevicesState.pair(DevicesState.address); } }
-                }
-            }
-            if root.stage == DeviceStage.waiting: HorizontalLayout {
-                spacing: 16px;
-                Spinner { size: 28px; }
-                Text { text: @tr("Connecting to the other device…"); color: Theme.on-surface-variant; font-size: Type.body; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
-            }
-            if root.stage == DeviceStage.number: VerticalLayout {
-                spacing: 12px;
-                Text {
-                    text: @tr("Compare it with the number on the screen of {}. If they differ, someone else may be in between.", DevicesState.other-name);
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: DevicesState.number;
-                    accessible-label: DevicesState.number-spoken;
-                    horizontal-alignment: center;
-                    color: Theme.on-surface;
-                    font-size: Type.number;
-                    font-weight: Type.semibold;
-                    letter-spacing: 4px;
-                }
-                Text {
-                    text: DevicesState.starts ? @tr("What it sends starts right away, as chosen in these settings.") : @tr("What it sends waits in Requests until you accept it.");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    wrap: word-wrap;
-                }
-                if !DevicesState.receiving: Text {
-                    text: @tr("Pairing turns on \"Receive requests\" and leaves it on. Browser extensions on your network that know the pairing code can then send requests too.");
-                    color: Theme.on-surface-variant;
-                    font-size: Type.small;
-                    wrap: word-wrap;
-                }
-            }
-            if root.stage == DeviceStage.done: Text {
-                text: @tr("You can send downloads to each other now.");
-                color: Theme.on-surface-variant;
-                font-size: Type.body;
-                wrap: word-wrap;
-            }
-            if root.stage == DeviceStage.failed: Text {
-                text: root.problem(DevicesState.error);
-                color: Theme.on-surface-variant;
-                font-size: Type.body;
-                wrap: word-wrap;
-            }
-            if root.stage == DeviceStage.rename: TextField {
-                label: @tr("Name");
-                text <=> DevicesState.new-name;
-                accepted => { if (DevicesState.new-name != "") { DevicesState.rename-confirmed(); } }
-            }
-            if root.stage == DeviceStage.remove: Text {
-                text: @tr("It can no longer send requests here, and what still waits to be sent to it is dropped. To use it again, pair it again.");
-                color: Theme.on-surface-variant;
-                font-size: Type.body;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                alignment: end;
+    property <bool> asking: root.stage == DeviceStage.number && !DevicesState.confirmed;
+    changed stage => { self.focus(); }
+    title: root.stage == DeviceStage.rename ? @tr("Rename device")
+        : root.stage == DeviceStage.remove ? @tr("Remove {}?", DevicesState.other-name)
+        : root.stage == DeviceStage.number ? @tr("Is it the same number?")
+        : root.stage == DeviceStage.done ? @tr("Paired with {}", DevicesState.other-name)
+        : root.stage == DeviceStage.failed ? @tr("Not paired")
+        : @tr("Add a device");
+    box-width: 460px;
+    confirm-text: root.stage == DeviceStage.find ? @tr("Connect")
+        : root.asking ? @tr("Same number")
+        : root.stage == DeviceStage.rename ? @tr("OK")
+        : root.stage == DeviceStage.remove ? @tr("Remove") : "";
+    can-confirm: root.stage == DeviceStage.find ? DevicesState.address != ""
+        : root.stage != DeviceStage.rename || DevicesState.new-name != "";
+    danger: root.stage == DeviceStage.remove;
+    dismiss-text: root.asking ? @tr("Not the same")
+        : root.can-accept ? @tr("Close") : @tr("DialogBox" => "Cancel");
+    dismiss-clicked => {
+        if (root.asking) {
+            DevicesState.answer(false);
+        } else {
+            DevicesState.close();
+        }
+    }
+    extra-text: root.stage == DeviceStage.find && !DevicesState.searching ? @tr("Search again") : "";
+    extra-clicked => { DevicesState.find(); }
+    if root.stage == DeviceStage.find: VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: @tr("Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            height: 180px;
+            if DevicesState.found.length == 0: VerticalLayout {
+                alignment: center;
                 spacing: 8px;
-                if root.stage == DeviceStage.find && !DevicesState.searching: Button { text: @tr("Search again"); clicked => { DevicesState.find(); } }
-                if root.stage == DeviceStage.number && !DevicesState.confirmed: Button { text: @tr("Not the same"); clicked => { DevicesState.answer(false); } }
-                if root.stage == DeviceStage.number && !DevicesState.confirmed: Button { text: @tr("Same number"); clicked => { DevicesState.answer(true); } }
-                if root.stage == DeviceStage.number && DevicesState.confirmed: Text {
-                    text: @tr("Waiting for the other device…");
+                if DevicesState.searching: HorizontalLayout { alignment: center; Spinner { size: 28px; } }
+                Text {
+                    text: DevicesState.searching ? @tr("Searching the network…")
+                        : DevicesState.no-network ? @tr("This computer isn't on a local network.")
+                        : @tr("No device found");
+                    horizontal-alignment: center;
                     color: Theme.on-surface-variant;
                     font-size: Type.body;
-                    vertical-alignment: center;
                 }
-                if root.stage != DeviceStage.number || DevicesState.confirmed: Button {
-                    text: root.can-accept ? @tr("Close") : @tr("Cancel");
-                    clicked => { DevicesState.close(); }
+            }
+            if DevicesState.found.length > 0: list := ScrollView {
+                width: 100%;
+                height: 100%;
+                content-width: self.visible-width;
+                content-height: rows.preferred-height;
+                rows := VerticalLayout {
+                    width: list.visible-width;
+                    alignment: start;
+                    for f in DevicesState.found: FoundItem { device: f; }
                 }
-                if root.stage == DeviceStage.find: Button {
-                    text: @tr("Connect");
-                    enabled: DevicesState.address != "";
-                    clicked => { DevicesState.pair(DevicesState.address); }
-                }
-                if root.stage == DeviceStage.rename: Button { text: @tr("OK"); enabled: DevicesState.new-name != ""; clicked => { DevicesState.rename-confirmed(); } }
-                if root.stage == DeviceStage.remove: Button { kind: ButtonKind.danger; text: @tr("Remove"); clicked => { DevicesState.remove-confirmed(); } }
             }
         }
+        TextField {
+            label: @tr("Or enter its address");
+            placeholder: "192.168.1.20";
+            text <=> DevicesState.address;
+            error: DevicesState.address-wrong;
+            supporting: DevicesState.address-wrong ? @tr("Not an address on the local network") : "";
+            edited => { DevicesState.address-wrong = false; }
+            accepted => { if (DevicesState.address != "") { DevicesState.pair(DevicesState.address); } }
+        }
+    }
+    if root.stage == DeviceStage.waiting: HorizontalLayout {
+        spacing: 16px;
+        Spinner { size: 28px; }
+        Text { text: @tr("Connecting to the other device…"); color: Theme.on-surface-variant; font-size: Type.body; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+    if root.stage == DeviceStage.number: VerticalLayout {
+        spacing: 12px;
+        Text {
+            text: @tr("Compare it with the number on the screen of {}. If they differ, someone else may be in between.", DevicesState.other-name);
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+            wrap: word-wrap;
+        }
+        Text {
+            text: DevicesState.number;
+            accessible-label: DevicesState.number-spoken;
+            horizontal-alignment: center;
+            color: Theme.on-surface;
+            font-size: Type.number;
+            font-weight: Type.semibold;
+            letter-spacing: 4px;
+        }
+        Text {
+            text: DevicesState.starts ? @tr("What it sends starts right away, as chosen in these settings.") : @tr("What it sends waits in Requests until you accept it.");
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+        if !DevicesState.receiving: Text {
+            text: @tr("Pairing turns on \"Receive requests\" and leaves it on. Browser extensions on your network that know the pairing code can then send requests too.");
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+    if root.stage == DeviceStage.done: Text {
+        text: @tr("You can send downloads to each other now.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        wrap: word-wrap;
+    }
+    if root.stage == DeviceStage.failed: Text {
+        text: root.problem(DevicesState.error);
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        wrap: word-wrap;
+    }
+    if root.stage == DeviceStage.rename: TextField {
+        label: @tr("Name");
+        text <=> DevicesState.new-name;
+        accepted => { if (DevicesState.new-name != "") { DevicesState.rename-confirmed(); } }
+    }
+    if root.stage == DeviceStage.remove: Text {
+        text: @tr("It can no longer send requests here, and what still waits to be sent to it is dropped. To use it again, pair it again.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        wrap: word-wrap;
+    }
+    if root.stage == DeviceStage.number && DevicesState.confirmed: Text {
+        text: @tr("Waiting for the other device…");
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
     }
 }
