@@ -26,6 +26,7 @@ export component KeyFocus inherits FocusScope {
     in property <length> radius;
     /// How far outside the control the ring lies, for controls as bright as the ring itself.
     in property <length> gap;
+    in property <color> tint: Theme.primary;
     in property <bool> tab-stop: true;
     /// The arrow keys step: −1 for ← and ↑, 1 for → and ↓.
     in property <bool> arrows;
@@ -73,8 +74,8 @@ export component KeyFocus inherits FocusScope {
         width: parent.width + 2 * root.gap;
         height: parent.height + 2 * root.gap;
         border-width: 2px;
-        border-color: Theme.primary;
-        border-radius: root.radius + root.gap;
+        border-color: root.tint;
+        border-radius: max(0px, root.radius + root.gap);
     }
 }
 
@@ -86,6 +87,8 @@ export component IconButton inherits Rectangle {
     /// False for buttons inside a list row, so the list stays one Tab stop.
     in property <bool> tab-stop: true;
     callback clicked();
+    /// Before `clicked`, when it was the keyboard.
+    callback by-keys();
     width: Metrics.control;
     height: Metrics.control;
     opacity: root.enabled ? 1 : 0.42;
@@ -96,7 +99,10 @@ export component IconButton inherits Rectangle {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
         radius: Theme.radius-control;
-        pressed => { root.clicked(); }
+        pressed => {
+            root.by-keys();
+            root.clicked();
+        }
     }
     StateLayer {
         border-radius: Theme.radius-control;
@@ -942,6 +948,8 @@ export component SearchField inherits Rectangle {
     in property <string> placeholder;
     // Escape clears the text, and on an empty box gives the focus back through `released`.
     in property <bool> navigable;
+    /// The keys that lead here, shown while the box is empty.
+    in property <string> hint;
     callback edited(string);
     callback released();
     // ↑ and ↓ while `navigable`, and Enter.
@@ -1039,6 +1047,12 @@ export component SearchField inherits Rectangle {
                     background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                     Icon { source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
+            }
+            if root.hint != "" && root.text == "" && !Locale.rtl: Text {
+                text: root.hint + " ";
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                vertical-alignment: center;
             }
             if Locale.rtl: Icon { y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
         }

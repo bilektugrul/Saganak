@@ -1,0 +1,340 @@
+import { Locale, Text } from "locale.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, KeyFocus, ContextMenu, MenuEntry } from "components.slint";
+import { Labels } from "download_row.slint";
+
+/// One of the sidebar's torrent filters.
+export struct SideFilter {
+    key: string,
+    text: string,
+    count: int,
+}
+
+/// Which groups of the sidebar are folded; kept with the window's layout.
+export global SideFolds {
+    in-out property <bool> status;
+    in-out property <bool> categories;
+    in-out property <bool> queues;
+    in-out property <bool> torrents;
+    in-out property <bool> trackers;
+    callback changed-one();
+}
+
+/// The arrow keys go from item to item inside a group: the place of the one to get the focus.
+global SideWalk {
+    in-out property <int> to: -1;
+}
+
+component Badge inherits Rectangle {
+    in property <int> count;
+    width: max(16px, label.preferred-width + 9px);
+    height: 16px;
+    border-radius: 8px;
+    background: Theme.primary;
+    label := Text { text: root.count; color: Theme.on-primary; font-size: 11px; font-weight: Type.semibold; }
+}
+
+/// A filter or a page: icon, name and count, or only the icon in the narrow sidebar.
+component SideItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> selected;
+    in property <bool> narrow;
+    /// How many it shows; negative for none.
+    in property <int> count: -1;
+    in property <int> badge;
+    /// Its place for the arrow keys; every group has its own hundred.
+    in property <int> place: -10;
+    property <bool> called: SideWalk.to == root.place;
+    changed called => {
+        if (root.called) {
+            keys.focus-by-keys();
+            SideWalk.to = -1;
+        }
+    }
+    /// Downloads dragged from the list can be dropped here.
+    in property <bool> drop-target;
+    callback clicked();
+    callback dropped();
+    property <color> tint: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+    property <string> spoken: root.badge > 0 ? @tr("{0}, {1} waiting", root.text, root.badge)
+        : root.count >= 0 ? root.text + ", " + root.count : root.text;
+    height: root.narrow ? 36px : Metrics.line;
+    border-radius: Theme.radius-control;
+    border-width: drop.has-drag ? 2px : 0;
+    border-color: Theme.primary;
+    background: drop.has-drag ? Theme.primary-container
+        : root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+    accessible-role: tab;
+    accessible-label: root.spoken;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+    if root.selected: Rectangle {
+        x: Locale.at(0px, self.width, parent.width);
+        width: 3px;
+        height: 14px;
+        border-radius: 1.5px;
+        background: Theme.primary;
+    }
+    Icon {
+        x: root.narrow ? (parent.width - self.width) / 2 : Locale.at(8px, self.width, parent.width);
+        y: (parent.height - self.height) / 2;
+        size: root.narrow ? 18px : Metrics.icon;
+        source: root.icon;
+        colorize: root.selected ? Theme.on-secondary-container : root.narrow ? Theme.on-surface-variant : Theme.on-surface;
+    }
+    if !root.narrow: label := Text {
+        x: Locale.at(17px + Metrics.icon, self.width, parent.width);
+        width: parent.width - 17px - Metrics.icon - 8px - end.width - 12px;
+        height: 100%;
+        text: root.text;
+        color: root.tint;
+        font-size: Type.body;
+        vertical-alignment: center;
+        overflow: elide;
+        if label.preferred-width > label.width: Tooltip { text: @markdown("\{root.text}"); }
+    }
+    end := Text {
+        x: Locale.at(parent.width - self.width - 9px, self.width, parent.width);
+        width: root.count >= 0 ? self.preferred-width : 0px;
+        visible: !root.narrow && root.count >= 0;
+        height: 100%;
+        text: root.count;
+        color: root.tint;
+        font-size: Type.body;
+        vertical-alignment: center;
+    }
+    if root.badge > 0: Badge {
+        x: Locale.at(root.narrow ? parent.width - self.width : parent.width - self.width - 8px, self.width, parent.width);
+        y: root.narrow ? 0px : (parent.height - self.height) / 2;
+        count: root.badge;
+    }
+    keys := KeyFocus {
+        radius: root.border-radius;
+        arrows: true;
+        pressed => { root.clicked(); }
+        stepped(by, _) => { SideWalk.to = root.place + by; }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    drop := DropArea {
+        enabled: root.drop-target;
+        can-drop(e) => { return DragAction.move; }
+        dropped(e) => {
+            root.dropped();
+            return DragAction.move;
+        }
+    }
+    if root.narrow: Tooltip { text: @markdown("\{root.spoken}"); }
+}
+
+/// A group's title, which folds and unfolds it.
+component GroupTitle inherits Rectangle {
+    in property <string> text;
+    in property <bool> folded;
+    /// A filter chosen in the folded group is out of sight.
+    in property <bool> hides-chosen;
+    callback toggled();
+    property <color> tint: root.folded && root.hides-chosen ? Theme.primary : Theme.on-surface-variant;
+    height: 30px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-expandable: true;
+    accessible-expanded: !root.folded;
+    accessible-action-default => { root.toggled(); }
+    Rectangle {
+        y: 4px;
+        height: 26px;
+        Icon {
+            x: Locale.at(3px, self.width, parent.width);
+            size: 16px;
+            source: !root.folded ? Icons.expand-more : Locale.rtl ? Icons.chevron-left : Icons.chevron-right;
+            colorize: root.tint;
+        }
+        Text {
+            x: Locale.at(22px, self.width, parent.width);
+            width: parent.width - 30px;
+            height: 100%;
+            text: root.text;
+            color: root.tint;
+            font-size: Type.small;
+            font-weight: Type.semibold;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        KeyFocus { radius: Theme.radius-control; pressed => { root.toggled(); } }
+        TouchArea { clicked => { root.toggled(); } }
+    }
+}
+
+/// The filters of the downloads, and the other pages under them.
+export component SideBar inherits Rectangle {
+    in property <bool> narrow;
+    in property <int> section;
+    in property <int> requests;
+    in property <int> status-filter;
+    in property <int> category-filter;
+    in property <[int]> categories-present;
+    in property <bool> show-deleted;
+    in property <[string]> queue-names;
+    in property <int> queue-filter: -1;
+    in property <[SideFilter]> torrent-filters;
+    in property <[SideFilter]> tracker-filters;
+    in property <string> torrent-filter;
+    /// By filter, by category and by queue, the main one first.
+    in property <[int]> status-counts;
+    in property <[int]> category-counts;
+    in property <[int]> queue-counts;
+    /// The filters the narrow sidebar keeps in a menu.
+    in property <[MenuEntry]> filter-entries;
+    callback open(/* section */ int);
+    callback set-status(int);
+    callback set-category(int);
+    callback set-queue(int);
+    callback set-torrent-filter(string);
+    callback drop-on-queue(int);
+    callback filter-picked(string);
+    property <bool> home: root.section == 0;
+    property <bool> filters: !root.narrow || root.section != 3;
+    property <length> edge: root.narrow ? 4px : 6px;
+    background: Theme.surface-container-low;
+    property <bool> shows-status: root.filters && (root.narrow || !SideFolds.status);
+    property <bool> wide: !root.narrow;
+    VerticalLayout {
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.visible-width;
+            VerticalLayout {
+                width: root.width;
+                padding: root.edge;
+                padding-top: root.narrow ? 4px : 2px;
+                alignment: start;
+                if root.wide: GroupTitle {
+                    text: @tr("Status");
+                    folded: SideFolds.status;
+                    hides-chosen: root.home && root.status-filter != 0;
+                    toggled => { SideFolds.status = !SideFolds.status; SideFolds.changed-one(); }
+                }
+                if !root.filters: SideItem { narrow: true; text: @tr("Downloads"); icon: Icons.download-o; clicked => { root.open(0); } }
+                if root.shows-status: SideItem { narrow: root.narrow; text: @tr("All"); icon: Icons.download-o; place: 0; count: root.status-counts[0]; selected: root.home && root.status-filter == 0; clicked => { root.set-status(0); } }
+                if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Active"); icon: Icons.play-arrow; place: 1; count: root.status-counts[1]; selected: root.home && root.status-filter == 1; clicked => { root.set-status(1); } }
+                if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Completed"); icon: Icons.check; place: 2; count: root.status-counts[2]; selected: root.home && root.status-filter == 2; clicked => { root.set-status(2); } }
+                if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Paused"); icon: Icons.pause; place: 3; count: root.status-counts[3]; selected: root.home && root.status-filter == 3; clicked => { root.set-status(3); } }
+                if root.shows-status: SideItem { narrow: root.narrow; text: @tr("Failed"); icon: Icons.error-outline-o; place: 4; count: root.status-counts[4]; selected: root.home && root.status-filter == 4; clicked => { root.set-status(4); } }
+                if root.shows-status && root.show-deleted: SideItem { narrow: root.narrow; text: @tr("Deleted"); icon: Icons.delete-o; place: 5; count: root.status-counts[5]; selected: root.home && root.status-filter == 5; clicked => { root.set-status(5); } }
+                if root.narrow && root.filters && root.filter-entries.length > 0: funnel := SideItem {
+                    property <bool> used: root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "";
+                    narrow: true;
+                    place: root.show-deleted ? 6 : 5;
+                    text: @tr("Filters");
+                    icon: Icons.filter-list;
+                    selected: root.home && self.used;
+                    clicked => { menu.show(); }
+                    menu := ContextMenu {
+                        x: Locale.at(funnel.width + 4px, self.width, funnel.width);
+                        y: 0;
+                        width: 240px;
+                        entries: root.filter-entries;
+                        pick(id) => { root.filter-picked(id); }
+                    }
+                }
+                if root.wide: GroupTitle {
+                    text: @tr("Categories");
+                    folded: SideFolds.categories;
+                    hides-chosen: root.home && root.category-filter != -1;
+                    toggled => { SideFolds.categories = !SideFolds.categories; SideFolds.changed-one(); }
+                }
+                if root.wide && !SideFolds.categories: SideItem {
+                    place: 100;
+                    text: Labels.category(-1);
+                    icon: Icons.select-all;
+                    selected: root.home && root.category-filter == -1;
+                    clicked => { root.set-category(-1); }
+                }
+                for c[i] in root.wide && !SideFolds.categories ? root.categories-present : []: SideItem {
+                    place: 101 + i;
+                    text: Labels.category(c);
+                    icon: Labels.category-icon(c);
+                    count: root.category-counts[c];
+                    selected: root.home && root.category-filter == c;
+                    clicked => { root.set-category(root.home && root.category-filter == c ? -1 : c); }
+                }
+                if root.wide && root.queue-names.length > 0: GroupTitle {
+                    text: @tr("Queues");
+                    folded: SideFolds.queues;
+                    hides-chosen: root.home && root.queue-filter != -1;
+                    toggled => { SideFolds.queues = !SideFolds.queues; SideFolds.changed-one(); }
+                }
+                if root.wide && root.queue-names.length > 0 && !SideFolds.queues: SideItem {
+                    place: 200;
+                    text: @tr("Main queue");
+                    icon: Icons.list;
+                    count: root.queue-counts[0];
+                    selected: root.home && root.queue-filter == 0;
+                    drop-target: true;
+                    clicked => { root.set-queue(root.home && root.queue-filter == 0 ? -1 : 0); }
+                    dropped => { root.drop-on-queue(0); }
+                }
+                for name[i] in root.wide && !SideFolds.queues ? root.queue-names : []: SideItem {
+                    place: 201 + i;
+                    text: name;
+                    icon: Icons.list;
+                    count: root.queue-counts[i + 1];
+                    selected: root.home && root.queue-filter == i + 1;
+                    drop-target: true;
+                    clicked => { root.set-queue(root.home && root.queue-filter == i + 1 ? -1 : i + 1); }
+                    dropped => { root.drop-on-queue(i + 1); }
+                }
+                if root.wide && root.torrent-filters.length > 0: GroupTitle {
+                    text: @tr("Torrents");
+                    folded: SideFolds.torrents;
+                    hides-chosen: root.home && root.torrent-filter != "";
+                    toggled => { SideFolds.torrents = !SideFolds.torrents; SideFolds.changed-one(); }
+                }
+                for f[i] in root.wide && !SideFolds.torrents ? root.torrent-filters : []: SideItem {
+                    place: 300 + i;
+                    text: f.text;
+                    icon: Icons.magnet-o;
+                    count: f.count;
+                    selected: root.home && root.torrent-filter == f.key;
+                    clicked => { root.set-torrent-filter(f.key); }
+                }
+                if root.wide && root.tracker-filters.length > 0: GroupTitle {
+                    text: @tr("Trackers");
+                    folded: SideFolds.trackers;
+                    hides-chosen: root.home && root.torrent-filter != "";
+                    toggled => { SideFolds.trackers = !SideFolds.trackers; SideFolds.changed-one(); }
+                }
+                for f[i] in root.wide && !SideFolds.trackers ? root.tracker-filters : []: SideItem {
+                    place: 400 + i;
+                    text: f.text;
+                    icon: Icons.link-o;
+                    count: f.count;
+                    selected: root.home && root.torrent-filter == f.key;
+                    clicked => { root.set-torrent-filter(f.key); }
+                }
+            }
+        }
+        VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: root.edge;
+            padding-right: root.edge;
+            padding-bottom: 6px;
+            Rectangle { height: 1px; background: Theme.outline-variant; }
+            Rectangle { height: 6px; }
+            SideItem { narrow: root.narrow; text: @tr("Requests"); icon: Icons.inbox-o; place: 500; selected: root.section == 4; badge: root.requests; clicked => { root.open(4); } }
+            SideItem { narrow: root.narrow; text: @tr("Statistics"); icon: Icons.insights-o; place: 501; selected: root.section == 1; clicked => { root.open(1); } }
+            SideItem { narrow: root.narrow; text: @tr("Logs"); icon: Icons.receipt-long-o; place: 502; selected: root.section == 2; clicked => { root.open(2); } }
+            SideItem { narrow: root.narrow; text: @tr("Settings"); icon: Icons.settings-o; place: 503; selected: root.section == 3; clicked => { root.open(3); } }
+        }
+    }
+    Rectangle {
+        x: Locale.at(parent.width - 1px, 1px, parent.width);
+        width: 1px;
+        background: Theme.outline-variant;
+    }
+}

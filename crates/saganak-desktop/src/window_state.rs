@@ -148,6 +148,8 @@ pub struct Layout {
     pub section: i32,
     pub status_filter: i32,
     pub category_filter: i32,
+    /// The folded groups of the sidebar, one bit each from the top.
+    pub closed_groups: u32,
 }
 
 impl Default for Layout {
@@ -160,6 +162,7 @@ impl Default for Layout {
             section: 0,
             status_filter: 0,
             category_filter: -1,
+            closed_groups: 0,
         }
     }
 }
@@ -178,6 +181,20 @@ pub fn install_table(window: &crate::AppWindow, presenter: &Rc<crate::app::Prese
             let _ = db.values().set(TABLE_KEY, &text);
         }
     });
+}
+
+fn closed_groups(w: &crate::AppWindow) -> u32 {
+    let g = w.global::<crate::SideFolds>();
+    [
+        g.get_status(),
+        g.get_categories(),
+        g.get_queues(),
+        g.get_torrents(),
+        g.get_trackers(),
+    ]
+    .iter()
+    .zip(0..)
+    .fold(0, |mask, (folded, bit)| mask | u32::from(*folded) << bit)
 }
 
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
@@ -205,6 +222,19 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     if layout.category_filter >= 0 {
         window.invoke_set_category(layout.category_filter);
     }
+    let folds = window.global::<crate::SideFolds>();
+    let folded = |bit: u32| layout.closed_groups & (1 << bit) != 0;
+    folds.set_status(folded(0));
+    folds.set_categories(folded(1));
+    folds.set_queues(folded(2));
+    folds.set_torrents(folded(3));
+    folds.set_trackers(folded(4));
+    let weak = window.as_weak();
+    folds.on_changed_one(move || {
+        if let Some(w) = weak.upgrade() {
+            w.invoke_layout_changed();
+        }
+    });
     let weak = window.as_weak();
     window.on_layout_changed(move || {
         let Some(w) = weak.upgrade() else { return };
@@ -216,6 +246,7 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
             section: w.get_section(),
             status_filter: w.get_status_filter(),
             category_filter: w.get_category_filter(),
+            closed_groups: closed_groups(&w),
         };
         if let Ok(text) = serde_json::to_string(&layout) {
             let _ = db.values().set(LAYOUT_KEY, &text);
@@ -292,7 +323,7 @@ mod tests {
         assert_eq!(l, Layout::default());
         assert!(l.details_open);
         let old: Layout = serde_json::from_str(r#"{"list_width":512.0,"details_open":false,"section":3}"#).unwrap();
-        assert_eq!((old.details_open, old.section), (false, 3));
+        assert_eq!((old.details_open, old.section, old.closed_groups), (false, 3, 0));
         assert_eq!(old.details_height.to_bits(), 236_f32.to_bits());
     }
 

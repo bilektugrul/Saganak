@@ -706,34 +706,23 @@ msgid "Time (HH:MM)"
 msgstr "Saat (SS:DD)"
 
 #: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:RailItem"
-msgid "{0}, {1} waiting"
-msgstr "{0}, {1} bekliyor"
+msgctxt "desktop:AppWindow"
+msgid "{n} request is waiting"
+msgid_plural "{n} requests are waiting"
+msgstr[0] "{n} istek bekliyor"
+msgstr[1] "{n} istek bekliyor"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Downloads"
-msgstr "İndirmeler"
+msgid "{} selected"
+msgstr "{} seçili"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Requests"
-msgstr "İstekler"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Statistics"
-msgstr "İstatistikler"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Logs"
-msgstr "Günlükler"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Settings"
-msgstr "Ayarlar"
+msgid "{n} deleted · only the records are kept"
+msgid_plural "{n} deleted · only the records are kept"
+msgstr[0] "{n} silindi · yalnızca kayıtlar tutulur"
+msgstr[1] "{n} silindi · yalnızca kayıtlar tutulur"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
@@ -1080,6 +1069,116 @@ msgstr "Ada ya da uzantıya göre süz"
 msgctxt "desktop:CollectorDialog"
 msgid "None"
 msgstr "Hiçbiri"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:AddButton"
+msgid "Add"
+msgstr "Ekle"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:AddButton"
+msgid "More ways to add"
+msgstr "Diğer ekleme yolları"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Resume"
+msgstr "Devam et"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Delete"
+msgstr "Sil"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Restore"
+msgstr "Geri getir"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Delete for good"
+msgstr "Kalıcı olarak sil"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Empty"
+msgstr "Boşalt"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Restart"
+msgstr "Yeniden başlat"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Search"
+msgstr "Ara"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Search names and links"
+msgstr "Ad ya da bağlantıda ara"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "More"
+msgstr "Diğer"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "New download…"
+msgstr "Yeni indirme…"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Open torrent file…"
+msgstr "Torrent dosyası aç…"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Paste link"
+msgstr "Bağlantıyı yapıştır"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Link collector…"
+msgstr "Bağlantı toplayıcı…"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Select all"
+msgstr "Tümünü seç"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Sort by"
+msgstr "Sırala"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Resume all"
+msgstr "Tümünü sürdür"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Pause all"
+msgstr "Tümünü duraklat"
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Remove completed from list"
+msgstr "Bitenleri listeden kaldır"
 
 #: crates/saganak-desktop/ui/components.slint
 #: crates/saganak-desktop/ui/detail.slint
@@ -2603,183 +2702,6 @@ msgid "Resume"
 msgstr "Devam et"
 
 #: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Status"
-msgstr "Durum"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "All"
-msgstr "Tümü"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Active"
-msgstr "Etkin"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Completed"
-msgstr "Biten"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Paused"
-msgstr "Duraklatılan"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Failed"
-msgstr "Hatalı"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Deleted"
-msgstr "Silinenler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Categories"
-msgstr "Kategoriler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Queues"
-msgstr "Kuyruklar"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Main queue"
-msgstr "Ana kuyruk"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Torrents"
-msgstr "Torrentler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Trackers"
-msgstr "İzleyiciler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "{} selected"
-msgstr "{} seçili"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Sağanak"
-msgstr "Sağanak"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Search names and links"
-msgstr "Ad ya da bağlantıda ara"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Sort"
-msgstr "Sırala"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "More"
-msgstr "Diğer"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Add"
-msgstr "Ekle"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Open torrent file… (Ctrl+O)"
-msgstr "Torrent dosyası aç… (Ctrl+O)"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Resume"
-msgstr "Devam et"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Pause"
-msgstr "Duraklat"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Restart"
-msgstr "Yeniden başlat"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Delete"
-msgstr "Sil"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Restore"
-msgstr "Geri yükle"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Delete for good"
-msgstr "Kalıcı olarak sil"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Select all"
-msgstr "Tümünü seç"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Clear selection"
-msgstr "Seçimi temizle"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "All"
-msgstr "Tümü"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Active"
-msgstr "Etkin"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Completed"
-msgstr "Biten"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Paused"
-msgstr "Duraklatılan"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Failed"
-msgstr "Hatalı"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Deleted"
-msgstr "Silinenler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "{n} deleted · only the records are kept"
-msgid_plural "{n} deleted · only the records are kept"
-msgstr[0] "{n} silindi · yalnızca kayıtlar tutulur"
-msgstr[1] "{n} silindi · yalnızca kayıtlar tutulur"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Empty"
-msgstr "Boşalt"
-
-#: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "{n} download request is waiting"
 msgid_plural "{n} download requests are waiting"
@@ -2875,6 +2797,11 @@ msgstr "Silinen indirmeler tutulmuyor. Ayarlar › Silme'den açabilirsiniz."
 msgctxt "desktop:DownloadsPane"
 msgid "Clear filters"
 msgstr "Süzgeçleri temizle"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Add"
+msgstr "Ekle"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3018,8 +2945,33 @@ msgstr "En alta"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Restore"
+msgstr "Geri yükle"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Copy links"
 msgstr "Bağlantıları kopyala"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Delete for good"
+msgstr "Kalıcı olarak sil"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Resume"
+msgstr "Devam et"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Restart"
+msgstr "Yeniden başlat"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3045,6 +2997,11 @@ msgstr "Sırada taşı…"
 msgctxt "desktop:DownloadsPane"
 msgid "Move to queue"
 msgstr "Kuyruğa taşı"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Delete"
+msgstr "Sil"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3088,6 +3045,11 @@ msgstr "İndirme…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Select all"
+msgstr "Tümünü seç"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "New download…"
 msgstr "Yeni indirme…"
 
@@ -3100,61 +3062,6 @@ msgstr "Bağlantıyı yapıştır"
 msgctxt "desktop:DownloadsPane"
 msgid "Remove completed from list"
 msgstr "Bitenleri listeden kaldır"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Resume all"
-msgstr "Tümünü sürdür"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Pause all"
-msgstr "Tümünü duraklat"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Link collector…"
-msgstr "Bağlantı toplayıcı…"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Sort by"
-msgstr "Sırala"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: do nothing"
-msgstr "Hepsi bitince: hiçbir şey yapma"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: quit Sağanak"
-msgstr "Hepsi bitince: Sağanak'tan çık"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: sleep"
-msgstr "Hepsi bitince: uyku"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: hibernate"
-msgstr "Hepsi bitince: hazırda beklet"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: shut down"
-msgstr "Hepsi bitince: bilgisayarı kapat"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Statistics"
-msgstr "İstatistikler"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Settings"
-msgstr "Ayarlar"
 
 #: crates/saganak-desktop/ui/extension_offer.slint
 msgctxt "desktop:BrowserRows"
@@ -6377,6 +6284,101 @@ msgctxt "desktop:SettingsDialogs"
 msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
 msgstr "Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan."
 
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideItem"
+msgid "{0}, {1} waiting"
+msgstr "{0}, {1} bekliyor"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Status"
+msgstr "Durum"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "All"
+msgstr "Tümü"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Active"
+msgstr "Etkin"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Completed"
+msgstr "Biten"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Paused"
+msgstr "Duraklatılan"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Failed"
+msgstr "Hatalı"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Deleted"
+msgstr "Silinenler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Filters"
+msgstr "Süzgeçler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Categories"
+msgstr "Kategoriler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Queues"
+msgstr "Kuyruklar"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Main queue"
+msgstr "Ana kuyruk"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Torrents"
+msgstr "Torrentler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Requests"
+msgstr "İstekler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Statistics"
+msgstr "İstatistikler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Logs"
+msgstr "Günlükler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Settings"
+msgstr "Ayarlar"
+
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:Empty"
 msgid "No data for this period"
@@ -6640,6 +6642,16 @@ msgstr "İstatistikleri sıfırla"
 msgctxt "desktop:StatsDialogs"
 msgid "Delete all statistics? Your downloads are not affected."
 msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
+
+#: crates/saganak-desktop/ui/status_bar.slint
+msgctxt "desktop:StatusBar"
+msgid "Download {}"
+msgstr "İndirme {}"
+
+#: crates/saganak-desktop/ui/status_bar.slint
+msgctxt "desktop:StatusBar"
+msgid "Upload {}"
+msgstr "Yükleme {}"
 
 #: crates/saganak-desktop/ui/stream.slint
 msgctxt "desktop:Line"
@@ -8876,6 +8888,21 @@ msgstr[1] "{ $a1 } indirme"
 msgctxt "core:status_active"
 msgid "{ $a1 } active"
 msgstr "{ $a1 } etkin"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_limit"
+msgid "Limit: { $a1 }"
+msgstr "Sınır: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_no_limit"
+msgid "Limit: none"
+msgstr "Sınır: yok"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_speed_settings"
+msgid "Speed settings…"
+msgstr "Hız ayarları…"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:queue_main"
@@ -17957,6 +17984,184 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:RailItem"
+#~ msgid "{0}, {1} waiting"
+#~ msgstr "{0}, {1} bekliyor"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Downloads"
+#~ msgstr "İndirmeler"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Requests"
+#~ msgstr "İstekler"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Statistics"
+#~ msgstr "İstatistikler"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Logs"
+#~ msgstr "Günlükler"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Settings"
+#~ msgstr "Ayarlar"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Status"
+#~ msgstr "Durum"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "All"
+#~ msgstr "Tümü"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Active"
+#~ msgstr "Etkin"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Completed"
+#~ msgstr "Biten"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Paused"
+#~ msgstr "Duraklatılan"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Failed"
+#~ msgstr "Hatalı"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Deleted"
+#~ msgstr "Silinenler"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Categories"
+#~ msgstr "Kategoriler"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Queues"
+#~ msgstr "Kuyruklar"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Main queue"
+#~ msgstr "Ana kuyruk"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Torrents"
+#~ msgstr "Torrentler"
+
+#~ msgctxt "desktop:FilterSidebar"
+#~ msgid "Trackers"
+#~ msgstr "İzleyiciler"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "{} selected"
+#~ msgstr "{} seçili"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Sağanak"
+#~ msgstr "Sağanak"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Search names and links"
+#~ msgstr "Ad ya da bağlantıda ara"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Sort"
+#~ msgstr "Sırala"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "More"
+#~ msgstr "Diğer"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Open torrent file… (Ctrl+O)"
+#~ msgstr "Torrent dosyası aç… (Ctrl+O)"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Clear selection"
+#~ msgstr "Seçimi temizle"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "All"
+#~ msgstr "Tümü"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Active"
+#~ msgstr "Etkin"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Completed"
+#~ msgstr "Biten"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Paused"
+#~ msgstr "Duraklatılan"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Failed"
+#~ msgstr "Hatalı"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Deleted"
+#~ msgstr "Silinenler"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "{n} deleted · only the records are kept"
+#~ msgid_plural "{n} deleted · only the records are kept"
+#~ msgstr[0] "{n} silindi · yalnızca kayıtlar tutulur"
+#~ msgstr[1] "{n} silindi · yalnızca kayıtlar tutulur"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Empty"
+#~ msgstr "Boşalt"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Resume all"
+#~ msgstr "Tümünü sürdür"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Pause all"
+#~ msgstr "Tümünü duraklat"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Link collector…"
+#~ msgstr "Bağlantı toplayıcı…"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Sort by"
+#~ msgstr "Sırala"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "When all finish: do nothing"
+#~ msgstr "Hepsi bitince: hiçbir şey yapma"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "When all finish: quit Sağanak"
+#~ msgstr "Hepsi bitince: Sağanak'tan çık"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "When all finish: sleep"
+#~ msgstr "Hepsi bitince: uyku"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "When all finish: hibernate"
+#~ msgstr "Hepsi bitince: hazırda beklet"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "When all finish: shut down"
+#~ msgstr "Hepsi bitince: bilgisayarı kapat"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Statistics"
+#~ msgstr "İstatistikler"
+
+#~ msgctxt "desktop:DownloadsPane"
+#~ msgid "Settings"
+#~ msgstr "Ayarlar"
 
 #~ msgctxt "desktop:AppWindow"
 #~ msgid "Select a download to see its details"

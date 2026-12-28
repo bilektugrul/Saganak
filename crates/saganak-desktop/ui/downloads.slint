@@ -1,163 +1,11 @@
 import { Locale, Text } from "locale.slint";
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, SearchField, FilterChip, ChipRow, ListBar, ContextMenu, MenuEntry, Button, ButtonKind } from "components.slint";
+import { Icon, ListBar, ContextMenu, MenuEntry, Button, ButtonKind } from "components.slint";
 import { DevicesState } from "devices.slint";
 import { Table, TableHeader } from "table.slint";
 import { DownloadRow, DownloadLine, Labels, S } from "download_row.slint";
-
-/// One of the sidebar's torrent filters.
-export struct SideFilter {
-    key: string,
-    text: string,
-    count: int,
-}
-
-/// One filter in the left column: icon, name, highlighted when chosen.
-component FilterItem inherits Rectangle {
-    in property <string> text;
-    in property <image> icon;
-    in property <bool> selected;
-    /// How many it shows; negative for none.
-    in property <int> count: -1;
-    accessible-role: tab;
-    accessible-label: root.text;
-    accessible-item-selected: root.selected;
-    accessible-action-default => { root.clicked(); }
-    /// Downloads dragged from the list can be dropped here.
-    in property <bool> drop-target;
-    callback clicked();
-    callback dropped();
-    height: Metrics.line;
-    border-radius: Theme.radius-control;
-    border-width: drop.has-drag ? 2px : 0;
-    border-color: Theme.primary;
-    background: drop.has-drag ? Theme.primary-container
-        : root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
-    if root.selected: Rectangle {
-        x: Locale.at(0px, self.width, parent.width);
-        width: 3px;
-        height: parent.height - 14px;
-        border-radius: 1.5px;
-        background: Theme.primary;
-    }
-    HorizontalLayout {
-        padding-left: 9px;
-        padding-right: 8px;
-        spacing: 8px;
-        Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
-        }
-        Text {
-            text: root.text;
-            color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
-            font-size: Type.body;
-            font-weight: root.selected ? Type.medium : 400;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-        }
-        if root.count >= 0: Text {
-            text: root.count;
-            color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
-            font-size: Type.small;
-            vertical-alignment: center;
-        }
-    }
-    KeyFocus {
-        radius: root.border-radius;
-        pressed => { root.clicked(); }
-    }
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-    }
-    drop := DropArea {
-        enabled: root.drop-target;
-        can-drop(e) => { return DragAction.move; }
-        dropped(e) => {
-            root.dropped();
-            return DragAction.move;
-        }
-    }
-}
-
-/// Status, category and queue filters as a column, for a wide list.
-component FilterSidebar inherits Rectangle {
-    in property <int> status-filter;
-    in property <int> category-filter;
-    in property <[int]> categories-present;
-    in property <bool> show-deleted;
-    in property <[string]> queue-names;
-    in property <int> queue-filter: -1;
-    callback set-status(int);
-    callback set-category(int);
-    callback set-queue(int);
-    callback drop-on-queue(int);
-    in property <[SideFilter]> torrent-filters;
-    in property <[SideFilter]> tracker-filters;
-    in property <string> torrent-filter;
-    callback set-torrent-filter(string);
-    width: 200px;
-    ScrollView {
-    horizontal-scrollbar-policy: always-off;
-    VerticalLayout {
-        width: 200px;
-        padding: 8px;
-        alignment: start;
-        HorizontalLayout { padding-left: 8px; Text { text: @tr("Status"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
-        FilterItem { text: @tr("All"); icon: Icons.download-o; selected: root.status-filter == 0; clicked => { root.set-status(0); } }
-        FilterItem { text: @tr("Active"); icon: Icons.play-arrow; selected: root.status-filter == 1; clicked => { root.set-status(1); } }
-        FilterItem { text: @tr("Completed"); icon: Icons.check; selected: root.status-filter == 2; clicked => { root.set-status(2); } }
-        FilterItem { text: @tr("Paused"); icon: Icons.pause; selected: root.status-filter == 3; clicked => { root.set-status(3); } }
-        FilterItem { text: @tr("Failed"); icon: Icons.error-outline-o; selected: root.status-filter == 4; clicked => { root.set-status(4); } }
-        if root.show-deleted: FilterItem { text: @tr("Deleted"); icon: Icons.delete-o; selected: root.status-filter == 5; clicked => { root.set-status(5); } }
-        HorizontalLayout { padding-left: 8px; Text { text: @tr("Categories"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
-        FilterItem { text: Labels.category(-1); icon: Icons.select-all; selected: root.category-filter == -1; clicked => { root.set-category(-1); } }
-        for c in root.categories-present: FilterItem {
-            text: Labels.category(c);
-            icon: Labels.category-icon(c);
-            selected: root.category-filter == c;
-            clicked => { root.set-category(root.category-filter == c ? -1 : c); }
-        }
-        if root.queue-names.length > 0: HorizontalLayout { padding-left: 8px; Text { text: @tr("Queues"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
-        if root.queue-names.length > 0: FilterItem {
-            text: @tr("Main queue");
-            icon: Icons.list;
-            selected: root.queue-filter == 0;
-            drop-target: true;
-            clicked => { root.set-queue(root.queue-filter == 0 ? -1 : 0); }
-            dropped => { root.drop-on-queue(0); }
-        }
-        for name[i] in root.queue-names: FilterItem {
-            text: name;
-            icon: Icons.list;
-            selected: root.queue-filter == i + 1;
-            drop-target: true;
-            clicked => { root.set-queue(root.queue-filter == i + 1 ? -1 : i + 1); }
-            dropped => { root.drop-on-queue(i + 1); }
-        }
-        if root.torrent-filters.length > 0: HorizontalLayout { padding-left: 8px; Text { text: @tr("Torrents"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
-        for f in root.torrent-filters: FilterItem {
-            text: f.text;
-            icon: Icons.magnet-o;
-            count: f.count;
-            selected: root.torrent-filter == f.key;
-            clicked => { root.set-torrent-filter(f.key); }
-        }
-        if root.tracker-filters.length > 0: HorizontalLayout { padding-left: 8px; Text { text: @tr("Trackers"); color: Theme.on-surface-variant; font-size: Type.small; height: 28px; vertical-alignment: center; } }
-        for f in root.tracker-filters: FilterItem {
-            text: f.text;
-            icon: Icons.link-o;
-            count: f.count;
-            selected: root.torrent-filter == f.key;
-            clicked => { root.set-torrent-filter(f.key); }
-        }
-    }
-    }
-}
 
 /// An offer above the list: what it is about and what to do with it.
 component OfferBar inherits Rectangle {
@@ -208,45 +56,6 @@ component OfferBar inherits Rectangle {
     }
 }
 
-/// The line under everything: how much is going on, and the torrent engine's port, DHT and free space.
-export component StatusLine inherits Rectangle {
-    in property <string> text;
-    in property <string> engine-line;
-    /// Something is wrong with the engine.
-    in property <bool> engine-warns;
-    /// Our address outside.
-    in property <string> engine-tip;
-    visible: root.text != "";
-    height: root.text != "" ? 26px : 0px;
-    background: Theme.background;
-    Rectangle {
-        y: 0;
-        height: 1px;
-        background: Theme.outline-variant.with-alpha(0.5);
-    }
-    Text {
-        x: Locale.at(16px, self.width, parent.width);
-        width: parent.width - 48px - engine.width;
-        text: root.text;
-        color: Theme.on-surface-variant;
-        font-size: Type.small;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    engine := Text {
-        x: Locale.at(parent.width - self.width - 16px, self.width, parent.width);
-        width: min(self.preferred-width, parent.width * 0.6);
-        text: root.engine-line;
-        color: root.engine-warns ? Theme.error : Theme.on-surface-variant;
-        font-size: Type.small;
-        vertical-alignment: center;
-        overflow: elide;
-        if root.engine-tip != "": Tooltip {
-            text: @markdown("\{root.engine-tip}");
-        }
-    }
-}
-
 export component DownloadsPane inherits Rectangle {
     in property <[DownloadRow]> rows;
     /// The row with the keyboard focus, or -1; screen readers follow it.
@@ -255,10 +64,8 @@ export component DownloadsPane inherits Rectangle {
     in property <int> selected-count;
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
-    in property <bool> show-deleted;
     in property <bool> keep-deleted;
     in property <int> deleted-count;
-    in property <[int]> categories-present;
     in property <[string]> queue-names;
     in property <int> queue-filter: -1;
     in property <[MenuEntry]> queue-entries;
@@ -268,14 +75,11 @@ export component DownloadsPane inherits Rectangle {
     in property <length> menu-room: root.height;
     /// Marks a drag of the chosen downloads; set once by the presenter.
     in property <data-transfer> drag-data;
-    in property <[SideFilter]> torrent-filters;
-    in property <[SideFilter]> tracker-filters;
     in property <string> torrent-filter;
     callback set-torrent-filter(string);
-    /// The columns the table's menu offers at once and behind "More columns", and what the list can be sorted by.
+    /// The columns the table's menu offers at once and behind "More columns".
     in property <[MenuEntry]> column-entries;
     in property <[MenuEntry]> more-column-entries;
-    in property <[MenuEntry]> sort-entries;
     callback column-picked(string);
     callback column-resized(/* kind */ int, length, /* the name's width */ length);
     callback reset-column(/* kind */ int);
@@ -283,14 +87,10 @@ export component DownloadsPane inherits Rectangle {
     // The mouse holds a row down.
     property <bool> row-held;
     out property <bool> list-busy: root.row-held || row-menu.is-open || empty-menu.is-open || column-menu.is-open;
-    /// A wide list shows the filters in a column on the left instead of rows of chips.
-    out property <bool> wide: root.width >= 900px;
     // Little room for the empty list under its bars.
     property <bool> low: root.height < 380px;
-    property <length> list-room: root.width - (root.wide ? 200px : 0px);
     property <length> name-width: Table.name-width(list.visible-width);
     callback sort-header(/* kind */ int);
-    in property <int> when-done;
     in property <string> clipboard-url;
     in property <int> requests-waiting;
     callback open-requests();
@@ -304,8 +104,10 @@ export component DownloadsPane inherits Rectangle {
     in property <float> update-progress: -1;
     callback update-install();
     callback update-later();
-    in-out property <bool> searching;
-    in-out property <string> query;
+    in property <string> query;
+    callback clear-query();
+    /// Rows can be dragged to the queues of the sidebar.
+    in property <bool> can-drag;
     /// Whether an empty list may only be hiding downloads.
     property <bool> hides-some: root.status-filter == 5 ? root.deleted-count > 0
         : root.status-filter != 0 || root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "" || root.query != "";
@@ -329,14 +131,11 @@ export component DownloadsPane inherits Rectangle {
     callback set-queue-filter(int);
     callback move-to-queue(int);
     callback set-status(int);
-    callback set-sort(int);
-    callback query-edited(string);
     callback more-action(string);
     callback add();
     callback open-torrent();
     callback clipboard-download();
     callback clipboard-ignore();
-    callback empty-deleted();
     background: Theme.background;
     property <int> menu-row: -1;
     property <length> menu-x;
@@ -362,18 +161,9 @@ export component DownloadsPane inherits Rectangle {
         if (root.category-filter != -1) { root.set-category(-1); }
         if (root.queue-filter != -1) { root.set-queue-filter(-1); }
         if (root.torrent-filter != "") { root.set-torrent-filter(root.torrent-filter); }
-        if (root.query != "") {
-            root.searching = false;
-            root.query = "";
-            root.query-edited("");
-        }
-        root.focus-search();
+        root.clear-query();
     }
     callback paste();
-    callback search-closed();
-    public function focus-search() {
-        search.focus-input();
-    }
     public function focus-list() {
         list-keys.focus();
     }
@@ -381,397 +171,238 @@ export component DownloadsPane inherits Rectangle {
         list.ensure-row-visible(row, ScrollBehavior.instant);
     }
     out property <bool> list-has-focus: list-keys.has-focus;
-    public function close-search() {
-        root.searching = false;
-        root.query = "";
-        root.query-edited("");
-        if (root.rows.length > 0) {
-            list-keys.focus();
-        } else {
-            root.search-closed();
-        }
-    }
     VerticalLayout {
-        // The title or how many are chosen, the search, sorting and more.
-        HorizontalLayout {
-            height: Metrics.bar + 4px;
-            padding-left: 16px;
-            padding-right: 4px;
-            spacing: 8px;
-            Text {
-                min-width: 96px;
-                text: root.selected-count > 0 ? @tr("{} selected", root.selected-count) : @tr("Sağanak");
-                color: Theme.on-surface;
-                font-size: Type.title;
-                font-weight: Type.semibold;
-                vertical-alignment: center;
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                search := SearchField {
-                    text <=> root.query;
-                    placeholder: @tr("Search names and links");
-                    navigable: true;
-                    edited(t) => {
-                        root.searching = t != "";
-                        root.query-edited(t);
-                    }
-                    released => { root.close-search(); }
-                    moved(d) => {
-                        root.focus-list();
-                        root.list-step(d > 0 ? 4 : 5, 1, false, false);
-                    }
-                    chosen => { root.focus-list(); }
-                }
-            }
-            sort-button := IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.sort;
-                tooltip: @tr("Sort");
-                clicked => { sort-menu.show(); }
-            }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.more-vert;
-                tooltip: @tr("More");
-                clicked => { more-menu.show(); }
+        if root.requests-waiting > root.requests-put-off: OfferBar {
+            icon: Icons.inbox-o;
+            title: @tr("{n} download request is waiting" | "{n} download requests are waiting" % root.requests-waiting);
+            text: @tr("Nothing is downloaded until you accept.");
+            dismiss-text: @tr("Later");
+            accept-text: @tr("Review");
+            dismiss => { root.requests-put-off = root.requests-waiting; }
+            accept => { root.open-requests(); }
+        }
+        if root.update-version != "": OfferBar {
+            icon: Icons.cloud-download-o;
+            title: @tr("Sağanak {} is available", root.update-version);
+            text: root.update-progress < 0 ? @tr("It downloads and installs; Sağanak closes while it does.") : @tr("Downloading… {}%", Math.round(root.update-progress * 100));
+            busy: root.update-progress >= 0;
+            dismiss-text: @tr("Later");
+            accept-text: @tr("Update");
+            dismiss => { root.update-later(); }
+            accept => { root.update-install(); }
+        }
+        if root.clipboard-url != "": OfferBar {
+            icon: Icons.content-paste;
+            title: @tr("There is a link on the clipboard");
+            text: root.clipboard-url;
+            dismiss-text: @tr("Ignore");
+            accept-text: @tr("Download");
+            dismiss => { root.clipboard-ignore(); }
+            accept => { root.clipboard-download(); }
+        }
+        if root.rows.length > 0 || root.hides-some: TableHeader {
+            name-width: root.name-width;
+            content-x: list.content-x;
+            content-width: list.content-width;
+            sort(kind) => { root.sort-header(kind); }
+            resized(kind, width) => { root.column-resized(kind, width, root.name-width); }
+            resize-done => { root.columns-changed(); }
+            reset-width(kind) => { root.reset-column(kind); }
+            menu(x, y) => {
+                root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
+                root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
+                column-menu.show();
             }
         }
-        // Actions for the chosen downloads; always in place so nothing shifts when the choice changes.
-        HorizontalLayout {
-            height: Metrics.control + 8px;
-            padding-left: 12px;
-            padding-right: 4px;
-            spacing: 0;
-            if root.status-filter != 5: VerticalLayout {
-                alignment: center;
-                padding-right: 8px;
-                Button {
-                    text: @tr("Add");
-                    icon: Icons.add;
-                    has-icon: true;
-                    kind: ButtonKind.filled;
-                    clicked => { root.add(); }
-                }
-            }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.magnet-o; tooltip: @tr("Open torrent file… (Ctrl+O)"); clicked => { root.open-torrent(); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.play-arrow; tooltip: @tr("Resume"); enabled: root.selected-count > 0; clicked => { root.selection-action("resume"); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.pause; tooltip: @tr("Pause"); enabled: root.selected-count > 0; clicked => { root.selection-action("pause"); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.refresh; tooltip: @tr("Restart"); enabled: root.selected-count > 0; clicked => { root.selection-action("restart"); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete; tooltip: @tr("Delete"); enabled: root.selected-count > 0; clicked => { root.selection-action("delete"); } }
-            if root.status-filter == 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.restore-from-trash-o; tooltip: @tr("Restore"); enabled: root.selected-count > 0; clicked => { root.selection-action("restore"); } }
-            if root.status-filter == 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-forever-o; tooltip: @tr("Delete for good"); enabled: root.selected-count > 0; clicked => { root.selection-action("purge"); } }
-            Rectangle { horizontal-stretch: 1; }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.select-all; tooltip: @tr("Select all"); enabled: root.rows.length > 0; clicked => { root.select-all(); } }
-            if root.selected-count > 0: IconButton { y: (parent.height - self.height) / 2; icon: Icons.close; tooltip: @tr("Clear selection"); clicked => { root.clear-selection(); } }
-        }
-        HorizontalLayout {
+        if root.rows.length == 0: VerticalLayout {
             vertical-stretch: 1;
-            if root.wide: FilterSidebar {
-                status-filter: root.status-filter;
-                category-filter: root.category-filter;
-                categories-present: root.categories-present;
-                show-deleted: root.show-deleted;
-                queue-names: root.queue-names;
-                queue-filter: root.queue-filter;
-                set-status(i) => { root.set-status(i); }
-                set-category(c) => { root.set-category(c); }
-                set-queue(q) => { root.set-queue-filter(q); }
-                drop-on-queue(q) => { root.move-to-queue(q); }
-                torrent-filters: root.torrent-filters;
-                tracker-filters: root.tracker-filters;
-                torrent-filter: root.torrent-filter;
-                set-torrent-filter(k) => { root.set-torrent-filter(k); }
+            alignment: center;
+            padding: root.low ? 8px : 32px;
+            // In a row of its own: the icon's fixed width would hold the whole column to it.
+            if !root.low: HorizontalLayout {
+                alignment: center;
+                Icon {
+                    size: 40px;
+                    source: root.hides-some ? Icons.search : root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
+                    colorize: Theme.on-surface-variant;
+                }
             }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                // Category and status filters.
-                if !root.wide: ChipRow {
-                    FilterChip {
-                        y: 4px;
-                        text: Labels.category(-1);
-                        selected: root.category-filter == -1;
-                        clicked => { root.set-category(-1); }
-                    }
-                    for c in root.categories-present: FilterChip {
-                        y: 4px;
-                        text: Labels.category(c);
-                        icon: Labels.category-icon(c);
-                        has-icon: true;
-                        selected: root.category-filter == c;
-                        clicked => { root.set-category(root.category-filter == c ? -1 : c); }
+            if !root.low: Rectangle { height: 12px; }
+            Text {
+                text: root.hides-some ? @tr("No matching downloads")
+                    : root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
+                horizontal-alignment: center;
+                color: Theme.on-surface;
+                font-size: Type.group;
+                font-weight: Type.semibold;
+            }
+            Rectangle { height: 4px; }
+            HorizontalLayout {
+                alignment: center;
+                Text {
+                    width: min(420px, root.width - 64px);
+                    text: root.hides-some ? @tr("Change the filters or the search to see your other downloads.")
+                        : root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
+                        : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
+                        : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body;
+                }
+            }
+            if root.hides-some || root.status-filter != 5: Rectangle { height: 12px; }
+            if root.hides-some: HorizontalLayout {
+                alignment: center;
+                Button { text: @tr("Clear filters"); kind: ButtonKind.outlined; clicked => { root.clear-filters(); } }
+            }
+            if !root.hides-some && root.status-filter != 5: HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                Button { text: @tr("Add"); icon: Icons.add; has-icon: true; kind: ButtonKind.filled; clicked => { root.add(); } }
+                Button { text: @tr("Open torrent file…"); icon: Icons.magnet-o; has-icon: true; kind: ButtonKind.outlined; clicked => { root.open-torrent(); } }
+            }
+        }
+        list-keys := FocusScope {
+            vertical-stretch: 1;
+            min-height: 0px;
+            max-height: root.rows.length > 0 ? 100000px : 0px;
+            accessible-role: AccessibleRole.list;
+            accessible-label: @tr("Downloads");
+            accessible-delegate-focus: root.focused-row;
+            visible: root.rows.length > 0;
+            focus-on-click: false;
+            focus-gained(reason) => {
+                if (reason == FocusReason.tab-navigation) {
+                    root.list-step(root.tab-back ? 5 : 4, 1, false, true);
+                }
+            }
+            key-pressed(e) => {
+                let page = max(1, floor(list.visible-height / Metrics.row));
+                // Tab goes through the rows before it leaves the list.
+                if (e.text == Key.Tab && !e.modifiers.control && !e.modifiers.shift && root.focused-row < root.rows.length - 1) {
+                    root.list-step(1, 1, false, true);
+                    return accept;
+                }
+                if ((e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) && !e.modifiers.control && root.focused-row > 0) {
+                    root.list-step(0, 1, false, true);
+                    return accept;
+                }
+                if (e.modifiers.alt && !e.modifiers.control) {
+                    if (e.text == Key.UpArrow) { root.list-key("order-up"); return accept; }
+                    if (e.text == Key.DownArrow) { root.list-key("order-down"); return accept; }
+                    if (e.text == Key.Home) { root.list-key("order-top"); return accept; }
+                    if (e.text == Key.End) { root.list-key("order-bottom"); return accept; }
+                }
+                if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.open-menu-by-keys(); return accept; }
+                if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.PageDown) { root.list-step(3, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.Home) { root.list-step(4, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.End) { root.list-step(5, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
+                if (e.text == " ") { root.list-key("toggle"); return accept; }
+                if (e.text == Key.Return) { root.list-key(e.modifiers.alt ? "details" : "activate"); return accept; }
+                if (e.text == Key.Delete) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
+                if (e.modifiers.control && !e.modifiers.shift) {
+                    let k = e.text.to-lowercase();
+                    if (k == "c") { root.list-key("copy"); return accept; }
+                    if (k == "z") { root.list-key("undo"); return accept; }
+                    if (k == "p") { root.list-key("pause"); return accept; }
+                    if (k == "r") { root.list-key("resume"); return accept; }
+                    if (k == "o") { root.list-key("open"); return accept; }
+                }
+                if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
+                if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta && root.list-type(e.text)) { return accept; }
+                reject
+            }
+            TouchArea {
+                clicked => {
+                    list-keys.focus();
+                    root.clear-selection();
+                }
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                        list-keys.focus();
+                        root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
+                        root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                        root.menu-by-keys = false;
+                        empty-menu.show();
                     }
                 }
-                if !root.wide: ChipRow {
-                    last-chosen: root.status-filter == 5;
-                    FilterChip { y: 4px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
-                    FilterChip { y: 4px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
-                    FilterChip { y: 4px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
-                    FilterChip { y: 4px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
-                    FilterChip { y: 4px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
-                    if root.show-deleted: FilterChip {
-                        y: 4px;
-                        text: @tr("Deleted");
-                        icon: Icons.delete-o;
-                        has-icon: true;
-                        selected: root.status-filter == 5;
-                        clicked => { root.set-status(5); }
-                    }
+            }
+            // Right to left the rows begin at the right end, and stay as far from it when they get wider. When they
+            // get narrower the list itself brings them back in reach.
+            property <length> overflow: max(0px, Table.row-width(root.name-width) - list.visible-width);
+            property <length> last-overflow;
+            function follow-overflow() {
+                if (Locale.rtl) {
+                    list.content-x = max(-self.overflow, list.content-x - max(0px, self.overflow - self.last-overflow));
                 }
-                if root.status-filter == 5 && root.deleted-count > 0: HorizontalLayout {
-                    height: Metrics.control + 8px;
-                    padding-left: 20px;
-                    padding-right: 12px;
-                    spacing: 8px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count);
-                        color: Theme.on-surface-variant;
-                        font-size: Type.small;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    Button {
-                        y: (parent.height - self.height) / 2;
-                        kind: ButtonKind.text;
-                        text: @tr("Empty");
-                        clicked => { root.empty-deleted(); }
-                    }
-                }
-                if root.requests-waiting > root.requests-put-off: OfferBar {
-                    icon: Icons.inbox-o;
-                    title: @tr("{n} download request is waiting" | "{n} download requests are waiting" % root.requests-waiting);
-                    text: @tr("Nothing is downloaded until you accept.");
-                    dismiss-text: @tr("Later");
-                    accept-text: @tr("Review");
-                    dismiss => { root.requests-put-off = root.requests-waiting; }
-                    accept => { root.open-requests(); }
-                }
-                if root.update-version != "": OfferBar {
-                    icon: Icons.cloud-download-o;
-                    title: @tr("Sağanak {} is available", root.update-version);
-                    text: root.update-progress < 0 ? @tr("It downloads and installs; Sağanak closes while it does.") : @tr("Downloading… {}%", Math.round(root.update-progress * 100));
-                    busy: root.update-progress >= 0;
-                    dismiss-text: @tr("Later");
-                    accept-text: @tr("Update");
-                    dismiss => { root.update-later(); }
-                    accept => { root.update-install(); }
-                }
-                if root.clipboard-url != "": OfferBar {
-                    icon: Icons.content-paste;
-                    title: @tr("There is a link on the clipboard");
-                    text: root.clipboard-url;
-                    dismiss-text: @tr("Ignore");
-                    accept-text: @tr("Download");
-                    dismiss => { root.clipboard-ignore(); }
-                    accept => { root.clipboard-download(); }
-                }
-                if root.rows.length > 0 || root.hides-some: TableHeader {
-                    name-width: root.name-width;
-                    content-x: list.content-x;
-                    content-width: list.content-width;
-                    sort(kind) => { root.sort-header(kind); }
-                    resized(kind, width) => { root.column-resized(kind, width, root.name-width); }
-                    resize-done => { root.columns-changed(); }
-                    reset-width(kind) => { root.reset-column(kind); }
-                    menu(x, y) => {
-                        root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
-                        root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
-                        column-menu.show();
-                    }
-                }
-                if root.rows.length == 0: VerticalLayout {
-                    vertical-stretch: 1;
-                    alignment: center;
-                    padding: root.low ? 8px : 32px;
-                    // In a row of its own: the icon's fixed width would hold the whole column to it.
-                    if !root.low: HorizontalLayout {
-                        alignment: center;
-                        Icon {
-                            size: 40px;
-                            source: root.hides-some ? Icons.search : root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
-                            colorize: Theme.on-surface-variant;
-                        }
-                    }
-                    if !root.low: Rectangle { height: 12px; }
-                    Text {
-                        text: root.hides-some ? @tr("No matching downloads")
-                            : root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
-                        horizontal-alignment: center;
-                        color: Theme.on-surface;
-                        font-size: Type.group;
-                        font-weight: Type.semibold;
-                    }
-                    Rectangle { height: 4px; }
-                    HorizontalLayout {
-                        alignment: center;
-                        Text {
-                            width: min(420px, root.list-room - 64px);
-                            text: root.hides-some ? @tr("Change the filters or the search to see your other downloads.")
-                                : root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
-                                : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
-                                : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
-                            horizontal-alignment: center;
-                            wrap: word-wrap;
-                            color: Theme.on-surface-variant;
-                            font-size: Type.body;
-                        }
-                    }
-                    if root.hides-some || root.status-filter != 5: Rectangle { height: 12px; }
-                    if root.hides-some: HorizontalLayout {
-                        alignment: center;
-                        Button { text: @tr("Clear filters"); kind: ButtonKind.outlined; clicked => { root.clear-filters(); } }
-                    }
-                    if !root.hides-some && root.status-filter != 5: HorizontalLayout {
-                        alignment: center;
-                        spacing: 8px;
-                        Button { text: @tr("Add"); icon: Icons.add; has-icon: true; kind: ButtonKind.filled; clicked => { root.add(); } }
-                        Button { text: @tr("Open torrent file…"); icon: Icons.magnet-o; has-icon: true; kind: ButtonKind.outlined; clicked => { root.open-torrent(); } }
-                    }
-                }
-                list-keys := FocusScope {
-                    vertical-stretch: 1;
-                    min-height: 0px;
-                    max-height: root.rows.length > 0 ? 100000px : 0px;
-                    accessible-role: AccessibleRole.list;
-                    accessible-label: @tr("Downloads");
-                    accessible-delegate-focus: root.focused-row;
-                    visible: root.rows.length > 0;
-                    focus-on-click: false;
-                    focus-gained(reason) => {
-                        if (reason == FocusReason.tab-navigation) {
-                            root.list-step(root.tab-back ? 5 : 4, 1, false, true);
-                        }
-                    }
-                    key-pressed(e) => {
-                        let page = max(1, floor(list.visible-height / Metrics.row));
-                        // Tab goes through the rows before it leaves the list.
-                        if (e.text == Key.Tab && !e.modifiers.control && !e.modifiers.shift && root.focused-row < root.rows.length - 1) {
-                            root.list-step(1, 1, false, true);
-                            return accept;
-                        }
-                        if ((e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) && !e.modifiers.control && root.focused-row > 0) {
-                            root.list-step(0, 1, false, true);
-                            return accept;
-                        }
-                        if (e.modifiers.alt && !e.modifiers.control) {
-                            if (e.text == Key.UpArrow) { root.list-key("order-up"); return accept; }
-                            if (e.text == Key.DownArrow) { root.list-key("order-down"); return accept; }
-                            if (e.text == Key.Home) { root.list-key("order-top"); return accept; }
-                            if (e.text == Key.End) { root.list-key("order-bottom"); return accept; }
-                        }
-                        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.open-menu-by-keys(); return accept; }
-                        if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                        if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                        if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                        if (e.text == Key.PageDown) { root.list-step(3, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                        if (e.text == Key.Home) { root.list-step(4, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                        if (e.text == Key.End) { root.list-step(5, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                        if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
-                        if (e.text == " ") { root.list-key("toggle"); return accept; }
-                        if (e.text == Key.Return) { root.list-key(e.modifiers.alt ? "details" : "activate"); return accept; }
-                        if (e.text == Key.Delete) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
-                        if (e.modifiers.control && !e.modifiers.shift) {
-                            let k = e.text.to-lowercase();
-                            if (k == "c") { root.list-key("copy"); return accept; }
-                            if (k == "z") { root.list-key("undo"); return accept; }
-                            if (k == "p") { root.list-key("pause"); return accept; }
-                            if (k == "r") { root.list-key("resume"); return accept; }
-                            if (k == "o") { root.list-key("open"); return accept; }
-                        }
-                        if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
-                        if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta && root.list-type(e.text)) { return accept; }
-                        reject
-                    }
-                    TouchArea {
-                        clicked => {
+                self.last-overflow = self.overflow;
+            }
+            changed overflow => { self.follow-overflow(); }
+            property <bool> rtl: Locale.rtl;
+            changed rtl => {
+                list.content-x = self.rtl ? -self.overflow : 0px;
+                self.last-overflow = self.overflow;
+            }
+            list := ListView {
+                vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
+                width: parent.width;
+                height: parent.height;
+                content-width: max(self.visible-width, Table.row-width(root.name-width));
+                for row[i] in root.rows: DragArea {
+                    width: list.content-width;
+                    height: Metrics.row;
+                    enabled: row.deleted == "" && root.can-drag;
+                    allow-move: true;
+                    data: root.drag-data;
+                    line := DownloadLine {
+                        width: parent.width;
+                        item: row;
+                        index: i;
+                        count: root.rows.length;
+                        name-width: root.name-width;
+                        content-x: list.content-x;
+                        visible-width: list.visible-width;
+                        show-map: root.show-map;
+                        show-focus: row.focused && list-keys.has-focus;
+                        held(down) => { root.row-held = down; }
+                        clicked(ctrl, shift) => {
                             list-keys.focus();
-                            root.clear-selection();
-                        }
-                        pointer-event(e) => {
-                            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
-                                list-keys.focus();
-                                root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
-                                root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
-                                root.menu-by-keys = false;
-                                empty-menu.show();
+                            root.row-clicked(row.id, ctrl, shift);
+                            if (!ctrl && !shift && row.deleted == "") {
+                                root.open-detail(row.id);
                             }
                         }
-                    }
-                    // Right to left the rows begin at the right end, and stay as far from it when they get wider. When they
-                    // get narrower the list itself brings them back in reach.
-                    property <length> overflow: max(0px, Table.row-width(root.name-width) - list.visible-width);
-                    property <length> last-overflow;
-                    function follow-overflow() {
-                        if (Locale.rtl) {
-                            list.content-x = max(-self.overflow, list.content-x - max(0px, self.overflow - self.last-overflow));
+                        primary-action => { root.primary-action(row.id); }
+                        activated => { root.row-activated(row.id); }
+                        context-menu(x, y) => {
+                            list-keys.focus();
+                            root.open-row-menu(row, false,
+                                self.absolute-position.x - root.absolute-position.x + x,
+                                self.absolute-position.y - root.absolute-position.y + y);
                         }
-                        self.last-overflow = self.overflow;
-                    }
-                    changed overflow => { self.follow-overflow(); }
-                    property <bool> rtl: Locale.rtl;
-                    changed rtl => {
-                        list.content-x = self.rtl ? -self.overflow : 0px;
-                        self.last-overflow = self.overflow;
-                    }
-                    list := ListView {
-                        vertical-scrollbar-policy: always-off;
-                        horizontal-scrollbar-policy: always-off;
-                        width: parent.width;
-                        height: parent.height;
-                        content-width: max(self.visible-width, Table.row-width(root.name-width));
-                        for row[i] in root.rows: DragArea {
-                            width: list.content-width;
-                            height: Metrics.row;
-                            enabled: row.deleted == "" && root.queue-names.length > 0 && root.wide;
-                            allow-move: true;
-                            data: root.drag-data;
-                            line := DownloadLine {
-                                width: parent.width;
-                                item: row;
-                                index: i;
-                                count: root.rows.length;
-                                name-width: root.name-width;
-                                content-x: list.content-x;
-                                visible-width: list.visible-width;
-                                show-map: root.show-map;
-                                show-focus: row.focused && list-keys.has-focus;
-                                held(down) => { root.row-held = down; }
-                                clicked(ctrl, shift) => {
-                                    list-keys.focus();
-                                    root.row-clicked(row.id, ctrl, shift);
-                                    if (!ctrl && !shift && row.deleted == "") {
-                                        root.open-detail(row.id);
-                                    }
-                                }
-                                primary-action => { root.primary-action(row.id); }
-                                activated => { root.row-activated(row.id); }
-                                context-menu(x, y) => {
-                                    list-keys.focus();
-                                    root.open-row-menu(row, false,
-                                        self.absolute-position.x - root.absolute-position.x + x,
-                                        self.absolute-position.y - root.absolute-position.y + y);
-                                }
-                            }
-                        }
-                    }
-                    ListBar {
-                        x: Locale.at(parent.width - self.width, self.width, parent.width);
-                        height: parent.height - (across.visible ? across.height : 0px);
-                        page: list.visible-height;
-                        content: list.content-height;
-                        value <=> list.content-y;
-                    }
-                    across := ListBar {
-                        across: true;
-                        y: parent.height - self.height;
-                        width: parent.width;
-                        page: list.visible-width;
-                        content: list.content-width;
-                        value <=> list.content-x;
                     }
                 }
+            }
+            ListBar {
+                x: Locale.at(parent.width - self.width, self.width, parent.width);
+                height: parent.height - (across.visible ? across.height : 0px);
+                page: list.visible-height;
+                content: list.content-height;
+                value <=> list.content-y;
+            }
+            across := ListBar {
+                across: true;
+                y: parent.height - self.height;
+                width: parent.width;
+                page: list.visible-width;
+                content: list.content-width;
+                value <=> list.content-x;
             }
         }
     }
@@ -964,41 +595,6 @@ export component DownloadsPane inherits Rectangle {
             if (id == "paste") { root.paste(); }
             if (id == "select-all") { root.select-all(); }
             if (id == "clear-completed") { root.more-action(id); }
-        }
-    }
-    sort-menu := ContextMenu {
-        x: parent.width - self.width - Metrics.control - 12px;
-        y: Metrics.bar + 4px;
-        width: 200px;
-        entries: root.sort-entries;
-        pick(id) => { root.set-sort(id.to-float()); }
-    }
-    more-menu := ContextMenu {
-        x: parent.width - self.width - 8px;
-        y: Metrics.bar + 4px;
-        width: 300px + self.sub-width;
-        sub-width: 210px;
-        leftwards: true;
-        room: root.menu-room - self.y;
-        submenus: [{ of: "sort", width: 200px, entries: root.sort-entries }];
-        entries: [
-            { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow, shortcut: "Ctrl+Shift+R" },
-            { id: "pause-all", text: @tr("Pause all"), icon: Icons.pause, shortcut: "Ctrl+Shift+P" },
-            { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete },
-            { id: "collect", text: @tr("Link collector…"), icon: Icons.search },
-            { id: "sort", text: @tr("Sort by"), icon: Icons.sort, sub: true },
-            { separator: true },
-            { id: "done-0", text: @tr("When all finish: do nothing"), icon: root.when-done == 0 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
-            { id: "done-1", text: @tr("When all finish: quit Sağanak"), icon: root.when-done == 1 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
-            { id: "done-2", text: @tr("When all finish: sleep"), icon: root.when-done == 2 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
-            { id: "done-3", text: @tr("When all finish: hibernate"), icon: root.when-done == 3 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
-            { id: "done-4", text: @tr("When all finish: shut down"), icon: root.when-done == 4 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
-            { separator: true },
-            { id: "stats", text: @tr("Statistics"), icon: Icons.insights-o, shortcut: "Ctrl+2" },
-            { id: "settings", text: @tr("Settings"), icon: Icons.settings, shortcut: "Ctrl+," },
-        ];
-        pick(id) => {
-            if (id.is-float()) { root.set-sort(id.to-float()); } else { root.more-action(id); }
         }
     }
 }

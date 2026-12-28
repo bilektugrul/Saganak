@@ -699,34 +699,21 @@ msgid "Time (HH:MM)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:RailItem"
-msgid "{0}, {1} waiting"
+msgctxt "desktop:AppWindow"
+msgid "{n} request is waiting"
+msgid_plural "{n} requests are waiting"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
+msgid "{} selected"
 msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "Downloads"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Requests"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Statistics"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Logs"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Settings"
-msgstr ""
+msgid "{n} deleted · only the records are kept"
+msgid_plural "{n} deleted · only the records are kept"
+msgstr[0] ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
@@ -1064,6 +1051,116 @@ msgstr ""
 #: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorDialog"
 msgid "None"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:AddButton"
+msgid "Add"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:AddButton"
+msgid "More ways to add"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Resume"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Pause"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Delete"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Restore"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Delete for good"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Empty"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Show in folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Restart"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Search"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Search names and links"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "More"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "New download…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Open torrent file…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Paste link"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Link collector…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Select all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Sort by"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Resume all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Pause all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/command_bar.slint
+msgctxt "desktop:CommandBar"
+msgid "Remove completed from list"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
@@ -2580,182 +2677,6 @@ msgid "Resume"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Status"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "All"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Active"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Completed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Paused"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Deleted"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Categories"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Queues"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Main queue"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Torrents"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:FilterSidebar"
-msgid "Trackers"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "{} selected"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Sağanak"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Search names and links"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Sort"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "More"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Add"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Open torrent file… (Ctrl+O)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Resume"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Pause"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Restart"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Delete"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Restore"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Delete for good"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Select all"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Clear selection"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "All"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Active"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Completed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Paused"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Deleted"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "{n} deleted · only the records are kept"
-msgid_plural "{n} deleted · only the records are kept"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Empty"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "{n} download request is waiting"
 msgid_plural "{n} download requests are waiting"
@@ -2849,6 +2770,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Clear filters"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Add"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -2993,7 +2919,32 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Restore"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Copy links"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Delete for good"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Resume"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Pause"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Restart"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3019,6 +2970,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Move to queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Delete"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3063,6 +3019,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Select all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "New download…"
 msgstr ""
 
@@ -3074,61 +3035,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Remove completed from list"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Resume all"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Pause all"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Link collector…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Sort by"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: do nothing"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: quit Sağanak"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: sleep"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: hibernate"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "When all finish: shut down"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Statistics"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Settings"
 msgstr ""
 
 #: crates/saganak-desktop/ui/extension_offer.slint
@@ -6344,6 +6250,101 @@ msgctxt "desktop:SettingsDialogs"
 msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
 msgstr ""
 
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideItem"
+msgid "{0}, {1} waiting"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "All"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Active"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Completed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Paused"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Failed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Deleted"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Filters"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Categories"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Queues"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Main queue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Torrents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Requests"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Statistics"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Logs"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Settings"
+msgstr ""
+
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:Empty"
 msgid "No data for this period"
@@ -6604,6 +6605,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
 msgid "Delete all statistics? Your downloads are not affected."
+msgstr ""
+
+#: crates/saganak-desktop/ui/status_bar.slint
+msgctxt "desktop:StatusBar"
+msgid "Download {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/status_bar.slint
+msgctxt "desktop:StatusBar"
+msgid "Upload {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stream.slint
@@ -8835,6 +8846,21 @@ msgstr[0] ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:status_active"
 msgid "{ $a1 } active"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_limit"
+msgid "Limit: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_no_limit"
+msgid "Limit: none"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_speed_settings"
+msgid "Speed settings…"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

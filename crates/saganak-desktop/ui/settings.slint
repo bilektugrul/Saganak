@@ -2,6 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogBox } from "components.slint";
+import { PageBar } from "command_bar.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
@@ -3354,12 +3355,7 @@ export component SettingsPane inherits Rectangle {
         if !Locale.rtl: Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
         VerticalLayout {
             horizontal-stretch: 1;
-            HorizontalLayout {
-                height: Metrics.bar + 4px;
-                padding-left: 24px;
-                padding-right: 24px;
-                Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
-            }
+            PageBar { title: root.title(SettingsState.category); }
             flick := ScrollView {
                 vertical-stretch: 1;
                 content-width: self.visible-width;

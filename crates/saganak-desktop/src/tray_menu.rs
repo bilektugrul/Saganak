@@ -24,6 +24,8 @@ pub enum Command {
 }
 
 pub const LIMITS_KB: [u64; 6] = [0, 512, 1024, 2048, 5120, 10240];
+/// The texts of [`WhenDone::ALL`].
+pub const DONE_KEYS: [&str; 5] = ["nothing", "quit", "sleep", "hibernate", "shut_down"];
 
 const LIMIT_BASE: u16 = 100;
 const DONE_BASE: u16 = 200;

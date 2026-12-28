@@ -555,7 +555,9 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_torrent_filters(side(&[("all", "Bütün torrentler", 5), ("sharing", "Paylaşılıyor", 1)]));
     app.set_tracker_filters(side(&[("host:t", "tracker.opentrackr.org", 5)]));
     app.set_torrent_filter("sharing".into());
-    app.set_status_line("5 indirme · 1 paylaşılıyor · ↑ 120 KB/s".into());
+    app.set_status_count("5 indirme".into());
+    app.set_status_sharing("1 paylaşılıyor".into());
+    app.set_status_up("120 KB/s".into());
     app.set_engine_line("Port 51413 · gelen bağlantı yok · DHT 212 · 80,0 GB boş".into());
     save(window, "sidebar-torrent-filters.png", 2400, 900);
     save(window, "sidebar-torrent-filters-low.png", 2400, 560);

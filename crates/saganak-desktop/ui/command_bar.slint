@@ -1,0 +1,272 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, Button, ButtonKind, KeyFocus, SearchField, ContextMenu, MenuEntry } from "components.slint";
+
+/// How wide a button with this text is, drawn or not.
+component ButtonRuler inherits Text {
+    out property <length> wide: self.preferred-width + Metrics.icon + 27px;
+    visible: false;
+    font-size: Type.body;
+}
+
+component BarLine inherits Rectangle {
+    width: 9px;
+    height: 20px;
+    Rectangle { width: 1px; background: Theme.outline-variant; }
+}
+
+component AddHalf inherits Rectangle {
+    in property <string> text;
+    in property <length> left-radius;
+    in property <length> right-radius;
+    callback clicked(/* by keys */ bool);
+    height: Metrics.control;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(true); }
+    background: Theme.primary;
+    border-top-left-radius: Locale.rtl ? root.right-radius : root.left-radius;
+    border-bottom-left-radius: self.border-top-left-radius;
+    border-top-right-radius: Locale.rtl ? root.left-radius : root.right-radius;
+    border-bottom-right-radius: self.border-top-right-radius;
+    if touch.has-hover: Rectangle {
+        border-top-left-radius: root.border-top-left-radius;
+        border-bottom-left-radius: root.border-top-left-radius;
+        border-top-right-radius: root.border-top-right-radius;
+        border-bottom-right-radius: root.border-top-right-radius;
+        background: Theme.on-primary.with-alpha(touch.pressed ? 0.16 : 0.1);
+    }
+    @children
+    KeyFocus {
+        radius: Theme.radius-control;
+        gap: -2px;
+        tint: Theme.on-primary;
+        pressed => { root.clicked(true); }
+    }
+    touch := TouchArea { clicked => { root.clicked(false); } }
+}
+
+/// Adds a download, with the other ways to add one behind the arrow.
+component AddButton inherits Rectangle {
+    callback add();
+    callback more(/* by keys */ bool);
+    width: main.width + 1px + arrow.width;
+    height: Metrics.control;
+    main := AddHalf {
+        x: Locale.at(0px, self.width, root.width);
+        width: label.preferred-width + Metrics.icon + 27px;
+        text: @tr("Add");
+        left-radius: Theme.radius-control;
+        clicked => { root.add(); }
+        Icon {
+            x: Locale.at(10px, self.width, parent.width);
+            source: Icons.add;
+            colorize: Theme.on-primary;
+        }
+        label := Text {
+            x: Locale.at(17px + Metrics.icon, self.width, parent.width);
+            text: parent.text;
+            color: Theme.on-primary;
+            font-size: Type.body;
+            font-weight: Type.semibold;
+        }
+    }
+    arrow := AddHalf {
+        x: Locale.at(main.width + 1px, self.width, root.width);
+        width: 25px;
+        text: @tr("More ways to add");
+        right-radius: Theme.radius-control;
+        clicked(by-keys) => { root.more(by-keys); }
+        Icon { source: Icons.arrow-drop-down; colorize: Theme.on-primary; }
+        Tooltip { text: @markdown("\{arrow.text}"); }
+    }
+}
+
+/// What can be done with the downloads, over the list and its details.
+export component CommandBar inherits Rectangle {
+    /// The records in Deleted are shown.
+    in property <bool> deleted;
+    in property <bool> has-rows;
+    in property <int> deleted-count;
+    in property <int> selected-count;
+    in property <bool> can-resume;
+    in property <bool> can-pause;
+    in property <bool> can-show;
+    in-out property <string> query;
+    in property <[MenuEntry]> sort-entries;
+    in property <string> when-done-text;
+    in property <[MenuEntry]> when-done-entries;
+    in property <bool> torrents: true;
+    /// How far down the menus may reach.
+    in property <length> room;
+    callback add();
+    callback open-torrent();
+    callback paste();
+    callback selection-action(string);
+    callback show-in-folder();
+    callback select-all();
+    callback empty-deleted();
+    callback set-sort(int);
+    callback more-action(string);
+    callback query-edited(string);
+    callback search-left();
+    callback search-moved(int);
+    callback search-chosen();
+    property <bool> any: root.selected-count > 0;
+    property <length> search-width: root.width < 900px ? 190px : 240px;
+    property <length> rest: root.search-width + Metrics.control + 36px;
+    property <length> full: root.deleted ? restore-ruler.wide + purge-ruler.wide + empty-ruler.wide + 40px
+        : add-button.width + resume-ruler.wide + pause-ruler.wide + delete-ruler.wide + 2 * Metrics.control + 58px;
+    property <bool> slim: root.width < root.full + root.rest;
+    property <bool> add-keys;
+    property <bool> more-keys;
+    public function focus-search() { search.focus-input(); }
+    height: Metrics.bar;
+    background: Theme.surface;
+    resume-ruler := ButtonRuler { text: @tr("Resume"); }
+    pause-ruler := ButtonRuler { text: @tr("Pause"); }
+    delete-ruler := ButtonRuler { text: @tr("Delete"); }
+    restore-ruler := ButtonRuler { text: @tr("Restore"); }
+    purge-ruler := ButtonRuler { text: @tr("Delete for good"); }
+    empty-ruler := ButtonRuler { text: @tr("Empty"); }
+    // The button is always there, so its width can be asked for; Deleted has no use for it.
+    add-button := AddButton {
+        x: Locale.at(8px, self.width, parent.width);
+        visible: !root.deleted;
+        add => { root.add(); }
+        more(by-keys) => {
+            root.add-keys = by-keys;
+            add-menu.show();
+        }
+    }
+    FlexboxLayout {
+        x: Locale.at(root.deleted ? 8px : 12px + add-button.width, self.width, parent.width);
+        width: parent.width - root.rest - (root.deleted ? 0px : add-button.width);
+        height: parent.height;
+        flex-direction: Locale.row;
+        flex-wrap: FlexboxLayoutWrap.no-wrap;
+        cross-axis-alignment: CrossAxisAlignment.center;
+        spacing: 4px;
+        if !root.deleted: BarLine { }
+        if !root.deleted: Button { text: @tr("Resume"); icon: Icons.play-arrow; has-icon: true; slim: root.slim; enabled: root.can-resume; clicked => { root.selection-action("resume"); } }
+        if !root.deleted: Button { text: @tr("Pause"); icon: Icons.pause; has-icon: true; slim: root.slim; enabled: root.can-pause; clicked => { root.selection-action("pause"); } }
+        if !root.deleted: Button { text: @tr("Delete"); icon: Icons.delete-o; has-icon: true; slim: root.slim; enabled: root.any; clicked => { root.selection-action("delete"); } }
+        if !root.deleted: BarLine { }
+        if !root.deleted: IconButton { icon: Icons.folder-o; tooltip: @tr("Show in folder"); enabled: root.can-show; clicked => { root.show-in-folder(); } }
+        if !root.deleted: IconButton { icon: Icons.refresh; tooltip: @tr("Restart"); enabled: root.any; clicked => { root.selection-action("restart"); } }
+        if root.deleted: Button { text: @tr("Restore"); icon: Icons.restore-from-trash-o; has-icon: true; slim: root.slim; enabled: root.any; clicked => { root.selection-action("restore"); } }
+        if root.deleted: Button { text: @tr("Delete for good"); icon: Icons.delete-forever-o; has-icon: true; slim: root.slim; enabled: root.any; clicked => { root.selection-action("purge"); } }
+        if root.deleted: BarLine { }
+        if root.deleted: Button { text: @tr("Empty"); enabled: root.deleted-count > 0; clicked => { root.empty-deleted(); } }
+    }
+    search := SearchField {
+        x: Locale.at(parent.width - self.width - Metrics.control - 12px, self.width, parent.width);
+        width: root.search-width;
+        text <=> root.query;
+        placeholder: root.width < 900px ? @tr("Search") : @tr("Search names and links");
+        hint: "Ctrl+F";
+        navigable: true;
+        edited(t) => { root.query-edited(t); }
+        released => { root.search-left(); }
+        moved(d) => { root.search-moved(d); }
+        chosen => { root.search-chosen(); }
+    }
+    more-button := IconButton {
+        x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
+        icon: Icons.more-vert;
+        tooltip: @tr("More");
+        by-keys => { root.more-keys = true; }
+        clicked => {
+            more-menu.show();
+            root.more-keys = false;
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.outline-variant;
+    }
+    add-menu := ContextMenu {
+        x: Locale.at(8px, self.width, parent.width);
+        y: (parent.height + Metrics.control) / 2 + 2px;
+        width: 250px;
+        by-keys: root.add-keys;
+        entries: [
+            { id: "add", text: @tr("New download…"), icon: Icons.add, shortcut: "Ctrl+N" },
+            { id: "torrent", text: root.torrents ? @tr("Open torrent file…") : "", icon: Icons.magnet-o, shortcut: "Ctrl+O" },
+            { id: "paste", text: @tr("Paste link"), icon: Icons.content-paste, shortcut: "Ctrl+V" },
+            { id: "collect", text: @tr("Link collector…"), icon: Icons.search },
+        ];
+        pick(id) => {
+            if (id == "add") { root.add(); }
+            if (id == "torrent") { root.open-torrent(); }
+            if (id == "paste") { root.paste(); }
+            if (id == "collect") { root.more-action(id); }
+        }
+    }
+    more-menu := ContextMenu {
+        x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
+        y: (parent.height + Metrics.control) / 2 + 2px;
+        width: 290px + self.sub-width;
+        sub-width: 230px;
+        leftwards: !Locale.rtl;
+        by-keys: root.more-keys;
+        room: root.room - self.y;
+        submenus: [
+            { of: "sort", width: 200px, entries: root.sort-entries },
+            { of: "done", width: 220px, entries: root.when-done-entries },
+        ];
+        entries: root.deleted ? [
+            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all, shortcut: "Ctrl+A", off: !root.has-rows },
+            { id: "sort", text: @tr("Sort by"), icon: Icons.sort, sub: true },
+        ] : [
+            { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow, shortcut: "Ctrl+Shift+R" },
+            { id: "pause-all", text: @tr("Pause all"), icon: Icons.pause, shortcut: "Ctrl+Shift+P" },
+            { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete-o },
+            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all, shortcut: "Ctrl+A", off: !root.has-rows },
+            { separator: true },
+            { id: "sort", text: @tr("Sort by"), icon: Icons.sort, sub: true },
+            { id: "done", text: root.when-done-text, sub: true },
+        ];
+        pick(id) => {
+            if (id == "select-all") {
+                root.select-all();
+            } else if (id.is-float()) {
+                root.set-sort(id.to-float());
+            } else {
+                root.more-action(id);
+            }
+        }
+    }
+}
+
+/// The bar of the other pages: the title, and what can be done there at the end.
+export component PageBar inherits Rectangle {
+    in property <string> title;
+    height: Metrics.bar;
+    Text {
+        x: Locale.at(16px, self.width, parent.width);
+        width: parent.width - 32px - buttons.width;
+        text: root.title;
+        color: Theme.on-surface;
+        font-size: Type.title;
+        font-weight: Type.semibold;
+        overflow: elide;
+    }
+    buttons := FlexboxLayout {
+        x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
+        width: self.preferred-width;
+        height: parent.height;
+        flex-direction: Locale.row;
+        flex-wrap: FlexboxLayoutWrap.no-wrap;
+        cross-axis-alignment: CrossAxisAlignment.center;
+        spacing: 4px;
+        @children
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.outline-variant;
+    }
+}

@@ -2,13 +2,12 @@
 
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::format;
-use saganak_domain::queues::WhenDone;
 use saganak_i18n::texts;
 
 use super::Presenter;
 use crate::notifier::Subject;
 use crate::os::tray;
-use crate::tray_menu::{self, Command, Item, LIMITS_KB, Labels, State};
+use crate::tray_menu::{self, Command, DONE_KEYS, Item, LIMITS_KB, Labels, State};
 
 impl Presenter {
     fn tray_labels(&self) -> Labels {
@@ -33,7 +32,7 @@ impl Presenter {
                 })
                 .collect(),
             when_done: t.get("tray_when_done", &[]),
-            when_done_actions: ["nothing", "quit", "sleep", "hibernate", "shut_down"]
+            when_done_actions: DONE_KEYS
                 .iter()
                 .map(|k| t.get(&format!("tray_done_{k}"), &[]))
                 .collect(),
@@ -75,8 +74,7 @@ impl Presenter {
             Command::WhenDone(action) => {
                 self.service.set_when_done(action);
                 if let Some(w) = self.window() {
-                    let i = WhenDone::ALL.iter().position(|a| *a == action).unwrap_or(0);
-                    w.set_when_done(i32::try_from(i).unwrap_or(0));
+                    self.paint_when_done(&w);
                 }
             }
             Command::Mini => {

@@ -21,6 +21,7 @@ use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
 use crate::selection::{self, Move, Pick, Selection};
 use crate::theme::{self, Rgb};
+use crate::tray_menu::Command;
 use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, SelectionSummary, Theme};
 
 pub mod collector;
@@ -40,6 +41,8 @@ mod schedule;
 pub mod settings_page;
 pub mod settings_search;
 mod shortcuts;
+pub mod sidebar;
+pub mod status_bar;
 pub mod table;
 mod totals;
 mod tray_actions;
@@ -109,6 +112,7 @@ struct ListState {
     #[cfg(feature = "torrent")]
     extra: torrent_list::TorrentList,
     filter: ListFilter,
+    counts: list::Counts,
     selection: Selection,
     /// The shown downloads in order.
     order: Vec<DownloadId>,
@@ -616,6 +620,11 @@ impl Presenter {
             let deleted = s.filter.status == StatusFilter::Deleted;
             let source = if deleted { &s.deleted } else { &s.items };
             let chosen: Vec<&Download> = source.iter().filter(|d| s.selection.selected.contains(&d.id)).collect();
+            w.set_selection_can_resume(chosen.iter().any(|d| d.status.can_resume()));
+            w.set_selection_can_pause(chosen.iter().any(|d| d.status.can_pause()));
+            w.set_selection_can_show(chosen.len() == 1 && chosen[0].status == Status::Completed);
+            let size: u64 = chosen.iter().map(|d| d.total_bytes.unwrap_or(d.downloaded_bytes)).sum();
+            w.set_selected_size(self.bytes(size).into());
             if chosen.len() < 2 {
                 SelectionSummary::default()
             } else {
@@ -662,7 +671,7 @@ impl Presenter {
         };
         #[cfg(feature = "torrent")]
         self.prepare_torrent_rows();
-        let (rows, present, selected, focused, deleted) = {
+        let (rows, selected, focused, deleted) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
             let order = s.sorted(sort);
@@ -677,13 +686,9 @@ impl Presenter {
                     .filter_map(|&id| Some(list_row_with(source.get(id)?, s, s.live.get(&id), f)))
                     .collect()
             });
-            let present: Vec<i32> = list::categories_present(s.source(), s.filter.category)
-                .into_iter()
-                .map(list::category_index)
-                .collect();
             w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
             let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
-            (rows, present, s.selection.selected.len(), focused, s.deleted.len())
+            (rows, s.selection.selected.len(), focused, s.deleted.len())
         };
         if rows.len() == self.rows.row_count() {
             for (i, row) in rows.into_iter().enumerate() {
@@ -697,52 +702,13 @@ impl Presenter {
         w.set_focused_row(focused.and_then(|r| i32::try_from(r).ok()).unwrap_or(-1));
         w.set_keep_deleted(keep);
         w.set_deleted_count(i32::try_from(deleted).unwrap_or(i32::MAX));
-        w.set_categories_present(ModelRc::new(VecModel::from(present)));
         w.set_selected_count(i32::try_from(selected).unwrap_or(i32::MAX));
         self.paint_summary();
+        self.paint_counts(&w);
         self.paint_status_line();
         #[cfg(feature = "torrent")]
         self.paint_torrent_filters();
-    }
-
-    /// The bar under the list: how many downloads, how many run, and the speed of all of them.
-    fn paint_status_line(&self) {
-        let Some(w) = self.window() else { return };
-        let text = {
-            let s = self.state.borrow();
-            let active = s.items.iter().filter(|d| d.status.can_pause()).count();
-            #[cfg(not(feature = "torrent"))]
-            let speed: u64 = s.live.values().map(|l| l.speed).sum();
-            #[cfg(feature = "torrent")]
-            let (speed, up, sharing) = {
-                let files = s.live.iter().filter(|(id, _)| !s.torrents.contains_key(id));
-                let speed: u64 = files.map(|(_, l)| l.speed).sum();
-                let (down, up, sharing) = torrent_list::totals(&s);
-                (speed + down, up, sharing)
-            };
-            #[cfg(not(feature = "torrent"))]
-            let (up, sharing) = (0, 0);
-            self.totals.borrow_mut().push(Instant::now(), speed, up);
-            let mut parts = vec![texts().get("status_downloads", &[&s.items.len()])];
-            if active > 0 {
-                parts.push(texts().get("status_active", &[&active]));
-            }
-            if sharing > 0 {
-                parts.push(texts().get("status_sharing", &[&sharing]));
-            }
-            let (decimal, bits, _) = self.formats();
-            if speed > 0 {
-                parts.push(format::speed(speed, bits, decimal));
-            }
-            if up > 0 {
-                parts.push(format!("↑ {}", format::speed(up, bits, decimal)));
-            }
-            parts.join(" · ")
-        };
-        tray_actions::paint_tray_tooltip(&text);
-        w.set_status_line(text.into());
-        #[cfg(feature = "torrent")]
-        self.paint_engine_line(&w);
+        sidebar::paint_filter_menu(&w);
     }
 
     /// Updates only the rows of running downloads.
@@ -786,6 +752,8 @@ impl Presenter {
             apply_settings(&w, &self.settings.borrow());
             self.paint_queues(&w);
             self.paint_columns(&w);
+            self.paint_limits(&w);
+            self.paint_when_done(&w);
         }
         self.apply_mini();
         self.paint_mini();
@@ -1286,7 +1254,7 @@ impl Presenter {
                     let action = WhenDone::ALL.get(i).copied().unwrap_or(WhenDone::Nothing);
                     p.service.set_when_done(action);
                     if let Some(w) = p.window() {
-                        w.set_when_done(i32::try_from(i).unwrap_or(0));
+                        p.paint_when_done(&w);
                     }
                 }
                 "resume-all" => p.service.resume_all(),
@@ -1306,6 +1274,9 @@ impl Presenter {
                 _ => {}
             }
         );
+        bind!(w, &on, on_set_limit, |p, kb: i32| p
+            .tray_command(Command::Limit(u64::try_from(kb).unwrap_or(0))));
+        bind!(w, &on, on_filter_picked, |p, id: SharedString| p.filter_picked(&id));
         Self::connect_dialogs(w, &on);
         bind!(w, &on, on_ending_cancel, |p| p.end_action(false));
         bind!(w, &on, on_ending_now, |p| p.end_action(true));

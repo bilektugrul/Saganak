@@ -8,11 +8,13 @@ mod requests;
 mod showcase;
 mod torrent;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
 use saganak_domain::format::DurationUnits;
+use saganak_domain::queues::WhenDone;
 use saganak_domain::segments::SegmentState;
 use saganak_domain::settings::{ListColumn, ListDensity, Settings, SortOrder, ThemeMode};
 use saganak_service::LiveStats;
@@ -189,12 +191,12 @@ pub(super) fn show(
         .map(|(d, l)| ui_row(d, l.as_ref(), false, false, &f))
         .collect();
     let all: Vec<Download> = items.iter().map(|(d, _)| d.clone()).collect();
-    let present: Vec<i32> = list::categories_present(&all, None)
-        .into_iter()
-        .map(list::category_index)
-        .collect();
+    let counts = list::counts(&all, &BTreeSet::new());
     window.set_rows(ModelRc::new(VecModel::from(rows)));
-    window.set_categories_present(ModelRc::new(VecModel::from(present)));
+    window.set_categories_present(ModelRc::default());
+    crate::app::sidebar::paint_counts(window, &counts, &counts, 3, &[], None);
+    let total = saganak_i18n::texts().get("status_downloads", &[&all.len()]);
+    window.set_status_count(total.into());
 }
 
 /// The main window without a presenter behind it.
@@ -212,6 +214,10 @@ pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
 pub(super) fn dress(app: &AppWindow, s: &Settings) {
     crate::app::apply_settings(app, s);
     crate::app::table::paint_columns(app, s, &TableLayout::default());
+    crate::app::status_bar::paint_limits(app, s.global_speed_limit, false, comma());
+    crate::app::status_bar::paint_when_done(app, WhenDone::Nothing);
+    app.set_status_down("0 KB/s".into());
+    app.set_status_up("0 KB/s".into());
 }
 
 #[test]
@@ -547,7 +553,7 @@ fn follow_list_focus(app: &AppWindow, steps: &Rc<std::cell::RefCell<Vec<(i32, bo
     });
 }
 
-/// Tab reaches the toolbar, every filter in the sidebar and every row of the list; Shift+Tab goes back the same way.
+/// Tab reaches every filter in the sidebar, the bar and every row of the list; Shift+Tab goes back the same way.
 fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let tr = tr_units();
@@ -575,8 +581,6 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     app.on_add(move |_| log.borrow_mut().push("add".into()));
     let log = Rc::clone(&calls);
-    app.on_select_all(move || log.borrow_mut().push("select-all".into()));
-    let log = Rc::clone(&calls);
     app.on_set_status(move |s| log.borrow_mut().push(format!("status {s}")));
     let log = Rc::clone(&calls);
     app.on_set_category(move |c| log.borrow_mut().push(format!("category {c}")));
@@ -589,26 +593,38 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_list_type(|_| false);
 
     app.invoke_restore_focus();
-    for _ in 0..4 {
-        press(window, Key::Tab);
-    }
-    press(window, Key::Space);
+    let folds = app.global::<crate::SideFolds>();
     press(window, Key::Tab);
     press(window, Key::Space);
-    press(window, Key::Tab);
+    assert!(folds.get_status(), "Space folds a group");
     press(window, Key::Space);
-    let mut expected = vec!["add".to_owned(), "open-torrent".to_owned(), "select-all".to_owned()];
+    assert!(!folds.get_status());
+    let mut expected = Vec::new();
     for s in 0..5 {
         press(window, Key::Tab);
         press(window, Key::Space);
         expected.push(format!("status {s}"));
     }
+    press(window, Key::UpArrow);
+    press(window, Key::Space);
+    expected.push("status 3".to_owned());
+    press(window, Key::DownArrow);
+    press(window, Key::Tab);
     for c in std::iter::once(-1).chain(present.iter().copied()) {
         press(window, Key::Tab);
         press(window, Key::Space);
         expected.push(format!("category {c}"));
     }
-    assert_eq!(*calls.borrow(), expected, "the toolbar and the sidebar");
+    // The four pages, then the bar: Add, its arrow, the search and More.
+    for _ in 0..5 {
+        press(window, Key::Tab);
+    }
+    press(window, Key::Space);
+    expected.push("add".to_owned());
+    assert_eq!(*calls.borrow(), expected, "the sidebar and the bar");
+    for _ in 0..3 {
+        press(window, Key::Tab);
+    }
     assert!(steps.borrow().is_empty());
 
     for _ in 0..3 {
@@ -633,13 +649,11 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, Key::Backtab);
     assert_eq!(app.get_focused_row(), 0);
     calls.borrow_mut().clear();
-    press(window, Key::Backtab);
+    for _ in 0..4 {
+        press(window, Key::Backtab);
+    }
     press(window, Key::Space);
-    assert_eq!(
-        *calls.borrow(),
-        [format!("category {}", present.last().unwrap())],
-        "Shift+Tab from the first row goes to the sidebar"
-    );
+    assert_eq!(*calls.borrow(), ["add"], "Shift+Tab from the first row goes to the bar");
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
 }
@@ -744,7 +758,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     });
     save(window, "detail-multi.png", 1180, 760);
     app.set_summary(SelectionSummary::default());
-    click(window, 862.0, 486.0, 1);
+    click(window, 922.0, 460.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);
     let rows = app.get_rows();
@@ -860,13 +874,15 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
         let same = |p: &&Rgb8Pixel| p.r == line.red() && p.g == line.green() && p.b == line.blue();
         pixels
             .chunks(width)
-            .position(|row| row[88..].iter().filter(same).count() > width - 100)
+            .skip(100)
+            .position(|row| row.iter().filter(same).count() > width - 230)
             .unwrap()
+            + 100
     };
-    assert_eq!(top(&save(window, "layout-wide.png", 1920, 1080), 1920), 1080 - 236);
+    assert_eq!(top(&save(window, "layout-wide.png", 1920, 1080), 1920), 1080 - 26 - 236);
     check_splitter(app, window);
     app.set_details_height(200.0);
-    assert_eq!(top(&save(window, "layout-split.png", 1180, 760), 1180), 760 - 200);
+    assert_eq!(top(&save(window, "layout-split.png", 1180, 760), 1180), 760 - 26 - 200);
     app.set_details_height(236.0);
     app.set_details_open(false);
     save(window, "layout-no-details.png", 1180, 760);
@@ -882,9 +898,8 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "layout-compact.png", 1180, 760);
     (compact.sort_order, compact.sort_reversed) = (SortOrder::Name, true);
     dress(app, &compact);
-    app.set_status_line("12 indirme · 3 etkin · 16,0 MB/s".into());
+    app.set_status_active("3 etkin".into());
     save(window, "list-table.png", 1500, 760);
-    app.set_status_line("".into());
     app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece")])));
     app.set_queue_filter(1);
     save(window, "list-sidebar.png", 1500, 760);
@@ -893,9 +908,61 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_queue_filter(-1);
     app.set_queue_names(ModelRc::default());
     dress(app, &desktop(ThemeMode::Dark));
+    check_bars(app, window);
     save(window, "layout-narrow.png", 900, 760);
-    assert_eq!(top(&save(window, "layout-small.png", 720, 480), 720), 480 - 160);
+    check_filter_menu(app, window);
+    assert_eq!(top(&save(window, "layout-small.png", 720, 480), 720), 480 - 26 - 222);
     window.set_size(slint::PhysicalSize::new(1180, 760));
+}
+
+/// The menus of the command bar and the status bar.
+fn check_bars(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 50);
+    let log = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = Rc::clone(&log);
+    app.on_more_action(move |a| seen.borrow_mut().push(a.into()));
+    let seen = Rc::clone(&log);
+    app.on_set_limit(move |kb| seen.borrow_mut().push(format!("limit {kb}")));
+    click(window, 1158.0, 22.0, 1);
+    press(window, Key::End);
+    press(window, Key::RightArrow);
+    press(window, Key::DownArrow);
+    save(window, "menu-more.png", 1180, 760);
+    press(window, Key::Return);
+    app.invoke_restore_focus();
+    // The status bar comes last: Shift+Tab goes back to its limit.
+    press(window, Key::Backtab);
+    press(window, Key::Space);
+    for _ in 0..3 {
+        press(window, Key::DownArrow);
+    }
+    save(window, "menu-limit.png", 1180, 760);
+    press(window, Key::Return);
+    assert_eq!(*log.borrow(), ["done-1", "limit 2048"]);
+    app.invoke_focus_search();
+    press(window, Key::Backtab);
+    press(window, Key::Space);
+    save(window, "menu-add.png", 1180, 760);
+    press(window, Key::Escape);
+}
+
+/// The narrow sidebar keeps the filters by category, queue and torrent in a menu.
+fn check_filter_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    crate::app::sidebar::paint_filter_menu(app);
+    let picked = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = Rc::clone(&picked);
+    app.on_filter_picked(move |id| seen.borrow_mut().push(id.into()));
+    let deleted = if app.get_show_deleted() { 36.0 } else { 0.0 };
+    click(window, 24.0, 4.0 + 5.0 * 36.0 + deleted + 18.0, 1);
+    press(window, Key::DownArrow);
+    press(window, Key::DownArrow);
+    save(window, "menu-filters.png", 900, 760);
+    press(window, Key::Return);
+    let first = app.get_categories_present().row_data(0).unwrap();
+    assert_eq!(*picked.borrow(), [format!("category:{first}")]);
 }
 
 /// The tabs of the details by the keyboard, the button that moves the panel and the one that closes it.
@@ -943,17 +1010,17 @@ fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
     let at = |y: f32| slint::LogicalPosition::new(700.0, y);
-    window.dispatch_event(WindowEvent::PointerMoved { position: at(524.0) });
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(498.0) });
     window.dispatch_event(WindowEvent::PointerPressed {
-        position: at(524.0),
+        position: at(498.0),
         button: PointerEventButton::Left,
     });
-    for y in [500.0, 480.0, 464.0] {
+    for y in [474.0, 454.0, 438.0] {
         window.dispatch_event(WindowEvent::PointerMoved { position: at(y) });
         settle(window, 20);
     }
     window.dispatch_event(WindowEvent::PointerReleased {
-        position: at(464.0),
+        position: at(438.0),
         button: PointerEventButton::Left,
     });
     settle(window, 600);
@@ -963,8 +1030,8 @@ fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
         app.get_details_height()
     );
     assert_eq!(kept.get(), 1, "the height is kept once the mouse lets go");
-    click(window, 700.0, 464.0, 2);
-    click(window, 700.0, 464.0, 2);
+    click(window, 700.0, 438.0, 2);
+    click(window, 700.0, 438.0, 2);
     settle(window, 600);
     assert!(
         (app.get_details_height() - 236.0).abs() < 1.0,
@@ -1004,7 +1071,7 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn check_offer_bar(pixels: &[Rgb8Pixel], bar: slint::Color) {
     let same = |p: &Rgb8Pixel| p.r == bar.red() && p.g == bar.green() && p.b == bar.blue();
-    let from = 88 + 200;
+    let from = 208;
     assert_eq!(
         column_run(pixels, 1500, from + 2, bar),
         35,
@@ -1015,7 +1082,7 @@ fn check_offer_bar(pixels: &[Rgb8Pixel], bar: slint::Color) {
     let row = &pixels[(top + 1) * 1500..(top + 2) * 1500];
     assert_eq!(
         (row.iter().position(same), row.iter().rposition(same)),
-        (Some(88 + 200), Some(1499)),
+        (Some(208), Some(1499)),
         "the list's width"
     );
 }
@@ -1040,8 +1107,8 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let table = app.global::<crate::Table>();
     let last = table.get_columns().iter().last().unwrap();
     // The name takes what the others leave of the list, and the size's 80 px follow it.
-    let name = 1180.0 - 88.0 - 200.0 - 2.0 * 8.0 - last.x - last.width;
-    let size = 88.0 + 200.0 + 8.0 + name;
+    let name = 1180.0 - 208.0 - 2.0 * 8.0 - last.x - last.width;
+    let size = 208.0 + 8.0 + name;
     click(window, size + 40.0, y, 1);
     let edge = size + 80.0 + 140.0;
     let at = |x: f32| slint::LogicalPosition::new(x, y);
@@ -1105,7 +1172,7 @@ fn check_long_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let pixels = save(window, "list-long.png", 1180, 760);
     let chosen = app.global::<crate::Theme>().get_secondary_container();
     assert!(
-        column_run(&pixels, 1180, 294, chosen) >= 24,
+        column_run(&pixels, 1180, 214, chosen) >= 24,
         "the last row is on screen"
     );
     app.invoke_ensure_row_visible(0);
@@ -1126,7 +1193,7 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
         });
         settle(window, 20);
     };
-    let row = 119.0;
+    let row = 79.0;
     at(600.0, row);
     window.dispatch_event(WindowEvent::PointerPressed {
         position: slint::LogicalPosition::new(600.0, row),
@@ -1135,9 +1202,9 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     for x in [580.0, 500.0, 400.0, 300.0, 200.0] {
         at(x, row);
     }
-    // Below the states, the categories and the main queue.
+    // Below the states, the categories and the main queue, each group under its title.
     let categories = u8::try_from(app.get_categories_present().row_count()).unwrap();
-    let queue = 367.0 + 26.0 * f32::from(categories);
+    let queue = 283.0 + 26.0 * f32::from(categories);
     for y in [200.0, 300.0, queue] {
         at(190.0, y);
     }
@@ -1150,11 +1217,11 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// The bar above the list in the Normal density.
-const BAR: f32 = 48.0;
+const BAR: f32 = 44.0;
 
-/// The middle of a row, below the actions and the header.
+/// The middle of a row, below the bar and the header.
 pub(super) fn row_at(i: u8) -> f32 {
-    BAR + 40.0 + 28.0 + 32.0 * f32::from(i) + 16.0
+    BAR + 28.0 + 32.0 * f32::from(i) + 16.0
 }
 
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
@@ -1201,7 +1268,7 @@ fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_selected_id(-1);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 100);
-    hover(window, 1120.0, BAR / 2.0);
+    hover(window, 1158.0, BAR / 2.0);
     save(window, "tooltip-icon.png", 1180, 760);
     hover(window, 1000.0, 600.0);
 }
@@ -2451,7 +2518,7 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
             Some("accept-ranges: bytes\ncontent-length: 4404019200"),
         ),
     ];
-    let expanded = std::collections::BTreeSet::from([2]);
+    let expanded = BTreeSet::from([2]);
     app.set_section(2);
     let s = app.global::<crate::LogState>();
     s.set_loaded(true);

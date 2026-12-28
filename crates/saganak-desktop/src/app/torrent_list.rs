@@ -76,11 +76,9 @@ fn places(items: &[Download]) -> HashMap<DownloadId, usize> {
         .collect()
 }
 
-/// The torrents' speeds, down and up, and how many are shared.
-pub fn totals(s: &ListState) -> (u64, u64, usize) {
-    let (down, up) = s.torrents.values().fold((0, 0), |(d, u), l| (d + l.down, u + l.up));
-    let sharing = s.items.iter().filter(|d| d.status == Status::Seeding).count();
-    (down, up, sharing)
+/// The torrents' speeds, down and up.
+pub fn totals(s: &ListState) -> (u64, u64) {
+    s.torrents.values().fold((0, 0), |(d, u), l| (d + l.down, u + l.up))
 }
 
 /// Adds what is known of a torrent to what it is sorted by.

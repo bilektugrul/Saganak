@@ -377,7 +377,7 @@ impl Presenter {
     /// Every download finished with a finish action chosen: it runs after a countdown the user can stop.
     pub(super) fn all_done(&self, action: WhenDone) {
         let Some(w) = self.window() else { return };
-        w.set_when_done(0);
+        self.paint_when_done(&w);
         let index = WhenDone::ALL.iter().position(|a| *a == action).unwrap_or(0);
         self.show_window();
         w.set_ending(i32::try_from(index).unwrap_or(0));

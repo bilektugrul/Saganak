@@ -6,6 +6,8 @@ export global Locale {
     in property <string> font;
     out property <TextHorizontalAlignment> start: root.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
     out property <TextHorizontalAlignment> end: root.rtl ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
+    /// The way the elements of a bar follow each other.
+    out property <FlexboxLayoutDirection> row: root.rtl ? FlexboxLayoutDirection.row-reverse : FlexboxLayoutDirection.row;
     /// Where something `width` wide goes that is at `x` in a left-to-right interface.
     public pure function at(x: length, width: length, whole: length) -> length {
         root.rtl ? whole - x - width : x

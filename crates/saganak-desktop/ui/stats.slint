@@ -3,6 +3,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, FilterChip, Spinner, DialogBox } from "components.slint";
+import { PageBar } from "command_bar.slint";
 import { Labels } from "download_row.slint";
 
 export struct ChartBar {
@@ -400,11 +401,7 @@ export component StatsPane inherits Rectangle {
         return @tr("downloaded (all)");
     }
     VerticalLayout {
-        HorizontalLayout {
-            height: Metrics.bar + 4px;
-            padding-left: 24px;
-            Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
-        }
+        PageBar { title: @tr("Statistics"); }
         stats-scroll := ScrollView {
             vertical-stretch: 1;
             content-width: self.visible-width;
@@ -413,7 +410,7 @@ export component StatsPane inherits Rectangle {
                 width: stats-scroll.visible-width;
                 padding-left: 24px;
                 padding-right: 24px;
-                padding-top: 4px;
+                padding-top: 12px;
                 padding-bottom: 24px;
                 spacing: 14px;
                 HorizontalLayout {

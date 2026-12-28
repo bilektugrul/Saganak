@@ -3,7 +3,10 @@ import { Palette } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, DialogBox, Snackbar, MenuEntry, MenuKeys, SubMenu } from "components.slint";
-import { DownloadsPane, StatusLine, SideFilter } from "downloads.slint";
+import { DownloadsPane } from "downloads.slint";
+import { SideBar, SideFilter, SideFolds } from "sidebar.slint";
+import { CommandBar } from "command_bar.slint";
+import { StatusBar } from "status_bar.slint";
 import { DownloadRow, Labels } from "download_row.slint";
 import { Table, TableColumn } from "table.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
@@ -27,63 +30,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
-
-component RailItem inherits Rectangle {
-    in property <string> text;
-    in property <image> icon;
-    in property <bool> selected;
-    in property <int> badge;
-    callback clicked();
-    width: 88px;
-    height: 56px;
-    accessible-role: tab;
-    accessible-label: root.badge > 0 ? @tr("{0}, {1} waiting", root.text, root.badge) : root.text;
-    VerticalLayout {
-        padding-top: 4px;
-        spacing: 4px;
-        alignment: start;
-        Rectangle {
-            x: (parent.width - self.width) / 2;
-            width: 56px;
-            height: 32px;
-            border-radius: Theme.radius-control;
-            background: root.selected ? Theme.secondary-container
-                : touch.pressed ? Theme.on-surface.with-alpha(0.12)
-                : touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
-            animate background { duration: Theme.reduce-motion ? 0ms : 150ms; }
-            Icon {
-                source: root.icon;
-                colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
-            }
-            if root.badge > 0: Rectangle {
-                x: parent.width / 2 + 2px;
-                y: 1px;
-                width: max(16px, count.preferred-width + 8px);
-                height: 16px;
-                border-radius: 8px;
-                background: Theme.error;
-                count := Text {
-                    text: root.badge > 99 ? "99+" : "" + root.badge;
-                    color: Theme.on-error;
-                    font-size: Type.small;
-                    font-weight: Type.medium;
-                }
-            }
-        }
-        Text {
-            text: root.text;
-            horizontal-alignment: center;
-            overflow: elide;
-            color: root.selected ? Theme.on-surface : Theme.on-surface-variant;
-            font-size: Type.small;
-            font-weight: Type.medium;
-        }
-    }
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-    }
-}
+export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 export struct DeleteChoice {
     title: string,
@@ -214,7 +161,28 @@ export component AppWindow inherits Window {
     in property <bool> keep-deleted;
     in property <int> deleted-count;
     in property <[int]> categories-present;
-    in property <string> status-line;
+    /// By filter with Deleted last, by category, and by queue with the main one first.
+    in property <[int]> status-counts;
+    in property <[int]> category-counts;
+    in property <[int]> queue-counts;
+    in property <[MenuEntry]> filter-entries;
+    callback filter-picked(string);
+    in property <bool> selection-can-resume;
+    in property <bool> selection-can-pause;
+    in property <bool> selection-can-show;
+    in property <string> selected-size;
+    in property <string> status-count;
+    in property <string> status-active;
+    in property <string> status-sharing;
+    in property <string> status-down;
+    in property <string> status-up;
+    in property <string> limit-text;
+    in property <[MenuEntry]> limit-entries;
+    /// The limit for all downloads in KB/s; 0 is none.
+    callback set-limit(int);
+    in-out property <string> query;
+    property <bool> narrow: root.width < 1000px || root.section == 3;
+    property <length> side-width: root.narrow ? 48px : 208px;
     in property <[SideFilter]> torrent-filters;
     in property <[SideFilter]> tracker-filters;
     in property <string> torrent-filter;
@@ -234,7 +202,8 @@ export component AppWindow inherits Window {
     in property <bool> engine-warns;
     in property <string> engine-tip;
     callback sort-header(int);
-    in-out property <int> when-done;
+    in property <string> when-done-text;
+    in property <[MenuEntry]> when-done-entries;
     // The finish action waiting to run (index into the when-done list), or 0; seconds left before it runs.
     in property <int> ending;
     in property <int> ending-seconds;
@@ -334,12 +303,28 @@ export component AppWindow inherits Window {
         }
     }
 
+    function open-settings(category: int) {
+        root.section = 3;
+        SettingsJump.open(category, "", "");
+    }
+
     function leave-details() {
         if (root.rows.length > 0) { pane.focus-list(); } else { root.restore-focus(); }
     }
 
     public function focus-search() {
-        pane.focus-search();
+        commands.focus-search();
+    }
+
+    function close-search() {
+        root.query = "";
+        root.query-edited("");
+        root.leave-details();
+    }
+
+    /// Shows a filter of the sidebar, from whichever page.
+    function show-list() {
+        if (root.section != 0) { root.section = 0; }
     }
 
     public function open-delete(count: int, mode: int) {
@@ -357,7 +342,7 @@ export component AppWindow inherits Window {
         || StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
         || RequestsState.confirm-reject-all || DevicesState.stage != DeviceStage.none;
 
-    // The sections in the order the rail shows them, for Ctrl+Tab.
+    // The sections in the order the sidebar shows them, for Ctrl+Tab.
     pure function rail-place(s: int) -> int { return s == 4 ? 1 : s == 0 ? 0 : s + 1; }
     pure function rail-section(p: int) -> int { return p == 1 ? 4 : p == 0 ? 0 : p - 1; }
     pure function request-key(text: string, ctrl: bool, shift: bool) -> string {
@@ -386,7 +371,7 @@ export component AppWindow inherits Window {
                 } else if (root.section == 2) {
                     LogState.searching = true;
                 } else if (root.section == 0) {
-                    pane.focus-search();
+                    commands.focus-search();
                 }
                 return accept;
             }
@@ -433,7 +418,7 @@ export component AppWindow inherits Window {
                 pane.open-menu-by-keys();
                 return accept;
             }
-            if (e.text == Key.Escape && pane.searching && root.selected-count == 0) { pane.close-search(); return accept; }
+            if (e.text == Key.Escape && root.query != "" && root.selected-count == 0) { root.close-search(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
             if (e.text == Key.Delete && root.selected-count > 0) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
@@ -441,24 +426,39 @@ export component AppWindow inherits Window {
             reject
         }
         Rectangle {
-            Rectangle {
+            SideBar {
                 x: Locale.at(0px, self.width, parent.width);
-                width: 88px;
-                background: Theme.surface-container-low;
-                VerticalLayout {
-                    padding-top: 12px;
-                    alignment: start;
-                    spacing: 4px;
-                    RailItem { text: @tr("Downloads"); icon: Icons.download-o; selected: root.section == 0; clicked => { root.section = 0; } }
-                    RailItem { text: @tr("Requests"); icon: Icons.inbox-o; badge: RequestsState.count; selected: root.section == 4; clicked => { root.section = 4; } }
-                    RailItem { text: @tr("Statistics"); icon: Icons.insights-o; selected: root.section == 1; clicked => { root.section = 1; } }
-                    RailItem { text: @tr("Logs"); icon: Icons.receipt-long-o; selected: root.section == 2; clicked => { root.section = 2; } }
-                    RailItem { text: @tr("Settings"); icon: Icons.settings; selected: root.section == 3; clicked => { root.section = 3; } }
-                }
+                width: root.side-width;
+                height: parent.height - status.height;
+                narrow: root.narrow;
+                section: root.section;
+                requests: RequestsState.count;
+                status-filter: root.status-filter;
+                category-filter: root.category-filter;
+                categories-present: root.categories-present;
+                show-deleted: root.show-deleted;
+                queue-names: root.queue-names;
+                queue-filter: root.queue-filter;
+                torrent-filters: root.torrent-filters;
+                tracker-filters: root.tracker-filters;
+                torrent-filter: root.torrent-filter;
+                status-counts: root.status-counts;
+                category-counts: root.category-counts;
+                queue-counts: root.queue-counts;
+                filter-entries: root.filter-entries;
+                open(s) => { root.section = s; }
+                set-status(s) => { root.show-list(); root.set-status(s); }
+                set-category(c) => { root.show-list(); root.set-category(c); }
+                set-queue(q) => { root.show-list(); root.set-queue-filter(q); }
+                set-torrent-filter(k) => { root.show-list(); root.set-torrent-filter(k); }
+                drop-on-queue(q) => { root.move-to-queue(q); }
+                filter-picked(id) => { root.filter-picked(id); }
             }
             Rectangle {
-                x: Locale.at(88px, self.width, parent.width);
-                width: parent.width - 88px;
+                x: Locale.at(root.side-width, self.width, parent.width);
+                y: 0;
+                width: parent.width - root.side-width;
+                height: parent.height - status.height;
                 background: Theme.surface;
             if root.section == 1: StatsPane { width: parent.width; height: parent.height; }
             if root.section == 2: LogPane { width: parent.width; height: parent.height; }
@@ -476,20 +476,51 @@ export component AppWindow inherits Window {
                 visible: root.section == 0;
                 width: parent.width;
                 height: parent.height;
-                property <length> room: self.height - status.height;
-                property <length> bars: Metrics.bar + 4px + Metrics.control + 8px + (pane.wide ? 0px : 72px);
+                property <length> room: self.height - commands.height;
                 property <length> least-table: Metrics.header + 5 * Metrics.row;
-                property <length> highest: max(160px, self.room - self.bars - self.least-table);
+                property <length> highest: max(160px, self.room - self.least-table);
                 property <length> widest: max(320px, self.width - 480px);
                 property <length> panel-height: root.beside ? self.room : clamp(root.details-height, 160px, self.highest);
                 property <length> panel-width: root.beside ? clamp(root.details-width, 320px, self.widest) : self.width;
+                commands := CommandBar {
+                    y: 0;
+                    width: parent.width;
+                    deleted: root.status-filter == 5;
+                    has-rows: root.rows.length > 0;
+                    deleted-count: root.deleted-count;
+                    selected-count: root.selected-count;
+                    can-resume: root.selection-can-resume;
+                    can-pause: root.selection-can-pause;
+                    can-show: root.selection-can-show;
+                    query <=> root.query;
+                    sort-entries: root.sort-entries;
+                    when-done-text: root.when-done-text;
+                    when-done-entries: root.when-done-entries;
+                    room: root.height;
+                    add => { root.add(""); }
+                    open-torrent => { root.window-key("open-torrent"); }
+                    paste => { root.paste-shortcut(); }
+                    selection-action(a) => { root.selection-action(a); }
+                    show-in-folder => { root.list-key("folder"); }
+                    select-all => { root.select-all(); }
+                    empty-deleted => { root.empty-deleted(); }
+                    set-sort(s) => { root.set-sort(s); }
+                    more-action(a) => { root.more-action(a); }
+                    query-edited(q) => { root.query-edited(q); }
+                    search-left => { root.close-search(); }
+                    search-moved(d) => {
+                        pane.focus-list();
+                        root.list-step(d > 0 ? 4 : 5, 1, false, false);
+                    }
+                    search-chosen => { pane.focus-list(); }
+                }
                 pane := DownloadsPane {
                     x: Locale.at(0px, self.width, parent.width);
-                    y: 0;
+                    y: commands.height;
                     width: parent.width - (root.beside ? area.panel-width : 0px);
                     height: area.room - (root.details-open && !root.beside ? area.panel-height : 0px);
-                    menu-span: Locale.rtl ? self.width : root.width - 88px;
-                    menu-room: root.height;
+                    menu-span: Locale.rtl ? self.width : root.width - root.side-width;
+                    menu-room: root.height - self.y;
                     rows: root.rows;
                     focused-row: root.focused-row;
                     tab-back: root.tab-back;
@@ -497,29 +528,24 @@ export component AppWindow inherits Window {
                     selected-count: root.selected-count;
                     category-filter: root.category-filter;
                     status-filter: root.status-filter;
-                    show-deleted: root.show-deleted;
                     keep-deleted: root.keep-deleted;
                     deleted-count: root.deleted-count;
-                    categories-present: root.categories-present;
                     queue-names: root.queue-names;
                     queue-filter: root.queue-filter;
+                    can-drag: root.queue-names.length > 0 && !root.narrow;
                     queue-entries: root.queue-entries;
                     drag-data: root.drag-data;
                     set-queue-filter(q) => { root.set-queue-filter(q); }
                     move-to-queue(q) => { root.move-to-queue(q); }
-                    torrent-filters: root.torrent-filters;
-                    tracker-filters: root.tracker-filters;
                     torrent-filter: root.torrent-filter;
                     set-torrent-filter(k) => { root.set-torrent-filter(k); }
                     column-entries: root.column-entries;
                     more-column-entries: root.more-column-entries;
-                    sort-entries: root.sort-entries;
                     column-picked(c) => { root.column-picked(c); }
                     column-resized(c, width, name) => { root.column-resized(c, width, name); }
                     reset-column(c) => { root.reset-column(c); }
                     columns-changed => { root.columns-changed(); }
                     sort-header(c) => { root.sort-header(c); }
-                    when-done: root.when-done;
                     clipboard-url: root.clipboard-url;
                     requests-waiting: RequestsState.count;
                     open-requests => { root.section = 4; }
@@ -549,27 +575,21 @@ export component AppWindow inherits Window {
                     selection-action(a) => { root.selection-action(a); }
                     set-category(c) => { root.set-category(c); }
                     set-status(s) => { root.set-status(s); }
-                    set-sort(s) => { root.set-sort(s); }
-                    query-edited(q) => { root.query-edited(q); }
-                    more-action(a) => {
-                        if (a == "stats") {
-                            root.section = 1;
-                        } else if (a == "settings") {
-                            root.section = 3;
-                        } else {
-                            root.more-action(a);
-                        }
+                    query: root.query;
+                    clear-query => {
+                        root.query = "";
+                        root.query-edited("");
+                        root.focus-search();
                     }
+                    more-action(a) => { root.more-action(a); }
                     add => { root.add(""); }
                     open-torrent => { root.window-key("open-torrent"); }
-                    search-closed => { root.restore-focus(); }
                     clipboard-download => { root.clipboard-download(); }
                     clipboard-ignore => { root.clipboard-ignore(); }
-                    empty-deleted => { root.empty-deleted(); }
                 }
                 if root.details-open: DetailsPanel {
                     x: Locale.at(parent.width - self.width, self.width, parent.width);
-                    y: area.room - self.height;
+                    y: parent.height - self.height;
                     width: area.panel-width;
                     height: area.panel-height;
                     summary: root.summary;
@@ -589,7 +609,7 @@ export component AppWindow inherits Window {
                 if root.details-open: Rectangle {
                     property <length> thick: splitter.pressed ? 2px : 1px;
                     x: root.beside ? Locale.at(parent.width - area.panel-width, self.width, parent.width) : 0px;
-                    y: area.room - area.panel-height;
+                    y: parent.height - area.panel-height;
                     width: root.beside ? self.thick : parent.width;
                     height: root.beside ? area.panel-height : self.thick;
                     background: splitter.pressed ? Theme.primary : Theme.outline-variant;
@@ -618,15 +638,28 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                status := StatusLine {
-                    y: parent.height - self.height;
-                    width: parent.width;
-                    text: root.status-line;
-                    engine-line: root.engine-line;
-                    engine-warns: root.engine-warns;
-                    engine-tip: root.engine-tip;
-                }
             }
+            }
+            status := StatusBar {
+                y: parent.height - self.height;
+                width: parent.width;
+                count: root.section == 4 && RequestsState.count > 0 ? @tr("{n} request is waiting" | "{n} requests are waiting" % RequestsState.count)
+                    : root.section == 0 && root.selected-count > 0 ? @tr("{} selected", root.selected-count) + " · " + root.selected-size
+                    : root.section == 0 && root.status-filter == 5 && root.deleted-count > 0
+                        ? @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count)
+                    : root.status-count;
+                running: root.status-active;
+                sharing: root.status-sharing;
+                down: root.status-down;
+                up: root.status-up;
+                engine-line: root.engine-line;
+                engine-warns: root.engine-warns;
+                engine-tip: root.engine-tip;
+                limit-text: root.limit-text;
+                limit-entries: root.limit-entries;
+                set-limit(kb) => { root.set-limit(kb); }
+                open-engine => { root.open-settings(Cat.bittorrent); }
+                open-speed => { root.open-settings(Cat.speed); }
             }
         }
     }
@@ -908,9 +941,9 @@ export component AppWindow inherits Window {
         }
     }
     if root.snack-shown: Snackbar {
-        property <length> span: root.section == 0 ? pane.width : parent.width - 88px;
-        x: Locale.at(88px + (self.span - self.width) / 2, self.width, parent.width);
-        y: (root.section == 0 ? pane.height : parent.height) - self.height - 16px;
+        property <length> span: root.section == 0 ? pane.width : parent.width - root.side-width;
+        x: Locale.at(root.side-width + (self.span - self.width) / 2, self.width, parent.width);
+        y: (root.section == 0 ? pane.y + pane.height : parent.height - 26px) - self.height - 16px;
         width: min(560px, self.span - 32px);
         text: root.snack-text;
         action: root.snack-action;

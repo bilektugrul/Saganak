@@ -3,6 +3,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, Pill, ContextMenu, MenuEntry } from "components.slint";
+import { PageBar } from "command_bar.slint";
 import { Labels } from "download_row.slint";
 
 export struct RequestRow {
@@ -342,33 +343,18 @@ export component RequestsPane inherits Rectangle {
         accept-menu.show();
     }
     VerticalLayout {
-        HorizontalLayout {
-            height: Metrics.bar + 4px;
-            padding-left: 24px;
-            padding-right: 12px;
-            spacing: 4px;
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("Incoming download requests");
-                color: Theme.on-surface;
-                font-size: Type.title;
-                font-weight: Type.semibold;
-                vertical-alignment: center;
-                overflow: elide;
-            }
+        PageBar {
+            title: @tr("Incoming download requests");
             if RequestsState.count > 0: Button {
-                y: (parent.height - self.height) / 2;
                 text: @tr("Reject all");
                 clicked => { RequestsState.confirm-reject-all = true; }
             }
             if RequestsState.count > 0: Button {
-                y: (parent.height - self.height) / 2;
                 kind: ButtonKind.tonal;
                 text: @tr("Accept all");
                 clicked => { RequestsState.accept-all(""); }
             }
             if RequestsState.count > 0: IconButton {
-                y: (parent.height - self.height) / 2;
                 icon: Icons.arrow-drop-down;
                 tooltip: @tr("More ways to accept all");
                 clicked => {
@@ -409,7 +395,7 @@ export component RequestsPane inherits Rectangle {
                     alignment: start;
                     padding-left: 24px;
                     padding-right: 24px;
-                    padding-top: 4px;
+                    padding-top: 12px;
                     padding-bottom: 24px;
                     spacing: Theme.density < 2 ? 6px : 10px;
                     if RequestsState.count == 0: Text {

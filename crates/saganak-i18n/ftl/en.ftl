@@ -254,6 +254,9 @@ status_downloads = { $a1 ->
    *[other] { $a1 } downloads
 }
 status_active = { $a1 } active
+status_limit = Limit: { $a1 }
+status_no_limit = Limit: none
+status_speed_settings = Speed settings…
 queue_main = Main queue
 tray_add_from_clipboard = Add from clipboard
 tray_resume_all = Resume all

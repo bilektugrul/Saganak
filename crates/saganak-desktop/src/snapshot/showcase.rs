@@ -4,7 +4,7 @@ use saganak_domain::download::{Download, ErrorKind, Failure, Status};
 use saganak_domain::segments::SegmentState;
 use saganak_domain::settings::{ListDensity, Settings, ThemeMode};
 use saganak_service::{LiveStats, ThreadState, ThreadStats};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::{comma, item, language, open, save, show, tr_units};
 use crate::app::ui_row;
@@ -103,7 +103,18 @@ fn fill(app: &AppWindow, decimal: char) {
     rows.set_row_data(1, torrent);
     app.set_selected_count(1);
     app.set_selected_id(1);
-    app.set_status_line("24 indirme · 6 etkin · 27,4 MB/s · ↑ 1,6 MB/s".into());
+    app.set_selected_size("1,37 GB".into());
+    app.set_selection_can_pause(true);
+    app.set_status_count("24 indirme".into());
+    app.set_status_active("6 etkin".into());
+    app.set_status_sharing("2 paylaşılıyor".into());
+    app.set_status_down("27,4 MB/s".into());
+    app.set_status_up("1,6 MB/s".into());
+    app.set_engine_line("Port 51413 · DHT 312 · 212 GB boş".into());
+    app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece indir")])));
+    app.set_queue_counts(ModelRc::new(VecModel::from(vec![21, 3])));
+    app.global::<crate::RequestsState>().set_count(2);
+    crate::app::sidebar::paint_filter_menu(app);
     crate::app::details::fill(
         &app.global::<DetailState>(),
         d,
@@ -142,12 +153,18 @@ fn renders_the_showcase() {
     app.set_details_open(true);
     save(&window, "show-rtl.png", 1180, 760);
     app.global::<crate::Locale>().set_rtl(false);
+    app.global::<crate::SideFolds>().set_categories(true);
+    app.set_category_filter(1);
+    save(&window, "sidebar-folded.png", 1180, 760);
+    app.set_category_filter(-1);
+    app.global::<crate::SideFolds>().set_categories(false);
     app.set_rows(ModelRc::new(VecModel::default()));
+    app.set_selected_count(0);
     app.set_selected_id(-1);
     let total = app.global::<crate::TotalState>();
     total.set_down("27,4 MB/s".into());
     total.set_up("1,6 MB/s".into());
-    let history: Vec<f32> = (0..60u8).map(|i| 0.3 + f32::from((i * 7) % 11) * 0.06).collect();
+    let history: Vec<f32> = (0..60u16).map(|i| 0.3 + f32::from((i * 7) % 11) * 0.06).collect();
     total.set_path(crate::detail::graph_path(&history).into());
     total.set_points(60);
     save(&window, "detail-none.png", 1180, 760);

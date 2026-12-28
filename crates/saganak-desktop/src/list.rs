@@ -7,7 +7,7 @@ pub mod table;
 #[cfg(feature = "torrent")]
 pub mod torrent_filters;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use saganak_domain::download::{Download, DownloadId, ErrorKind, ResumeSupport, Status};
 use saganak_domain::files::FileCategory;
@@ -145,13 +145,47 @@ pub fn shows_deleted(keep: bool, count: usize, filter: StatusFilter) -> bool {
     keep || count > 0 || filter == StatusFilter::Deleted
 }
 
+/// How many downloads each filter of the sidebar shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// By [`StatusFilter`], without the deleted ones.
+    pub status: [usize; 5],
+    /// By [`category_index`].
+    pub categories: [usize; CATEGORIES.len()],
+    /// By the queue's name; the main one has none.
+    pub queues: BTreeMap<Option<String>, usize>,
+    /// Finished torrents being shared; Active counts them too.
+    pub sharing: usize,
+}
+
+/// Counts the downloads for the sidebar, leaving out those whose delete can still be undone.
+pub fn counts(items: &[Download], hidden: &BTreeSet<DownloadId>) -> Counts {
+    let mut c = Counts::default();
+    for d in items.iter().filter(|d| !hidden.contains(&d.id)) {
+        for (i, n) in c.status.iter_mut().enumerate() {
+            *n += usize::from(i32::try_from(i).is_ok_and(|i| StatusFilter::from_index(i).matches(d.status)));
+        }
+        let category = CATEGORIES.iter().position(|x| *x == d.category());
+        if let Some(n) = category.and_then(|i| c.categories.get_mut(i)) {
+            *n += 1;
+        }
+        if let Some(n) = c.queues.get_mut(&d.queue) {
+            *n += 1;
+        } else {
+            c.queues.insert(d.queue.clone(), 1);
+        }
+        c.sharing += usize::from(d.status.is_seeding());
+    }
+    c
+}
+
 /// The categories that appear in the list, plus the chosen one, in the fixed order.
-pub fn categories_present(items: &[Download], chosen: Option<FileCategory>) -> Vec<FileCategory> {
-    let present: BTreeSet<i32> = items.iter().map(|d| category_index(d.category())).collect();
+pub fn categories_present(counts: &Counts, chosen: Option<FileCategory>) -> Vec<FileCategory> {
     CATEGORIES
         .iter()
-        .copied()
-        .filter(|c| present.contains(&category_index(*c)) || Some(*c) == chosen)
+        .zip(counts.categories)
+        .filter(|(c, n)| *n > 0 || Some(**c) == chosen)
+        .map(|(c, _)| *c)
         .collect()
 }
 
@@ -727,7 +761,8 @@ mod tests {
             ..ListFilter::default()
         };
         assert_eq!(ids(visible(&items, &search, SortOrder::DateAsc, false, &none)), [2]);
-        let present = categories_present(&items, None);
+        let all = counts(&items, &BTreeSet::new());
+        let present = categories_present(&all, None);
         assert_eq!(
             present,
             [
@@ -736,6 +771,28 @@ mod tests {
                 FileCategory::Document,
                 FileCategory::Archive
             ]
+        );
+    }
+
+    #[test]
+    fn counts_each_filter_once_and_leaves_out_what_is_being_deleted() {
+        let mut night = item(3, "c.zip", Status::Queued, 3, 0);
+        night.queue = Some("Night".into());
+        let items = [
+            item(1, "a.mp4", Status::Seeding, 1, 1),
+            item(2, "b.mp4", Status::Failed, 2, 0),
+            night,
+            item(4, "d.pdf", Status::Paused, 4, 0),
+        ];
+        let c = counts(&items, &BTreeSet::from([DownloadId(4)]));
+        assert_eq!(c.status, [3, 2, 1, 0, 1], "a shared torrent is active and complete");
+        assert_eq!((c.categories[0], c.categories[2], c.categories[3]), (2, 0, 1));
+        assert_eq!(c.queues.get(&None), Some(&2));
+        assert_eq!(c.queues.get(&Some("Night".to_owned())), Some(&1));
+        assert_eq!(c.sharing, 1);
+        assert_eq!(
+            categories_present(&c, Some(FileCategory::Other)),
+            [FileCategory::Video, FileCategory::Archive, FileCategory::Other]
         );
     }
 
