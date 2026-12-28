@@ -1,0 +1,178 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon } from "components.slint";
+
+/// A column of the download table; table.rs numbers the kinds.
+export struct TableColumn {
+    // 0 name, 1 size, 2 progress, 3 status, 4 speed, 5 time left, 6 added, 7 site, 100 and up the row's extras.
+    kind: int,
+    title: string,
+    // How far after the name it begins.
+    x: length,
+    // 0 for a name that takes the room the others leave.
+    width: length,
+    at-end: bool,
+    sortable: bool,
+    // 0 when the list isn't sorted by it, 1 for smallest first and 2 for largest first.
+    sorted: int,
+}
+
+/// Where the cells of the header and the rows are.
+export global Table {
+    in property <[TableColumn]> columns;
+    out property <length> edge: 8px;
+    out property <length> pad: 8px;
+    out property <length> name-min: 200px;
+    /// The columns after the name.
+    out property <length> rest: root.columns.length == 0 ? 0px
+        : root.columns[root.columns.length - 1].x + root.columns[root.columns.length - 1].width;
+    /// The button that stays at the end of the comfortable list's rows.
+    out property <length> end-room: Theme.density == 2 ? 48px : 0px;
+    /// The name's width in a list with this much room.
+    pure public function name-width(room: length) -> length {
+        root.columns[0].width > 0 ? root.columns[0].width : max(root.name-min, room - root.rest - 2 * root.edge - root.end-room)
+    }
+    pure public function row-width(name: length) -> length {
+        name + root.rest + 2 * root.edge + root.end-room
+    }
+}
+
+component HeaderCell inherits Rectangle {
+    in property <TableColumn> column;
+    callback sort();
+    callback menu(length, length);
+    property <bool> sorted: root.column.sorted != 0;
+    accessible-role: button;
+    accessible-label: root.column.title;
+    accessible-action-default => { root.sort(); }
+    background: touch.has-hover && root.column.sortable ? Theme.on-surface.with-alpha(0.08) : transparent;
+    label := Text {
+        x: Locale.at(root.column.at-end ? parent.width - Table.pad - self.width : Table.pad, self.width, parent.width);
+        width: max(0px, min(self.preferred-width, parent.width - 2 * Table.pad - (root.sorted ? 16px : 0px)));
+        height: 100%;
+        text: root.column.title;
+        color: root.sorted ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: Type.small;
+        font-weight: root.sorted ? Type.semibold : 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.sorted: Icon {
+        x: Locale.at(root.column.at-end ? parent.width - Table.pad - label.width - 16px : Table.pad + label.width + 2px, self.width, parent.width);
+        size: 14px;
+        source: root.column.sorted == 1 ? Icons.expand-less : Icons.expand-more;
+        colorize: Theme.on-surface;
+    }
+    touch := TouchArea {
+        clicked => { if (root.column.sortable) { root.sort(); } }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.menu(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+}
+
+/// The table's titles: a click sorts, the lines between them change the widths, a right click opens the menu.
+export component TableHeader inherits Rectangle {
+    in property <length> name-width;
+    /// How far the rows are scrolled sideways, and how wide they are.
+    in property <length> content-x;
+    in property <length> content-width;
+    callback sort(/* kind */ int);
+    callback resized(/* kind */ int, length);
+    callback resize-done();
+    callback reset-width(/* kind */ int);
+    callback menu(length, length);
+    height: Metrics.header;
+    clip: true;
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.menu(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+    strip := Rectangle {
+        x: root.content-x;
+        width: root.content-width;
+        for c in Table.columns: HeaderCell {
+            x: Locale.at(c.kind == 0 ? Table.edge : Table.edge + root.name-width + c.x, self.width, parent.width);
+            width: c.kind == 0 ? root.name-width : c.width;
+            height: 100%;
+            column: c;
+            sort => { root.sort(c.kind); }
+            menu(x, y) => { root.menu(strip.x + self.x + x, y); }
+        }
+        for c in Table.columns: line := Rectangle {
+            property <length> column-width: c.kind == 0 ? root.name-width : c.width;
+            x: Locale.at((c.kind == 0 ? Table.edge : Table.edge + root.name-width + c.x) + self.column-width - 5px, self.width, parent.width);
+            width: 10px;
+            height: 100%;
+            Rectangle {
+                width: grip.has-hover || grip.pressed ? 2px : 1px;
+                height: grip.has-hover || grip.pressed ? parent.height : parent.height - 12px;
+                background: grip.has-hover || grip.pressed ? Theme.primary : Theme.outline-variant;
+            }
+            grip := TouchArea {
+                property <length> grab;
+                mouse-cursor: ew-resize;
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { self.grab = self.mouse-x; }
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { root.resize-done(); }
+                }
+                moved => {
+                    root.resized(c.kind, line.column-width + (Locale.rtl ? self.grab - self.mouse-x : self.mouse-x - self.grab));
+                }
+                double-clicked => { root.reset-width(c.kind); }
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.outline-variant.with-alpha(0.5);
+    }
+}
+
+/// One row of a table: its colours, the frame of the keyboard focus and the mouse.
+export component TableRow inherits Rectangle {
+    in property <bool> selected;
+    in property <bool> show-focus;
+    /// Its place in the list; every other row is a little lighter.
+    in property <int> index;
+    /// The colour it has over the window's.
+    out property <color> fill: root.selected ? Theme.secondary-container
+        : touch.has-hover ? Theme.surface-container-high
+        : mod(root.index, 2) == 0 ? Theme.surface-container-low.with-alpha(0.6) : Theme.background.with-alpha(0);
+    callback clicked(/* ctrl */ bool, /* shift */ bool);
+    callback activated();
+    callback context-menu(length, length);
+    /// A mouse button went down on it or was let go.
+    callback held(bool);
+    property <bool> ctrl-down;
+    property <bool> shift-down;
+    height: Metrics.row;
+    background: root.fill;
+    touch := TouchArea {
+        clicked => { root.clicked(root.ctrl-down, root.shift-down); }
+        double-clicked => { root.activated(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.ctrl-down = e.modifiers.control;
+                root.shift-down = e.modifiers.shift;
+            }
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.context-menu(self.mouse-x, self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.down) { root.held(true); }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.held(false); }
+        }
+    }
+    @children
+    if root.show-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.primary;
+    }
+}

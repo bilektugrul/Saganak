@@ -1,6 +1,8 @@
 //! The main window's size, place and maximized state, kept in the database between runs. Only this machine's;
 //! it isn't part of the settings or a backup.
 
+use std::rc::Rc;
+
 use saganak_domain::settings::{ListColumn, ListDensity, Settings};
 use saganak_store::Database;
 use serde::{Deserialize, Serialize};
@@ -156,6 +158,22 @@ impl Default for Layout {
             category_filter: -1,
         }
     }
+}
+
+const TABLE_KEY: &str = "desktop.table";
+
+/// Puts back the widths of the list's columns and keeps them whenever they change.
+pub fn install_table(window: &crate::AppWindow, presenter: &Rc<crate::app::Presenter>, db: std::sync::Arc<Database>) {
+    let kept = db.values().get(TABLE_KEY).ok().flatten();
+    let layout = kept.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    presenter.set_table_layout(layout);
+    let presenter = Rc::downgrade(presenter);
+    window.on_columns_changed(move || {
+        let Some(p) = presenter.upgrade() else { return };
+        if let Ok(text) = serde_json::to_string(&p.table_layout()) {
+            let _ = db.values().set(TABLE_KEY, &text);
+        }
+    });
 }
 
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
