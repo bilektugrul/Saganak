@@ -387,41 +387,6 @@ export component FilterChip inherits Rectangle {
     }
 }
 
-export component Pill inherits Rectangle {
-    in property <string> text;
-    in property <image> icon;
-    in property <color> container;
-    in property <color> content;
-    border-radius: Theme.radius-control;
-    background: root.container;
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        padding-top: 2px;
-        padding-bottom: 2px;
-        spacing: 4px;
-        if !Locale.rtl: Icon {
-            size: 14px;
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: root.content;
-        }
-        Text {
-            text: root.text;
-            color: root.content;
-            font-size: Type.small;
-            font-weight: Type.medium;
-            vertical-alignment: center;
-        }
-        if Locale.rtl: Icon {
-            size: 14px;
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: root.content;
-        }
-    }
-}
-
 /// A Material 3 linear progress bar: the filled part, a gap, then the track.
 /// A row of chips that scrolls sideways with the wheel when it is wider than the list.
 export component ChipRow inherits Rectangle {
