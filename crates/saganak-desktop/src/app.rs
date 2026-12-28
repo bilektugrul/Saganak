@@ -123,6 +123,17 @@ struct ListState {
     type_ahead: crate::type_ahead::TypeAhead,
 }
 
+impl ListState {
+    /// The downloads the list shows: the live ones, or the deleted records while that filter is on.
+    fn source(&self) -> &[Download] {
+        if self.filter.status == StatusFilter::Deleted {
+            &self.deleted
+        } else {
+            &self.items
+        }
+    }
+}
+
 pub struct Presenter {
     window: slint::Weak<AppWindow>,
     service: DownloadService,
@@ -153,6 +164,26 @@ fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Form
     #[cfg(feature = "torrent")]
     torrent_list::fill(&mut row, d, s, f);
     row
+}
+
+/// Finds downloads by their id, through a map when there are enough of them to be worth making one.
+struct ById<'a> {
+    items: &'a [Download],
+    map: Option<HashMap<DownloadId, &'a Download>>,
+}
+
+impl<'a> ById<'a> {
+    fn new(items: &'a [Download], wanted: usize) -> Self {
+        let map = (wanted > 8).then(|| items.iter().map(|d| (d.id, d)).collect());
+        Self { items, map }
+    }
+
+    fn get(&self, id: DownloadId) -> Option<&'a Download> {
+        match &self.map {
+            Some(map) => map.get(&id).copied(),
+            None => self.items.iter().find(|d| d.id == id),
+        }
+    }
 }
 
 fn color(c: Rgb) -> slint::Color {
@@ -525,10 +556,6 @@ impl Presenter {
         })
     }
 
-    fn list_row(&self, d: &Download, s: &ListState, live: Option<&LiveStats>) -> DownloadRow {
-        self.with_formats(|f| list_row_with(d, s, live, f))
-    }
-
     /// Changes the selection and redraws only the rows whose look changed.
     fn select(&self, change: impl FnOnce(&mut Selection, &[DownloadId])) {
         let Some(w) = self.window() else { return };
@@ -537,19 +564,18 @@ impl Presenter {
             let s = &mut *guard;
             let before = s.selection.clone();
             change(&mut s.selection, &s.order);
-            let rows: Vec<(usize, DownloadRow)> = selection::changed(&before, &s.selection)
-                .into_iter()
-                .filter_map(|id| {
-                    let index = *s.shown.get(&id)?;
-                    let source = if s.filter.status == StatusFilter::Deleted {
-                        &s.deleted
-                    } else {
-                        &s.items
-                    };
-                    let d = source.iter().find(|d| d.id == id)?;
-                    Some((index, self.list_row(d, s, s.live.get(&id))))
-                })
-                .collect();
+            let touched = selection::changed(&before, &s.selection);
+            let source = ById::new(s.source(), touched.len());
+            let rows: Vec<(usize, DownloadRow)> = self.with_formats(|f| {
+                touched
+                    .into_iter()
+                    .filter_map(|id| {
+                        let index = *s.shown.get(&id)?;
+                        let d = source.get(id)?;
+                        Some((index, list_row_with(d, s, s.live.get(&id), f)))
+                    })
+                    .collect()
+            });
             let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
             (rows, s.selection.selected.len(), s.selection.single(), focused)
         };
@@ -720,9 +746,10 @@ impl Presenter {
             let old: Vec<DownloadId> = s.live.keys().copied().collect();
             s.live = map;
             let touched: BTreeSet<DownloadId> = old.into_iter().chain(s.live.keys().copied()).collect();
+            let items = ById::new(&s.items, touched.len());
             self.with_formats(|f| {
                 for id in touched {
-                    if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
+                    if let (Some(&index), Some(d)) = (s.shown.get(&id), items.get(id)) {
                         updates.push((index, list_row_with(d, &s, s.live.get(&id), f)));
                     }
                 }
@@ -911,15 +938,11 @@ impl Presenter {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
             let typed = s.type_ahead.push(c, std::time::Instant::now()).to_owned();
-            let source = if s.filter.status == StatusFilter::Deleted {
-                &s.deleted
-            } else {
-                &s.items
-            };
+            let source = ById::new(s.source(), s.order.len());
             let names: Vec<&str> = s
                 .order
                 .iter()
-                .map(|id| source.iter().find(|d| d.id == *id).map_or("", |d| d.file_name.as_str()))
+                .map(|id| source.get(*id).map_or("", |d| d.file_name.as_str()))
                 .collect();
             let current = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
             crate::type_ahead::find(names.iter().copied(), current, &typed).map(|row| (row, s.order[row]))
@@ -945,14 +968,10 @@ impl Presenter {
 
     fn copy_links(&self, ids: &[DownloadId]) {
         let s = self.state.borrow();
-        let source = if s.filter.status == StatusFilter::Deleted {
-            &s.deleted
-        } else {
-            &s.items
-        };
+        let source = ById::new(s.source(), ids.len());
         let links: Vec<&str> = ids
             .iter()
-            .filter_map(|id| source.iter().find(|d| d.id == *id))
+            .filter_map(|id| source.get(*id))
             .map(|d| d.url.as_str())
             .collect();
         if !links.is_empty() {

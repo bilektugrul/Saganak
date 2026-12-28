@@ -136,7 +136,10 @@ impl<T: Copy + Ord> Selection<T> {
 
     /// Keeps only what is still shown: a focus that went moves to the row now in its place.
     pub fn prune(&mut self, old: &[T], new: &[T]) {
-        self.selected.retain(|id| new.contains(id));
+        if !self.selected.is_empty() {
+            let shown: BTreeSet<T> = new.iter().copied().collect();
+            self.selected.retain(|id| shown.contains(id));
+        }
         if self.focus.is_some() && at(new, self.focus).is_none() {
             let place = at(old, self.focus).unwrap_or(0);
             self.focus = new.get(place.min(new.len().saturating_sub(1))).copied();
