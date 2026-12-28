@@ -2609,6 +2609,17 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_selected_id(-1);
 }
 
+/// The arrows walk along the days of the chart, and Escape lets go of them.
+fn check_chart_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let chosen = || app.global::<crate::StatsState>().get_selected_bar();
+    app.invoke_restore_focus();
+    tab_until(window, slint::platform::Key::RightArrow, || chosen() == 0);
+    press(window, slint::platform::Key::End);
+    assert_eq!(chosen(), 6, "the last day of the chart");
+    press(window, slint::platform::Key::Escape);
+    assert_eq!(chosen(), -1);
+}
+
 fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::stats::{BucketUnit, CategoryStat, DomainStat, FileRow, StatsBucket, StatsPeriod, StatsReport};
     let tr = tr_units();
@@ -2696,13 +2707,7 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(1);
     crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
     let downloads = save(window, "stats.png", 1180, 1500);
-    let chosen = || app.global::<crate::StatsState>().get_selected_bar();
-    app.invoke_restore_focus();
-    tab_until(window, slint::platform::Key::RightArrow, || chosen() == 0);
-    press(window, slint::platform::Key::End);
-    assert_eq!(chosen(), 6, "the last day of the chart");
-    press(window, slint::platform::Key::Escape);
-    assert_eq!(chosen(), -1);
+    check_chart_keys(app, window);
     save(window, "stats-1180.png", 1180, 760);
     app.global::<crate::StatsState>().set_show_uploads(true);
     assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
