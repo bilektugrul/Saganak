@@ -1283,6 +1283,11 @@ msgid "Cancel"
 msgstr "İptal"
 
 #: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:ClearButton"
+msgid "Clear"
+msgstr "Temizle"
+
+#: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:TextBase"
 msgid "Undo"
 msgstr "Geri al"
@@ -4887,6 +4892,11 @@ msgstr "Kuyruk, kendi sınırı olan bir indirme sırasıdır. Kuyruklar ana kuy
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Queues"
+msgid "The add window starts with this queue; downloads from the browser and the phone go straight into it."
+msgstr "Ekleme penceresi bu kuyrukla açılır; tarayıcıdan ve telefondan gelen indirmeler doğrudan ona girer."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Queues"
 msgid "{} at a time · set in Downloads"
 msgstr "aynı anda {} · İndirmeler'den ayarlanır"
 
@@ -4894,11 +4904,6 @@ msgstr "aynı anda {} · İndirmeler'den ayarlanır"
 msgctxt "desktop:Queues"
 msgid "Change"
 msgstr "Değiştir"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Queues"
-msgid "The add window starts with this queue; downloads from the browser and the phone go straight into it."
-msgstr "Ekleme penceresi bu kuyrukla açılır; tarayıcıdan ve telefondan gelen indirmeler doğrudan ona girer."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Queues"
@@ -4977,6 +4982,11 @@ msgstr "Dosyalar silinir, kayıt listede kalır; istersen baştan indirebilirsin
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Deleting"
+msgid "Records older than this are deleted for good."
+msgstr "Bundan eski kayıtlar kalıcı olarak silinir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Deleting"
 msgid "Never"
 msgstr "Hiçbir zaman"
 
@@ -4986,11 +4996,6 @@ msgid "{n} day"
 msgid_plural "{n} days"
 msgstr[0] "{n} gün"
 msgstr[1] "{n} gün"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Deleting"
-msgid "Records older than this are deleted for good."
-msgstr "Bundan eski kayıtlar kalıcı olarak silinir."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:VideoPrefs"
@@ -5684,6 +5689,11 @@ msgstr "Yeniden izin ver"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:ConnectionTest"
+msgid "Connection"
+msgstr "Bağlantı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ConnectionTest"
 msgid "Test the connection"
 msgstr "Bağlantıyı dene"
 
@@ -5749,6 +5759,16 @@ msgstr "Vekil sunucu her adres için bu betikle seçilir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr "Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Peers will see your real IP address"
+msgstr "Eşler gerçek IP adresinizi görür"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
 msgid "Use the proxy when it can carry them"
 msgstr "Proxy taşıyabiliyorsa kullan"
 
@@ -5768,16 +5788,6 @@ msgid "Never use the proxy"
 msgstr "Vekili hiç kullanma"
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Proxy"
-msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
-msgstr "Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Proxy"
-msgid "Peers will see your real IP address"
-msgstr "Eşler gerçek IP adresinizi görür"
-
-#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
 msgid "Off, lookups fail instead, so nothing ever goes unencrypted"
 msgstr "Kapalıyken sorgu başarısız olur; böylece hiçbir sorgu şifresiz gitmez"
@@ -5794,21 +5804,6 @@ msgstr "Özel"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
-msgid "DNS over HTTPS"
-msgstr "DNS over HTTPS"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Dns"
-msgid "DNS over TLS"
-msgstr "DNS over TLS"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Dns"
-msgid "Plain DNS (unencrypted)"
-msgstr "Düz DNS (şifresiz)"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Dns"
 msgid "Encrypted, and looks like ordinary web traffic; the hardest to block."
 msgstr "Şifreli ve sıradan web trafiği gibi görünür; engellenmesi en zor olanı."
 
@@ -5821,6 +5816,21 @@ msgstr "Kendi portunda (853) şifreli; bazı ağlar bu portu engeller."
 msgctxt "desktop:Dns"
 msgid "Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else."
 msgstr "Şifresiz: ağ yanıtları görebilir ve değiştirebilir. Yalnızca başka yolu olmayan bir sunucu için kullanın."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Dns"
+msgid "DNS over HTTPS"
+msgstr "DNS over HTTPS"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Dns"
+msgid "DNS over TLS"
+msgstr "DNS over TLS"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Dns"
+msgid "Plain DNS (unencrypted)"
+msgstr "Düz DNS (şifresiz)"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
@@ -5864,8 +5874,8 @@ msgstr "Bilgisayarlarınızı ve telefonlarınızı eşleştirip birinden diğer
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Let others find this device"
-msgstr "Bu cihazı bulunabilir yap"
+msgid "Devices"
+msgstr "Cihazlar"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
@@ -5879,6 +5889,11 @@ msgstr "Diğer cihazlarınız bu cihazı şu anda bulamaz."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
+msgid "Let others find this device"
+msgstr "Bu cihazı bulunabilir yap"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
 msgid "Address"
 msgstr "Adres"
 
@@ -5888,64 +5903,29 @@ msgid "Pairing code"
 msgstr "Eşleştirme kodu"
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Banned until {}"
-msgstr "{} saatine kadar yasaklı"
+msgctxt "desktop:ServerLimits"
+msgid "Server"
+msgstr "Sunucu"
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Slowed down"
-msgstr "Yavaşlatılmış"
+msgctxt "desktop:ServerLimits"
+msgid "Status"
+msgstr "Durum"
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Connection limit only"
-msgstr "Yalnızca bağlantı sınırı"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Forget"
-msgstr "Unut"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
+msgctxt "desktop:ServerLimits"
 msgid "Connections"
-msgstr "Bağlantı"
+msgstr "Bağlantı sayısı"
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "At most {}"
-msgstr "En fazla {}"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "No limit"
-msgstr "Sınır yok"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
+msgctxt "desktop:ServerLimits"
 msgid "Between requests"
 msgstr "İstekler arası"
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "No wait"
-msgstr "Bekleme yok"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
+msgctxt "desktop:ServerLimits"
 msgid "Files"
 msgstr "Dosyalar"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Only in parts"
-msgstr "Yalnızca parça parça"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Whole"
-msgstr "Tek parça"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:ServerLimits"
@@ -5968,6 +5948,51 @@ msgid "{n} server"
 msgid_plural "{n} servers"
 msgstr[0] "{n} sunucu"
 msgstr[1] "{n} sunucu"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Banned until {}"
+msgstr "{} saatine kadar yasaklı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Slowed down"
+msgstr "Yavaşlatılmış"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Connection limit only"
+msgstr "Yalnızca bağlantı sınırı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "At most {}"
+msgstr "En fazla {}"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "No limit"
+msgstr "Sınır yok"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "No wait"
+msgstr "Bekleme yok"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Only in parts"
+msgstr "Yalnızca parça parça"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Whole"
+msgstr "Tek parça"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Forget"
+msgstr "Unut"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SiteRules"
@@ -6008,6 +6033,11 @@ msgstr "Sağanak eklentisi indirmeleri, videoları ve bağlantıları tarayıcı
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Browser"
+msgid "Browsers"
+msgstr "Tarayıcılar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Browser"
 msgid "No browser Sağanak knows was found."
 msgstr "Sağanak'ın tanıdığı bir tarayıcı bulunamadı."
 
@@ -6033,6 +6063,11 @@ msgstr "{} kitaplık ve lisansları"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
+msgid "Made with Slint"
+msgstr "Slint ile yapıldı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:About"
 msgid "Translated by {}"
 msgstr "Çevirenler: {}"
 
@@ -6040,11 +6075,6 @@ msgstr "Çevirenler: {}"
 msgctxt "desktop:About"
 msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes."
 msgstr "CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan amaçlarla ücretsiz kullanılabilir, değiştirilebilir ve paylaşılabilir."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:About"
-msgid "Made with Slint"
-msgstr "Slint ile yapıldı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
@@ -18105,6 +18135,54 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Banned until {}"
+#~ msgstr "{} saatine kadar yasaklı"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Slowed down"
+#~ msgstr "Yavaşlatılmış"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Connection limit only"
+#~ msgstr "Yalnızca bağlantı sınırı"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Forget"
+#~ msgstr "Unut"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Connections"
+#~ msgstr "Bağlantı"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "At most {}"
+#~ msgstr "En fazla {}"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "No limit"
+#~ msgstr "Sınır yok"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Between requests"
+#~ msgstr "İstekler arası"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "No wait"
+#~ msgstr "Bekleme yok"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Files"
+#~ msgstr "Dosyalar"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Only in parts"
+#~ msgstr "Yalnızca parça parça"
+
+#~ msgctxt "desktop:ServerCard"
+#~ msgid "Whole"
+#~ msgstr "Tek parça"
 
 #~ msgctxt "desktop:TextField"
 #~ msgid "Undo"

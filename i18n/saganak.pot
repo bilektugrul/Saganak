@@ -1266,6 +1266,11 @@ msgid "Cancel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:ClearButton"
+msgid "Clear"
+msgstr ""
+
+#: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:TextBase"
 msgid "Undo"
 msgstr ""
@@ -4858,17 +4863,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Queues"
+msgid "The add window starts with this queue; downloads from the browser and the phone go straight into it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Queues"
 msgid "{} at a time · set in Downloads"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Queues"
 msgid "Change"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Queues"
-msgid "The add window starts with this queue; downloads from the browser and the phone go straight into it."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -4948,6 +4953,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Deleting"
+msgid "Records older than this are deleted for good."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Deleting"
 msgid "Never"
 msgstr ""
 
@@ -4956,11 +4966,6 @@ msgctxt "desktop:Deleting"
 msgid "{n} day"
 msgid_plural "{n} days"
 msgstr[0] ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Deleting"
-msgid "Records older than this are deleted for good."
-msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:VideoPrefs"
@@ -5654,6 +5659,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:ConnectionTest"
+msgid "Connection"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ConnectionTest"
 msgid "Test the connection"
 msgstr ""
 
@@ -5719,6 +5729,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Peers will see your real IP address"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
 msgid "Use the proxy when it can carry them"
 msgstr ""
 
@@ -5738,16 +5758,6 @@ msgid "Never use the proxy"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Proxy"
-msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Proxy"
-msgid "Peers will see your real IP address"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
 msgid "Off, lookups fail instead, so nothing ever goes unencrypted"
 msgstr ""
@@ -5764,21 +5774,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
-msgid "DNS over HTTPS"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Dns"
-msgid "DNS over TLS"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Dns"
-msgid "Plain DNS (unencrypted)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Dns"
 msgid "Encrypted, and looks like ordinary web traffic; the hardest to block."
 msgstr ""
 
@@ -5790,6 +5785,21 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
 msgid "Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Dns"
+msgid "DNS over HTTPS"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Dns"
+msgid "DNS over TLS"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Dns"
+msgid "Plain DNS (unencrypted)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5834,7 +5844,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Let others find this device"
+msgid "Devices"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5849,6 +5859,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
+msgid "Let others find this device"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
 msgid "Address"
 msgstr ""
 
@@ -5858,63 +5873,28 @@ msgid "Pairing code"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Banned until {}"
+msgctxt "desktop:ServerLimits"
+msgid "Server"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Slowed down"
+msgctxt "desktop:ServerLimits"
+msgid "Status"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Connection limit only"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Forget"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
+msgctxt "desktop:ServerLimits"
 msgid "Connections"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "At most {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "No limit"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
+msgctxt "desktop:ServerLimits"
 msgid "Between requests"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "No wait"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
+msgctxt "desktop:ServerLimits"
 msgid "Files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Only in parts"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:ServerCard"
-msgid "Whole"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5937,6 +5917,51 @@ msgctxt "desktop:ServerLimits"
 msgid "{n} server"
 msgid_plural "{n} servers"
 msgstr[0] ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Banned until {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Slowed down"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Connection limit only"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "At most {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "No limit"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "No wait"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Only in parts"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Whole"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ServerLimits"
+msgid "Forget"
+msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SiteRules"
@@ -5976,6 +6001,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Browser"
+msgid "Browsers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Browser"
 msgid "No browser Sağanak knows was found."
 msgstr ""
 
@@ -6001,17 +6031,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
+msgid "Made with Slint"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:About"
 msgid "Translated by {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
 msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:About"
-msgid "Made with Slint"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

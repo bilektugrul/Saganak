@@ -1,14 +1,14 @@
 import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogBox } from "components.slint";
+import { Icon, IconButton, KeyFocus, Button, ButtonKind, TextField, LineField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogBox } from "components.slint";
 import { PageBar } from "command_bar.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 import { LanguageState } from "language_picker.slint";
-import { LabelColumn, FormRow, NumberLine } from "form.slint";
-import { TableColumn, TableRow, Cell } from "table.slint";
+import { Fold, LabelColumn, FormRow, NumberField, NumberLine } from "form.slint";
+import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
 
 export struct LibraryItem {
     name: string,
@@ -499,62 +499,102 @@ component Glow inherits Rectangle {
     }
 }
 
-component ToggleRow inherits Rectangle {
+/// The line between the rows of a group; the group hides that of its first row.
+component RowLine inherits Rectangle {
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 1px;
+    background: Theme.outline-variant.with-alpha(0.6);
+}
+
+/// A setting: its name and explanation, and what changes it at the end of the row.
+component SettingRow inherits Rectangle {
     in property <string> anchor;
     in property <string> title;
     in property <string> description;
-    in property <bool> checked;
+    in property <bool> wrong;
     in property <bool> enabled: true;
+    /// The whole row can be pressed.
+    in property <bool> clickable;
+    in property <bool> tab-stop: true;
+    /// Room before the text, for an icon.
+    in property <length> lead;
+    in property <image> mark;
+    in property <color> mark-tint: Theme.on-surface-variant;
+    callback pressed();
+    height: max(root.description != "" ? 48px : 44px, max(words.preferred-height, side.preferred-height) + 12px);
+    Glow { anchor: root.anchor; width: 100%; height: 100%; }
+    RowLine { }
+    if root.clickable: Rectangle {
+        background: touch.has-hover && root.enabled ? Theme.on-surface.with-alpha(0.05) : transparent;
+        KeyFocus {
+            enabled: root.enabled;
+            tab-stop: root.tab-stop;
+            radius: Theme.radius-control;
+            pressed => { root.pressed(); }
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => { root.pressed(); }
+        }
+    }
+    if root.lead > 0px: Icon {
+        x: Locale.at(12px, self.width, parent.width);
+        size: 16px;
+        source: root.mark;
+        colorize: root.mark-tint;
+    }
+    words := VerticalLayout {
+        x: Locale.at(12px + root.lead, self.width, parent.width);
+        width: max(60px, parent.width - root.lead - 24px - (side.width > 0px ? side.width + 16px : 0px));
+        height: 100%;
+        alignment: center;
+        spacing: 1px;
+        Text { text: root.title; color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.42); font-size: Type.body; wrap: word-wrap; }
+        if root.description != "": Text { text: root.description; color: root.wrong ? Theme.error : Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
+    }
+    side := HorizontalLayout {
+        x: Locale.at(parent.width - self.width - 12px, self.width, parent.width);
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: 8px;
+        @children
+    }
+}
+
+/// A row that isn't a single setting: a note, buttons, a list.
+component PlainRow inherits Rectangle {
+    in property <string> anchor;
+    height: lay.preferred-height;
+    Glow { anchor: root.anchor; width: 100%; height: 100%; }
+    RowLine { }
+    lay := VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        @children
+    }
+}
+
+component ToggleRow inherits SettingRow {
+    in property <bool> checked;
     callback toggled(bool);
-    height: max(56px, row.preferred-height);
+    clickable: true;
+    pressed => { root.toggled(!root.checked); }
     accessible-role: switch;
     accessible-label: root.title;
     accessible-description: root.description;
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus {
+    Switch {
+        checked: root.checked;
         enabled: root.enabled;
-        radius: Theme.radius-control;
-        pressed => { root.toggled(!root.checked); }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.toggled(!root.checked); }
-    }
-    row := HorizontalLayout {
-        padding-top: 8px;
-        padding-bottom: 8px;
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 16px;
-        if Locale.rtl: Switch {
-            y: (parent.height - self.height) / 2;
-            checked: root.checked;
-            enabled: root.enabled;
-            tab-stop: false;
-            toggled(v) => { root.toggled(v); }
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body; wrap: word-wrap; }
-            if root.description != "": Text {
-                text: root.description;
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                wrap: word-wrap;
-            }
-        }
-        if !Locale.rtl: Switch {
-            y: (parent.height - self.height) / 2;
-            checked: root.checked;
-            enabled: root.enabled;
-            tab-stop: false;
-            toggled(v) => { root.toggled(v); }
-        }
+        tab-stop: false;
+        toggled(v) => { root.toggled(v); }
     }
 }
 
@@ -563,91 +603,53 @@ component Label inherits Text {
     font-size: Type.body;
 }
 
-component SliderRow inherits Rectangle {
-    in property <string> anchor;
-    in property <string> title;
-    in property <string> description;
+component NumberRow inherits SettingRow {
     in property <int> minimum;
     in property <int> maximum;
+    in property <int> step: 1;
     in property <int> value;
     in property <string> suffix;
     callback changed(int);
-    property <int> local: root.value;
-    height: lay.preferred-height;
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    lay := VerticalLayout {
-        HorizontalLayout {
-            Label { horizontal-stretch: 1; text: root.title; }
-            Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.group; font-weight: Type.semibold; }
-        }
-        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-        slider := Slider {
-            minimum: root.minimum;
-            maximum: root.maximum;
-            value: root.value;
-            changed(v) => { root.changed(v); }
-        }
+    NumberField {
+        name: root.title;
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        enabled: root.enabled;
+        changed-to(v) => { if (v != root.value) { root.changed(v); } }
     }
+    if root.suffix != "": Text { text: root.suffix; color: Theme.on-surface-variant; font-size: Type.body; vertical-alignment: center; }
 }
 
-component RadioRow inherits Rectangle {
-    in property <string> anchor;
-    in property <string> title;
-    in property <string> description;
+component RadioRow inherits SettingRow {
     in property <bool> selected;
     callback picked();
-    height: max(48px, row.preferred-height);
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: Theme.radius-control; pressed => { root.picked(); } }
-    touch := TouchArea { clicked => { root.picked(); } }
-    row := HorizontalLayout {
-        padding: 6px;
-        spacing: 12px;
-        if !Locale.rtl: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.selected ? Icons.radio-button-checked : Icons.radio-button-unchecked;
-            colorize: root.selected ? Theme.primary : Theme.on-surface-variant;
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body; }
-            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-        }
-        @children
-        if Locale.rtl: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.selected ? Icons.radio-button-checked : Icons.radio-button-unchecked;
-            colorize: root.selected ? Theme.primary : Theme.on-surface-variant;
-        }
-    }
+    clickable: true;
+    lead: 28px;
+    mark: root.selected ? Icons.radio-button-checked : Icons.radio-button-unchecked;
+    mark-tint: root.selected ? Theme.primary : Theme.on-surface-variant;
+    pressed => { root.picked(); }
+    accessible-role: radio-button;
+    accessible-label: root.title;
+    accessible-description: root.description;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.picked(); }
+    @children
 }
 
-component CheckLine inherits Rectangle {
-    in property <string> text;
+component CheckLine inherits SettingRow {
     in property <bool> checked;
     callback toggled(bool);
-    height: 40px;
-    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: Theme.radius-control; pressed => { root.toggled(!root.checked); } }
-    touch := TouchArea { clicked => { root.toggled(!root.checked); } }
-    HorizontalLayout {
-        padding-left: Locale.rtl ? 0px : 6px;
-        padding-right: Locale.rtl ? 6px : 0px;
-        spacing: 12px;
-        if !Locale.rtl: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
-            colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
-        }
-        Text { horizontal-stretch: 1; text: root.text; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; }
-        if Locale.rtl: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
-            colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
-        }
-    }
+    clickable: true;
+    lead: 28px;
+    mark: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
+    mark-tint: root.checked ? Theme.primary : Theme.on-surface-variant;
+    pressed => { root.toggled(!root.checked); }
+    accessible-role: checkbox;
+    accessible-label: root.title;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggled(!root.checked); }
 }
 
 component Group inherits Rectangle {
@@ -657,41 +659,43 @@ component Group inherits Rectangle {
     height: lay.preferred-height;
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     lay := VerticalLayout {
-        spacing: 4px;
-        Label { text: root.title; }
+        spacing: 6px;
+        if root.title != "": Text { text: root.title; color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; wrap: word-wrap; }
         if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-        @children
+        Rectangle {
+            height: rows.preferred-height - 1px;
+            border-radius: Theme.radius-window;
+            background: Theme.surface-container-low;
+            clip: true;
+            rows := VerticalLayout {
+                y: -1px;
+                @children
+            }
+            Rectangle {
+                border-radius: Theme.radius-window;
+                border-width: 1px;
+                border-color: Theme.outline-variant;
+            }
+        }
     }
 }
 
-
-// A setting a search can lead to that has no row of its own, such as a button, a field or a list.
-component Anchored inherits Rectangle {
-    in property <string> anchor;
-    height: lay.preferred-height;
-    min-width: lay.min-width;
-    preferred-width: lay.preferred-width;
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    lay := VerticalLayout {
-        @children
-    }
-}
 
 component CategoryItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> selected;
     callback clicked();
-    height: 40px;
+    height: Metrics.line;
     border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
     touch := TouchArea { clicked => { root.clicked(); } }
     HorizontalLayout {
-        padding-left: Locale.rtl ? 0px : 16px;
-        padding-right: Locale.rtl ? 16px : 0px;
-        spacing: 12px;
+        padding-left: Locale.rtl ? 0px : 8px;
+        padding-right: Locale.rtl ? 8px : 0px;
+        spacing: 8px;
         if !Locale.rtl: Icon {
             y: (parent.height - self.height) / 2;
             source: root.icon;
@@ -701,7 +705,6 @@ component CategoryItem inherits Rectangle {
             text: root.text;
             color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
             font-size: Type.body;
-            font-weight: Type.medium;
             vertical-alignment: center;
         }
         if Locale.rtl: Icon {
@@ -911,127 +914,119 @@ component SectionHeader inherits Text {
     font-weight: Type.medium;
 }
 
-component LinkRow inherits Rectangle {
-    in property <string> anchor;
+component LinkRow inherits SettingRow {
     in property <image> icon;
-    in property <string> title;
-    in property <string> description;
     in property <bool> outward: true;
     callback clicked();
-    height: max(56px, row.preferred-height);
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: Theme.radius-control; pressed => { root.clicked(); } }
-    touch := TouchArea { clicked => { root.clicked(); } }
-    row := HorizontalLayout {
-        padding: 8px;
-        spacing: 16px;
-        if !Locale.rtl: Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
-        if Locale.rtl && root.outward: Icon { y: (parent.height - self.height) / 2; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body; }
-            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-        }
-        if !Locale.rtl && root.outward: Icon { y: (parent.height - self.height) / 2; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
-        if Locale.rtl: Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
-    }
+    clickable: true;
+    lead: 28px;
+    mark: root.icon;
+    pressed => { root.clicked(); }
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-description: root.description;
+    accessible-action-default => { root.clicked(); }
+    if root.outward: Icon { size: 16px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
 }
 
 component General inherits VerticalLayout {
-    spacing: 14px;
-    LinkRow {
-        anchor: "general-language";
-        icon: Icons.translate-o;
-        title: @tr("Language");
-        description: LanguageState.summary;
-        outward: false;
-        clicked => { LanguageState.show(); }
-    }
-    ToggleRow {
-        anchor: "general-start-windows";
-        title: SettingsState.platform == "Windows" ? @tr("Start with Windows") : @tr("Start when you sign in");
-        description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
-        checked: SettingsState.autostart;
-        toggled(v) => { SettingsState.set-bool("autostart", v); }
-    }
-    ToggleRow {
-        anchor: "general-close-to-tray";
-        title: @tr("Close button hides to the tray");
-        description: @tr("Sağanak keeps downloading in the tray when its window is closed; turn off to quit instead");
-        checked: SettingsState.close-to-tray;
-        toggled(v) => { SettingsState.set-bool("close-to-tray", v); }
-    }
-    ToggleRow {
-        anchor: "general-prevent-sleep";
-        title: @tr("Keep the computer awake while downloading");
-        description: @tr("The computer doesn't go to sleep on its own while downloads are running; the screen can still turn off");
-        checked: SettingsState.prevent-sleep;
-        toggled(v) => { SettingsState.set-bool("prevent-sleep", v); }
-    }
-    ToggleRow {
-        anchor: "general-clipboard-detection";
-        title: @tr("Clipboard detection");
-        description: @tr("Offer to download a link on the clipboard");
-        checked: SettingsState.clipboard;
-        toggled(v) => { SettingsState.set-bool("clipboard", v); }
-    }
-    ToggleRow {
-        anchor: "general-check-updates-at-start";
-        title: @tr("Check for updates at start");
-        description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
-        checked: SettingsState.check-updates;
-        toggled(v) => { SettingsState.set-bool("check-updates", v); }
-    }
-    HorizontalLayout {
-        alignment: start;
-        Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
-    }
-    ToggleRow {
-        anchor: "general-keep-statistics";
-        title: @tr("Keep statistics");
-        description: @tr("Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.");
-        checked: SettingsState.stats-record;
-        toggled(v) => { SettingsState.set-bool("stats-record", v); }
+    spacing: 16px;
+    Group {
+        LinkRow {
+            anchor: "general-language";
+            icon: Icons.translate-o;
+            title: @tr("Language");
+            description: LanguageState.summary;
+            outward: false;
+            clicked => { LanguageState.show(); }
+        }
+        ToggleRow {
+            anchor: "general-start-windows";
+            title: SettingsState.platform == "Windows" ? @tr("Start with Windows") : @tr("Start when you sign in");
+            description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
+            checked: SettingsState.autostart;
+            toggled(v) => { SettingsState.set-bool("autostart", v); }
+        }
+        ToggleRow {
+            anchor: "general-close-to-tray";
+            title: @tr("Close button hides to the tray");
+            description: @tr("Sağanak keeps downloading in the tray when its window is closed; turn off to quit instead");
+            checked: SettingsState.close-to-tray;
+            toggled(v) => { SettingsState.set-bool("close-to-tray", v); }
+        }
+        ToggleRow {
+            anchor: "general-prevent-sleep";
+            title: @tr("Keep the computer awake while downloading");
+            description: @tr("The computer doesn't go to sleep on its own while downloads are running; the screen can still turn off");
+            checked: SettingsState.prevent-sleep;
+            toggled(v) => { SettingsState.set-bool("prevent-sleep", v); }
+        }
+        ToggleRow {
+            anchor: "general-clipboard-detection";
+            title: @tr("Clipboard detection");
+            description: @tr("Offer to download a link on the clipboard");
+            checked: SettingsState.clipboard;
+            toggled(v) => { SettingsState.set-bool("clipboard", v); }
+        }
+        ToggleRow {
+            anchor: "general-check-updates-at-start";
+            title: @tr("Check for updates at start");
+            description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
+            checked: SettingsState.check-updates;
+            toggled(v) => { SettingsState.set-bool("check-updates", v); }
+        }
+        PlainRow {
+            HorizontalLayout {
+                alignment: start;
+                Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
+            }
+        }
+        ToggleRow {
+            anchor: "general-keep-statistics";
+            title: @tr("Keep statistics");
+            description: @tr("Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.");
+            checked: SettingsState.stats-record;
+            toggled(v) => { SettingsState.set-bool("stats-record", v); }
+        }
     }
     Group {
         anchor: "general-backup";
         title: @tr("Backup");
         description: @tr("Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
-        HorizontalLayout {
-            alignment: start;
-            spacing: 8px;
-            Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
-            Button { text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
+        PlainRow {
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
+                Button { text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
+            }
         }
-        if SettingsState.backup-message != "": Text {
-            text: SettingsState.backup-message;
-            color: Theme.on-surface-variant;
-            font-size: Type.body;
-            wrap: word-wrap;
+        if SettingsState.backup-message != "": PlainRow {
+            Text {
+                text: SettingsState.backup-message;
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
         }
     }
 }
 
 component Appearance inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     Group {
-        anchor: "appearance-theme";
-        title: @tr("Theme");
-        Segmented {
-            options: [@tr("System"), @tr("Light"), @tr("Dark"), @tr("AMOLED")];
-            selected: SettingsState.theme-mode;
-            picked(i) => { SettingsState.set-int("theme", i); }
+        SettingRow {
+            anchor: "appearance-theme";
+            title: @tr("Theme");
+            Segmented {
+                options: [@tr("System"), @tr("Light"), @tr("Dark"), @tr("AMOLED")];
+                selected: SettingsState.theme-mode;
+                picked(i) => { SettingsState.set-int("theme", i); }
+            }
         }
-    }
-    Group {
-        anchor: "appearance-accent-color";
-        title: @tr("Accent color");
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: start;
-            height: 48px;
+        SettingRow {
+            anchor: "appearance-accent-color";
+            title: @tr("Accent color");
             for c[i] in SettingsState.accents: Rectangle {
                 width: 40px;
                 height: 40px;
@@ -1045,31 +1040,28 @@ component Appearance inherits VerticalLayout {
                 TouchArea { clicked => { SettingsState.set-int("accent", i); } }
             }
         }
-    }
-    Group {
-        anchor: "appearance-interface-size";
-        title: @tr("Interface size");
-        description: @tr("Makes every window larger or smaller than the display's own scale");
-        Segmented {
-            options: [@tr("Percent" => "{}%", 80), @tr("Percent" => "{}%", 90), @tr("Percent" => "{}%", 100), @tr("Percent" => "{}%", 110), @tr("Percent" => "{}%", 125), @tr("Percent" => "{}%", 150)];
-            selected: SettingsState.ui-scale;
-            picked(i) => { SettingsState.set-int("ui-scale", i); }
+        SettingRow {
+            anchor: "appearance-interface-size";
+            title: @tr("Interface size");
+            description: @tr("Makes every window larger or smaller than the display's own scale");
+            Segmented {
+                options: [@tr("Percent" => "{}%", 80), @tr("Percent" => "{}%", 90), @tr("Percent" => "{}%", 100), @tr("Percent" => "{}%", 110), @tr("Percent" => "{}%", 125), @tr("Percent" => "{}%", 150)];
+                selected: SettingsState.ui-scale;
+                picked(i) => { SettingsState.set-int("ui-scale", i); }
+            }
         }
-    }
-    Group {
-        anchor: "appearance-list-density";
-        title: @tr("List density");
-        Segmented {
-            options: [@tr("Compact"), @tr("Normal"), @tr("Comfortable")];
-            selected: SettingsState.density;
-            picked(i) => { SettingsState.set-int("density", i); }
+        SettingRow {
+            anchor: "appearance-list-density";
+            title: @tr("List density");
+            Segmented {
+                options: [@tr("Compact"), @tr("Normal"), @tr("Comfortable")];
+                selected: SettingsState.density;
+                picked(i) => { SettingsState.set-int("density", i); }
+            }
         }
-    }
-    Group {
-        anchor: "appearance-columns-compact-list";
-        title: @tr("List columns");
-        HorizontalLayout {
-            spacing: 4px;
+        SettingRow {
+            anchor: "appearance-columns-compact-list";
+            title: @tr("List columns");
             CheckRow { text: @tr("Size"); checked: SettingsState.col-size; toggled(v) => { SettingsState.set-bool("col-size", v); } }
             CheckRow { text: @tr("Speed"); checked: SettingsState.col-speed; toggled(v) => { SettingsState.set-bool("col-speed", v); } }
             CheckRow { text: @tr("Time left"); checked: SettingsState.col-eta; toggled(v) => { SettingsState.set-bool("col-eta", v); } }
@@ -1077,46 +1069,48 @@ component Appearance inherits VerticalLayout {
             CheckRow { text: @tr("Site"); checked: SettingsState.col-site; toggled(v) => { SettingsState.set-bool("col-site", v); } }
             Rectangle { horizontal-stretch: 1; }
         }
-    }
-    ToggleRow {
-        anchor: "appearance-segment-map";
-        title: @tr("Segment map");
-        description: @tr("Show each connection's progress in the list");
-        checked: SettingsState.segment-map;
-        toggled(v) => { SettingsState.set-bool("segment-map", v); }
-    }
-    ToggleRow {
-        anchor: "appearance-mini-window";
-        title: @tr("Mini window");
-        description: @tr("A small always-on-top window with the total speed and running downloads");
-        checked: SettingsState.mini-window;
-        toggled(v) => { SettingsState.set-bool("mini-window", v); }
-    }
-    Group {
-        anchor: "appearance-corner-radius";
-        title: @tr("Corner radius");
-        description: @tr("How round the corners of cards, buttons and windows are");
-        Segmented {
-            options: [@tr("Square"), @tr("Slightly rounded"), @tr("Rounded")];
-            selected: SettingsState.corner;
-            picked(i) => { SettingsState.set-int("corner", i); }
+        ToggleRow {
+            anchor: "appearance-segment-map";
+            title: @tr("Segment map");
+            description: @tr("Show each connection's progress in the list");
+            checked: SettingsState.segment-map;
+            toggled(v) => { SettingsState.set-bool("segment-map", v); }
+        }
+        ToggleRow {
+            anchor: "appearance-mini-window";
+            title: @tr("Mini window");
+            description: @tr("A small always-on-top window with the total speed and running downloads");
+            checked: SettingsState.mini-window;
+            toggled(v) => { SettingsState.set-bool("mini-window", v); }
+        }
+        SettingRow {
+            anchor: "appearance-corner-radius";
+            title: @tr("Corner radius");
+            description: @tr("How round the corners of cards, buttons and windows are");
+            Segmented {
+                options: [@tr("Square"), @tr("Slightly rounded"), @tr("Rounded")];
+                selected: SettingsState.corner;
+                picked(i) => { SettingsState.set-int("corner", i); }
+            }
         }
     }
 }
 
 component Regional inherits VerticalLayout {
-    spacing: 14px;
-    ToggleRow {
-        anchor: "regional-show-speed-bit-s";
-        title: @tr("Show speed in bit/s");
-        description: @tr("E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes");
-        checked: SettingsState.bits;
-        toggled(v) => { SettingsState.set-bool("bits", v); }
+    spacing: 16px;
+    Group {
+        ToggleRow {
+            anchor: "regional-show-speed-bit-s";
+            title: @tr("Show speed in bit/s");
+            description: @tr("E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes");
+            checked: SettingsState.bits;
+            toggled(v) => { SettingsState.set-bool("bits", v); }
+        }
     }
 }
 
 component Queues inherits VerticalLayout {
-    spacing: 8px;
+    spacing: 16px;
     pure function join(all: string, text: string, on: bool) -> string {
         return !on ? all : all == "" ? text : all + " · " + text;
     }
@@ -1133,193 +1127,180 @@ component Queues inherits VerticalLayout {
         font-size: Type.small;
         wrap: word-wrap;
     }
-    Anchored {
-        anchor: "queues-main-queue";
-        Rectangle {
-            height: max(56px, main.preferred-height);
-            main := HorizontalLayout {
-                padding: 8px;
-                spacing: 12px;
-                Icon { y: (parent.height - self.height) / 2; source: Icons.format-list-numbered; colorize: Theme.primary; }
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Text { text: @tr("Main queue"); color: Theme.on-surface; font-size: Type.body; }
-                    Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-                }
-                Button {
-                    y: (parent.height - self.height) / 2;
-                    text: @tr("Change");
-                    clicked => {
-                        SettingsState.category = Cat.downloads;
-                        SettingsState.category-opened(Cat.downloads);
-                    }
-                }
+    if SettingsState.queues.length > 0: Group {
+        SettingRow {
+            title: @tr("New downloads go to");
+            description: @tr("The add window starts with this queue; downloads from the browser and the phone go straight into it.");
+            Dropdown {
+                width: 220px;
+                name: @tr("New downloads go to");
+                options: SettingsState.queue-options;
+                current: SettingsState.default-queue;
+                picked(i) => { SettingsState.set-int("default-queue", i); }
             }
         }
     }
-    Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.5); }
-    if SettingsState.queues.length > 0: VerticalLayout {
-        spacing: 4px;
-        padding-top: 8px;
-        Dropdown {
-            label: @tr("New downloads go to");
-            options: SettingsState.queue-options;
-            current: SettingsState.default-queue;
-            picked(i) => { SettingsState.set-int("default-queue", i); }
-        }
-        Text {
-            text: @tr("The add window starts with this queue; downloads from the browser and the phone go straight into it.");
-            color: Theme.on-surface-variant;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-    }
-    if SettingsState.queues.length == 0: Text {
-        text: @tr("No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time.");
-        color: Theme.on-surface-variant;
-        font-size: Type.body;
-        wrap: word-wrap;
-    }
-    for q[i] in SettingsState.queues: Rectangle {
-        height: max(56px, row.preferred-height);
-        StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-        KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.queue-edit(i); } }
-        touch := TouchArea { clicked => { SettingsState.queue-edit(i); } }
-        row := HorizontalLayout {
-            padding: 8px;
-            spacing: 12px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                Text { text: q.name; color: q.running ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
-                Text { text: root.summary(q); color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
+    Group {
+        SettingRow {
+            anchor: "queues-main-queue";
+            lead: 28px;
+            mark: Icons.format-list-numbered;
+            mark-tint: Theme.primary;
+            title: @tr("Main queue");
+            description: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent);
+            Button {
+                kind: ButtonKind.outlined;
+                text: @tr("Change");
+                clicked => {
+                    SettingsState.category = Cat.downloads;
+                    SettingsState.category-opened(Cat.downloads);
+                }
             }
-            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
         }
-    }
-    Anchored {
-        anchor: "queues-add-queue";
-        HorizontalLayout {
-            alignment: start;
-            padding-top: 4px;
-            Button { has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-edit(-1); } }
+        if SettingsState.queues.length == 0: PlainRow {
+            Text {
+                text: @tr("No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
+        }
+        for q[i] in SettingsState.queues: SettingRow {
+            clickable: true;
+            lead: 28px;
+            mark: Icons.list;
+            mark-tint: q.running ? Theme.primary : Theme.on-surface-variant;
+            title: q.name;
+            description: root.summary(q);
+            pressed => { SettingsState.queue-edit(i); }
+            Switch { checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+            IconButton { icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
+        }
+        SettingRow {
+            anchor: "queues-add-queue";
+            clickable: true;
+            lead: 28px;
+            mark: Icons.add;
+            title: @tr("Add queue");
+            pressed => { SettingsState.queue-edit(-1); }
         }
     }
 }
 
 component Downloads inherits VerticalLayout {
-    spacing: 14px;
-    SliderRow {
-        anchor: "downloads-simultaneous-downloads";
-        title: @tr("Simultaneous downloads");
-        description: @tr("How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit.");
-        minimum: 1;
-        maximum: 10;
-        value: SettingsState.max-concurrent;
-        changed(v) => { SettingsState.set-int("max-concurrent", v); }
-    }
-    SliderRow {
-        anchor: "downloads-automatic-retries";
-        title: @tr("Automatic retries");
-        description: @tr("A download that fails for a passing reason (the network, a busy server) starts again this many times");
-        minimum: 0;
-        maximum: 20;
-        value: SettingsState.retries;
-        changed(v) => { SettingsState.set-int("retries", v); }
-    }
-    ToggleRow {
-        anchor: "downloads-restart-non-resumable-downloads";
-        title: @tr("Restart non-resumable downloads");
-        description: @tr("Start over automatically if the connection drops");
-        checked: SettingsState.restart-nonresumable;
-        toggled(v) => { SettingsState.set-bool("restart-nonresumable", v); }
-    }
-    ToggleRow {
-        anchor: "downloads-resume-unfinished-downloads";
-        title: @tr("Resume unfinished downloads");
-        description: @tr("When the app starts again");
-        checked: SettingsState.auto-resume;
-        toggled(v) => { SettingsState.set-bool("auto-resume", v); }
+    spacing: 16px;
+    Group {
+        NumberRow {
+            anchor: "downloads-simultaneous-downloads";
+            title: @tr("Simultaneous downloads");
+            description: @tr("How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit.");
+            minimum: 1;
+            maximum: 10;
+            value: SettingsState.max-concurrent;
+            changed(v) => { SettingsState.set-int("max-concurrent", v); }
+        }
+        NumberRow {
+            anchor: "downloads-automatic-retries";
+            title: @tr("Automatic retries");
+            description: @tr("A download that fails for a passing reason (the network, a busy server) starts again this many times");
+            minimum: 0;
+            maximum: 20;
+            value: SettingsState.retries;
+            changed(v) => { SettingsState.set-int("retries", v); }
+        }
+        ToggleRow {
+            anchor: "downloads-restart-non-resumable-downloads";
+            title: @tr("Restart non-resumable downloads");
+            description: @tr("Start over automatically if the connection drops");
+            checked: SettingsState.restart-nonresumable;
+            toggled(v) => { SettingsState.set-bool("restart-nonresumable", v); }
+        }
+        ToggleRow {
+            anchor: "downloads-resume-unfinished-downloads";
+            title: @tr("Resume unfinished downloads");
+            description: @tr("When the app starts again");
+            checked: SettingsState.auto-resume;
+            toggled(v) => { SettingsState.set-bool("auto-resume", v); }
+        }
     }
 }
 
 component Speed inherits VerticalLayout {
-    spacing: 14px;
-    Anchored {
-        anchor: "speed-total-speed-limit-kb";
-        TextField {
-            label: @tr("Total speed limit (KB/s)");
-            text: SettingsState.speed-limit;
-            supporting: @tr("All downloads together stay under this speed. Empty or 0 = unlimited");
-            edited(t) => { SettingsState.set-text("speed-limit", t); }
+    spacing: 16px;
+    Group {
+        SettingRow {
+            anchor: "speed-total-speed-limit-kb";
+            title: @tr("Total speed limit (KB/s)");
+            description: @tr("All downloads together stay under this speed. Empty or 0 = unlimited");
+            LineField {
+                width: 220px;
+                name: @tr("Total speed limit (KB/s)");
+                text: SettingsState.speed-limit;
+                edited(t) => { SettingsState.set-text("speed-limit", t); }
+            }
         }
-    }
-    ToggleRow {
-        anchor: "speed-dont-download-metered-connections";
-        title: @tr("Don't download on metered connections");
-        description: @tr("Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows).");
-        checked: SettingsState.avoid-metered;
-        toggled(v) => { SettingsState.set-bool("avoid-metered", v); }
+        ToggleRow {
+            anchor: "speed-dont-download-metered-connections";
+            title: @tr("Don't download on metered connections");
+            description: @tr("Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows).");
+            checked: SettingsState.avoid-metered;
+            toggled(v) => { SettingsState.set-bool("avoid-metered", v); }
+        }
     }
     Group {
         anchor: "speed-allowed-connections";
         title: @tr("Allowed connections");
         description: @tr("Downloads wait on unchecked connection types.");
-        CheckLine { text: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
-        CheckLine { text: @tr("Wi-Fi"); checked: SettingsState.wifi; toggled(v) => { SettingsState.set-bool("wifi", v); } }
+        CheckLine { title: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
+        CheckLine { title: @tr("Wi-Fi"); checked: SettingsState.wifi; toggled(v) => { SettingsState.set-bool("wifi", v); } }
     }
 }
 
 component Files inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     Group {
-        anchor: "files-default-location";
-        title: @tr("Default location");
-        Text { text: SettingsState.location; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
+        SettingRow {
+            anchor: "files-default-location";
+            title: @tr("Default location");
+            description: SettingsState.location;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.change-location(); } }
             if SettingsState.custom-location: Button { text: @tr("Use the default folder"); clicked => { SettingsState.default-location(); } }
         }
-    }
-    ToggleRow {
-        anchor: "files-category-subfolders";
-        title: @tr("Category subfolders");
-        description: @tr("Sort into Video, Music, Documents… folders");
-        checked: SettingsState.category-dirs;
-        toggled(v) => { SettingsState.set-bool("category-dirs", v); }
-    }
-    ToggleRow {
-        anchor: "files-folder-each-download";
-        title: @tr("A folder for each download");
-        description: @tr("Put each file in a folder named after it; can be changed per download");
-        checked: SettingsState.own-dirs;
-        toggled(v) => { SettingsState.set-bool("own-dirs", v); }
-    }
-    Group {
-        anchor: "files-if-file-same-name";
-        title: @tr("If a file with the same name exists");
-        Segmented {
-            options: [@tr("Rename"), @tr("Overwrite")];
-            selected: SettingsState.conflict;
-            picked(i) => { SettingsState.set-int("conflict", i); }
+        ToggleRow {
+            anchor: "files-category-subfolders";
+            title: @tr("Category subfolders");
+            description: @tr("Sort into Video, Music, Documents… folders");
+            checked: SettingsState.category-dirs;
+            toggled(v) => { SettingsState.set-bool("category-dirs", v); }
         }
-    }
-    ToggleRow {
-        anchor: "files-preallocate-space";
-        title: @tr("Preallocate space");
-        description: @tr("Takes the whole size on the disk when a download starts, so it fails at once if there isn't enough room");
-        checked: SettingsState.preallocate;
-        toggled(v) => { SettingsState.set-bool("preallocate", v); }
+        ToggleRow {
+            anchor: "files-folder-each-download";
+            title: @tr("A folder for each download");
+            description: @tr("Put each file in a folder named after it; can be changed per download");
+            checked: SettingsState.own-dirs;
+            toggled(v) => { SettingsState.set-bool("own-dirs", v); }
+        }
+        SettingRow {
+            anchor: "files-if-file-same-name";
+            title: @tr("If a file with the same name exists");
+            Segmented {
+                options: [@tr("Rename"), @tr("Overwrite")];
+                selected: SettingsState.conflict;
+                picked(i) => { SettingsState.set-int("conflict", i); }
+            }
+        }
+        ToggleRow {
+            anchor: "files-preallocate-space";
+            title: @tr("Preallocate space");
+            description: @tr("Takes the whole size on the disk when a download starts, so it fails at once if there isn't enough room");
+            checked: SettingsState.preallocate;
+            toggled(v) => { SettingsState.set-bool("preallocate", v); }
+        }
     }
 }
 
 component Deleting inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     Group {
         anchor: "deleting-default-choice-deleting";
         title: @tr("Default choice when deleting");
@@ -1343,96 +1324,106 @@ component Deleting inherits VerticalLayout {
             picked => { SettingsState.set-int("delete-mode", 2); }
         }
     }
-    ToggleRow {
-        anchor: "deleting-keep-deleted-downloads-deleted";
-        title: @tr("Keep deleted downloads in Deleted");
-        description: @tr("When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files.");
-        checked: SettingsState.keep-deleted;
-        toggled(v) => { SettingsState.set-bool("keep-deleted", v); }
-    }
-    if SettingsState.keep-deleted: VerticalLayout {
-        spacing: 4px;
-        Dropdown {
-            label: @tr("Clear Deleted after");
-            options: [@tr("Never"), @tr("{n} day" | "{n} days" % 7), @tr("{n} day" | "{n} days" % 30), @tr("{n} day" | "{n} days" % 90)];
-            current: SettingsState.deleted-days;
-            picked(i) => { SettingsState.set-int("deleted-days", i); }
+    Group {
+        ToggleRow {
+            anchor: "deleting-keep-deleted-downloads-deleted";
+            title: @tr("Keep deleted downloads in Deleted");
+            description: @tr("When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files.");
+            checked: SettingsState.keep-deleted;
+            toggled(v) => { SettingsState.set-bool("keep-deleted", v); }
         }
-        Text {
-            text: @tr("Records older than this are deleted for good.");
-            color: Theme.on-surface-variant;
-            font-size: Type.small;
-            wrap: word-wrap;
+        if SettingsState.keep-deleted: SettingRow {
+            title: @tr("Clear Deleted after");
+            description: @tr("Records older than this are deleted for good.");
+            Dropdown {
+                width: 220px;
+                name: @tr("Clear Deleted after");
+                options: [@tr("Never"), @tr("{n} day" | "{n} days" % 7), @tr("{n} day" | "{n} days" % 30), @tr("{n} day" | "{n} days" % 90)];
+                current: SettingsState.deleted-days;
+                picked(i) => { SettingsState.set-int("deleted-days", i); }
+            }
         }
-    }
-    ToggleRow {
-        anchor: "deleting-move-deleted-files-recycle";
-        title: @tr("Move deleted files to the Recycle Bin");
-        description: @tr("Deleted files can be restored from there, but take up space until it is emptied. When off, files are deleted for good.");
-        checked: SettingsState.recycle;
-        toggled(v) => { SettingsState.set-bool("recycle", v); }
+        ToggleRow {
+            anchor: "deleting-move-deleted-files-recycle";
+            title: @tr("Move deleted files to the Recycle Bin");
+            description: @tr("Deleted files can be restored from there, but take up space until it is emptied. When off, files are deleted for good.");
+            checked: SettingsState.recycle;
+            toggled(v) => { SettingsState.set-bool("recycle", v); }
+        }
     }
 }
 
 component Streams inherits VerticalLayout {
-    spacing: 14px;
-    ToggleRow {
-        anchor: "streams-join-streams-while-downloading";
-        title: @tr("Join streams while downloading");
-        description: @tr("Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy.");
-        checked: SettingsState.join-early;
-        toggled(v) => { SettingsState.set-bool("join-early", v); }
-    }
-    ToggleRow {
-        anchor: "streams-make-videos-web-ready";
-        title: @tr("Make videos web-ready");
-        description: @tr("Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer.");
-        checked: SettingsState.web-ready;
-        toggled(v) => { SettingsState.set-bool("web-ready", v); }
+    spacing: 16px;
+    Group {
+        ToggleRow {
+            anchor: "streams-join-streams-while-downloading";
+            title: @tr("Join streams while downloading");
+            description: @tr("Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy.");
+            checked: SettingsState.join-early;
+            toggled(v) => { SettingsState.set-bool("join-early", v); }
+        }
+        ToggleRow {
+            anchor: "streams-make-videos-web-ready";
+            title: @tr("Make videos web-ready");
+            description: @tr("Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer.");
+            checked: SettingsState.web-ready;
+            toggled(v) => { SettingsState.set-bool("web-ready", v); }
+        }
     }
 }
 
 component VideoPrefs inherits VerticalLayout {
-    spacing: 14px;
-    Text {
-        text: @tr("What to pick by default when a video page offers several qualities. Each download can still be changed in the add window.");
-        color: Theme.on-surface-variant;
-        font-size: Type.body;
-        wrap: word-wrap;
-    }
-    Anchored {
-        anchor: "video-highest-resolution";
-        Dropdown {
-            label: @tr("Highest resolution");
-            options: [@tr("Best available"), "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p"];
-            current: SettingsState.video-height;
-            picked(i) => { SettingsState.set-int("video-height", i); }
+    spacing: 16px;
+    Group {
+        PlainRow {
+            Text {
+                text: @tr("What to pick by default when a video page offers several qualities. Each download can still be changed in the add window.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
         }
-    }
-    ToggleRow {
-        anchor: "video-prefer-most-compatible-format";
-        title: @tr("Prefer the most compatible format");
-        description: @tr("H.264 video with AAC sound, for older TVs and players; files are usually a little larger");
-        checked: SettingsState.video-compatible;
-        toggled(v) => { SettingsState.set-bool("video-compatible", v); }
-    }
-    Anchored {
-        anchor: "video-sound-language";
-        TextField {
-            label: @tr("Sound language");
-            text: SettingsState.video-language;
-            placeholder: "tr";
-            supporting: @tr("For videos with several sound tracks, like a language code (tr, en, de); empty keeps the original");
-            edited(t) => { SettingsState.set-text("video-language", t); }
+        SettingRow {
+            anchor: "video-highest-resolution";
+            title: @tr("Highest resolution");
+            Dropdown {
+                width: 220px;
+                name: @tr("Highest resolution");
+                options: [@tr("Best available"), "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p"];
+                current: SettingsState.video-height;
+                picked(i) => { SettingsState.set-int("video-height", i); }
+            }
+        }
+        ToggleRow {
+            anchor: "video-prefer-most-compatible-format";
+            title: @tr("Prefer the most compatible format");
+            description: @tr("H.264 video with AAC sound, for older TVs and players; files are usually a little larger");
+            checked: SettingsState.video-compatible;
+            toggled(v) => { SettingsState.set-bool("video-compatible", v); }
+        }
+        SettingRow {
+            anchor: "video-sound-language";
+            title: @tr("Sound language");
+            description: @tr("For videos with several sound tracks, like a language code (tr, en, de); empty keeps the original");
+            LineField {
+                width: 220px;
+                name: @tr("Sound language");
+                text: SettingsState.video-language;
+                placeholder: "tr";
+                edited(t) => { SettingsState.set-text("video-language", t); }
+            }
         }
     }
     Group {
         anchor: "video-subtitles";
         title: @tr("Subtitles");
-        Anchored {
+        SettingRow {
             anchor: "video-languages-tick-by-default";
-            TextField {
-                label: @tr("Languages to tick by default");
+            title: @tr("Languages to tick by default");
+            LineField {
+                width: 220px;
+                name: @tr("Languages to tick by default");
                 text: SettingsState.video-subtitle-languages;
                 placeholder: "tr, en";
                 edited(t) => { SettingsState.set-text("video-subtitle-languages", t); }
@@ -1454,13 +1445,15 @@ component VideoPrefs inherits VerticalLayout {
         }
     }
     Group {
-        anchor: "video-file-type";
-        title: @tr("File type");
-        description: @tr("Used when video and sound come separately and are put together. MP4 plays nearly everywhere; MKV keeps every track and subtitle exactly.");
-        Segmented {
-            options: ["MP4", "MKV"];
-            selected: SettingsState.video-container;
-            picked(i) => { SettingsState.set-int("video-container", i); }
+        SettingRow {
+            anchor: "video-file-type";
+            title: @tr("File type");
+            description: @tr("Used when video and sound come separately and are put together. MP4 plays nearly everywhere; MKV keeps every track and subtitle exactly.");
+            Segmented {
+                options: ["MP4", "MKV"];
+                selected: SettingsState.video-container;
+                picked(i) => { SettingsState.set-int("video-container", i); }
+            }
         }
     }
 }
@@ -1468,10 +1461,12 @@ component VideoPrefs inherits VerticalLayout {
 /// The status card at the top of the yt-dlp page.
 component HelperStatusCard inherits Rectangle {
     border-radius: Theme.radius-window;
-    background: SettingsState.ytdlp-source == 3 ? Theme.secondary-container : Theme.surface-container;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    background: Theme.surface-container-low;
     height: col.preferred-height;
-    property <color> fg: SettingsState.ytdlp-source == 3 ? Theme.on-secondary-container : Theme.on-surface;
-    property <color> soft: SettingsState.ytdlp-source == 3 ? Theme.on-secondary-container : Theme.on-surface-variant;
+    property <color> fg: Theme.on-surface;
+    property <color> soft: Theme.on-surface-variant;
     col := VerticalLayout {
         padding: 16px;
         spacing: 6px;
@@ -1566,7 +1561,7 @@ component HelperStatusCard inherits Rectangle {
 }
 
 component Ytdlp inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     init => { SettingsState.ytdlp-action("refresh"); }
     HelperStatusCard { }
     if SettingsState.ytdlp-downgrade != "": Rectangle {
@@ -1612,31 +1607,39 @@ component Ytdlp inherits VerticalLayout {
             selected: SettingsState.ytdlp-channel == 2;
             picked => { SettingsState.set-int("ytdlp-channel", 2); }
         }
-        if SettingsState.ytdlp-pinned == "": HorizontalLayout {
-            alignment: start;
-            Button {
-                text: SettingsState.ytdlp-versions.length > 0 ? @tr("Pick a version below") : @tr("Stay on a version…");
-                enabled: SettingsState.ytdlp-source == 0 && !SettingsState.ytdlp-busy;
-                clicked => { SettingsState.ytdlp-action("load-versions"); }
+        if SettingsState.ytdlp-pinned == "": PlainRow {
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: SettingsState.ytdlp-versions.length > 0 ? @tr("Pick a version below") : @tr("Stay on a version…");
+                    enabled: SettingsState.ytdlp-source == 0 && !SettingsState.ytdlp-busy;
+                    clicked => { SettingsState.ytdlp-action("load-versions"); }
+                }
             }
         }
-        if SettingsState.ytdlp-pinned == "" && SettingsState.ytdlp-versions.length > 0: Dropdown {
-            label: @tr("Version to stay on");
-            options: SettingsState.ytdlp-versions;
-            current: -1;
-            picked(i) => { SettingsState.ytdlp-pin(i); }
-        }
-        if SettingsState.ytdlp-pinned != "": HorizontalLayout {
-            spacing: 12px;
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("Staying on {}; it isn't updated until you let go of it.", SettingsState.ytdlp-pinned);
-                color: Theme.on-surface-variant;
-                font-size: Type.body;
-                vertical-alignment: center;
-                wrap: word-wrap;
+        if SettingsState.ytdlp-pinned == "" && SettingsState.ytdlp-versions.length > 0: SettingRow {
+            title: @tr("Version to stay on");
+            Dropdown {
+                width: 220px;
+                name: @tr("Version to stay on");
+                options: SettingsState.ytdlp-versions;
+                current: -1;
+                picked(i) => { SettingsState.ytdlp-pin(i); }
             }
-            Button { text: @tr("Let go"); clicked => { SettingsState.ytdlp-action("unpin"); } }
+        }
+        if SettingsState.ytdlp-pinned != "": PlainRow {
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Staying on {}; it isn't updated until you let go of it.", SettingsState.ytdlp-pinned);
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                Button { text: @tr("Let go"); clicked => { SettingsState.ytdlp-action("unpin"); } }
+            }
         }
     }
     Group {
@@ -1649,10 +1652,12 @@ component Ytdlp inherits VerticalLayout {
             checked: SettingsState.ytdlp-auto-update;
             toggled(v) => { SettingsState.set-bool("ytdlp-auto-update", v); }
         }
-        Anchored {
+        SettingRow {
             anchor: "ytdlp-look-updates";
+            title: @tr("Look for updates");
             Dropdown {
-                label: @tr("Look for updates");
+                width: 220px;
+                name: @tr("Look for updates");
                 options: [@tr("At every start"), @tr("Once a day"), @tr("Once a week"), @tr("Never")];
                 current: SettingsState.ytdlp-check;
                 picked(i) => { SettingsState.set-int("ytdlp-check", i); }
@@ -1706,112 +1711,97 @@ component Ytdlp inherits VerticalLayout {
         anchor: "ytdlp-javascript-runtime-node-js";
         title: @tr("JavaScript runtime (Node.js)");
         description: @tr("Some sites, YouTube among them, need a script run to find the video. yt-dlp uses Node.js for that.");
-        Text {
-            text: SettingsState.node-source == 3 ? @tr("Not installed")
-                : SettingsState.node-source == 0 ? @tr("Node.js {} · Sağanak's own copy", SettingsState.node-version)
-                : @tr("Node.js {}", SettingsState.node-version);
-            color: Theme.on-surface;
-            font-size: Type.body;
-        }
-        if SettingsState.node-message != "": Text {
-            text: SettingsState.node-message;
-            color: Theme.on-surface-variant;
-            font-size: Type.small;
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Button {
-                text: SettingsState.node-source == 0 ? @tr("Update Node.js") : @tr("Install Node.js (about 35 MB)");
-                enabled: !SettingsState.node-busy;
-                clicked => { SettingsState.ytdlp-action("node-install"); }
+        PlainRow {
+            Text {
+                text: SettingsState.node-source == 3 ? @tr("Not installed")
+                    : SettingsState.node-source == 0 ? @tr("Node.js {} · Sağanak's own copy", SettingsState.node-version)
+                    : @tr("Node.js {}", SettingsState.node-version);
+                color: Theme.on-surface;
+                font-size: Type.body;
             }
-            Button { text: @tr("Choose…"); clicked => { SettingsState.ytdlp-action("node-choose"); } }
-            if SettingsState.node-source == 0: Button {
-                text: @tr("Remove");
-                enabled: !SettingsState.node-busy;
-                clicked => { SettingsState.ytdlp-action("node-uninstall"); }
+        }
+        if SettingsState.node-message != "": PlainRow {
+            Text {
+                text: SettingsState.node-message;
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+        }
+        PlainRow {
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button {
+                    text: SettingsState.node-source == 0 ? @tr("Update Node.js") : @tr("Install Node.js (about 35 MB)");
+                    enabled: !SettingsState.node-busy;
+                    clicked => { SettingsState.ytdlp-action("node-install"); }
+                }
+                Button { text: @tr("Choose…"); clicked => { SettingsState.ytdlp-action("node-choose"); } }
+                if SettingsState.node-source == 0: Button {
+                    text: @tr("Remove");
+                    enabled: !SettingsState.node-busy;
+                    clicked => { SettingsState.ytdlp-action("node-uninstall"); }
+                }
             }
         }
     }
     VerticalLayout {
-        Rectangle {
-            height: 40px;
-            StateLayer { border-radius: Theme.radius-control; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
-            KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
-            adv := TouchArea { clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
-            HorizontalLayout {
-                padding-left: 8px;
-                spacing: 8px;
-                Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; vertical-alignment: center; }
-                Icon { y: (parent.height - self.height) / 2; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
-            }
-        }
+        Fold { title: @tr("Advanced"); open: SettingsState.ytdlp-advanced; toggled => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
         // Kept in the tree while hidden, so a search can light up the settings in it.
-        advanced := Rectangle {
+        Rectangle {
             visible: SettingsState.ytdlp-advanced;
             height: SettingsState.ytdlp-advanced ? advanced-rows.preferred-height : 0px;
             advanced-rows := VerticalLayout {
-                padding-top: 14px;
-                spacing: 14px;
-                ToggleRow {
-                    anchor: "ytdlp-use-yt-dlps-config";
-                    title: @tr("Use yt-dlp's own config files and plugins");
-                    description: @tr("Off by default so a stray config can't change what Sağanak reads");
-                    checked: SettingsState.ytdlp-use-config;
-                    toggled(v) => { SettingsState.set-bool("ytdlp-use-config", v); }
-                }
-                Anchored {
-                    anchor: "ytdlp-extra-options-one-per";
-                    TextField {
-                        label: @tr("Extra options (one per line)");
-                        text: SettingsState.ytdlp-extra-args;
-                        placeholder: "--extractor-args youtube:player_client=web";
-                        supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
-                            : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
-                        multiline: true;
-                        min-lines-height: 64px;
-                        edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+                padding-top: 8px;
+                Group {
+                    ToggleRow {
+                        anchor: "ytdlp-use-yt-dlps-config";
+                        title: @tr("Use yt-dlp's own config files and plugins");
+                        description: @tr("Off by default so a stray config can't change what Sağanak reads");
+                        checked: SettingsState.ytdlp-use-config;
+                        toggled(v) => { SettingsState.set-bool("ytdlp-use-config", v); }
                     }
-                }
-                SliderRow {
-                    anchor: "ytdlp-time-limit-reading-page";
-                    title: @tr("Time limit for reading a page");
-                    minimum: 30;
-                    maximum: 300;
-                    value: SettingsState.ytdlp-timeout;
-                    suffix: @tr(" s");
-                    changed(v) => { SettingsState.set-int("ytdlp-timeout", v); }
-                }
-                SliderRow {
-                    anchor: "ytdlp-remember-read-page";
-                    title: @tr("Remember a read page for");
-                    description: @tr("Adding the same video again soon doesn't read the page twice; 0 always reads it anew");
-                    minimum: 0;
-                    maximum: 60;
-                    value: SettingsState.ytdlp-cache;
-                    suffix: @tr(" min");
-                    changed(v) => { SettingsState.set-int("ytdlp-cache", v); }
-                }
-                ToggleRow {
-                    anchor: "ytdlp-write-yt-dlps-messages";
-                    title: @tr("Write yt-dlp's messages to the log");
-                    description: @tr("For finding out why a site doesn't work");
-                    checked: SettingsState.ytdlp-verbose;
-                    toggled(v) => { SettingsState.set-bool("ytdlp-verbose", v); }
-                }
-                HorizontalLayout {
-                    spacing: 12px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: @tr("Sağanak's helper programs take {} on disk.", SettingsState.ytdlp-disk);
-                        color: Theme.on-surface-variant;
-                        font-size: Type.body;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
+                    PlainRow {
+                        anchor: "ytdlp-extra-options-one-per";
+                        TextField {
+                            label: @tr("Extra options (one per line)");
+                            text: SettingsState.ytdlp-extra-args;
+                            placeholder: "--extractor-args youtube:player_client=web";
+                            supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
+                                : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
+                            multiline: true;
+                            min-lines-height: 64px;
+                            edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+                        }
                     }
-                    if SettingsState.ytdlp-source == 0: Button { text: @tr("Remove yt-dlp"); clicked => { SettingsState.ytdlp-action("uninstall"); } }
+                    NumberRow {
+                        anchor: "ytdlp-time-limit-reading-page";
+                        title: @tr("Time limit for reading a page");
+                        minimum: 30;
+                        maximum: 300;
+                        value: SettingsState.ytdlp-timeout;
+                        suffix: @tr(" s");
+                        changed(v) => { SettingsState.set-int("ytdlp-timeout", v); }
+                    }
+                    NumberRow {
+                        anchor: "ytdlp-remember-read-page";
+                        title: @tr("Remember a read page for");
+                        description: @tr("Adding the same video again soon doesn't read the page twice; 0 always reads it anew");
+                        minimum: 0;
+                        maximum: 60;
+                        value: SettingsState.ytdlp-cache;
+                        suffix: @tr(" min");
+                        changed(v) => { SettingsState.set-int("ytdlp-cache", v); }
+                    }
+                    ToggleRow {
+                        anchor: "ytdlp-write-yt-dlps-messages";
+                        title: @tr("Write yt-dlp's messages to the log");
+                        description: @tr("For finding out why a site doesn't work");
+                        checked: SettingsState.ytdlp-verbose;
+                        toggled(v) => { SettingsState.set-bool("ytdlp-verbose", v); }
+                    }
+                    SettingRow { title: @tr("Sağanak's helper programs take {} on disk.", SettingsState.ytdlp-disk); if SettingsState.ytdlp-source == 0: Button { kind: ButtonKind.outlined; text: @tr("Remove yt-dlp"); clicked => { SettingsState.ytdlp-action("uninstall"); } } }
                 }
             }
         }
@@ -1819,30 +1809,34 @@ component Ytdlp inherits VerticalLayout {
 }
 
 component Connection inherits VerticalLayout {
-    spacing: 14px;
-    SliderRow {
-        anchor: "connection-default-connections";
-        title: @tr("Default connections");
-        description: @tr("How many parts of a file are downloaded at once; a site rule can set its own");
-        minimum: 1;
-        maximum: 32;
-        value: SettingsState.connections;
-        changed(v) => { SettingsState.set-int("connections", v); }
-    }
-    ToggleRow {
-        anchor: "connection-use-http-2";
-        title: @tr("Use HTTP/2");
-        description: @tr("When off, each connection opens its own TCP connection (usually faster)");
-        checked: SettingsState.http2;
-        toggled(v) => { SettingsState.set-bool("http2", v); }
-    }
-    Anchored {
-        anchor: "connection-connect-through";
-        Dropdown {
-            label: @tr("Connect through");
-            options: SettingsState.adapters;
-            current: SettingsState.adapter;
-            picked(i) => { SettingsState.set-int("adapter", i); }
+    spacing: 16px;
+    Group {
+        NumberRow {
+            anchor: "connection-default-connections";
+            title: @tr("Default connections");
+            description: @tr("How many parts of a file are downloaded at once; a site rule can set its own");
+            minimum: 1;
+            maximum: 32;
+            value: SettingsState.connections;
+            changed(v) => { SettingsState.set-int("connections", v); }
+        }
+        ToggleRow {
+            anchor: "connection-use-http-2";
+            title: @tr("Use HTTP/2");
+            description: @tr("When off, each connection opens its own TCP connection (usually faster)");
+            checked: SettingsState.http2;
+            toggled(v) => { SettingsState.set-bool("http2", v); }
+        }
+        SettingRow {
+            anchor: "connection-connect-through";
+            title: @tr("Connect through");
+            Dropdown {
+                width: 220px;
+                name: @tr("Connect through");
+                options: SettingsState.adapters;
+                current: SettingsState.adapter;
+                picked(i) => { SettingsState.set-int("adapter", i); }
+            }
         }
     }
     Group {
@@ -1863,310 +1857,326 @@ component Connection inherits VerticalLayout {
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Edit user agent"); clicked => { SettingsState.agent-edit(i); } }
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.agent-delete(i); } }
         }
-        HorizontalLayout {
-            alignment: start;
-            Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
+        PlainRow {
+            HorizontalLayout {
+                alignment: start;
+                Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
+            }
         }
     }
-    Label { text: "BitTorrent"; }
-    Anchored {
-        anchor: "connection-torrent-adapter";
-        Dropdown {
-            label: @tr("Torrents connect only through");
-            options: SettingsState.torrent-adapters;
-            current: SettingsState.torrent-network.adapter;
-            picked(i) => { SettingsState.set-int("torrent-adapter", i); }
+    Group {
+        title: "BitTorrent";
+        SettingRow {
+            anchor: "connection-torrent-adapter";
+            title: @tr("Torrents connect only through");
+            Dropdown {
+                width: 220px;
+                name: @tr("Torrents connect only through");
+                options: SettingsState.torrent-adapters;
+                current: SettingsState.torrent-network.adapter;
+                picked(i) => { SettingsState.set-int("torrent-adapter", i); }
+            }
         }
-    }
-    if SettingsState.torrent-network.adapter > 0: Text {
-        text: SettingsState.torrent-network.adapter-works ? @tr("Torrents wait while it is gone. The names of trackers may still be looked up outside it.")
-            : @tr("This system can't hold torrents to an adapter yet, so they don't start while one is chosen.");
-        color: SettingsState.torrent-network.adapter-works ? Theme.on-surface-variant : Theme.error;
-        font-size: Type.small;
-        wrap: word-wrap;
-    }
-    ToggleRow {
-        anchor: "connection-torrent-incoming";
-        title: @tr("Accept incoming connections");
-        description: @tr("Other peers can connect to you, which finds more of them");
-        checked: SettingsState.torrent-incoming;
-        toggled(v) => { SettingsState.set-bool("torrent-incoming", v); }
-    }
-    if SettingsState.firewall-rule > 0: Group {
-        title: @tr("Windows Firewall");
-        description: SettingsState.firewall-rule == 2 ? @tr("A rule lets peers connect. It stays after uninstalling Sağanak unless you remove it here.")
-            : @tr("No rule lets peers connect yet. Windows asks for permission to add it.");
-        HorizontalLayout {
-            alignment: start;
+        if SettingsState.torrent-network.adapter > 0: PlainRow {
+            Text {
+                text: SettingsState.torrent-network.adapter-works ? @tr("Torrents wait while it is gone. The names of trackers may still be looked up outside it.")
+                    : @tr("This system can't hold torrents to an adapter yet, so they don't start while one is chosen.");
+                color: SettingsState.torrent-network.adapter-works ? Theme.on-surface-variant : Theme.error;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+        }
+        ToggleRow {
+            anchor: "connection-torrent-incoming";
+            title: @tr("Accept incoming connections");
+            description: @tr("Other peers can connect to you, which finds more of them");
+            checked: SettingsState.torrent-incoming;
+            toggled(v) => { SettingsState.set-bool("torrent-incoming", v); }
+        }
+        if SettingsState.firewall-rule > 0: SettingRow {
+            title: @tr("Windows Firewall");
+            description: SettingsState.firewall-rule == 2 ? @tr("A rule lets peers connect. It stays after uninstalling Sağanak unless you remove it here.")
+                : @tr("No rule lets peers connect yet. Windows asks for permission to add it.");
             Button {
                 enabled: !SettingsState.firewall-working;
                 text: SettingsState.firewall-rule == 2 ? @tr("Remove the rule") : @tr("Add the rule");
                 clicked => { SettingsState.firewall-change(SettingsState.firewall-rule != 2); }
             }
         }
-    }
-    HorizontalLayout {
-        spacing: 8px;
-        Anchored {
+        SettingRow {
             anchor: "connection-torrent-port";
-            TextField {
-                label: @tr("Port");
+            title: @tr("Port");
+            description: SettingsState.torrent-engine;
+            LineField {
+                width: 220px;
+                name: @tr("Port");
                 text: SettingsState.torrent-port;
                 placeholder: "6881";
-                supporting: SettingsState.torrent-engine;
                 edited(t) => { SettingsState.set-text("torrent-port", t); }
             }
+            Button {
+                kind: ButtonKind.outlined;
+                text: @tr("Random");
+                clicked => { SettingsState.torrent-random-port(); }
+            }
         }
-        VerticalLayout {
-            alignment: start;
-            Button { text: @tr("Random"); clicked => { SettingsState.torrent-random-port(); } }
+        ToggleRow {
+            anchor: "connection-torrent-natpmp";
+            title: @tr("Open the port on the router (NAT-PMP, PCP)");
+            description: @tr("Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP.");
+            checked: SettingsState.torrent-network.natpmp;
+            toggled(v) => { SettingsState.set-bool("torrent-natpmp", v); }
         }
-    }
-    ToggleRow {
-        anchor: "connection-torrent-natpmp";
-        title: @tr("Open the port on the router (NAT-PMP, PCP)");
-        description: @tr("Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP.");
-        checked: SettingsState.torrent-network.natpmp;
-        toggled(v) => { SettingsState.set-bool("torrent-natpmp", v); }
-    }
-    ToggleRow {
-        anchor: "connection-torrent-upnp";
-        title: @tr("Open the port on the router (UPnP)");
-        description: @tr("Any device on the network can answer the request, so turn it on only at home");
-        checked: SettingsState.torrent-upnp;
-        toggled(v) => { SettingsState.set-bool("torrent-upnp", v); }
-    }
-    if SettingsState.torrent-network.knows-public: ToggleRow {
-        title: @tr("Open the port on public networks too");
-        description: @tr("Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything.");
-        checked: SettingsState.torrent-network.on-public;
-        toggled(v) => { SettingsState.set-bool("torrent-on-public", v); }
-    }
-    SliderRow {
-        anchor: "connection-torrent-peers";
-        title: @tr("Peers per torrent");
-        description: "";
-        minimum: 10;
-        maximum: 500;
-        value: SettingsState.torrent-peers;
-        changed(v) => { SettingsState.set-int("torrent-peers", v); }
+        ToggleRow {
+            anchor: "connection-torrent-upnp";
+            title: @tr("Open the port on the router (UPnP)");
+            description: @tr("Any device on the network can answer the request, so turn it on only at home");
+            checked: SettingsState.torrent-upnp;
+            toggled(v) => { SettingsState.set-bool("torrent-upnp", v); }
+        }
+        if SettingsState.torrent-network.knows-public: ToggleRow {
+            title: @tr("Open the port on public networks too");
+            description: @tr("Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything.");
+            checked: SettingsState.torrent-network.on-public;
+            toggled(v) => { SettingsState.set-bool("torrent-on-public", v); }
+        }
+        NumberRow {
+            anchor: "connection-torrent-peers";
+            title: @tr("Peers per torrent");
+            description: "";
+            minimum: 10;
+            maximum: 500;
+            value: SettingsState.torrent-peers;
+            changed(v) => { SettingsState.set-int("torrent-peers", v); }
+        }
     }
 }
 
 component Torrents inherits VerticalLayout {
-    spacing: 14px;
-    ToggleRow {
-        anchor: "torrents-support";
-        title: @tr("Torrent support");
-        description: @tr("Download .torrent files and magnet links");
-        checked: SettingsState.torrent-enabled;
-        toggled(v) => { SettingsState.set-bool("torrent-enabled", v); }
-    }
-    Label { text: @tr("Adding"); }
-    ToggleRow {
-        anchor: "torrents-start-now";
-        title: @tr("Start right away");
-        description: @tr("New torrents start downloading as soon as they are added");
-        checked: SettingsState.torrent-start-now;
-        toggled(v) => { SettingsState.set-bool("torrent-start-now", v); }
-    }
-    Anchored {
-        anchor: "torrents-layout";
-        Dropdown {
-            label: @tr("Content layout");
-            options: [@tr("As in the torrent"), @tr("Always in a folder"), @tr("Never in a folder")];
-            current: SettingsState.torrent-layout;
-            picked(i) => { SettingsState.set-int("torrent-layout", i); }
-        }
-    }
-    Anchored {
-        anchor: "torrents-excluded";
-        TextField {
-            label: @tr("Files left out of new torrents (one name per line)");
-            text: SettingsState.torrent-more.excluded;
-            supporting: @tr("* and ? stand for any letters: *.url, sample.*, Extras/**");
-            multiline: true;
-            min-lines-height: 64px;
-            edited(t) => { SettingsState.set-text("torrent-excluded", t); }
-        }
-    }
-    Label { text: @tr("Saving"); }
+    spacing: 16px;
     Group {
-        anchor: "torrents-folder";
-        title: @tr("Torrent folder");
-        Text { text: SettingsState.torrent-dir; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
+        ToggleRow {
+            anchor: "torrents-support";
+            title: @tr("Torrent support");
+            description: @tr("Download .torrent files and magnet links");
+            checked: SettingsState.torrent-enabled;
+            toggled(v) => { SettingsState.set-bool("torrent-enabled", v); }
+        }
+    }
+    Group {
+        title: @tr("Adding");
+        ToggleRow {
+            anchor: "torrents-start-now";
+            title: @tr("Start right away");
+            description: @tr("New torrents start downloading as soon as they are added");
+            checked: SettingsState.torrent-start-now;
+            toggled(v) => { SettingsState.set-bool("torrent-start-now", v); }
+        }
+        SettingRow {
+            anchor: "torrents-layout";
+            title: @tr("Content layout");
+            Dropdown {
+                width: 220px;
+                name: @tr("Content layout");
+                options: [@tr("As in the torrent"), @tr("Always in a folder"), @tr("Never in a folder")];
+                current: SettingsState.torrent-layout;
+                picked(i) => { SettingsState.set-int("torrent-layout", i); }
+            }
+        }
+        PlainRow {
+            anchor: "torrents-excluded";
+            TextField {
+                label: @tr("Files left out of new torrents (one name per line)");
+                text: SettingsState.torrent-more.excluded;
+                supporting: @tr("* and ? stand for any letters: *.url, sample.*, Extras/**");
+                multiline: true;
+                min-lines-height: 64px;
+                edited(t) => { SettingsState.set-text("torrent-excluded", t); }
+            }
+        }
+    }
+    Group {
+        title: @tr("Saving");
+        SettingRow {
+            anchor: "torrents-folder";
+            title: @tr("Torrent folder");
+            description: SettingsState.torrent-dir;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.torrent-change-dir(); } }
             if SettingsState.torrent-custom-dir: Button { text: @tr("Use the default folder"); clicked => { SettingsState.torrent-default-dir(); } }
         }
-    }
-    Group {
-        anchor: "torrents-incomplete";
-        title: @tr("Folder for unfinished torrents");
-        Text {
-            text: SettingsState.torrent-more.incomplete-dir != "" ? SettingsState.torrent-more.incomplete-dir : @tr("New torrents can wait in another folder and move to their own once they are finished");
-            color: Theme.on-surface-variant;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
+        SettingRow {
+            anchor: "torrents-incomplete";
+            title: @tr("Folder for unfinished torrents");
+            description: SettingsState.torrent-more.incomplete-dir != "" ? SettingsState.torrent-more.incomplete-dir : @tr("New torrents can wait in another folder and move to their own once they are finished");
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a folder"); clicked => { SettingsState.torrent-incomplete-dir(true); } }
             if SettingsState.torrent-more.incomplete-dir != "": Button { text: @tr("Don't use one"); clicked => { SettingsState.torrent-incomplete-dir(false); } }
         }
-    }
-    ToggleRow {
-        anchor: "torrents-part";
-        title: @tr("Add .part to unfinished files");
-        description: @tr("Files keep a .part ending until they are complete, so they aren't opened half-done");
-        checked: SettingsState.torrent-part;
-        toggled(v) => { SettingsState.set-bool("torrent-part", v); }
-    }
-    ToggleRow {
-        anchor: "torrents-preallocate";
-        title: @tr("Preallocate space");
-        description: @tr("Takes the whole size of the selected files on the disk when a torrent starts");
-        checked: SettingsState.torrent-preallocate;
-        toggled(v) => { SettingsState.set-bool("torrent-preallocate", v); }
-    }
-    SliderRow {
-        anchor: "torrents-recent-folders";
-        title: @tr("Remembered folders");
-        description: @tr("Folders offered again when adding a torrent; 0 remembers none");
-        minimum: 0;
-        maximum: 20;
-        value: SettingsState.torrent-more.history-len;
-        changed(v) => { SettingsState.set-int("torrent-history-len", v); }
-    }
-    ToggleRow {
-        anchor: "torrents-recheck";
-        title: @tr("Check files again when a torrent finishes");
-        description: "";
-        checked: SettingsState.torrent-more.recheck;
-        toggled(v) => { SettingsState.set-bool("torrent-recheck", v); }
-    }
-    Label { text: @tr("Sharing"); }
-    Anchored {
-        anchor: "torrents-share-after";
-        Dropdown {
-            label: @tr("After downloading, share");
-            options: [@tr("Ask me"), @tr("Always"), @tr("Never")];
-            current: SettingsState.torrent-more.share-after;
-            picked(i) => { SettingsState.set-int("torrent-share-after", i); }
+        ToggleRow {
+            anchor: "torrents-part";
+            title: @tr("Add .part to unfinished files");
+            description: @tr("Files keep a .part ending until they are complete, so they aren't opened half-done");
+            checked: SettingsState.torrent-part;
+            toggled(v) => { SettingsState.set-bool("torrent-part", v); }
+        }
+        ToggleRow {
+            anchor: "torrents-preallocate";
+            title: @tr("Preallocate space");
+            description: @tr("Takes the whole size of the selected files on the disk when a torrent starts");
+            checked: SettingsState.torrent-preallocate;
+            toggled(v) => { SettingsState.set-bool("torrent-preallocate", v); }
+        }
+        NumberRow {
+            anchor: "torrents-recent-folders";
+            title: @tr("Remembered folders");
+            description: @tr("Folders offered again when adding a torrent; 0 remembers none");
+            minimum: 0;
+            maximum: 20;
+            value: SettingsState.torrent-more.history-len;
+            changed(v) => { SettingsState.set-int("torrent-history-len", v); }
+        }
+        ToggleRow {
+            anchor: "torrents-recheck";
+            title: @tr("Check files again when a torrent finishes");
+            description: "";
+            checked: SettingsState.torrent-more.recheck;
+            toggled(v) => { SettingsState.set-bool("torrent-recheck", v); }
         }
     }
-    Anchored {
-        anchor: "torrents-share-ratio";
-        TextField {
-            label: @tr("Share until this ratio");
-            text: SettingsState.torrent-more.share-ratio;
-            supporting: @tr("1.00 uploads as much as was downloaded. Empty for no limit");
-            edited(t) => { SettingsState.set-text("torrent-share-ratio", t); }
+    Group {
+        title: @tr("Sharing");
+        SettingRow {
+            anchor: "torrents-share-after";
+            title: @tr("After downloading, share");
+            Dropdown {
+                width: 220px;
+                name: @tr("After downloading, share");
+                options: [@tr("Ask me"), @tr("Always"), @tr("Never")];
+                current: SettingsState.torrent-more.share-after;
+                picked(i) => { SettingsState.set-int("torrent-share-after", i); }
+            }
+        }
+        SettingRow {
+            anchor: "torrents-share-ratio";
+            title: @tr("Share until this ratio");
+            description: @tr("1.00 uploads as much as was downloaded. Empty for no limit");
+            LineField {
+                width: 220px;
+                name: @tr("Share until this ratio");
+                text: SettingsState.torrent-more.share-ratio;
+                edited(t) => { SettingsState.set-text("torrent-share-ratio", t); }
+            }
+        }
+        SettingRow {
+            anchor: "torrents-share-time";
+            title: @tr("Share for (minutes)");
+            description: @tr("Empty for no limit");
+            LineField {
+                width: 220px;
+                name: @tr("Share for (minutes)");
+                text: SettingsState.torrent-more.share-time;
+                edited(t) => { SettingsState.set-text("torrent-share-time", t); }
+            }
+        }
+        SettingRow {
+            anchor: "torrents-share-idle";
+            title: @tr("Stop when nobody takes it for (minutes)");
+            description: @tr("Empty for no limit");
+            LineField {
+                width: 220px;
+                name: @tr("Stop when nobody takes it for (minutes)");
+                text: SettingsState.torrent-more.share-idle;
+                edited(t) => { SettingsState.set-text("torrent-share-idle", t); }
+            }
+        }
+        ToggleRow {
+            anchor: "torrents-share-all";
+            title: @tr("Only when all limits are reached");
+            description: @tr("Off stops at the first one");
+            checked: SettingsState.torrent-more.share-all;
+            toggled(v) => { SettingsState.set-bool("torrent-share-all", v); }
+        }
+        SettingRow {
+            anchor: "torrents-share-then";
+            title: @tr("At the limit");
+            Dropdown {
+                width: 220px;
+                name: @tr("At the limit");
+                options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
+                current: SettingsState.torrent-more.share-then;
+                picked(i) => { SettingsState.set-int("torrent-share-then", i); }
+            }
+        }
+        ToggleRow {
+            anchor: "torrents-share-metered";
+            title: @tr("Share on metered connections");
+            description: "";
+            checked: SettingsState.torrent-more.share-metered;
+            toggled(v) => { SettingsState.set-bool("torrent-share-metered", v); }
+        }
+        NumberRow {
+            anchor: "torrents-metered-upload";
+            title: @tr("Upload on metered connections");
+            description: @tr("Other torrents need a little upload to download well");
+            minimum: 0;
+            maximum: 256;
+            value: SettingsState.torrent-more.metered-upload;
+            suffix: " KB/s";
+            changed(v) => { SettingsState.set-int("torrent-metered-upload", v); }
         }
     }
-    Anchored {
-        anchor: "torrents-share-time";
-        TextField {
-            label: @tr("Share for (minutes)");
-            text: SettingsState.torrent-more.share-time;
-            supporting: @tr("Empty for no limit");
-            edited(t) => { SettingsState.set-text("torrent-share-time", t); }
+    Group {
+        title: @tr("While torrents run");
+        ToggleRow {
+            anchor: "torrents-awake";
+            title: @tr("Keep the computer awake");
+            description: @tr("While torrents download or are shared");
+            checked: SettingsState.torrent-more.awake;
+            toggled(v) => { SettingsState.set-bool("torrent-awake", v); }
+        }
+        ToggleRow {
+            anchor: "torrents-notify-added";
+            title: @tr("Notify when a torrent is added");
+            description: "";
+            checked: SettingsState.torrent-more.notify-added;
+            toggled(v) => { SettingsState.set-bool("torrent-notify-added", v); }
+        }
+        ToggleRow {
+            anchor: "torrents-notify-done";
+            title: @tr("Notify when sharing ends");
+            description: "";
+            checked: SettingsState.torrent-more.notify-done;
+            toggled(v) => { SettingsState.set-bool("torrent-notify-done", v); }
+        }
+        ToggleRow {
+            anchor: "torrents-notify-errors";
+            title: @tr("Notify about torrent problems");
+            description: @tr("A full disk, a missing drive or missing files");
+            checked: SettingsState.torrent-more.notify-errors;
+            toggled(v) => { SettingsState.set-bool("torrent-notify-errors", v); }
         }
     }
-    Anchored {
-        anchor: "torrents-share-idle";
-        TextField {
-            label: @tr("Stop when nobody takes it for (minutes)");
-            text: SettingsState.torrent-more.share-idle;
-            supporting: @tr("Empty for no limit");
-            edited(t) => { SettingsState.set-text("torrent-share-idle", t); }
+    Group {
+        title: @tr("Links");
+        if SettingsState.platform != "macOS": ToggleRow {
+            title: @tr("Open .torrent files and magnet links with Sağanak");
+            description: SettingsState.torrent-links-taken ? @tr("Another app is chosen in Windows; choose Sağanak in Default apps.") : @tr("From your browser and file manager");
+            checked: SettingsState.torrent-links;
+            toggled(v) => { SettingsState.torrent-links-change(v); }
         }
-    }
-    ToggleRow {
-        anchor: "torrents-share-all";
-        title: @tr("Only when all limits are reached");
-        description: @tr("Off stops at the first one");
-        checked: SettingsState.torrent-more.share-all;
-        toggled(v) => { SettingsState.set-bool("torrent-share-all", v); }
-    }
-    Anchored {
-        anchor: "torrents-share-then";
-        Dropdown {
-            label: @tr("At the limit");
-            options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
-            current: SettingsState.torrent-more.share-then;
-            picked(i) => { SettingsState.set-int("torrent-share-then", i); }
+        ToggleRow {
+            anchor: "torrents-links-as-files";
+            title: @tr("Download .torrent links as files");
+            description: @tr("Off opens the torrent instead");
+            checked: SettingsState.torrent-more.links-as-files;
+            toggled(v) => { SettingsState.set-bool("torrent-links-as-files", v); }
         }
-    }
-    ToggleRow {
-        anchor: "torrents-share-metered";
-        title: @tr("Share on metered connections");
-        description: "";
-        checked: SettingsState.torrent-more.share-metered;
-        toggled(v) => { SettingsState.set-bool("torrent-share-metered", v); }
-    }
-    SliderRow {
-        anchor: "torrents-metered-upload";
-        title: @tr("Upload on metered connections");
-        description: @tr("Other torrents need a little upload to download well");
-        minimum: 0;
-        maximum: 256;
-        value: SettingsState.torrent-more.metered-upload;
-        suffix: " KB/s";
-        changed(v) => { SettingsState.set-int("torrent-metered-upload", v); }
-    }
-    Label { text: @tr("While torrents run"); }
-    ToggleRow {
-        anchor: "torrents-awake";
-        title: @tr("Keep the computer awake");
-        description: @tr("While torrents download or are shared");
-        checked: SettingsState.torrent-more.awake;
-        toggled(v) => { SettingsState.set-bool("torrent-awake", v); }
-    }
-    ToggleRow {
-        anchor: "torrents-notify-added";
-        title: @tr("Notify when a torrent is added");
-        description: "";
-        checked: SettingsState.torrent-more.notify-added;
-        toggled(v) => { SettingsState.set-bool("torrent-notify-added", v); }
-    }
-    ToggleRow {
-        anchor: "torrents-notify-done";
-        title: @tr("Notify when sharing ends");
-        description: "";
-        checked: SettingsState.torrent-more.notify-done;
-        toggled(v) => { SettingsState.set-bool("torrent-notify-done", v); }
-    }
-    ToggleRow {
-        anchor: "torrents-notify-errors";
-        title: @tr("Notify about torrent problems");
-        description: @tr("A full disk, a missing drive or missing files");
-        checked: SettingsState.torrent-more.notify-errors;
-        toggled(v) => { SettingsState.set-bool("torrent-notify-errors", v); }
-    }
-    Label { text: @tr("Links"); }
-    if SettingsState.platform != "macOS": ToggleRow {
-        title: @tr("Open .torrent files and magnet links with Sağanak");
-        description: SettingsState.torrent-links-taken ? @tr("Another app is chosen in Windows; choose Sağanak in Default apps.") : @tr("From your browser and file manager");
-        checked: SettingsState.torrent-links;
-        toggled(v) => { SettingsState.torrent-links-change(v); }
-    }
-    ToggleRow {
-        anchor: "torrents-links-as-files";
-        title: @tr("Download .torrent links as files");
-        description: @tr("Off opens the torrent instead");
-        checked: SettingsState.torrent-more.links-as-files;
-        toggled(v) => { SettingsState.set-bool("torrent-links-as-files", v); }
-    }
-    ToggleRow {
-        anchor: "torrents-leave-magnets";
-        title: @tr("Leave magnet links to the browser");
-        description: @tr("The browser extension won't catch them");
-        checked: SettingsState.torrent-more.leave-magnets;
-        toggled(v) => { SettingsState.set-bool("torrent-leave-magnets", v); }
+        ToggleRow {
+            anchor: "torrents-leave-magnets";
+            title: @tr("Leave magnet links to the browser");
+            description: @tr("The browser extension won't catch them");
+            checked: SettingsState.torrent-more.leave-magnets;
+            toggled(v) => { SettingsState.set-bool("torrent-leave-magnets", v); }
+        }
     }
 }
 
@@ -2186,821 +2196,826 @@ component ListState inherits VerticalLayout {
 }
 
 component BitTorrent inherits VerticalLayout {
-    spacing: 14px;
-    Rectangle {
-        height: note.preferred-height + 24px;
-        border-radius: Theme.radius-window;
-        background: Theme.secondary-container;
-        note := Text {
-            x: 12px;
-            width: parent.width - 24px;
-            text: @tr("Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you.");
-            color: Theme.on-secondary-container;
-            font-size: Type.body;
-            wrap: word-wrap;
+    spacing: 16px;
+    Group {
+        PlainRow {
+            Rectangle {
+                height: note.preferred-height + 24px;
+                border-radius: Theme.radius-window;
+                background: Theme.secondary-container;
+                note := Text {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    text: @tr("Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you.");
+                    color: Theme.on-secondary-container;
+                    font-size: Type.body;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if SettingsState.torrent-system-proxy: PlainRow {
+            Text {
+                text: @tr("Torrents don't use the system proxy");
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
         }
     }
-    if SettingsState.torrent-system-proxy: Text {
-        text: @tr("Torrents don't use the system proxy");
-        color: Theme.on-surface-variant;
-        font-size: Type.small;
-        wrap: word-wrap;
-    }
-    Label { text: @tr("Privacy"); }
-    ToggleRow {
-        anchor: "bittorrent-dht";
-        title: @tr("Find peers through DHT");
-        description: @tr("Needed for magnet links without trackers");
-        checked: SettingsState.torrent-dht;
-        enabled: !SettingsState.torrent-network.anonymous;
-        toggled(v) => { SettingsState.set-bool("torrent-dht", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-lsd";
-        title: @tr("Find peers on the local network");
-        description: @tr("Local Service Discovery");
-        checked: SettingsState.torrent-lsd;
-        enabled: !SettingsState.torrent-network.anonymous;
-        toggled(v) => { SettingsState.set-bool("torrent-lsd", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-lan";
-        title: @tr("Allow peers and trackers on the local network");
-        description: @tr("Off keeps torrents from reaching devices in your home or office network");
-        checked: SettingsState.torrent-lan;
-        toggled(v) => { SettingsState.set-bool("torrent-lan", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-direct";
-        title: @tr("Connect directly");
-        description: @tr("Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm.");
-        checked: SettingsState.torrent-direct;
-        toggled(v) => { SettingsState.set-bool("torrent-direct", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-anonymous";
-        title: @tr("Anonymous mode");
-        description: @tr("Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers.");
-        checked: SettingsState.torrent-network.anonymous;
-        toggled(v) => { SettingsState.set-bool("torrent-anonymous", v); }
-    }
-    Anchored {
-        anchor: "bittorrent-announce-ip";
-        TextField {
-            label: @tr("IP address told to trackers");
-            text: SettingsState.torrent-network.announce-ip;
+    Group {
+        title: @tr("Privacy");
+        ToggleRow {
+            anchor: "bittorrent-dht";
+            title: @tr("Find peers through DHT");
+            description: @tr("Needed for magnet links without trackers");
+            checked: SettingsState.torrent-dht;
             enabled: !SettingsState.torrent-network.anonymous;
-            error: SettingsState.torrent-network.announce-ip-wrong;
-            supporting: SettingsState.torrent-network.announce-ip-wrong ? @tr("Not an IP address or host name, so it isn't sent")
+            toggled(v) => { SettingsState.set-bool("torrent-dht", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-lsd";
+            title: @tr("Find peers on the local network");
+            description: @tr("Local Service Discovery");
+            checked: SettingsState.torrent-lsd;
+            enabled: !SettingsState.torrent-network.anonymous;
+            toggled(v) => { SettingsState.set-bool("torrent-lsd", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-lan";
+            title: @tr("Allow peers and trackers on the local network");
+            description: @tr("Off keeps torrents from reaching devices in your home or office network");
+            checked: SettingsState.torrent-lan;
+            toggled(v) => { SettingsState.set-bool("torrent-lan", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-direct";
+            title: @tr("Connect directly");
+            description: @tr("Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm.");
+            checked: SettingsState.torrent-direct;
+            toggled(v) => { SettingsState.set-bool("torrent-direct", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-anonymous";
+            title: @tr("Anonymous mode");
+            description: @tr("Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers.");
+            checked: SettingsState.torrent-network.anonymous;
+            toggled(v) => { SettingsState.set-bool("torrent-anonymous", v); }
+        }
+        SettingRow {
+            anchor: "bittorrent-announce-ip";
+            title: @tr("IP address told to trackers");
+            description: SettingsState.torrent-network.announce-ip-wrong ? @tr("Not an IP address or host name, so it isn't sent")
                 : @tr("Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you.");
-            edited(t) => { SettingsState.set-text("torrent-announce-ip", t); }
+            enabled: !SettingsState.torrent-network.anonymous;
+            wrong: SettingsState.torrent-network.announce-ip-wrong;
+            LineField {
+                width: 220px;
+                name: @tr("IP address told to trackers");
+                text: SettingsState.torrent-network.announce-ip;
+                enabled: !SettingsState.torrent-network.anonymous;
+                error: SettingsState.torrent-network.announce-ip-wrong;
+                edited(t) => { SettingsState.set-text("torrent-announce-ip", t); }
+            }
         }
     }
-    Label { text: @tr("Trackers"); }
-    Anchored {
-        anchor: "bittorrent-extra-trackers";
-        TextField {
-            label: @tr("Trackers added to every torrent (one per line)");
-            text: SettingsState.torrent-network.extra-trackers;
-            supporting: @tr("Private torrents never get them");
-            multiline: true;
-            min-lines-height: 64px;
-            edited(t) => { SettingsState.set-text("torrent-extra-trackers", t); }
+    Group {
+        title: @tr("Trackers");
+        PlainRow {
+            anchor: "bittorrent-extra-trackers";
+            TextField {
+                label: @tr("Trackers added to every torrent (one per line)");
+                text: SettingsState.torrent-network.extra-trackers;
+                supporting: @tr("Private torrents never get them");
+                multiline: true;
+                min-lines-height: 64px;
+                edited(t) => { SettingsState.set-text("torrent-extra-trackers", t); }
+            }
         }
-    }
-    ToggleRow {
-        anchor: "bittorrent-public-trackers";
-        title: @tr("Add trackers from a list on the web");
-        description: @tr("The list is downloaded once a day. Private torrents never get its trackers.");
-        checked: SettingsState.torrent-network.public-trackers;
-        toggled(v) => { SettingsState.set-bool("torrent-public-trackers", v); }
-    }
-    if SettingsState.torrent-network.public-trackers: TextField {
-        label: @tr("Address of the list");
-        text: SettingsState.torrent-network.public-url;
-        placeholder: "https://";
-        edited(t) => { SettingsState.set-text("torrent-public-url", t); }
-    }
-    if SettingsState.torrent-lists.trackers-set: ListState {
-        line: SettingsState.torrent-lists.trackers-line;
-        error: SettingsState.torrent-lists.trackers-error;
-        busy: SettingsState.torrent-lists.trackers-busy;
-        update => { SettingsState.torrent-list-update(true); }
+        ToggleRow {
+            anchor: "bittorrent-public-trackers";
+            title: @tr("Add trackers from a list on the web");
+            description: @tr("The list is downloaded once a day. Private torrents never get its trackers.");
+            checked: SettingsState.torrent-network.public-trackers;
+            toggled(v) => { SettingsState.set-bool("torrent-public-trackers", v); }
+        }
+        if SettingsState.torrent-network.public-trackers: SettingRow {
+            title: @tr("Address of the list");
+            LineField {
+                width: 220px;
+                name: @tr("Address of the list");
+                text: SettingsState.torrent-network.public-url;
+                placeholder: "https://";
+                edited(t) => { SettingsState.set-text("torrent-public-url", t); }
+            }
+        }
+        if SettingsState.torrent-lists.trackers-set: PlainRow {
+            ListState {
+                line: SettingsState.torrent-lists.trackers-line;
+                error: SettingsState.torrent-lists.trackers-error;
+                busy: SettingsState.torrent-lists.trackers-busy;
+                update => { SettingsState.torrent-list-update(true); }
+            }
+        }
     }
     Group {
         anchor: "bittorrent-ip-filter";
         title: @tr("Block peers from a list");
         description: @tr("Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped.");
-        if SettingsState.torrent-network.filter-path != "": Text { text: SettingsState.torrent-network.filter-path; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a file"); clicked => { SettingsState.torrent-filter-file(true); } }
-            if SettingsState.torrent-network.filter-path != "": Button { text: @tr("Remove"); clicked => { SettingsState.torrent-filter-file(false); } }
+        if SettingsState.torrent-network.filter-path != "": PlainRow {
+            Text {
+                text: SettingsState.torrent-network.filter-path;
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
+        }
+        PlainRow {
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a file"); clicked => { SettingsState.torrent-filter-file(true); } }
+                if SettingsState.torrent-network.filter-path != "": Button { text: @tr("Remove"); clicked => { SettingsState.torrent-filter-file(false); } }
+            }
         }
     }
-    Anchored {
-        anchor: "bittorrent-ip-filter-url";
-        TextField {
-            label: @tr("Address of a block list");
-            text: SettingsState.torrent-network.filter-url;
-            placeholder: "https://";
-            edited(t) => { SettingsState.set-text("torrent-filter-url", t); }
+    Group {
+        SettingRow {
+            anchor: "bittorrent-ip-filter-url";
+            title: @tr("Address of a block list");
+            LineField {
+                width: 220px;
+                name: @tr("Address of a block list");
+                text: SettingsState.torrent-network.filter-url;
+                placeholder: "https://";
+                edited(t) => { SettingsState.set-text("torrent-filter-url", t); }
+            }
+        }
+        if SettingsState.torrent-lists.filter-set: PlainRow {
+            ListState {
+                line: SettingsState.torrent-lists.filter-line;
+                error: SettingsState.torrent-lists.filter-error;
+                busy: SettingsState.torrent-lists.filter-busy;
+                update => { SettingsState.torrent-list-update(false); }
+            }
+        }
+        if SettingsState.torrent-network.filter-url != "": NumberRow {
+            title: @tr("Days between downloads of the block list");
+            minimum: 1;
+            maximum: 30;
+            value: SettingsState.torrent-network.filter-days;
+            changed(v) => { SettingsState.set-int("torrent-filter-days", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-filter-trackers";
+            title: @tr("Block trackers in the list too");
+            description: "";
+            checked: SettingsState.torrent-network.filter-trackers;
+            toggled(v) => { SettingsState.set-bool("torrent-filter-trackers", v); }
         }
     }
-    if SettingsState.torrent-lists.filter-set: ListState {
-        line: SettingsState.torrent-lists.filter-line;
-        error: SettingsState.torrent-lists.filter-error;
-        busy: SettingsState.torrent-lists.filter-busy;
-        update => { SettingsState.torrent-list-update(false); }
-    }
-    if SettingsState.torrent-network.filter-url != "": SliderRow {
-        title: @tr("Days between downloads of the block list");
-        minimum: 1;
-        maximum: 30;
-        value: SettingsState.torrent-network.filter-days;
-        changed(v) => { SettingsState.set-int("torrent-filter-days", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-filter-trackers";
-        title: @tr("Block trackers in the list too");
-        description: "";
-        checked: SettingsState.torrent-network.filter-trackers;
-        toggled(v) => { SettingsState.set-bool("torrent-filter-trackers", v); }
-    }
-    Label { text: @tr("Queue"); }
-    Anchored {
-        anchor: "bittorrent-queue";
-        Dropdown {
-            label: @tr("New torrents go to");
-            options: SettingsState.queue-options;
-            current: SettingsState.torrent-queue;
-            picked(i) => { SettingsState.set-int("torrent-queue", i); }
+    Group {
+        title: @tr("Queue");
+        SettingRow {
+            anchor: "bittorrent-queue";
+            title: @tr("New torrents go to");
+            Dropdown {
+                width: 220px;
+                name: @tr("New torrents go to");
+                options: SettingsState.queue-options;
+                current: SettingsState.torrent-queue;
+                picked(i) => { SettingsState.set-int("torrent-queue", i); }
+            }
+        }
+        NumberRow {
+            anchor: "bittorrent-at-once";
+            title: @tr("Downloading at once");
+            description: @tr("Separate from the limit for other downloads");
+            minimum: 1;
+            maximum: 20;
+            value: SettingsState.torrent-max;
+            changed(v) => { SettingsState.set-int("torrent-max", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-max-seeds";
+            title: @tr("Shared at once");
+            description: @tr("0 for no limit");
+            minimum: 0;
+            maximum: 50;
+            value: SettingsState.torrent-more.max-seeds;
+            changed(v) => { SettingsState.set-int("torrent-max-seeds", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-max-active";
+            title: @tr("Active at once");
+            description: @tr("Downloading and shared torrents together; 0 for no limit");
+            minimum: 0;
+            maximum: 50;
+            value: SettingsState.torrent-more.max-active;
+            changed(v) => { SettingsState.set-int("torrent-max-active", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-ignore-slow";
+            title: @tr("Don't count slow torrents");
+            description: @tr("A torrent that barely moves doesn't hold a place in the queue");
+            checked: SettingsState.torrent-more.ignore-slow;
+            toggled(v) => { SettingsState.set-bool("torrent-ignore-slow", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-slow-down";
+            title: @tr("Slow when downloading under");
+            description: "";
+            minimum: 1;
+            maximum: 100;
+            value: SettingsState.torrent-more.slow-down;
+            suffix: " KB/s";
+            changed(v) => { SettingsState.set-int("torrent-slow-down", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-slow-up";
+            title: @tr("Slow when uploading under");
+            description: "";
+            minimum: 1;
+            maximum: 100;
+            value: SettingsState.torrent-more.slow-up;
+            suffix: " KB/s";
+            changed(v) => { SettingsState.set-int("torrent-slow-up", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-slow-secs";
+            title: @tr("Slow for at least (seconds)");
+            description: "";
+            minimum: 10;
+            maximum: 600;
+            value: SettingsState.torrent-more.slow-secs;
+            changed(v) => { SettingsState.set-int("torrent-slow-secs", v); }
         }
     }
-    SliderRow {
-        anchor: "bittorrent-at-once";
-        title: @tr("Downloading at once");
-        description: @tr("Separate from the limit for other downloads");
-        minimum: 1;
-        maximum: 20;
-        value: SettingsState.torrent-max;
-        changed(v) => { SettingsState.set-int("torrent-max", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-max-seeds";
-        title: @tr("Shared at once");
-        description: @tr("0 for no limit");
-        minimum: 0;
-        maximum: 50;
-        value: SettingsState.torrent-more.max-seeds;
-        changed(v) => { SettingsState.set-int("torrent-max-seeds", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-max-active";
-        title: @tr("Active at once");
-        description: @tr("Downloading and shared torrents together; 0 for no limit");
-        minimum: 0;
-        maximum: 50;
-        value: SettingsState.torrent-more.max-active;
-        changed(v) => { SettingsState.set-int("torrent-max-active", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-ignore-slow";
-        title: @tr("Don't count slow torrents");
-        description: @tr("A torrent that barely moves doesn't hold a place in the queue");
-        checked: SettingsState.torrent-more.ignore-slow;
-        toggled(v) => { SettingsState.set-bool("torrent-ignore-slow", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-slow-down";
-        title: @tr("Slow when downloading under");
-        description: "";
-        minimum: 1;
-        maximum: 100;
-        value: SettingsState.torrent-more.slow-down;
-        suffix: " KB/s";
-        changed(v) => { SettingsState.set-int("torrent-slow-down", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-slow-up";
-        title: @tr("Slow when uploading under");
-        description: "";
-        minimum: 1;
-        maximum: 100;
-        value: SettingsState.torrent-more.slow-up;
-        suffix: " KB/s";
-        changed(v) => { SettingsState.set-int("torrent-slow-up", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-slow-secs";
-        title: @tr("Slow for at least (seconds)");
-        description: "";
-        minimum: 10;
-        maximum: 600;
-        value: SettingsState.torrent-more.slow-secs;
-        changed(v) => { SettingsState.set-int("torrent-slow-secs", v); }
-    }
-    Label { text: @tr("Speed"); }
-    Anchored {
-        anchor: "bittorrent-download-limit";
-        TextField {
-            label: @tr("Download limit (KB/s)");
-            text: SettingsState.torrent-more.download-limit;
-            supporting: @tr("All torrents together. Empty or 0 = unlimited");
-            edited(t) => { SettingsState.set-text("torrent-download-limit", t); }
+    Group {
+        title: @tr("Speed");
+        SettingRow {
+            anchor: "bittorrent-download-limit";
+            title: @tr("Download limit (KB/s)");
+            description: @tr("All torrents together. Empty or 0 = unlimited");
+            LineField {
+                width: 220px;
+                name: @tr("Download limit (KB/s)");
+                text: SettingsState.torrent-more.download-limit;
+                edited(t) => { SettingsState.set-text("torrent-download-limit", t); }
+            }
         }
-    }
-    ToggleRow {
-        anchor: "bittorrent-upload-auto";
-        title: @tr("Find the upload limit automatically");
-        description: @tr("Keeps uploads from slowing down the connection");
-        checked: SettingsState.torrent-more.upload-auto;
-        toggled(v) => { SettingsState.set-bool("torrent-upload-auto", v); }
-    }
-    Anchored {
-        anchor: "bittorrent-upload-limit";
-        TextField {
-            label: @tr("Upload limit (KB/s)");
-            text: SettingsState.torrent-more.upload-limit;
-            supporting: @tr("All torrents together. Empty or 0 = unlimited");
+        ToggleRow {
+            anchor: "bittorrent-upload-auto";
+            title: @tr("Find the upload limit automatically");
+            description: @tr("Keeps uploads from slowing down the connection");
+            checked: SettingsState.torrent-more.upload-auto;
+            toggled(v) => { SettingsState.set-bool("torrent-upload-auto", v); }
+        }
+        SettingRow {
+            anchor: "bittorrent-upload-limit";
+            title: @tr("Upload limit (KB/s)");
+            description: @tr("All torrents together. Empty or 0 = unlimited");
             enabled: !SettingsState.torrent-more.upload-auto;
-            edited(t) => { SettingsState.set-text("torrent-upload-limit", t); }
+            LineField {
+                width: 220px;
+                name: @tr("Upload limit (KB/s)");
+                text: SettingsState.torrent-more.upload-limit;
+                enabled: !SettingsState.torrent-more.upload-auto;
+                edited(t) => { SettingsState.set-text("torrent-upload-limit", t); }
+            }
         }
     }
-    Label { text: @tr("Advanced"); }
-    ToggleRow {
-        anchor: "bittorrent-idle";
-        title: @tr("Stop the engine when idle");
-        description: @tr("Frees the port and memory a while after the last torrent stops");
-        checked: SettingsState.torrent-idle-stop;
-        toggled(v) => { SettingsState.set-bool("torrent-idle-stop", v); }
-    }
-    ToggleRow {
-        anchor: "bittorrent-ipv4";
-        title: @tr("IPv4 only");
-        description: "";
-        checked: SettingsState.torrent-ipv4;
-        toggled(v) => { SettingsState.set-bool("torrent-ipv4", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-checking";
-        title: @tr("Checked at once");
-        description: @tr("How many torrents check their files at the same time");
-        minimum: 1;
-        maximum: 4;
-        value: SettingsState.torrent-checking;
-        changed(v) => { SettingsState.set-int("torrent-checking", v); }
-    }
-    Anchored {
-        anchor: "bittorrent-protocol";
-        Dropdown {
-            label: @tr("Protocol");
-            options: ["TCP", "TCP + µTP", "µTP"];
-            current: SettingsState.torrent-protocol;
-            picked(i) => { SettingsState.set-int("torrent-protocol", i); }
+    Group {
+        title: @tr("Advanced");
+        ToggleRow {
+            anchor: "bittorrent-idle";
+            title: @tr("Stop the engine when idle");
+            description: @tr("Frees the port and memory a while after the last torrent stops");
+            checked: SettingsState.torrent-idle-stop;
+            toggled(v) => { SettingsState.set-bool("torrent-idle-stop", v); }
+        }
+        ToggleRow {
+            anchor: "bittorrent-ipv4";
+            title: @tr("IPv4 only");
+            description: "";
+            checked: SettingsState.torrent-ipv4;
+            toggled(v) => { SettingsState.set-bool("torrent-ipv4", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-checking";
+            title: @tr("Checked at once");
+            description: @tr("How many torrents check their files at the same time");
+            minimum: 1;
+            maximum: 4;
+            value: SettingsState.torrent-checking;
+            changed(v) => { SettingsState.set-int("torrent-checking", v); }
+        }
+        SettingRow {
+            anchor: "bittorrent-protocol";
+            title: @tr("Protocol");
+            Dropdown {
+                width: 220px;
+                name: @tr("Protocol");
+                options: ["TCP", "TCP + µTP", "µTP"];
+                current: SettingsState.torrent-protocol;
+                picked(i) => { SettingsState.set-int("torrent-protocol", i); }
+            }
+        }
+        if SettingsState.torrent-protocol > 0: PlainRow {
+            Text {
+                text: @tr("µTP is experimental and can be slower");
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+        }
+        ToggleRow {
+            anchor: "bittorrent-validate-https";
+            title: @tr("Check HTTPS trackers' certificates");
+            description: "";
+            checked: SettingsState.torrent-more.validate-https;
+            toggled(v) => { SettingsState.set-bool("torrent-validate-https", v); }
         }
     }
-    if SettingsState.torrent-protocol > 0: Text {
-        text: @tr("µTP is experimental and can be slower");
-        color: Theme.on-surface-variant;
-        font-size: Type.small;
-        wrap: word-wrap;
-    }
-    ToggleRow {
-        anchor: "bittorrent-validate-https";
-        title: @tr("Check HTTPS trackers' certificates");
-        description: "";
-        checked: SettingsState.torrent-more.validate-https;
-        toggled(v) => { SettingsState.set-bool("torrent-validate-https", v); }
-    }
-    Label { text: @tr("Disk and limits"); }
-    SliderRow {
-        anchor: "bittorrent-open-files";
-        title: @tr("Files open at once");
-        description: @tr("0 lets Sağanak choose");
-        minimum: 0;
-        maximum: 1024;
-        value: SettingsState.torrent-network.open-files;
-        changed(v) => { SettingsState.set-int("torrent-open-files", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-hashing-threads";
-        title: @tr("Pieces checked at once");
-        description: @tr("More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose");
-        minimum: 0;
-        maximum: 16;
-        value: SettingsState.torrent-network.hashing-threads;
-        changed(v) => { SettingsState.set-int("torrent-hashing-threads", v); }
-    }
-    if SettingsState.torrent-network.frees-cache: ToggleRow {
-        title: @tr("Free memory after a file finishes");
-        description: @tr("Large finished files leave the system's disk cache");
-        checked: SettingsState.torrent-network.release-cache;
-        toggled(v) => { SettingsState.set-bool("torrent-release-cache", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-file-limit";
-        title: @tr("Largest .torrent file");
-        description: "";
-        minimum: 1;
-        maximum: 512;
-        value: SettingsState.torrent-network.file-limit;
-        suffix: " MB";
-        changed(v) => { SettingsState.set-int("torrent-file-limit", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-items";
-        title: @tr("Most items in a .torrent file (millions)");
-        description: "";
-        minimum: 1;
-        maximum: 100;
-        value: SettingsState.torrent-network.items;
-        changed(v) => { SettingsState.set-int("torrent-items", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-depth";
-        title: @tr("Deepest nesting in a .torrent file");
-        description: "";
-        minimum: 10;
-        maximum: 200;
-        value: SettingsState.torrent-network.depth;
-        changed(v) => { SettingsState.set-int("torrent-depth", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-announces";
-        title: @tr("Tracker requests at once");
-        description: "";
-        minimum: 8;
-        maximum: 256;
-        value: SettingsState.torrent-network.announces;
-        changed(v) => { SettingsState.set-int("torrent-announces", v); }
-    }
-    SliderRow {
-        anchor: "bittorrent-stop-secs";
-        title: @tr("Wait for trackers when a torrent stops");
-        description: "";
-        minimum: 1;
-        maximum: 30;
-        value: SettingsState.torrent-network.stop-secs;
-        suffix: @tr(" s");
-        changed(v) => { SettingsState.set-int("torrent-stop-secs", v); }
+    Group {
+        title: @tr("Disk and limits");
+        NumberRow {
+            anchor: "bittorrent-open-files";
+            title: @tr("Files open at once");
+            description: @tr("0 lets Sağanak choose");
+            minimum: 0;
+            maximum: 1024;
+            value: SettingsState.torrent-network.open-files;
+            changed(v) => { SettingsState.set-int("torrent-open-files", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-hashing-threads";
+            title: @tr("Pieces checked at once");
+            description: @tr("More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose");
+            minimum: 0;
+            maximum: 16;
+            value: SettingsState.torrent-network.hashing-threads;
+            changed(v) => { SettingsState.set-int("torrent-hashing-threads", v); }
+        }
+        if SettingsState.torrent-network.frees-cache: ToggleRow {
+            title: @tr("Free memory after a file finishes");
+            description: @tr("Large finished files leave the system's disk cache");
+            checked: SettingsState.torrent-network.release-cache;
+            toggled(v) => { SettingsState.set-bool("torrent-release-cache", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-file-limit";
+            title: @tr("Largest .torrent file");
+            description: "";
+            minimum: 1;
+            maximum: 512;
+            value: SettingsState.torrent-network.file-limit;
+            suffix: " MB";
+            changed(v) => { SettingsState.set-int("torrent-file-limit", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-items";
+            title: @tr("Most items in a .torrent file (millions)");
+            description: "";
+            minimum: 1;
+            maximum: 100;
+            value: SettingsState.torrent-network.items;
+            changed(v) => { SettingsState.set-int("torrent-items", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-depth";
+            title: @tr("Deepest nesting in a .torrent file");
+            description: "";
+            minimum: 10;
+            maximum: 200;
+            value: SettingsState.torrent-network.depth;
+            changed(v) => { SettingsState.set-int("torrent-depth", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-announces";
+            title: @tr("Tracker requests at once");
+            description: "";
+            minimum: 8;
+            maximum: 256;
+            value: SettingsState.torrent-network.announces;
+            changed(v) => { SettingsState.set-int("torrent-announces", v); }
+        }
+        NumberRow {
+            anchor: "bittorrent-stop-secs";
+            title: @tr("Wait for trackers when a torrent stops");
+            description: "";
+            minimum: 1;
+            maximum: 30;
+            value: SettingsState.torrent-network.stop-secs;
+            suffix: @tr(" s");
+            changed(v) => { SettingsState.set-int("torrent-stop-secs", v); }
+        }
     }
     Group {
         anchor: "bittorrent-banned";
         title: @tr("Banned peers");
-        if SettingsState.torrent-banned.length == 0: Text { text: @tr("Nobody is banned. Ban someone from a torrent's Peers tab."); color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
-        for ip in SettingsState.torrent-banned: HorizontalLayout {
-            spacing: 8px;
-            Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; overflow: elide; }
-            Button { text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
+        if SettingsState.torrent-banned.length == 0: PlainRow {
+            Text {
+                text: @tr("Nobody is banned. Ban someone from a torrent's Peers tab.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
+        }
+        for ip in SettingsState.torrent-banned: PlainRow {
+            HorizontalLayout {
+                spacing: 8px;
+                Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body; vertical-alignment: center; overflow: elide; }
+                Button { text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
+            }
         }
     }
 }
 
-component ConnectionTest inherits HorizontalLayout {
-    padding-top: 12px;
-    spacing: 12px;
-    alignment: start;
+component ConnectionTest inherits SettingRow {
+    title: @tr("Connection");
+    description: SettingsState.connection-testing ? "" : SettingsState.connection-test;
+    wrong: !SettingsState.connection-test-ok;
+    if SettingsState.connection-testing: VerticalLayout { alignment: center; Spinner { size: 18px; } }
     Button {
-        kind: ButtonKind.tonal;
+        kind: ButtonKind.outlined;
         text: @tr("Test the connection");
         enabled: !SettingsState.connection-testing;
         clicked => { SettingsState.test-connection(); }
     }
-    if SettingsState.connection-testing: VerticalLayout {
-        alignment: center;
-        Spinner { }
-    }
-    if !SettingsState.connection-testing && SettingsState.connection-test != "": Text {
-        vertical-alignment: center;
-        text: SettingsState.connection-test;
-        color: SettingsState.connection-test-ok ? Theme.primary : Theme.error;
-        font-size: Type.body;
-        wrap: word-wrap;
-    }
 }
 
 component Proxy inherits VerticalLayout {
-    spacing: 4px;
-    RadioRow {
-        anchor: "proxy-system";
-        title: @tr("System");
-        description: @tr("Use the proxy set in the operating system");
-        selected: SettingsState.proxy-mode == 0;
-        picked => { SettingsState.set-int("proxy-mode", 0); }
-    }
-    RadioRow {
-        anchor: "proxy-none";
-        title: @tr("None");
-        description: @tr("Connect directly, even if the system has a proxy");
-        selected: SettingsState.proxy-mode == 1;
-        picked => { SettingsState.set-int("proxy-mode", 1); }
-    }
-    RadioRow {
-        anchor: "proxy-manual";
-        title: @tr("Manual");
-        description: @tr("An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter");
-        selected: SettingsState.proxy-mode == 2;
-        picked => { SettingsState.set-int("proxy-mode", 2); }
-    }
-    if SettingsState.proxy-mode == 2: VerticalLayout {
-        padding-left: 42px;
-        padding-top: 4px;
-        padding-bottom: 8px;
-        spacing: 12px;
-        Dropdown {
-            label: @tr("Type");
-            options: ["HTTP", "HTTPS", "SOCKS4", "SOCKS5"];
-            current: SettingsState.proxy-kind;
-            picked(i) => { SettingsState.set-int("proxy-kind", i); }
+    spacing: 16px;
+    Group {
+        RadioRow {
+            anchor: "proxy-system";
+            title: @tr("System");
+            description: @tr("Use the proxy set in the operating system");
+            selected: SettingsState.proxy-mode == 0;
+            picked => { SettingsState.set-int("proxy-mode", 0); }
         }
-        HorizontalLayout {
-            spacing: 12px;
-            TextField {
+        RadioRow {
+            anchor: "proxy-none";
+            title: @tr("None");
+            description: @tr("Connect directly, even if the system has a proxy");
+            selected: SettingsState.proxy-mode == 1;
+            picked => { SettingsState.set-int("proxy-mode", 1); }
+        }
+        RadioRow {
+            anchor: "proxy-manual";
+            title: @tr("Manual");
+            description: @tr("An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter");
+            selected: SettingsState.proxy-mode == 2;
+            picked => { SettingsState.set-int("proxy-mode", 2); }
+        }
+        if SettingsState.proxy-mode == 2: SettingRow {
+            title: @tr("Type");
+            Dropdown {
+                width: 220px;
+                name: @tr("Type");
+                options: ["HTTP", "HTTPS", "SOCKS4", "SOCKS5"];
+                current: SettingsState.proxy-kind;
+                picked(i) => { SettingsState.set-int("proxy-kind", i); }
+            }
+        }
+        if SettingsState.proxy-mode == 2: SettingRow {
+            title: @tr("Server address");
+            LineField {
+                width: 220px;
+                name: @tr("Server address");
                 horizontal-stretch: 3;
-                label: @tr("Server address");
                 placeholder: "proxy.example.com";
                 text: SettingsState.proxy-host;
                 edited(t) => { SettingsState.set-text("proxy-host", t); }
             }
-            TextField {
+        }
+        if SettingsState.proxy-mode == 2: SettingRow {
+            title: @tr("Port");
+            LineField {
+                width: 220px;
+                name: @tr("Port");
                 horizontal-stretch: 1;
-                label: @tr("Port");
                 placeholder: SettingsState.proxy-kind >= 2 ? "1080" : "8080";
                 text: SettingsState.proxy-port;
                 edited(t) => { SettingsState.set-text("proxy-port", t); }
             }
         }
-        HorizontalLayout {
-            spacing: 12px;
-            TextField {
-                label: @tr("User name");
+        if SettingsState.proxy-mode == 2: SettingRow {
+            title: @tr("User name");
+            description: @tr("Leave empty if the proxy doesn't ask for one");
+            LineField {
+                width: 220px;
+                name: @tr("User name");
                 text: SettingsState.proxy-user;
-                supporting: @tr("Leave empty if the proxy doesn't ask for one");
                 edited(t) => { SettingsState.set-text("proxy-user", t); }
             }
-            TextField {
-                label: @tr("Password");
+        }
+        if SettingsState.proxy-mode == 2: SettingRow {
+            title: @tr("Password");
+            enabled: SettingsState.proxy-user != "";
+            LineField {
+                width: 220px;
+                name: @tr("Password");
                 password: true;
                 text: SettingsState.proxy-password;
                 enabled: SettingsState.proxy-user != "";
                 edited(t) => { SettingsState.set-text("proxy-password", t); }
             }
         }
-        if SettingsState.proxy-kind >= 2: ToggleRow {
+        if SettingsState.proxy-mode == 2 && SettingsState.proxy-kind >= 2: ToggleRow {
             title: @tr("Look up site names through the proxy");
             description: @tr("The proxy finds the sites' addresses itself, so the local network never sees which sites you visit");
             checked: SettingsState.proxy-remote-dns;
             toggled(v) => { SettingsState.set-bool("proxy-remote-dns", v); }
         }
-        VerticalLayout {
-            Text {
-                text: @tr("Use the proxy for");
-                color: Theme.on-surface;
-                font-size: Type.body;
+        if SettingsState.proxy-mode == 2: SettingRow {
+            title: @tr("Use the proxy for");
+            CheckRow {
+                text: @tr("HTTP addresses");
+                checked: SettingsState.proxy-http;
+                toggled(v) => { SettingsState.set-bool("proxy-http", v); }
             }
-            HorizontalLayout {
-                alignment: start;
-                CheckRow {
-                    text: @tr("HTTP addresses");
-                    checked: SettingsState.proxy-http;
-                    toggled(v) => { SettingsState.set-bool("proxy-http", v); }
-                }
-                CheckRow {
-                    text: @tr("HTTPS addresses");
-                    checked: SettingsState.proxy-https;
-                    toggled(v) => { SettingsState.set-bool("proxy-https", v); }
-                }
+            CheckRow {
+                text: @tr("HTTPS addresses");
+                checked: SettingsState.proxy-https;
+                toggled(v) => { SettingsState.set-bool("proxy-https", v); }
             }
         }
-        HorizontalLayout {
-            alignment: start;
-            Button {
-                text: @tr("Fill in from the system");
-                clicked => { SettingsState.proxy-from-system(); }
+        if SettingsState.proxy-mode == 2: PlainRow {
+            HorizontalLayout { alignment: start; Button { kind: ButtonKind.outlined; text: @tr("Fill in from the system"); clicked => { SettingsState.proxy-from-system(); } } }
+        }
+        RadioRow {
+            anchor: "proxy-pac-script";
+            title: @tr("PAC script");
+            description: @tr("A script that picks the proxy for each address");
+            selected: SettingsState.proxy-mode == 3;
+            picked => { SettingsState.set-int("proxy-mode", 3); }
+        }
+        if SettingsState.proxy-mode == 3: SettingRow {
+            title: @tr("PAC script address");
+            description: @tr("The proxy is picked per address by this script");
+            LineField {
+                width: 220px;
+                name: @tr("PAC script address");
+                text: SettingsState.pac-url;
+                edited(t) => { SettingsState.set-text("pac-url", t); }
             }
         }
     }
-    RadioRow {
-        anchor: "proxy-pac-script";
-        title: @tr("PAC script");
-        description: @tr("A script that picks the proxy for each address");
-        selected: SettingsState.proxy-mode == 3;
-        picked => { SettingsState.set-int("proxy-mode", 3); }
-    }
-    if SettingsState.proxy-mode == 3: VerticalLayout {
-        padding-left: 42px;
-        padding-top: 4px;
-        TextField {
-            label: @tr("PAC script address");
-            text: SettingsState.pac-url;
-            supporting: @tr("The proxy is picked per address by this script");
-            edited(t) => { SettingsState.set-text("pac-url", t); }
+    Group {
+        SettingRow {
+            wrong: SettingsState.torrent-more.proxy >= 2;
+            anchor: "proxy-torrents";
+            title: @tr("Torrents");
+            description: SettingsState.torrent-more.proxy < 2 ? @tr("Many HTTP proxies refuse everything but web pages; peers can't be reached through those") : @tr("Peers will see your real IP address");
+            Dropdown {
+                width: 220px;
+                name: @tr("Torrents");
+                options: [@tr("Use the proxy when it can carry them"), @tr("Always; wait without a proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
+                current: SettingsState.torrent-more.proxy;
+                picked(i) => { SettingsState.set-int("torrent-proxy", i); }
+            }
         }
     }
-    ConnectionTest { }
-    Rectangle { height: 12px; }
-    Anchored {
-        anchor: "proxy-torrents";
-        Dropdown {
-            label: @tr("Torrents");
-            options: [@tr("Use the proxy when it can carry them"), @tr("Always; wait without a proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
-            current: SettingsState.torrent-more.proxy;
-            picked(i) => { SettingsState.set-int("torrent-proxy", i); }
-        }
-    }
-    if SettingsState.torrent-more.proxy < 2: Text {
-        text: @tr("Many HTTP proxies refuse everything but web pages; peers can't be reached through those");
-        color: Theme.on-surface-variant;
-        font-size: Type.small;
-        wrap: word-wrap;
-    }
-    if SettingsState.torrent-more.proxy >= 2: Text {
-        text: @tr("Peers will see your real IP address");
-        color: Theme.error;
-        font-size: Type.small;
-        wrap: word-wrap;
-    }
+    Group { ConnectionTest { } }
 }
 
 component Dns inherits VerticalLayout {
-    spacing: 4px;
-    Anchored {
+    spacing: 16px;
+    Group {
         anchor: "dns-when-use-it";
-        SectionHeader { text: @tr("When to use it"); }
-    }
-    RadioRow {
-        anchor: "dns-system-then-chosen-server";
-        title: @tr("System, then the chosen server");
-        description: @tr("The system's DNS first; the server below when it can't find a site, as when a provider blocks it");
-        selected: SettingsState.dns-mode == 0;
-        picked => { SettingsState.set-int("dns-mode", 0); }
-    }
-    RadioRow {
-        anchor: "dns-chosen-server-first";
-        title: @tr("The chosen server first");
-        description: @tr("Every lookup goes to the server below, so the provider can't see or change it");
-        selected: SettingsState.dns-mode == 1;
-        picked => { SettingsState.set-int("dns-mode", 1); }
-    }
-    if SettingsState.dns-mode == 1: VerticalLayout {
-        padding-left: 42px;
-        ToggleRow {
+        title: @tr("When to use it");
+        RadioRow {
+            anchor: "dns-system-then-chosen-server";
+            title: @tr("System, then the chosen server");
+            description: @tr("The system's DNS first; the server below when it can't find a site, as when a provider blocks it");
+            selected: SettingsState.dns-mode == 0;
+            picked => { SettingsState.set-int("dns-mode", 0); }
+        }
+        RadioRow {
+            anchor: "dns-chosen-server-first";
+            title: @tr("The chosen server first");
+            description: @tr("Every lookup goes to the server below, so the provider can't see or change it");
+            selected: SettingsState.dns-mode == 1;
+            picked => { SettingsState.set-int("dns-mode", 1); }
+        }
+        if SettingsState.dns-mode == 1: ToggleRow {
             title: @tr("Use the system's DNS when the server can't be reached");
             description: @tr("Off, lookups fail instead, so nothing ever goes unencrypted");
             checked: SettingsState.dns-fallback;
             toggled(v) => { SettingsState.set-bool("dns-fallback", v); }
         }
+        RadioRow {
+            anchor: "dns-system-only";
+            title: @tr("System only");
+            description: @tr("Never ask another server");
+            selected: SettingsState.dns-mode == 2;
+            picked => { SettingsState.set-int("dns-mode", 2); }
+        }
     }
-    RadioRow {
-        anchor: "dns-system-only";
-        title: @tr("System only");
-        description: @tr("Never ask another server");
-        selected: SettingsState.dns-mode == 2;
-        picked => { SettingsState.set-int("dns-mode", 2); }
-    }
-    if SettingsState.dns-mode != 2: VerticalLayout {
-        spacing: 12px;
-        SectionHeader { text: @tr("Server"); }
-        HorizontalLayout {
-            spacing: 12px;
+    if SettingsState.dns-mode != 2: Group {
+        title: @tr("Server");
+        SettingRow {
+            title: @tr("Provider");
             Dropdown {
-                label: @tr("Provider");
+                width: 220px;
+                name: @tr("Provider");
                 options: ["Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard DNS", "NextDNS", @tr("Custom")];
                 current: SettingsState.dns-provider;
                 picked(i) => { SettingsState.set-int("dns-provider", i); }
             }
+        }
+        SettingRow {
+            title: @tr("Protocol");
+            description: SettingsState.dns-protocol == 0 ? @tr("Encrypted, and looks like ordinary web traffic; the hardest to block.")
+                : SettingsState.dns-protocol == 1 ? @tr("Encrypted on its own port (853); some networks block that port.")
+                : @tr("Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else.");
             Dropdown {
-                label: @tr("Protocol");
+                width: 220px;
+                name: @tr("Protocol");
                 options: [@tr("DNS over HTTPS"), @tr("DNS over TLS"), @tr("Plain DNS (unencrypted)")];
                 current: SettingsState.dns-protocol;
                 picked(i) => { SettingsState.set-int("dns-protocol", i); }
             }
         }
-        Text {
-            text: SettingsState.dns-protocol == 0 ? @tr("Encrypted, and looks like ordinary web traffic; the hardest to block.")
-                : SettingsState.dns-protocol == 1 ? @tr("Encrypted on its own port (853); some networks block that port.")
-                : @tr("Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else.");
-            color: Theme.on-surface-variant;
-            font-size: Type.small;
-            wrap: word-wrap;
+        if SettingsState.dns-provider == 4: SettingRow {
+            title: @tr("NextDNS configuration ID");
+            description: @tr("From the NextDNS setup page; empty uses its default, unfiltered profile");
+            LineField {
+                width: 220px;
+                name: @tr("NextDNS configuration ID");
+                placeholder: "abc123";
+                text: SettingsState.dns-nextdns-id;
+                edited(t) => { SettingsState.set-text("dns-nextdns-id", t); }
+            }
         }
-        if SettingsState.dns-provider == 4: TextField {
-            label: @tr("NextDNS configuration ID");
-            placeholder: "abc123";
-            text: SettingsState.dns-nextdns-id;
-            supporting: @tr("From the NextDNS setup page; empty uses its default, unfiltered profile");
-            edited(t) => { SettingsState.set-text("dns-nextdns-id", t); }
+        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol == 0: SettingRow {
+            title: @tr("DNS-over-HTTPS address");
+            LineField {
+                width: 220px;
+                name: @tr("DNS-over-HTTPS address");
+                placeholder: "https://dns.example.com/dns-query";
+                text: SettingsState.dns-doh-url;
+                edited(t) => { SettingsState.set-text("dns-doh-url", t); }
+            }
         }
-        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol == 0: TextField {
-            label: @tr("DNS-over-HTTPS address");
-            placeholder: "https://dns.example.com/dns-query";
-            text: SettingsState.dns-doh-url;
-            edited(t) => { SettingsState.set-text("dns-doh-url", t); }
+        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol != 0: SettingRow {
+            title: @tr("Server addresses");
+            description: @tr("IP addresses separated by spaces; add :port for another port");
+            LineField {
+                width: 220px;
+                name: @tr("Server addresses");
+                placeholder: SettingsState.dns-protocol == 1 ? "1.1.1.1 1.0.0.1" : "192.168.1.1";
+                text: SettingsState.dns-servers;
+                edited(t) => { SettingsState.set-text("dns-servers", t); }
+            }
         }
-        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol != 0: TextField {
-            label: @tr("Server addresses");
-            placeholder: SettingsState.dns-protocol == 1 ? "1.1.1.1 1.0.0.1" : "192.168.1.1";
-            text: SettingsState.dns-servers;
-            supporting: @tr("IP addresses separated by spaces; add :port for another port");
-            edited(t) => { SettingsState.set-text("dns-servers", t); }
-        }
-        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol == 1: TextField {
-            label: @tr("Name on the certificate");
-            placeholder: "dns.example.com";
-            text: SettingsState.dns-tls-name;
-            supporting: @tr("The server's host name, used to check its certificate");
-            edited(t) => { SettingsState.set-text("dns-tls-name", t); }
+        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol == 1: SettingRow {
+            title: @tr("Name on the certificate");
+            description: @tr("The server's host name, used to check its certificate");
+            LineField {
+                width: 220px;
+                name: @tr("Name on the certificate");
+                placeholder: "dns.example.com";
+                text: SettingsState.dns-tls-name;
+                edited(t) => { SettingsState.set-text("dns-tls-name", t); }
+            }
         }
     }
-    ConnectionTest { }
+    Group { ConnectionTest { } }
 }
 
 component Remote inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     Text {
         text: @tr("Pair your computers and phones to send downloads from one to another.");
         color: Theme.on-surface-variant;
         font-size: Type.small;
         wrap: word-wrap;
     }
-    Anchored {
-        anchor: "remote-device-name";
-        TextField {
-            label: @tr("This device's name");
-            text <=> DevicesState.name;
-            accepted => { DevicesState.save-name(); }
-            changed has-focus => { if (!self.has-focus) { DevicesState.save-name(); } }
+
+    Group {
+        SettingRow {
+            anchor: "remote-device-name";
+            title: @tr("This device's name");
+            LineField {
+                width: 220px;
+                name: @tr("This device's name");
+                text <=> DevicesState.name;
+                accepted => { DevicesState.save-name(); }
+                changed has-focus => { if (!self.has-focus) { DevicesState.save-name(); } }
+            }
+        }
+        SettingRow {
+            anchor: "remote-add-device";
+            title: @tr("Devices");
+            description: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
+            if !DevicesState.findable: Button { kind: ButtonKind.outlined; text: @tr("Let others find this device"); clicked => { DevicesState.be-findable(); } }
+            Button { kind: ButtonKind.filled; text: @tr("Add a device"); clicked => { DevicesState.find(); } }
         }
     }
     for device in DevicesState.devices: DeviceItem { device: device; }
-    Anchored {
-        anchor: "remote-add-device";
-        HorizontalLayout {
-            alignment: start;
-            spacing: 8px;
-            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.add; text: @tr("Add a device"); clicked => { DevicesState.find(); } }
-            if !DevicesState.findable: Button { text: @tr("Let others find this device"); clicked => { DevicesState.be-findable(); } }
+    Group {
+        ToggleRow {
+            anchor: "remote-receive-requests";
+            title: @tr("Receive requests");
+            description: @tr("Paired devices, and browser extensions that know the pairing code, can send downloads here. They arrive in Requests.");
+            checked: SettingsState.receive-links;
+            toggled(v) => { SettingsState.set-bool("receive-links", v); }
+        }
+        ToggleRow {
+            anchor: "remote-remote-control";
+            title: @tr("Remote Control");
+            description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
+            checked: SettingsState.remote-control;
+            toggled(v) => { SettingsState.set-bool("remote-control", v); }
+        }
+        ToggleRow {
+            anchor: "remote-accept-requests";
+            title: @tr("Start incoming requests right away");
+            description: @tr("Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.");
+            checked: SettingsState.accept-requests;
+            toggled(v) => { SettingsState.set-bool("accept-requests", v); }
         }
     }
-    Text {
-        text: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
-        color: Theme.on-surface-variant;
-        font-size: Type.small;
-        wrap: word-wrap;
-    }
-    ToggleRow {
-        anchor: "remote-receive-requests";
-        title: @tr("Receive requests");
-        description: @tr("Paired devices, and browser extensions that know the pairing code, can send downloads here. They arrive in Requests.");
-        checked: SettingsState.receive-links;
-        toggled(v) => { SettingsState.set-bool("receive-links", v); }
-    }
-    ToggleRow {
-        anchor: "remote-remote-control";
-        title: @tr("Remote Control");
-        description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
-        checked: SettingsState.remote-control;
-        toggled(v) => { SettingsState.set-bool("remote-control", v); }
-    }
-    ToggleRow {
-        anchor: "remote-accept-requests";
-        title: @tr("Start incoming requests right away");
-        description: @tr("Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.");
-        checked: SettingsState.accept-requests;
-        toggled(v) => { SettingsState.set-bool("accept-requests", v); }
-    }
-    if SettingsState.remote-control || SettingsState.receive-links: Rectangle {
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container;
-        VerticalLayout {
-            padding: 14px;
-            spacing: 6px;
-            Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.small; }
-            Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-            Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.small; }
-            HorizontalLayout {
-                spacing: 12px;
-                Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; letter-spacing: 2px; vertical-alignment: center; }
-                Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
-                Rectangle { horizontal-stretch: 1; }
-            }
+    if SettingsState.remote-control || SettingsState.receive-links: Group {
+        SettingRow { title: @tr("Address"); Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; } }
+        SettingRow {
+            title: @tr("Pairing code");
+            Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; letter-spacing: 2px; vertical-alignment: center; }
+            Button { kind: ButtonKind.outlined; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
         }
     }
 }
 
-
-component ServerFact inherits VerticalLayout {
-    in property <string> label;
-    in property <string> value;
-    horizontal-stretch: 1;
-    preferred-width: 0px;
-    min-width: 0px;
-    spacing: 2px;
-    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.small; }
-    Text { text: root.value; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
-}
-
-component ServerCard inherits Rectangle {
-    in property <ServerItem> server;
-    property <bool> banned: root.server.banned-until != "";
-    property <bool> limited: root.banned || root.server.pace != "";
-    border-radius: Theme.radius-window;
-    background: Theme.surface-container-low;
-    height: body.preferred-height;
-    body := VerticalLayout {
-        padding: 16px;
-        spacing: 14px;
-        HorizontalLayout {
-            spacing: 12px;
-            Rectangle {
-                width: 40px;
-                height: 40px;
-                y: (parent.height - self.height) / 2;
-                border-radius: Theme.radius-control;
-                background: root.banned ? Theme.error-container : root.limited ? Theme.tertiary-container : Theme.secondary-container;
-                Icon {
-                    source: Icons.dns-o;
-                    colorize: root.banned ? Theme.on-error-container : root.limited ? Theme.on-tertiary-container : Theme.on-secondary-container;
-                }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 4px;
-                Text { text: root.server.host; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; overflow: elide; }
-                HorizontalLayout {
-                    alignment: start;
-                    Rectangle {
-                        height: 20px;
-                        width: badge.preferred-width + 16px;
-                        border-radius: 10px;
-                        background: root.banned ? Theme.error-container : root.limited ? Theme.tertiary-container : Theme.surface-container-highest;
-                        badge := Text {
-                            text: root.banned ? @tr("Banned until {}", root.server.banned-until)
-                                : root.limited ? @tr("Slowed down")
-                                : @tr("Connection limit only");
-                            color: root.banned ? Theme.on-error-container : root.limited ? Theme.on-tertiary-container : Theme.on-surface-variant;
-                            font-size: Type.small;
-                            font-weight: Type.medium;
-                        }
-                    }
-                }
-            }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.delete-o;
-                tooltip: @tr("Forget");
-                clicked => { SettingsState.server-forget(root.server.host); }
-            }
-        }
-        HorizontalLayout {
-            padding-left: 52px;
-            spacing: 16px;
-            ServerFact { label: @tr("Connections"); value: root.server.connections > 0 ? @tr("At most {}", root.server.connections) : @tr("No limit"); }
-            ServerFact { label: @tr("Between requests"); value: root.server.pace != "" ? root.server.pace : @tr("No wait"); }
-            ServerFact { label: @tr("Files"); value: root.server.bounded ? @tr("Only in parts") : @tr("Whole"); }
-        }
-    }
-}
 
 component ServerLimits inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     init => { SettingsState.servers-refresh(); }
+    property <length> host-width: max(80px, root.width - 186px - 88px - 90px - 100px - 40px);
+    property <[TableColumn]> columns: [
+        { title: @tr("Server"), x: 0px, width: root.host-width },
+        { title: @tr("Status"), x: root.host-width, width: 186px },
+        { title: @tr("Connections"), x: root.host-width + 186px, width: 88px },
+        { title: @tr("Between requests"), x: root.host-width + 274px, width: 90px },
+        { title: @tr("Files"), x: root.host-width + 364px, width: 100px },
+    ];
     Text {
         text: @tr("When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads; the wait between requests shrinks again an hour after the last ban. Forget a server to start fresh with it.");
         color: Theme.on-surface-variant;
         font-size: Type.small;
         wrap: word-wrap;
     }
-    if SettingsState.servers.length == 0: VerticalLayout {
-        padding-top: 32px;
-        padding-bottom: 32px;
-        spacing: 8px;
-        alignment: center;
-        HorizontalLayout {
-            alignment: center;
-            Icon { source: Icons.dns-o; colorize: Theme.on-surface-variant; width: 40px; height: 40px; }
-        }
-        Text { text: @tr("No server has set a limit yet"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-        Text { text: @tr("Servers that slow Sağanak down show up here."); horizontal-alignment: center; color: Theme.on-surface-variant; font-size: Type.small; }
+    if SettingsState.servers.length == 0: Group {
+        SettingRow { title: @tr("No server has set a limit yet"); description: @tr("Servers that slow Sağanak down show up here."); }
     }
-    if SettingsState.servers.length > 0: HorizontalLayout {
+    if SettingsState.servers.length > 0: FormRow {
         Text {
             horizontal-stretch: 1;
             text: @tr("{n} server" | "{n} servers" % SettingsState.servers.length);
             color: Theme.on-surface-variant;
             font-size: Type.body;
-            vertical-alignment: center;
         }
-        Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.delete-o; text: @tr("Forget all"); clicked => { SettingsState.servers-forget-all(); } }
+        Button { kind: ButtonKind.outlined; text: @tr("Forget all"); clicked => { SettingsState.servers-forget-all(); } }
     }
-    for server in SettingsState.servers: ServerCard { server: server; }
+    if SettingsState.servers.length > 0: Rectangle {
+        height: servers.preferred-height;
+        border-radius: Theme.radius-window;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        clip: true;
+        servers := VerticalLayout {
+            padding: 1px;
+            PlainHeader { columns: root.columns; }
+            for server[i] in SettingsState.servers: line := TableRow {
+                property <bool> banned: server.banned-until != "";
+                property <bool> limited: self.banned || server.pace != "";
+                property <string> status: self.banned ? @tr("Banned until {}", server.banned-until) : self.limited ? @tr("Slowed down") : @tr("Connection limit only");
+                height: Metrics.control;
+                index: i;
+                accessible-role: list-item;
+                accessible-label: server.host + ", " + self.status;
+                Cell { column: root.columns[0]; text: server.host; tint: Theme.on-surface; }
+                Cell { column: root.columns[1]; text: line.status; tint: line.banned ? Theme.error : Theme.on-surface-variant; }
+                Cell { column: root.columns[2]; text: server.connections > 0 ? @tr("At most {}", server.connections) : @tr("No limit"); tint: Theme.on-surface; }
+                Cell { column: root.columns[3]; text: server.pace != "" ? server.pace : @tr("No wait"); tint: Theme.on-surface; }
+                Cell { column: root.columns[4]; text: server.bounded ? @tr("Only in parts") : @tr("Whole"); tint: Theme.on-surface; }
+                IconButton {
+                    x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
+                    y: (parent.height - self.height) / 2;
+                    width: 28px;
+                    height: 28px;
+                    icon: Icons.delete-o;
+                    tooltip: @tr("Forget");
+                    clicked => { SettingsState.server-forget(server.host); }
+                }
+            }
+        }
+    }
 }
 
 component SiteRules inherits VerticalLayout {
-    spacing: 14px;
+    spacing: 16px;
     pure function join(all: string, text: string, on: bool) -> string {
         return !on ? all : all == "" ? text : all + " · " + text;
     }
@@ -3019,98 +3034,89 @@ component SiteRules inherits VerticalLayout {
         font-size: Type.small;
         wrap: word-wrap;
     }
-    if SettingsState.rules.length == 0: Text {
-        text: @tr("No site rules yet.");
-        color: Theme.on-surface-variant;
-        font-size: Type.body;
-    }
-    for r[i] in SettingsState.rules: Rectangle {
-        height: max(56px, row.preferred-height);
-        StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-        KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.rule-edit(i); } }
-        touch := TouchArea { clicked => { SettingsState.rule-edit(i); } }
-        row := HorizontalLayout {
-            padding: 8px;
-            spacing: 12px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.public-o; colorize: r.enabled ? Theme.primary : Theme.on-surface-variant; }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                Text { text: r.site; color: r.enabled ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body; }
-                Text { text: root.summary(r); color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-            }
-            Switch { y: (parent.height - self.height) / 2; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
+    Group {
+        if SettingsState.rules.length == 0: PlainRow {
+            Text { text: @tr("No site rules yet."); color: Theme.on-surface-variant; font-size: Type.body; }
         }
-    }
-    Anchored {
-        anchor: "sites-add-site-rule";
-        HorizontalLayout {
-            alignment: start;
-            Button { has-icon: true; icon: Icons.add; text: @tr("Add site rule"); clicked => { SettingsState.rule-edit(-1); } }
+        for r[i] in SettingsState.rules: SettingRow {
+            clickable: true;
+            lead: 28px;
+            mark: Icons.public-o;
+            mark-tint: r.enabled ? Theme.primary : Theme.on-surface-variant;
+            title: r.site;
+            description: root.summary(r);
+            pressed => { SettingsState.rule-edit(i); }
+            Switch { checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
+            IconButton { icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
+        }
+        SettingRow {
+            anchor: "sites-add-site-rule";
+            clickable: true;
+            lead: 28px;
+            mark: Icons.add;
+            title: @tr("Add site rule");
+            pressed => { SettingsState.rule-edit(-1); }
         }
     }
 }
 
 component Notifications inherits VerticalLayout {
-    spacing: 14px;
-    ToggleRow {
-        anchor: "notifications-notification-per-download";
-        title: @tr("Notification per download");
-        description: @tr("Show a notification when each download finishes or fails");
-        checked: SettingsState.notify-each;
-        toggled(v) => { SettingsState.set-bool("notify-each", v); }
+    spacing: 16px;
+    Group {
+        ToggleRow {
+            anchor: "notifications-notification-per-download";
+            title: @tr("Notification per download");
+            description: @tr("Show a notification when each download finishes or fails");
+            checked: SettingsState.notify-each;
+            toggled(v) => { SettingsState.set-bool("notify-each", v); }
+        }
     }
 }
 
 component Browser inherits VerticalLayout {
-    spacing: 8px;
+    spacing: 16px;
     Text {
         text: @tr("The Sağanak extension sends downloads, videos and links from the browser to the app.");
         color: Theme.on-surface-variant;
         font-size: Type.small;
         wrap: word-wrap;
     }
-    if ExtensionState.rows.length == 0: Text {
-        text: @tr("No browser Sağanak knows was found.");
-        color: Theme.on-surface-variant;
-        font-size: Type.body;
-    }
-    BrowserRows { }
-    Anchored {
-        anchor: "browser-scan-again";
-        HorizontalLayout {
-            alignment: start;
-            spacing: 8px;
-            Button { text: @tr("Scan again"); clicked => { SettingsState.rescan-browsers(); } }
+
+    if ExtensionState.rows.length > 0: BrowserRows { }
+    Group {
+        SettingRow {
+            anchor: "browser-scan-again";
+            title: @tr("Browsers");
+            description: ExtensionState.rows.length == 0 ? @tr("No browser Sağanak knows was found.") : "";
+            Button { kind: ButtonKind.outlined; text: @tr("Scan again"); clicked => { SettingsState.rescan-browsers(); } }
         }
-    }
-    ToggleRow {
-        anchor: "browser-offer-extension-at-start";
-        title: @tr("Offer the extension at start");
-        description: @tr("While no browser has it, Sağanak suggests adding it when it opens");
-        checked: SettingsState.extension-offer;
-        toggled(v) => { SettingsState.set-bool("extension-offer", v); }
-    }
-    LinkRow {
-        anchor: "browser-repair-browser-connection";
-        icon: Icons.extension-o;
-        title: @tr("Repair browser connection");
-        description: SettingsState.firefox-linked ? @tr("Every browser can start Sağanak's helper") : @tr("A browser can't start Sağanak's helper; click to repair");
-        outward: false;
-        clicked => { SettingsState.repair-firefox(); }
-    }
-    LinkRow {
-        anchor: "browser-extension-page";
-        icon: Icons.extension-o;
-        title: @tr("Extension page");
-        description: @tr("Every release of the extension, for installing by hand");
-        clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/releases?q=ext-v&expanded=true"); }
+        ToggleRow {
+            anchor: "browser-offer-extension-at-start";
+            title: @tr("Offer the extension at start");
+            description: @tr("While no browser has it, Sağanak suggests adding it when it opens");
+            checked: SettingsState.extension-offer;
+            toggled(v) => { SettingsState.set-bool("extension-offer", v); }
+        }
+        LinkRow {
+            anchor: "browser-repair-browser-connection";
+            icon: Icons.extension-o;
+            title: @tr("Repair browser connection");
+            description: SettingsState.firefox-linked ? @tr("Every browser can start Sağanak's helper") : @tr("A browser can't start Sağanak's helper; click to repair");
+            outward: false;
+            clicked => { SettingsState.repair-firefox(); }
+        }
+        LinkRow {
+            anchor: "browser-extension-page";
+            icon: Icons.extension-o;
+            title: @tr("Extension page");
+            description: @tr("Every release of the extension, for installing by hand");
+            clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/releases?q=ext-v&expanded=true"); }
+        }
     }
 }
 
 component About inherits VerticalLayout {
-    spacing: 8px;
+    spacing: 16px;
     HorizontalLayout {
         spacing: 16px;
         padding-bottom: 8px;
@@ -3121,27 +3127,30 @@ component About inherits VerticalLayout {
             Text { text: SettingsState.development ? @tr("Development build {}", SettingsState.version) : @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body; }
         }
     }
-    LinkRow {
-        anchor: "about-source-code";
-        icon: Icons.code-o;
-        title: @tr("Source code");
-        description: "github.com/bilektugrul/Saganak";
-        clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak"); }
-    }
-    LinkRow {
-        anchor: "about-report-problem";
-        icon: Icons.bug-report-o;
-        title: @tr("Report a problem");
-        description: @tr("Open an issue on GitHub");
-        clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/issues"); }
-    }
-    LinkRow {
-        anchor: "about-open-source-libraries";
-        icon: Icons.gavel-o;
-        title: @tr("Open-source libraries");
-        description: @tr("{} libraries and their licenses", SettingsState.libraries.length);
-        outward: false;
-        clicked => { SettingsState.show-libraries(); }
+    Group {
+        LinkRow {
+            anchor: "about-source-code";
+            icon: Icons.code-o;
+            title: @tr("Source code");
+            description: "github.com/bilektugrul/Saganak";
+            clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak"); }
+        }
+        LinkRow {
+            anchor: "about-report-problem";
+            icon: Icons.bug-report-o;
+            title: @tr("Report a problem");
+            description: @tr("Open an issue on GitHub");
+            clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/issues"); }
+        }
+        LinkRow {
+            anchor: "about-open-source-libraries";
+            icon: Icons.gavel-o;
+            title: @tr("Open-source libraries");
+            description: @tr("{} libraries and their licenses", SettingsState.libraries.length);
+            outward: false;
+            clicked => { SettingsState.show-libraries(); }
+        }
+        LinkRow { icon: Icons.code-o; title: @tr("Made with Slint"); clicked => { SettingsState.open-url("https://slint.dev"); } }
     }
     if LanguageState.translators != "": Text {
         text: @tr("Translated by {}", LanguageState.translators);
@@ -3154,16 +3163,6 @@ component About inherits VerticalLayout {
         wrap: word-wrap;
         color: Theme.on-surface-variant;
         font-size: Type.small;
-    }
-    HorizontalLayout {
-        alignment: start;
-        Text {
-            text: @tr("Made with Slint");
-            color: Theme.primary;
-            font-size: Type.small;
-            KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.open-url("https://slint.dev"); } }
-            TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url("https://slint.dev"); } }
-        }
     }
 }
 
@@ -3334,7 +3333,7 @@ export component SettingsPane inherits Rectangle {
     search-box := SearchField {
         x: Locale.at(12px, self.width, parent.width);
         y: 64px;
-        width: 236px;
+        width: 196px;
         placeholder: @tr("Search settings");
         text <=> SettingsState.search-text;
         navigable: true;
@@ -3353,11 +3352,20 @@ export component SettingsPane inherits Rectangle {
         }
     }
     HorizontalLayout {
-        if !Locale.rtl: Rectangle { width: 260px; }
+        if !Locale.rtl: Rectangle { width: 220px; }
         if !Locale.rtl: Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
         VerticalLayout {
             horizontal-stretch: 1;
-            PageBar { title: root.title(SettingsState.category); }
+            PageBar {
+                title: root.title(SettingsState.category);
+                if root.resettable(SettingsState.category): Button {
+                    kind: ButtonKind.outlined;
+                    has-icon: true;
+                    icon: Icons.restart-alt-o;
+                    text: @tr("Reset to defaults");
+                    clicked => { SettingsState.confirm-reset = true; }
+                }
+            }
             flick := ScrollView {
                 vertical-stretch: 1;
                 content-width: self.visible-width;
@@ -3370,12 +3378,12 @@ export component SettingsPane inherits Rectangle {
                 }
                 body := VerticalLayout {
                     x: Locale.at(0px, self.width, parent.width);
-                    width: min(flick.visible-width, 760px);
-                    padding-top: 6px;
+                    width: min(flick.visible-width, 848px);
+                    padding-top: 16px;
                     padding-left: 24px;
                     padding-right: 24px;
                     padding-bottom: 24px;
-                    spacing: 14px;
+                    spacing: 16px;
                     if SettingsState.category == Cat.general: General { }
                     if SettingsState.category == Cat.appearance: Appearance { }
                     if SettingsState.category == Cat.regional: Regional { }
@@ -3398,27 +3406,16 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.browser: Browser { }
                     if SettingsState.category == Cat.remote: Remote { }
                     if SettingsState.category == Cat.about: About { }
-                    if root.resettable(SettingsState.category): HorizontalLayout {
-                        padding-top: 16px;
-                        alignment: start;
-                        Button {
-                            kind: ButtonKind.outlined;
-                            has-icon: true;
-                            icon: Icons.restart-alt-o;
-                            text: @tr("Reset to defaults");
-                            clicked => { SettingsState.confirm-reset = true; }
-                        }
-                    }
                 }
             }
         }
         if Locale.rtl: Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
-        if Locale.rtl: Rectangle { width: 260px; }
+        if Locale.rtl: Rectangle { width: 220px; }
     }
     VerticalLayout {
         x: Locale.at(0px, self.width, parent.width);
         y: 0;
-        width: 260px;
+        width: 220px;
         height: parent.height;
         HorizontalLayout { padding-left: 24px; padding-right: 24px; height: Metrics.bar + 4px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; } }
         Rectangle { height: 52px; }
