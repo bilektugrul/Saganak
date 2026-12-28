@@ -40,6 +40,8 @@ fn check_send_menu(app: &AppWindow, window: &MinimalSoftwareWindow, phone: Devic
     let sent = Rc::new(RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&sent);
     add.on_send(move |id| log.borrow_mut().push(id.into()));
+    add.set_probe_state(0);
+    add.set_video_link(false);
     add.set_link_count(1);
     app.set_adding(true);
     settle(window, 400);
