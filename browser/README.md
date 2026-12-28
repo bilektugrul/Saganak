@@ -24,6 +24,8 @@ folder named after the page title.
 - **Taking over downloads:** downloads the browser starts go to Sağanak when they match the file type, smallest size
   and excluded site rules. A link clicked with Alt or Shift stays in the browser; if the app can't be reached the
   download continues in the browser.
+- **Waiting for approval:** what the extension sends waits on the app's Requests page until it is accepted there.
+- **Send to device:** with a device paired in Sağanak, downloads can be sent to it, through the app on the computer.
 - **Context menu:** "Download with Sağanak" on links, images, video and audio; "Grab all media on the page" and
   "Collect links" on pages.
 - **Paste a link:** a link pasted into the popup is sent with the cookies the browser has for that address, for links
@@ -33,7 +35,7 @@ folder named after the page title.
   the new cookies and identity back and cancels the browser's own copy of the download.
 - **Settings:** takeover rules, filter defaults, button position and deep scan limits (⚙ in the list, or the
   extension's options page).
-- **Languages:** English, and Turkish when the browser runs in Turkish (`shared/_locales/`).
+- **Languages:** English and Turkish (`shared/_locales/`), following the app or the browser, or picked in the options.
 
 ## How it talks to the app
 
@@ -61,8 +63,8 @@ browser it unpacks the extension into the data folder and shows the three steps 
 can be turned off from the window itself or from Settings → Browser extension, which lists each browser with its
 state (connected, update available, not installed, needs repair) and the same buttons.
 
-On Android there is no native messaging: Firefox for Android sends to the link receiver of Sağanak on the same phone
-(see [Firefox](firefox/README.md#firefox-on-android)).
+On Android there is no native messaging: Firefox for Android sends to Sağanak on the same phone, where it
+waits to be accepted (see [Firefox](firefox/README.md#firefox-on-android)).
 
 ## This folder
 

@@ -51,8 +51,8 @@ If signing stays in review and the command times out, download the `.xpi` from A
 
 ## Firefox on Android
 
-Android has no native messaging and no context menu. The extension sends links to the link receiver of Sağanak on
-the same phone (`127.0.0.1:48733`): turn on Settings → Remote control → "Receive links from computer" in the app
+Android has no native messaging and no context menu. The extension sends links to Sağanak on the same phone
+(`127.0.0.1:48733`): turn on Settings → Remote control → "Receive requests" in the app
 and enter the code shown there in the extension's options; the address can stay empty. The buttons over items and the list work as on the
 computer. Regular Firefox for Android doesn't install a self-distributed `.xpi`; that needs a listing on AMO or
 Firefox Nightly with a custom add-on collection.
