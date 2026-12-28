@@ -135,9 +135,11 @@ export component DialogFrame inherits FocusScope {
     in property <bool> can-accept;
     /// Accept only with Ctrl+Enter, for dialogs whose fields take Enter themselves.
     in property <bool> ctrl-accept;
+    /// The content takes the focus when the dialog opens.
+    in property <bool> content-first;
     callback cancel();
     callback accept();
-    init => { self.focus(); }
+    init => { if (!root.content-first) { self.focus(); } }
     key-pressed(e) => {
         // Shift+Tab from the frame itself would leave the dialog; go round to its end instead.
         if (e.text == Key.Backtab && self.has-focus) {
