@@ -251,6 +251,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         total: r.total.into(),
         speed: r.speed.into(),
         eta: r.eta.into(),
+        left: r.left.into(),
         connections: r.connections,
         category: r.category,
         selected,

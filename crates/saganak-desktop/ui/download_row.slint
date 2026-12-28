@@ -14,6 +14,8 @@ export struct DownloadRow {
     total: string,
     speed: string,
     eta: string,
+    // The same for the narrow column, in one unit where that says enough.
+    left: string,
     connections: int,
     category: int,
     selected: bool,
@@ -230,6 +232,8 @@ component ProgressCell inherits Rectangle {
         x: Locale.at(Table.pad, self.width, parent.width);
         width: root.bar-width;
         segments: root.item.segments;
+        track: Theme.outline-variant;
+        marks: false;
     }
     if !root.map: LinearProgress {
         x: Locale.at(Table.pad, self.width, parent.width);
@@ -385,7 +389,7 @@ export component DownloadLine inherits TableRow {
     pure function cell(kind: int) -> string {
         if (kind == 1) { return root.item.total; }
         if (kind == 4) { return root.item.status == S.downloading ? root.item.speed : ""; }
-        if (kind == 5) { return root.item.status == S.downloading && !root.item.recording ? root.item.eta : ""; }
+        if (kind == 5) { return root.item.status == S.downloading ? root.item.left : ""; }
         if (kind == 6) { return root.item.added; }
         if (kind == 7) { return root.item.site; }
         return kind >= 100 ? root.item.extras[kind - 100] : "";

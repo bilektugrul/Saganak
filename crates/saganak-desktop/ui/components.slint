@@ -443,9 +443,12 @@ export struct SegmentBar {
 export component SegmentMap inherits Rectangle {
     in property <[SegmentBar]> segments;
     in property <bool> done;
+    in property <color> track: Theme.surface-container-highest;
+    /// Marks where each open part has come.
+    in property <bool> marks: true;
     height: 6px;
     border-radius: self.height / 2;
-    background: root.done ? Theme.primary : Theme.surface-container-highest;
+    background: root.done ? Theme.primary : root.track;
     clip: true;
     for s in root.segments: Rectangle {
         x: root.width * s.start;
@@ -453,7 +456,7 @@ export component SegmentMap inherits Rectangle {
         background: Theme.primary;
     }
     for s in root.segments: Rectangle {
-        visible: s.open;
+        visible: s.open && root.marks;
         x: root.width * s.end - 1px;
         width: 2px;
         background: Theme.tertiary;

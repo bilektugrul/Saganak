@@ -64,7 +64,7 @@ const MAIN: [(Option<ListColumn>, Column); 8] = [
     ),
     (
         Some(ListColumn::TimeLeft),
-        column(5, "TIME_LEFT", "column_left", 68.0, SortOrder::TimeLeft),
+        column(5, "TIME_LEFT", "column_left", 84.0, SortOrder::TimeLeft),
     ),
     (
         Some(ListColumn::Added),
@@ -179,7 +179,7 @@ mod tests {
                 "SIZE 80",
                 "PROGRESS 140",
                 "STATUS 160",
-                "TIME_LEFT 68",
+                "TIME_LEFT 84",
                 "SITE 140"
             ]
         );

@@ -342,6 +342,8 @@ pub struct Row {
     pub total: String,
     pub speed: String,
     pub eta: String,
+    /// The same for the narrow column; empty while recording.
+    pub left: String,
     pub connections: i32,
     pub category: i32,
     pub progress: f32,
@@ -455,6 +457,10 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
             },
             clock,
         ),
+        left: live
+            .filter(|l| l.recording_ms.is_none())
+            .and_then(|l| l.eta)
+            .map_or_else(String::new, |s| format::short_duration(s, f.units)),
         connections: live.map_or(0, |l| i32::try_from(l.connections).unwrap_or(i32::MAX)),
         category: category_index(d.category()),
         progress: match &merge {

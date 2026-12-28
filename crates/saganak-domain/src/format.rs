@@ -66,6 +66,15 @@ pub fn duration(seconds: u64, units: DurationUnits<'_>) -> String {
     }
 }
 
+/// A duration for a narrow column: without the seconds once there are minutes.
+pub fn short_duration(seconds: u64, units: DurationUnits<'_>) -> String {
+    if (60..3600).contains(&seconds) {
+        format!("{} {}", seconds / 60, units.minute)
+    } else {
+        duration(seconds, units)
+    }
+}
+
 fn with_decimal(number: &str, decimal: char) -> String {
     if decimal == '.' {
         number.to_owned()
@@ -101,5 +110,8 @@ mod tests {
         assert_eq!(duration(75, TR), "1 dk 15 sn");
         assert_eq!(duration(9, TR), "9 sn");
         assert_eq!(duration(100 * 3600, TR), "4 g");
+        assert_eq!(short_duration(59, TR), "59 sn");
+        assert_eq!(short_duration(1080, TR), "18 dk");
+        assert_eq!(short_duration(3725, TR), "1 sa 2 dk");
     }
 }
