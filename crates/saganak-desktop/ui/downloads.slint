@@ -788,6 +788,7 @@ export component DownloadsPane inherits Rectangle {
     // The menu acts on all chosen downloads, not one row.
     property <bool> menu-multi;
     property <bool> menu-blocked;
+    property <bool> menu-by-keys;
     callback row-right-clicked(int);
     callback paste();
     callback search-closed();
@@ -1110,6 +1111,7 @@ export component DownloadsPane inherits Rectangle {
                             if (e.text == Key.Home) { root.list-key("order-top"); return accept; }
                             if (e.text == Key.End) { root.list-key("order-bottom"); return accept; }
                         }
+                        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.open-menu-by-keys(); return accept; }
                         if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
                         if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
                         if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }
@@ -1142,6 +1144,7 @@ export component DownloadsPane inherits Rectangle {
                                 list-keys.focus();
                                 root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
                                 root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                                root.menu-by-keys = false;
                                 empty-menu.show();
                             }
                         }
@@ -1179,21 +1182,9 @@ export component DownloadsPane inherits Rectangle {
                                 activated => { root.row-activated(row.id); }
                                 context-menu(x, y) => {
                                     list-keys.focus();
-                                    root.row-right-clicked(row.id);
-                                    root.menu-multi = root.selected-count > 1;
-                                    root.menu-row = row.id;
-                                    root.menu-blocked = row.wait == 9;
-                                    root.menu-finished = row.status == S.completed;
-                                    root.menu-missing = row.file-missing;
-                                    root.menu-can-pause = row.status <= 6;
-                                    root.menu-gone = row.deleted != "";
-                                    root.menu-file-kept = row.file-kept;
-                                    root.menu-has-page = row.has-page;
-                                    root.menu-torrent = row.torrent;
-                                    root.menu-waiting = row.status == 0;
-                                    root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
-                                    root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
-                                    row-menu.show();
+                                    root.open-row-menu(row, false,
+                                        self.absolute-position.x - root.absolute-position.x + x,
+                                        self.absolute-position.y - root.absolute-position.y + y);
                                 }
                             }
                             }
@@ -1264,6 +1255,38 @@ export component DownloadsPane inherits Rectangle {
         { id: "order-down", text: @tr("Down"), icon: Icons.expand-more },
         { id: "order-bottom", text: @tr("To the bottom"), icon: Icons.expand-more },
     ];
+    function open-row-menu(row: DownloadRow, by-keys: bool, x: length, y: length) {
+        root.row-right-clicked(row.id);
+        root.menu-multi = root.selected-count > 1;
+        root.menu-row = row.id;
+        root.menu-blocked = row.wait == 9;
+        root.menu-finished = row.status == S.completed;
+        root.menu-missing = row.file-missing;
+        root.menu-can-pause = row.status <= 6;
+        root.menu-gone = row.deleted != "";
+        root.menu-file-kept = row.file-kept;
+        root.menu-has-page = row.has-page;
+        root.menu-torrent = row.torrent;
+        root.menu-waiting = row.status == 0;
+        root.menu-by-keys = by-keys;
+        root.menu-x = x;
+        root.menu-y = y;
+        row-menu.show();
+    }
+    /// The menu of the row with the keyboard focus, or that of the empty list without one.
+    function open-menu-by-keys() {
+        let x = list.absolute-position.x - root.absolute-position.x + 24px;
+        let y = list.absolute-position.y - root.absolute-position.y + 24px;
+        if (root.focused-row >= 0 && root.focused-row < root.rows.length) {
+            list.ensure-row-visible(root.focused-row, ScrollBehavior.instant);
+            root.open-row-menu(root.rows[root.focused-row], true, x, y);
+        } else {
+            root.menu-by-keys = true;
+            root.menu-x = x;
+            root.menu-y = y;
+            empty-menu.show();
+        }
+    }
     function menu-picked(id: string) {
         if (root.menu-multi) {
             root.selection-action(id);
@@ -1277,6 +1300,7 @@ export component DownloadsPane inherits Rectangle {
         width: root.menu-width + self.sub-width;
         sub-width: root.submenu-room;
         leftwards: root.menu-leftwards;
+        by-keys: root.menu-by-keys;
         room: root.height - root.menu-y;
         submenus: [
             { of: "t-copy-menu", width: 300px, entries: root.copy-entries },
@@ -1376,6 +1400,7 @@ export component DownloadsPane inherits Rectangle {
     empty-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
+        by-keys: root.menu-by-keys;
         entries: root.status-filter == 5 ? [
             { id: "select-all", text: @tr("Select all"), icon: Icons.select-all, shortcut: "Ctrl+A" },
         ] : [
