@@ -1069,6 +1069,7 @@ export component ScheduleDialog inherits DialogBox {
         title: root.month-title;
         weekdays: root.weekdays;
         cells: root.cells;
+        line: root.height < 560px ? 34px : 44px;
         shift(by) => { root.month-shift(by); }
         picked(i) => { root.day-picked(i); }
     }

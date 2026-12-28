@@ -356,6 +356,8 @@ export component MonthGrid inherits VerticalLayout {
     in property <[DayCell]> cells;
     /// The cell the arrow keys are on; -1 leaves the days to the mouse.
     in property <int> cursor: -1;
+    /// The height of a week.
+    in property <length> line: 44px;
     callback shift(int);
     callback picked(int);
     callback moved(/* days */ int);
@@ -384,7 +386,7 @@ export component MonthGrid inherits VerticalLayout {
         }
     }
     grid := Rectangle {
-        height: 6 * 44px;
+        height: 6 * root.line;
         property <length> cell: self.width / 7;
         keys := FocusScope {
             focus-on-click: false;
@@ -403,15 +405,15 @@ export component MonthGrid inherits VerticalLayout {
         }
         for c[i] in root.cells: Rectangle {
             x: Math.mod(i, 7) * grid.cell;
-            y: Math.floor(i / 7) * 44px + 2px;
+            y: Math.floor(i / 7) * root.line + 2px;
             width: grid.cell;
-            height: 40px;
+            height: root.line - 4px;
             if c.band-left: Rectangle { x: 0; width: 50%; background: Theme.primary.with-alpha(0.14); }
             if c.band-right: Rectangle { x: parent.width / 2; width: 50%; background: Theme.primary.with-alpha(0.14); }
             Rectangle {
-                width: 40px;
-                height: 40px;
-                border-radius: 20px;
+                width: root.line - 4px;
+                height: self.width;
+                border-radius: self.width / 2;
                 border-width: c.today && !c.selected ? 1px : 0;
                 border-color: Theme.primary;
                 background: c.selected ? Theme.primary : touch.has-hover && c.enabled ? Theme.on-surface.with-alpha(0.08) : transparent;
@@ -432,9 +434,9 @@ export component MonthGrid inherits VerticalLayout {
                 }
             }
             if keys.has-focus && root.cursor == i: Rectangle {
-                width: 46px;
-                height: 46px;
-                border-radius: 23px;
+                width: root.line + 2px;
+                height: self.width;
+                border-radius: self.width / 2;
                 border-width: 2px;
                 border-color: Theme.primary;
             }
