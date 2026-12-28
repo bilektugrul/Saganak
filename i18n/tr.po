@@ -2967,6 +2967,41 @@ msgstr "İzleyicileriyle kaydet…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Refresh link"
+msgstr "Bağlantıyı yenile"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Speed & connections"
+msgstr "Hız ve bağlantı"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Sources"
+msgstr "Kaynaklar"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Stream manager"
+msgstr "Akış Yönetimi"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Mirror details"
+msgstr "Kaynak ayrıntıları"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Verify checksum"
+msgstr "Özeti doğrula"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Check connection"
+msgstr "Bağlantıyı denetle"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Magnet link"
 msgstr "Magnet bağlantısı"
 
@@ -3079,6 +3114,11 @@ msgstr "Ayrıntılar"
 msgctxt "desktop:DownloadsPane"
 msgid "Open"
 msgstr "Aç"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Download…"
+msgstr "İndirme…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"

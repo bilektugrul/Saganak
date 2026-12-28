@@ -271,6 +271,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         file_kept: r.file_kept,
         has_page: r.has_page,
         torrent: d.torrent.is_some(),
+        stream: crate::detail::is_stream(d),
         up_speed: SharedString::new(),
         peers: 0,
         seeds: 0,
@@ -1085,6 +1086,12 @@ impl Presenter {
             "locate" => self.locate(id),
             "copy" => crate::clipboard::set_text(&d.url),
             "delete" => self.ask_delete(vec![id]),
+            "refresh" | "limits" | "mirrors" | "checksum" | "diagnose" | "stream" | "sources" => {
+                if let Some(w) = self.window() {
+                    w.set_selected_id(ui_id(id));
+                    w.global::<DetailState>().invoke_act(action.into());
+                }
+            }
             other => {
                 self.common_action(&[id], other);
             }

@@ -807,6 +807,14 @@ fn check_menu_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, Key::Escape);
     press(window, Key::DownArrow);
     assert_eq!(steps.get(), 1, "the focus is back in the list");
+    press(window, Key::Menu);
+    press(window, Key::DownArrow);
+    press(window, Key::DownArrow);
+    press(window, Key::RightArrow);
+    press(window, Key::DownArrow);
+    save(window, "menu-download.png", 1180, 760);
+    press(window, Key::Return);
+    assert_eq!(picked.borrow().last().unwrap(), "41 limits");
     app.on_row_menu(|_, _| {});
     app.set_queue_names(ModelRc::default());
     app.set_queue_entries(ModelRc::default());
