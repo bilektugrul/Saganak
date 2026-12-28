@@ -45,10 +45,10 @@ fn check_send_menu(app: &AppWindow, window: &MinimalSoftwareWindow, phone: Devic
     add.set_link_count(1);
     app.global::<crate::AddState>().set_adding(true);
     settle(window, 400);
-    click(window, 762.0, 533.0, 1);
+    click(window, 453.0, 535.0, 1);
     save(window, "add-send-menu.png", 1180, 760);
     assert!(sent.borrow().is_empty(), "sent without asking");
-    click(window, 740.0, 495.0, 1);
+    click(window, 370.0, 487.0, 1);
     assert_eq!(*sent.borrow(), ["send:a"]);
     app.global::<crate::AddState>().set_adding(false);
     add.set_link_count(0);
