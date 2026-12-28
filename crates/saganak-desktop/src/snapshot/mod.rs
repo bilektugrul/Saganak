@@ -23,6 +23,7 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{Platform, WindowAdapter};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use crate::app::desktop::rescale;
 use crate::app::details::fill;
 use crate::app::settings_page::cat;
 use crate::app::ui_row;
@@ -365,6 +366,25 @@ fn the_row_menu_answers_keys() {
 fn the_table_header_sorts_and_resizes() {
     let (window, app) = open_dark();
     check_table_header(&app, &window);
+}
+
+#[test]
+fn a_new_interface_size_fits_the_window_at_once() {
+    let (window, app) = open_dark();
+    settle(&window, 600);
+    let size = slint::PhysicalSize::new(1770, 1140);
+    rescale(app.window(), 1.5, true);
+    assert_eq!(app.window().size(), size, "a small window grows with what it shows");
+    rescale(app.window(), 1.0, false);
+    assert_eq!(app.window().size(), size, "the main window keeps its size");
+    settle(&window, 600);
+    let at_once = render_once(&window, 1770, 1140);
+    window.set_size(size);
+    settle(&window, 600);
+    assert!(
+        at_once == render_once(&window, 1770, 1140),
+        "resizing changes nothing more"
+    );
 }
 
 #[test]

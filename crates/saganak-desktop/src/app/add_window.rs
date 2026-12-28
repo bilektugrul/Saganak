@@ -187,7 +187,8 @@ impl Presenter {
             f.given = wanted;
             f.grown = true;
         });
-        w.window().set_size(LogicalSize::new(wanted.0, wanted.1));
+        w.window()
+            .set_size(LogicalSize::new(wanted.0, wanted.1).to_physical(scale));
         if let Some(screen) = screen {
             let (x, y) = screen.hold((at.x, at.y), physical(wanted, scale));
             if (x, y) != (at.x, at.y) {

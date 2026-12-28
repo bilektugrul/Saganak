@@ -9,6 +9,7 @@ use saganak_domain::queues::WhenDone;
 use saganak_domain::settings::Settings;
 use saganak_i18n::texts;
 use slint::ComponentHandle;
+use slint::platform::WindowEvent;
 
 use super::Presenter;
 use crate::adding::Request;
@@ -78,6 +79,26 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
         d.clipboard_seq = clipboard_seq();
         d.clipboard_timer = Some(timer);
     });
+}
+
+/// Changes a window's scale. It keeps its size on the screen and lays itself out in the room that leaves, or, when it
+/// `grows`, takes the size that shows as much as before.
+pub fn rescale(window: &slint::Window, factor: f32, grows: bool) {
+    let (size, before) = (window.size(), window.scale_factor());
+    if (before - factor).abs() <= 0.001 {
+        return;
+    }
+    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: factor });
+    if size.width == 0 || size.height == 0 {
+        return;
+    }
+    if grows {
+        window.set_size(size.to_logical(before).to_physical(factor));
+    } else {
+        window.dispatch_event(WindowEvent::Resized {
+            size: size.to_logical(factor),
+        });
+    }
 }
 
 impl Presenter {
@@ -242,20 +263,15 @@ impl Presenter {
     /// Scales the windows to the interface size setting right away.
     pub(super) fn apply_ui_scale(&self) {
         let factor = self.ui_factor();
-        let rescale = |window: &slint::Window| {
-            if (window.scale_factor() - factor).abs() > 0.001 {
-                window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: factor });
-            }
-        };
         if let Some(w) = self.window() {
-            rescale(w.window());
+            rescale(w.window(), factor, false);
         }
         if let Some(w) = self.adding.window() {
-            rescale(w.window());
+            rescale(w.window(), factor, !w.window().is_maximized());
         }
         DESKTOP.with_borrow(|d| {
             if let Some(mini) = &d.mini {
-                rescale(mini.window());
+                rescale(mini.window(), factor, true);
             }
         });
     }
