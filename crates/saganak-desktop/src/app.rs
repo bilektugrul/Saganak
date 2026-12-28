@@ -10,7 +10,7 @@ use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::queues::WhenDone;
 use saganak_domain::requests::RequestId;
-use saganak_domain::settings::{DeleteMode, Settings, SortOrder};
+use saganak_domain::settings::{DeleteMode, Settings, SortOrder, ThemeMode};
 use saganak_i18n::texts;
 use saganak_service::{DownloadService, LiveStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -289,6 +289,11 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     crate::os::trash::set_enabled(s.recycle_deleted);
     w.global::<crate::LogState>().set_verbose(s.verbose_log);
     w.global::<crate::StatsState>().set_recording(s.stats_record);
+    w.invoke_paint_widgets(match s.theme_mode {
+        ThemeMode::System => 0,
+        ThemeMode::Light => 1,
+        ThemeMode::Dark | ThemeMode::Amoled => 2,
+    });
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
     paint_theme(&t, &scheme, s);

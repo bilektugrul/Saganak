@@ -448,6 +448,49 @@ export component ChipRow inherits Rectangle {
     }
 }
 
+/// A slim scroll bar in the theme's colours at the edge of a list, which hides its own.
+export component ListBar inherits Rectangle {
+    in property <bool> across;
+    in property <length> page;
+    in property <length> content;
+    in-out property <length> value;
+    property <length> track: root.across ? root.width : root.height;
+    property <length> reach: max(0px, root.content - root.page);
+    property <length> thumb: root.reach <= 0px ? root.track : min(root.track, max(32px, root.track * (root.page / root.content)));
+    property <length> thumb-at: root.reach <= 0px ? 0px : (root.track - root.thumb) * (-root.value / root.reach);
+    property <bool> lively: touch.has-hover || touch.pressed;
+    function go(to: length) { root.value = -clamp(to, 0px, root.reach); }
+    width: 12px;
+    height: 12px;
+    visible: root.reach > 0.5px;
+    Rectangle {
+        property <length> thick: root.lively ? 8px : 4px;
+        x: root.across ? root.thumb-at : root.width - self.width - 2px;
+        y: root.across ? root.height - self.height - 2px : root.thumb-at;
+        width: root.across ? root.thumb : self.thick;
+        height: root.across ? self.thick : root.thumb;
+        border-radius: self.thick / 2;
+        background: root.lively ? Theme.on-surface-variant : Theme.outline;
+    }
+    touch := TouchArea {
+        property <length> at: root.across ? self.mouse-x : self.mouse-y;
+        property <length> grab;
+        property <bool> held;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                self.held = self.at >= root.thumb-at && self.at <= root.thumb-at + root.thumb;
+                self.grab = self.at - root.thumb-at;
+                if (!self.held) { root.go(-root.value + (self.at < root.thumb-at ? -root.page : root.page)); }
+            }
+        }
+        moved => {
+            if (self.held && root.track > root.thumb) {
+                root.go(root.reach * ((self.at - self.grab) / (root.track - root.thumb)));
+            }
+        }
+    }
+}
+
 export component LinearProgress inherits Rectangle {
     in property <float> progress;
     in property <bool> indeterminate;

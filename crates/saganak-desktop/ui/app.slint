@@ -110,7 +110,14 @@ export component AppWindow inherits Window {
     default-font-size: Type.body;
     default-font-family: Locale.font;
 
-    out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
+    property <color> widgets-ground: Palette.background;
+    // The widgets know the system's scheme only as long as they aren't given one.
+    out property <bool> system-dark: Palette.color-scheme == ColorScheme.unknown ? root.widgets-ground.red < 128
+        : Palette.color-scheme == ColorScheme.dark;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
     callback system-theme-changed();
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
