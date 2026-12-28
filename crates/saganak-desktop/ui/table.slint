@@ -36,6 +36,15 @@ export global Table {
     pure public function row-width(name: length) -> length {
         name + root.rest + 2 * root.edge + root.end-room
     }
+    /// How much of the rows' start is scrolled out of sight.
+    pure public function scrolled(content-x: length, content-width: length, visible: length) -> length {
+        Locale.rtl ? max(0px, content-width - visible) + content-x : -content-x
+    }
+    /// The width of a cell beside the button at the end: a text gets shorter there, a figure goes away as a whole.
+    pure public function free-width(start: length, width: length, whole: bool, scrolled: length, visible: length) -> length {
+        let free = visible - root.end-room - start + scrolled;
+        root.end-room <= 0px || free > width - 1px ? width : whole ? 0px : max(0px, free)
+    }
 }
 
 component HeaderCell inherits Rectangle {
@@ -58,7 +67,7 @@ component HeaderCell inherits Rectangle {
         vertical-alignment: center;
         overflow: elide;
     }
-    if root.sorted: Icon {
+    if root.sorted && root.width > 32px: Icon {
         x: Locale.at(root.column.at-end ? parent.width - Table.pad - label.width - 16px : Table.pad + label.width + 2px, self.width, parent.width);
         size: 14px;
         source: root.column.sorted == 1 ? Icons.expand-less : Icons.expand-more;
@@ -95,11 +104,16 @@ export component TableHeader inherits Rectangle {
         }
     }
     strip := Rectangle {
+        property <length> scrolled: Table.scrolled(root.content-x, root.content-width, root.width);
+        pure function cell-width(c: TableColumn) -> length {
+            c.kind == 0 ? Table.free-width(Table.edge, root.name-width, false, self.scrolled, root.width)
+                : Table.free-width(Table.edge + root.name-width + c.x, c.width, c.at-end || c.kind == 2, self.scrolled, root.width)
+        }
         x: root.content-x;
         width: root.content-width;
         for c in Table.columns: HeaderCell {
             x: Locale.at(c.kind == 0 ? Table.edge : Table.edge + root.name-width + c.x, self.width, parent.width);
-            width: c.kind == 0 ? root.name-width : c.width;
+            width: strip.cell-width(c);
             height: 100%;
             column: c;
             sort => { root.sort(c.kind); }
@@ -110,6 +124,7 @@ export component TableHeader inherits Rectangle {
             x: Locale.at((c.kind == 0 ? Table.edge : Table.edge + root.name-width + c.x) + self.column-width - 5px, self.width, parent.width);
             width: 10px;
             height: 100%;
+            visible: strip.cell-width(c) == self.column-width;
             Rectangle {
                 width: grip.has-hover || grip.pressed ? 2px : 1px;
                 height: grip.has-hover || grip.pressed ? parent.height : parent.height - 12px;

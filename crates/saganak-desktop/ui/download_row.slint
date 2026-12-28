@@ -394,9 +394,11 @@ export component DownloadLine inherits TableRow {
         if (kind == 7) { return root.item.site; }
         return kind >= 100 ? root.item.extras[kind - 100] : "";
     }
+    property <length> scrolled: Table.scrolled(root.content-x, root.width, root.visible-width);
     for c in Table.columns: Rectangle {
         x: Locale.at(c.kind == 0 ? Table.edge : Table.edge + root.name-width + c.x, self.width, parent.width);
-        width: c.kind == 0 ? root.name-width : c.width;
+        width: c.kind == 0 ? Table.free-width(Table.edge, root.name-width, false, root.scrolled, root.visible-width)
+            : Table.free-width(Table.edge + root.name-width + c.x, c.width, c.at-end || c.kind == 2, root.scrolled, root.visible-width);
         height: 100%;
         clip: true;
         if c.kind == 0: NameCell {
@@ -421,7 +423,7 @@ export component DownloadLine inherits TableRow {
         }
         if c.kind != 0 && c.kind != 2 && c.kind != 3: Text {
             x: Table.pad;
-            width: parent.width - 2 * Table.pad;
+            width: max(0px, parent.width - 2 * Table.pad);
             height: 100%;
             text: root.cell(c.kind);
             color: c.at-end ? Theme.on-surface : Theme.on-surface-variant;
