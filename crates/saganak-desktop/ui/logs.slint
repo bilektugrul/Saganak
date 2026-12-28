@@ -2,7 +2,7 @@ import { Text } from "locale.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, FilterChip, SearchField, ContextMenu, DialogFrame } from "components.slint";
+import { IconButton, FilterChip, SearchField, ContextMenu, DialogBox } from "components.slint";
 
 export struct LogRow {
     header: bool,
@@ -259,26 +259,15 @@ export component LogPane inherits Rectangle {
 export component LogDialogs inherits Rectangle {
     width: 100%;
     height: 100%;
-    if LogState.confirm-clear: DialogFrame {
+    if LogState.confirm-clear: DialogBox {
         cancel => { LogState.confirm-clear = false; }
-        Rectangle {
-            width: 400px;
-            height: inner.preferred-height;
-            border-radius: Theme.radius-window;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            inner := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text { text: @tr("Clear log"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
-                Text { text: @tr("These entries will be deleted permanently."); wrap: word-wrap; color: Theme.on-surface-variant; }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { LogState.confirm-clear = false; } }
-                    Button { text: @tr("Clear log"); clicked => { LogState.confirm-clear = false; LogState.clear(); } }
-                }
-            }
+        title: @tr("Clear log");
+        confirm-text: @tr("Clear log");
+        danger: true;
+        accept => {
+            LogState.confirm-clear = false;
+            LogState.clear();
         }
+        Text { text: @tr("These entries will be deleted permanently."); wrap: word-wrap; color: Theme.on-surface-variant; }
     }
 }
