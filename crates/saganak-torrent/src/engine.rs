@@ -176,6 +176,10 @@ pub(crate) struct Known {
     pub(crate) open: Option<BTreeSet<u32>>,
 }
 
+pub(crate) fn has_failed(handle: &ManagedTorrent) -> bool {
+    handle.with_state(|s| matches!(s, ManagedTorrentState::Error(_)))
+}
+
 pub(crate) fn id(key: HashKey) -> TorrentIdOrHash {
     TorrentIdOrHash::Hash(librqbit::dht::Id20::new(key))
 }
@@ -309,7 +313,12 @@ impl Actor {
         Ok((session, handle))
     }
 
-    /// Whether a torrent still here has other files, limits or trackers than it is added with now.
+    /// librqbit stopped the torrent over an error; only adding it anew gets it going.
+    fn broke(&self, key: HashKey) -> bool {
+        self.handle_of(key).is_ok_and(|(_, h)| has_failed(&h))
+    }
+
+    /// Whether a torrent still here failed, or has other files, limits or trackers than it is added with now.
     fn outdated(&self, key: &HashKey, terms: &Terms, paths: &[Option<RelPath>], wanted: &BTreeSet<u32>) -> bool {
         let Some(known) = self.torrents.get(key) else {
             return false;
@@ -318,7 +327,7 @@ impl Actor {
             .registry
             .get(key)
             .is_some_and(|p| p.paths == paths && p.wanted.read().is_ok_and(|w| *w == *wanted));
-        !placed || known.terms != *terms
+        !placed || known.terms != *terms || self.broke(*key)
     }
 
     async fn add(&mut self, mut spec: AddSpec) -> Result<(), TorrentError> {
@@ -508,7 +517,7 @@ impl Actor {
     }
 
     async fn resume(&mut self, key: HashKey) -> Result<(), TorrentError> {
-        if self.torrents.get(&key).is_some_and(|t| t.waiting.changed) {
+        if self.torrents.get(&key).is_some_and(|t| t.waiting.changed) || self.broke(key) {
             return self.readd(key).await;
         }
         let (session, handle) = self.handle_of(key)?;
@@ -623,6 +632,7 @@ impl Actor {
                 if snap.state == EngineTorrentState::Initializing
                     && Instant::now() < until
                     && let Some(p) = previous
+                    && !matches!(p.state, EngineTorrentState::Error(_))
                 {
                     next.insert(*key, p.clone());
                     continue;

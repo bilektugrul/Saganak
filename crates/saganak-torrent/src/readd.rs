@@ -12,7 +12,7 @@ use tokio::time::Instant;
 
 use crate::TorrentError;
 use crate::command::Reply;
-use crate::engine::{Actor, id};
+use crate::engine::{Actor, has_failed, id};
 use crate::status::HashKey;
 
 /// Changes made within this time are applied together.
@@ -201,7 +201,7 @@ impl Actor {
         let known = self.torrents.get(&key).ok_or(TorrentError::NotLoaded)?;
         let placement = self.registry.get(&key).ok_or(TorrentError::NotLoaded)?;
         let wanted = placement.wanted.read().unwrap_or_else(PoisonError::into_inner).clone();
-        if !handle.is_paused() {
+        if !handle.is_paused() && !has_failed(&handle) {
             session.pause(&handle).await?;
         }
         let dir = self.config.data_dir.join("torrent").join("session");
