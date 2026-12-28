@@ -1048,12 +1048,14 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     for x in [580.0, 500.0, 400.0, 300.0, 200.0] {
         at(x, row);
     }
-    for y in [200.0, 300.0, 400.0, 450.0] {
+    // Below the states, the categories and the main queue.
+    let categories = u8::try_from(app.get_categories_present().row_count()).unwrap();
+    let queue = 367.0 + 26.0 * f32::from(categories);
+    for y in [200.0, 300.0, queue] {
         at(190.0, y);
     }
-    at(190.0, 460.0);
     window.dispatch_event(WindowEvent::PointerReleased {
-        position: slint::LogicalPosition::new(190.0, 460.0),
+        position: slint::LogicalPosition::new(190.0, queue),
         button: PointerEventButton::Left,
     });
     settle(window, 100);
