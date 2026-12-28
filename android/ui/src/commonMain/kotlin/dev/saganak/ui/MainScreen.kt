@@ -256,11 +256,18 @@ fun MainScreen(
             bar.AnimatedContent(transitionSpec = { fadeIn(tween(BAR_FADE_MS)) togetherWith fadeOut(tween(BAR_FADE_MS)) }) { shown ->
             if (shown == MainBar.SELECTION) {
                 TopAppBar(
-                    title = { Text(pluralStringResource(Res.plurals.selected_count, selectedCount, selectedCount)) },
+                    title = {
+                        Text(
+                            pluralStringResource(Res.plurals.selected_count, selectedCount, selectedCount),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationIcon = { IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(Res.string.action_close)) } },
                     actions = {
-                        IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(Res.string.action_select_all)) }
                         if (inDeleted) {
+                            IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(Res.string.action_select_all)) }
                             IconButton(onClick = { vm.restore(selection); vm.clearSelection() }) { Icon(Icons.Outlined.RestoreFromTrash, stringResource(Res.string.action_restore)) }
                             IconButton(onClick = { confirmPurge = selection }) { Icon(Icons.Outlined.DeleteForever, stringResource(Res.string.action_delete_forever)) }
                             var more by remember { mutableStateOf(false) }
@@ -292,13 +299,22 @@ fun MainScreen(
                         } else {
                             IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.action_resume)) }
                             IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(Res.string.action_pause)) }
-                            IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(Res.string.action_restart)) }
                             IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
                             var more by remember { mutableStateOf(false) }
-                            if (sendLabel != null) Box {
+                            Box {
                                 IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
                                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                                     DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.action_select_all)) },
+                                        leadingIcon = { Icon(Icons.Default.SelectAll, null) },
+                                        onClick = { vm.selectAll(); more = false },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.action_restart)) },
+                                        leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                        onClick = { confirmRestart = selection; more = false },
+                                    )
+                                    if (sendLabel != null) DropdownMenuItem(
                                         text = { Text(sendLabel) },
                                         leadingIcon = { Icon(Icons.Outlined.Devices, null) },
                                         onClick = {
