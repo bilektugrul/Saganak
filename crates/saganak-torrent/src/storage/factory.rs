@@ -112,47 +112,50 @@ impl SaganakStorage {
         u32::try_from(file_id).unwrap_or(u32::MAX)
     }
 
-    fn wanted(&self, file_id: usize) -> bool {
-        self.placement.paths.get(file_id).is_some_and(Option::is_some)
-            && self
-                .placement
-                .wanted
-                .read()
-                .unwrap_or_else(PoisonError::into_inner)
-                .contains(&Self::index(file_id))
-    }
-
-    fn check_alive(&self) -> io::Result<()> {
+    /// Where the files are now: a resumed torrent may be registered anew while librqbit keeps this storage. Looked up
+    /// before the check, so a storage that was taken never writes to a later placement.
+    fn current(&self) -> io::Result<Arc<TorrentPlacement>> {
+        let placement = self
+            .registry
+            .get(&self.key)
+            .unwrap_or_else(|| Arc::clone(&self.placement));
         if self.alive.load(Ordering::Acquire) {
-            Ok(())
+            Ok(placement)
         } else {
             Err(io::Error::other("storage was taken"))
         }
     }
 
-    fn finished(&self, file_id: usize) -> bool {
-        let files = self.placement.files.lock().unwrap_or_else(PoisonError::into_inner);
+    fn wanted(p: &TorrentPlacement, file_id: usize) -> bool {
+        p.paths.get(file_id).is_some_and(Option::is_some)
+            && p.wanted
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .contains(&Self::index(file_id))
+    }
+
+    fn finished(p: &TorrentPlacement, file_id: usize) -> bool {
+        let files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
         files.done.get(file_id) == Some(&FileDone::Done)
     }
 
     /// The selected file's handle: read-only once it is finished. A finished file is written again only when a check
     /// found it damaged.
-    fn handle(&self, file_id: usize, write: bool) -> io::Result<Arc<std::fs::File>> {
-        let Some(path) = self.placement.paths.get(file_id).and_then(Option::as_ref) else {
+    fn handle(&self, p: &TorrentPlacement, file_id: usize, write: bool) -> io::Result<Arc<std::fs::File>> {
+        let Some(path) = p.paths.get(file_id).and_then(Option::as_ref) else {
             return Err(io::Error::other("no such file"));
         };
-        let mut finished = self.finished(file_id);
+        let mut finished = Self::finished(p, file_id);
         if finished && write {
-            self.registry
-                .reopen_file(&self.key, &self.placement, Self::index(file_id))?;
+            self.registry.reopen_file(&self.key, p, Self::index(file_id))?;
             finished = false;
         }
         let mode = if finished { OpenMode::Read } else { OpenMode::Create };
         self.registry.handles.get((self.key, file_id, !finished), || {
-            let backend = self.placement.backend.as_ref();
-            let path = if finished || !self.placement.part_ext {
+            let backend = p.backend.as_ref();
+            let path = if finished || !p.part_ext {
                 path.clone()
-            } else if self.placement.use_existing {
+            } else if p.use_existing {
                 super::current_name(path, FileDone::NotDone, true, backend)
             } else {
                 super::part_name(path)
@@ -160,7 +163,7 @@ impl SaganakStorage {
             let created = !backend.exists(&path);
             let file = backend.open(&path, mode)?;
             if created {
-                if !self.placement.preallocate {
+                if !p.preallocate {
                     saganak_engine::mark_sparse(&file);
                 }
                 let receipt = FileReceipt {
@@ -180,25 +183,25 @@ impl TorrentStorage for SaganakStorage {
     }
 
     fn pread_exact(&self, file_id: usize, offset: u64, buf: &mut [u8]) -> anyhow::Result<()> {
-        self.check_alive()?;
-        if self.wanted(file_id) {
-            let file = self.handle(file_id, false)?;
-            self.placement.backend.read(&file, buf, offset)?;
+        let p = self.current()?;
+        if Self::wanted(&p, file_id) {
+            let file = self.handle(&p, file_id, false)?;
+            p.backend.read(&file, buf, offset)?;
         } else {
-            self.placement.parts.read(Self::index(file_id), offset, buf);
+            p.parts.read(Self::index(file_id), offset, buf);
         }
         Ok(())
     }
 
     fn pwrite_all(&self, file_id: usize, offset: u64, buf: &[u8]) -> anyhow::Result<()> {
-        self.check_alive()?;
         let note = |n| self.registry.notes.push(self.key, n);
         with_space(&self.alive, note, RETRY_EVERY, GIVE_UP_AFTER, || {
-            if self.wanted(file_id) {
-                let file = self.handle(file_id, true)?;
-                self.placement.backend.write(&file, buf, offset)
+            let p = self.current()?;
+            if Self::wanted(&p, file_id) {
+                let file = self.handle(&p, file_id, true)?;
+                p.backend.write(&file, buf, offset)
             } else {
-                self.placement.parts.write(Self::index(file_id), offset, buf)
+                p.parts.write(Self::index(file_id), offset, buf)
             }
         })?;
         Ok(())
@@ -220,16 +223,16 @@ impl TorrentStorage for SaganakStorage {
     }
 
     fn ensure_file_length(&self, file_id: usize, length: u64) -> anyhow::Result<()> {
-        if !self.wanted(file_id) {
+        let p = self.current()?;
+        if !Self::wanted(&p, file_id) {
             return Ok(());
         }
-        self.check_alive()?;
-        if self.finished(file_id) && self.handle(file_id, false)?.metadata()?.len() >= length {
+        if Self::finished(&p, file_id) && self.handle(&p, file_id, false)?.metadata()?.len() >= length {
             return Ok(());
         }
-        let file = self.handle(file_id, true)?;
+        let file = self.handle(&p, file_id, true)?;
         if file.metadata()?.len() < length {
-            if self.placement.preallocate {
+            if p.preallocate {
                 use fs4::fs_std::FileExt as _;
                 if file.allocate(length).is_err() {
                     file.set_len(length)?;
