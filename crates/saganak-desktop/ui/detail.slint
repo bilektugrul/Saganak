@@ -1,6 +1,8 @@
 import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
-import { DialogBox, Segmented, SegmentBar, TextField, Slider } from "components.slint";
+import { Icons } from "icons.slint";
+import { DialogBox, SegmentBar, TextField, Dropdown, Icon } from "components.slint";
+import { Form, FormRow, NumberLine } from "form.slint";
 import { LogRow } from "logs.slint";
 
 export struct SelectionSummary {
@@ -211,9 +213,31 @@ export component LimitsDialog inherits DialogBox {
     title: @tr("Speed & connections");
     confirm-text: @tr("Apply");
     accept => { root.apply(); }
-    TextField { label: @tr("Speed limit (KB/s)"); text <=> root.limit; supporting: @tr("Empty or 0 = unlimited"); }
-    Text { text: @tr("Connections") + ": " + root.connections; color: Theme.on-surface; }
-    Slider { minimum: 1; maximum: 32; value <=> root.connections; }
+    fields := Form {
+        labels: [@tr("Speed limit"), @tr("Connections")];
+        NumberLine {
+            label: @tr("Speed limit");
+            label-width: fields.label-width;
+            value: root.limit == "" ? -1 : root.limit.to-float();
+            maximum: 10000000;
+            step: 100;
+            empty-allowed: true;
+            placeholder: @tr("Unlimited");
+            hint: @tr("KB/s · 0 is unlimited");
+            edited(v) => { root.limit = v < 0 ? "" : "" + v; }
+            accepted => { root.accept(); }
+        }
+        NumberLine {
+            label: @tr("Connections");
+            label-width: fields.label-width;
+            value: root.connections;
+            minimum: 1;
+            maximum: 32;
+            hint: "1–32";
+            edited(v) => { root.connections = v; }
+            accepted => { root.accept(); }
+        }
+    }
     Text { text: @tr("The connection count applies right away; streams use it from their next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.small; }
 }
 
@@ -234,7 +258,8 @@ export component MirrorsDialog inherits DialogBox {
         font-size: Type.small;
     }
     TextField {
-        label: @tr("Other sources (one link per line)");
+        name: @tr("Other sources (one link per line)");
+        mono: true;
         text <=> root.text;
         placeholder: "https://mirror.example/file.iso";
         multiline: true;
@@ -261,17 +286,48 @@ export component ChecksumDialog inherits DialogBox {
     can-confirm: !root.busy;
     dismiss-text: @tr("Close");
     accept => { root.calculate(); }
-    Segmented {
-            options: root.kinds;
-            selected: root.kind;
-            picked(i) => { root.kind = i; }
+    fields := Form {
+        labels: [@tr("Type"), @tr("Expected"), @tr("Calculated")];
+        FormRow {
+            label: @tr("Type");
+            label-width: fields.label-width;
+            Dropdown {
+                width: 130px;
+                name: @tr("Type");
+                options: root.kinds;
+                current <=> root.kind;
+            }
+            Rectangle { horizontal-stretch: 1; }
         }
-    TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }
-    if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.small; font-family: Type.mono; }
-    if root.verdict >= 0: Text {
-        text: root.verdict == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
-        color: root.verdict == 1 ? Theme.primary : Theme.error;
-        font-size: Type.group;
-        font-weight: Type.semibold;
+        TextField {
+            label: @tr("Expected");
+            label-width: fields.label-width;
+            mono: true;
+            text <=> root.expected;
+            edited => { root.expected-edited(); }
+            accepted => { root.calculate(); }
+        }
+        if root.actual != "": FormRow {
+            label: @tr("Calculated");
+            label-width: fields.label-width;
+            Text {
+                horizontal-stretch: 1;
+                text: root.actual;
+                color: Theme.on-surface;
+                font-size: Type.small;
+                font-family: Type.mono;
+                overflow: elide;
+            }
+        }
+    }
+    if root.verdict >= 0: FormRow {
+        Icon { source: root.verdict == 1 ? Icons.verified-user-o : Icons.error-outline-o; colorize: root.verdict == 1 ? Theme.primary : Theme.error; }
+        Text {
+            horizontal-stretch: 1;
+            text: root.verdict == 1 ? @tr("The checksums match") : @tr("The checksums differ");
+            color: root.verdict == 1 ? Theme.primary : Theme.error;
+            font-size: Type.body;
+            accessible-live-region: AccessibleLiveness.polite;
+        }
     }
 }

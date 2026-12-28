@@ -1,0 +1,507 @@
+import { Locale, Text } from "locale.slint";
+import { ListView } from "std-widgets.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, KeyFocus, FieldBox, FieldList, CheckRow, Spinner } from "components.slint";
+
+/// A box that can be ticked: an audio track, a subtitle.
+export struct Pick {
+    text: string,
+    checked: bool,
+}
+
+/// How wide a label is, drawn nowhere.
+component LabelRuler inherits Text {
+    in property <length> so-far;
+    out property <length> wide: max(root.so-far, self.text == "" ? 0px : self.preferred-width);
+    visible: false;
+    font-size: Type.body;
+}
+
+/// Measures the labels of a form, up to ten of them. It takes no room, but belongs outside a layout.
+export component LabelColumn inherits Rectangle {
+    in property <[string]> labels;
+    in property <length> room;
+    /// For the fields; 0 puts the labels above them, when they would take too much of the row.
+    out property <length> label-width: j.wide > root.room / 3 ? 0px : j.wide;
+    width: 0px;
+    height: 0px;
+    a := LabelRuler { text: root.labels[0]; }
+    b := LabelRuler { text: root.labels[1]; so-far: a.wide; }
+    c := LabelRuler { text: root.labels[2]; so-far: b.wide; }
+    d := LabelRuler { text: root.labels[3]; so-far: c.wide; }
+    e := LabelRuler { text: root.labels[4]; so-far: d.wide; }
+    f := LabelRuler { text: root.labels[5]; so-far: e.wide; }
+    g := LabelRuler { text: root.labels[6]; so-far: f.wide; }
+    h := LabelRuler { text: root.labels[7]; so-far: g.wide; }
+    i := LabelRuler { text: root.labels[8]; so-far: h.wide; }
+    j := LabelRuler { text: root.labels[9]; so-far: i.wide; }
+}
+
+/// Rows of fields whose labels share a column as wide as the longest of them.
+export component Form inherits Rectangle {
+    in property <[string]> labels;
+    in property <length> spacing: 8px;
+    out property <length> label-width: column.label-width;
+    vertical-stretch: 0;
+    column := LabelColumn { labels: root.labels; room: root.width; }
+    VerticalLayout {
+        spacing: root.spacing;
+        @children
+    }
+}
+
+/// A label and what belongs to it. Without a label the row still starts where the fields do.
+export component FormRow inherits Rectangle {
+    in property <string> label;
+    in property <length> label-width;
+    in property <bool> enabled: true;
+    property <length> lead: root.label-width > 0px ? root.label-width + 16px : 0px;
+    property <length> above: root.label != "" && root.label-width <= 0px ? 21px : 0px;
+    height: root.above + max(Metrics.control, cells.preferred-height);
+    if root.label != "": Text {
+        x: Locale.at(0px, self.width, parent.width);
+        y: root.above > 0px ? 0px : (Metrics.control - self.height) / 2;
+        width: root.above > 0px ? parent.width : root.label-width;
+        text: root.label;
+        color: root.enabled ? Theme.on-surface-variant : Theme.on-surface.with-alpha(0.38);
+        font-size: Type.body;
+        overflow: elide;
+    }
+    cells := FlexboxLayout {
+        x: Locale.at(root.lead, self.width, parent.width);
+        y: root.above;
+        width: parent.width - root.lead;
+        height: parent.height - root.above;
+        flex-direction: Locale.row;
+        flex-wrap: FlexboxLayoutWrap.no-wrap;
+        alignment: LayoutAlignment.stretch;
+        cross-axis-alignment: CrossAxisAlignment.center;
+        spacing: 8px;
+        @children
+    }
+}
+
+component SpinButton inherits Rectangle {
+    in property <image> icon;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 22px;
+    background: touch.has-hover && root.enabled ? Theme.on-surface.with-alpha(touch.pressed ? 0.14 : 0.08) : transparent;
+    Icon { size: 12px; source: root.icon; colorize: Theme.on-surface-variant; }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.clicked();
+                again.interval = 400ms;
+                again.running = true;
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { again.running = false; }
+        }
+    }
+    again := Timer {
+        interval: 400ms;
+        running: false;
+        triggered => {
+            self.interval = 60ms;
+            root.clicked();
+        }
+    }
+}
+
+/// A whole number to type or step through. `value` is only read: what is typed goes out through `edited`.
+export component NumberField inherits Rectangle {
+    /// For screen readers.
+    in property <string> name;
+    in property <int> value;
+    in property <int> minimum: 0;
+    in property <int> maximum: 1000000;
+    in property <int> step: 1;
+    in property <bool> enabled: true;
+    /// An empty box stands for −1 and shows the placeholder.
+    in property <bool> empty-allowed;
+    in property <string> placeholder;
+    in property <bool> error;
+    /// Every number in the limits, as it is typed.
+    callback edited(int);
+    /// The number that stands once Enter is pressed or the box is left.
+    callback changed-to(int);
+    callback accepted();
+    property <bool> typing;
+    property <int> typed: input.text.is-float() ? Math.round(input.text.to-float()) : -1;
+    property <bool> right: input.text == "" ? root.empty-allowed
+        : input.text.is-float() && root.typed >= root.minimum && root.typed <= root.maximum;
+    public function focus-input() { input.focus(); }
+    function shown(v: int) -> string { v < 0 && root.empty-allowed ? "" : "" + v }
+    function commit() {
+        root.typing = false;
+        let v = input.text == "" ? (root.empty-allowed ? -1 : root.value)
+            : input.text.is-float() ? max(root.minimum, min(root.maximum, root.typed)) : root.value;
+        input.text = root.shown(v);
+        if (v != root.value) { root.edited(v); }
+        root.changed-to(v);
+    }
+    function go(by: int) {
+        if (!root.enabled) { return; }
+        let from = input.text.is-float() ? root.typed : root.value < 0 ? root.minimum - by : root.value;
+        let v = max(root.minimum, min(root.maximum, from + by));
+        root.typing = false;
+        input.text = root.shown(v);
+        if (v != root.value) {
+            root.edited(v);
+            root.changed-to(v);
+        }
+    }
+    init => { input.text = root.shown(root.value); }
+    changed value => { if (!root.typing) { input.text = root.shown(root.value); } }
+    width: 110px;
+    height: Metrics.control;
+    border-radius: Theme.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: root.error || !root.right ? Theme.error
+        : input.has-focus ? Theme.primary : area.has-hover && root.enabled ? Theme.on-surface : Theme.outline;
+    background: Theme.surface-container-lowest;
+    opacity: root.enabled ? 1 : 0.42;
+    accessible-role: spinbox;
+    accessible-label: root.name;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => { root.go(root.step); }
+    accessible-action-decrement => { root.go(-root.step); }
+    accessible-action-set-value(v) => {
+        input.text = v;
+        root.commit();
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+        scroll-event(e) => {
+            if (!input.has-focus) { return reject; }
+            root.go(e.delta-y > 0px ? root.step : -root.step);
+            accept
+        }
+    }
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(e) => {
+            if (e.text == Key.UpArrow) { root.go(root.step); return accept; }
+            if (e.text == Key.DownArrow) { root.go(-root.step); return accept; }
+            if (e.text == Key.PageUp) { root.go(10 * root.step); return accept; }
+            if (e.text == Key.PageDown) { root.go(-10 * root.step); return accept; }
+            if (e.text == Key.Return) {
+                root.commit();
+                root.accepted();
+            }
+            reject
+        }
+        input := TextInput {
+            x: Locale.at(10px, self.width, parent.width);
+            width: parent.width - 36px;
+            height: self.preferred-height;
+            accessible-role: none;
+            enabled: root.enabled;
+            single-line: true;
+            color: Theme.on-surface;
+            font-size: Type.body;
+            edited => {
+                root.typing = true;
+                if (root.right) { root.edited(self.text == "" ? -1 : root.typed); }
+            }
+            changed has-focus => {
+                if (self.has-focus) { self.select-all(); } else { root.commit(); }
+            }
+        }
+    }
+    if input.text == "" && root.placeholder != "": Text {
+        x: input.x;
+        width: input.width;
+        text: root.placeholder;
+        color: Theme.on-surface-variant.with-alpha(0.7);
+        font-size: Type.body;
+        overflow: elide;
+    }
+    Rectangle {
+        x: Locale.at(parent.width - 24px, self.width, parent.width);
+        width: 1px;
+        height: parent.height - 2px;
+        background: Theme.outline.with-alpha(0.6);
+    }
+    SpinButton {
+        x: Locale.at(parent.width - self.width - 1px, self.width, parent.width);
+        y: 1px;
+        height: parent.height / 2 - 1px;
+        icon: Icons.expand-less;
+        enabled: root.enabled;
+        clicked => { root.go(root.step); }
+    }
+    SpinButton {
+        x: Locale.at(parent.width - self.width - 1px, self.width, parent.width);
+        y: parent.height / 2;
+        height: parent.height / 2 - 1px;
+        icon: Icons.expand-more;
+        enabled: root.enabled;
+        clicked => { root.go(-root.step); }
+    }
+}
+
+/// A labelled number, with what it means after it.
+export component NumberLine inherits FormRow {
+    in property <int> value;
+    in property <int> minimum: 0;
+    in property <int> maximum: 1000000;
+    in property <int> step: 1;
+    in property <bool> empty-allowed;
+    in property <string> placeholder;
+    in property <string> hint;
+    callback edited(int);
+    callback accepted();
+    NumberField {
+        name: root.label;
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        enabled: root.enabled;
+        empty-allowed: root.empty-allowed;
+        placeholder: root.placeholder;
+        edited(v) => { root.edited(v); }
+        accepted => { root.accepted(); }
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.hint;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        overflow: elide;
+    }
+}
+
+export struct RadioOption {
+    title: string,
+    description: string,
+}
+
+/// One choice of several, one Tab stop: the arrow keys choose, Enter is the dialog's.
+export component RadioList inherits Rectangle {
+    in property <string> name;
+    in property <[RadioOption]> options;
+    in property <int> selected;
+    callback picked(int);
+    public function focus-list() { keys.focus-by-keys(); }
+    property <length> line: root.options[0].description != "" ? 44px : Metrics.line;
+    height: root.options.length * root.line;
+    accessible-role: radio-group;
+    accessible-label: root.name;
+    accessible-delegate-focus: root.selected;
+    for o[i] in root.options: Rectangle {
+        y: i * root.line;
+        height: root.line;
+        border-radius: Theme.radius-control;
+        background: touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+        accessible-role: radio-button;
+        accessible-label: o.title;
+        accessible-description: o.description;
+        accessible-checked: i == root.selected;
+        accessible-action-default => { root.picked(i); }
+        Icon {
+            x: Locale.at(7px, self.width, parent.width);
+            y: o.description != "" ? 5px : (parent.height - self.height) / 2;
+            size: 16px;
+            source: i == root.selected ? Icons.radio-button-checked : Icons.radio-button-unchecked;
+            colorize: i == root.selected ? Theme.primary : Theme.on-surface-variant;
+        }
+        Text {
+            x: Locale.at(32px, self.width, parent.width);
+            y: o.description != "" ? 4px : (parent.height - self.height) / 2;
+            width: parent.width - 38px;
+            text: o.title;
+            color: Theme.on-surface;
+            font-size: Type.body;
+            overflow: elide;
+        }
+        if o.description != "": Text {
+            x: Locale.at(32px, self.width, parent.width);
+            y: 23px;
+            width: parent.width - 38px;
+            text: o.description;
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            overflow: elide;
+        }
+        touch := TouchArea { clicked => { root.picked(i); } }
+    }
+    keys := KeyFocus {
+        y: root.selected * root.line;
+        height: root.line;
+        radius: Theme.radius-control;
+        arrows: true;
+        leaves-enter: true;
+        pressed => { root.picked(root.selected); }
+        stepped(d, _) => { root.picked(mod(root.selected + d + root.options.length, root.options.length)); }
+    }
+}
+
+/// A line that unfolds what is under it.
+export component Fold inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> open;
+    callback toggled();
+    height: Metrics.line;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-default => { root.toggled(); }
+    Icon {
+        x: Locale.at(2px, self.width, parent.width);
+        size: 14px;
+        source: root.open ? Icons.expand-more : Locale.rtl ? Icons.chevron-left : Icons.chevron-right;
+        colorize: Theme.on-surface;
+    }
+    label := Text {
+        x: Locale.at(22px, self.width, parent.width);
+        text: root.title;
+        color: Theme.on-surface;
+        font-size: Type.body;
+        font-weight: Type.medium;
+    }
+    Text {
+        x: Locale.at(28px + label.width, self.width, parent.width);
+        width: max(0px, parent.width - 34px - label.width);
+        text: root.hint;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        overflow: elide;
+    }
+    KeyFocus { radius: Theme.radius-control; pressed => { root.toggled(); } }
+    TouchArea { clicked => { root.toggled(); } }
+}
+
+/// What is known of a link, or what goes on with it: an icon and up to three lines, with buttons under them.
+export component StatusRow inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.primary;
+    in property <string> title;
+    in property <string> text;
+    in property <string> note;
+    /// At the end of the title.
+    in property <string> trailing;
+    in property <color> trailing-tint: Theme.on-surface-variant;
+    in property <bool> busy;
+    in property <bool> error;
+    property <color> ink: root.error ? Theme.on-error-container : Theme.on-surface;
+    property <color> soft: root.error ? Theme.on-error-container : Theme.on-surface-variant;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-window;
+    background: root.error ? Theme.error-container : Theme.surface-container;
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        if !Locale.rtl && root.busy: VerticalLayout { alignment: center; Spinner { size: 20px; } }
+        if !Locale.rtl && !root.busy: VerticalLayout { alignment: center; Icon { size: 22px; source: root.icon; colorize: root.error ? root.ink : root.tint; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            if root.title != "": HorizontalLayout {
+                spacing: 12px;
+                if Locale.rtl && root.trailing != "": Text { text: root.trailing; color: root.trailing-tint; font-size: Type.body; font-weight: Type.semibold; }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title;
+                    color: root.ink;
+                    font-size: Type.body;
+                    font-weight: Type.semibold;
+                    wrap: word-wrap;
+                    accessible-live-region: root.error ? AccessibleLiveness.assertive : AccessibleLiveness.polite;
+                }
+                if !Locale.rtl && root.trailing != "": Text { text: root.trailing; color: root.trailing-tint; font-size: Type.body; font-weight: Type.semibold; }
+            }
+            if root.text != "": Text { text: root.text; color: root.ink; font-size: Type.body; wrap: word-wrap; }
+            if root.note != "": Text { text: root.note; color: root.soft; font-size: Type.small; wrap: word-wrap; }
+            @children
+        }
+        if Locale.rtl && root.busy: VerticalLayout { alignment: center; Spinner { size: 20px; } }
+        if Locale.rtl && !root.busy: VerticalLayout { alignment: center; Icon { size: 22px; source: root.icon; colorize: root.error ? root.ink : root.tint; } }
+    }
+}
+
+/// A drop-down list several of whose entries can be ticked.
+export component CheckDropdown inherits FieldBox {
+    in property <[Pick]> picks;
+    callback toggled(int, bool);
+    opened => { if (root.picks.length > 0) { menu.show(); } }
+    stepped => { if (root.picks.length > 0) { menu.show(); } }
+    menu := FieldList {
+        x: Locale.at(root.lead, self.width, root.width);
+        width: root.width - root.lead;
+        lines: min(10, root.picks.length);
+        field-top: root.absolute-position.y + root.above;
+        field-y: root.above;
+        forward-focus: keys;
+        property <int> at;
+        keys := FocusScope {
+            accessible-role: list;
+            accessible-label: root.name;
+            accessible-delegate-focus: menu.at;
+            function go(i: int) {
+                menu.at = max(0, min(root.picks.length - 1, i));
+                list.ensure-row-visible(menu.at, ScrollBehavior.instant);
+            }
+            key-pressed(e) => {
+                if (e.text == Key.DownArrow) { self.go(menu.at + 1); return accept; }
+                if (e.text == Key.UpArrow) { self.go(menu.at - 1); return accept; }
+                if (e.text == Key.PageDown) { self.go(menu.at + 9); return accept; }
+                if (e.text == Key.PageUp) { self.go(menu.at - 9); return accept; }
+                if (e.text == Key.Home) { self.go(0); return accept; }
+                if (e.text == Key.End) { self.go(root.picks.length - 1); return accept; }
+                if (e.text == " ") { root.toggled(menu.at, !root.picks[menu.at].checked); return accept; }
+                if (e.text == Key.Return) { menu.close(); return accept; }
+                if (e.text == Key.Escape) { return reject; }
+                accept
+            }
+            Rectangle {
+                background: Theme.surface-container;
+                border-radius: Theme.radius-window;
+                border-width: 1px;
+                border-color: Theme.outline-variant;
+                drop-shadow-blur: 24px;
+                drop-shadow-offset-y: 2px;
+                drop-shadow-color: #00000060;
+                list := ListView {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    for p[i] in root.picks: Rectangle {
+                        height: Metrics.line;
+                        border-radius: Theme.radius-control;
+                        background: i == menu.at ? Theme.secondary-container : transparent;
+                        CheckRow {
+                            width: parent.width;
+                            height: parent.height;
+                            text: p.text;
+                            checked: p.checked;
+                            controlled: true;
+                            tab-stop: false;
+                            content: i == menu.at ? Theme.on-secondary-container : Theme.on-surface;
+                            toggled(on) => {
+                                menu.at = i;
+                                root.toggled(i, on);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

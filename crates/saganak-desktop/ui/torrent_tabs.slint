@@ -3,6 +3,7 @@ import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Button, ButtonKind, CheckRow, ContextMenu, Dropdown, Segmented, TextField } from "components.slint";
+import { Form, FormRow, NumberLine } from "form.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
 import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote } from "detail_parts.slint";
 
@@ -355,22 +356,52 @@ export component ShareLimitFields inherits VerticalLayout {
                     TorrentTabsState.choice-picked(i);
                 }
             }
-            if TorrentTabsState.choice == 2: HorizontalLayout {
-                spacing: 8px;
-                TextField { horizontal-stretch: 1; label: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
-                TextField { horizontal-stretch: 1; label: @tr("Minutes"); text <=> TorrentTabsState.limit-minutes; }
-            }
-            if TorrentTabsState.choice == 2: HorizontalLayout {
-                spacing: 8px;
-                TextField { horizontal-stretch: 1; label: @tr("Minutes without upload"); text <=> TorrentTabsState.limit-idle; }
-                TextField { horizontal-stretch: 1; label: @tr("Other seeds"); text <=> TorrentTabsState.limit-seeds; }
+            if TorrentTabsState.choice == 2: limit-form := Form {
+                labels: [@tr("Ratio"), @tr("Minutes"), @tr("Minutes without upload"), @tr("Other seeds"), @tr("Then")];
+                FormRow {
+                    label: @tr("Ratio");
+                    label-width: limit-form.label-width;
+                    TextField { width: 110px; name: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                NumberLine {
+                    label: @tr("Minutes");
+                    label-width: limit-form.label-width;
+                    value: TorrentTabsState.limit-minutes == "" ? -1 : TorrentTabsState.limit-minutes.to-float();
+                    maximum: 10000000;
+                    step: 10;
+                    empty-allowed: true;
+                    placeholder: "–";
+                    edited(v) => { TorrentTabsState.limit-minutes = v < 0 ? "" : "" + v; }
+                }
+                NumberLine {
+                    label: @tr("Minutes without upload");
+                    label-width: limit-form.label-width;
+                    value: TorrentTabsState.limit-idle == "" ? -1 : TorrentTabsState.limit-idle.to-float();
+                    maximum: 10000000;
+                    step: 10;
+                    empty-allowed: true;
+                    placeholder: "–";
+                    edited(v) => { TorrentTabsState.limit-idle = v < 0 ? "" : "" + v; }
+                }
+                NumberLine {
+                    label: @tr("Other seeds");
+                    label-width: limit-form.label-width;
+                    value: TorrentTabsState.limit-seeds == "" ? -1 : TorrentTabsState.limit-seeds.to-float();
+                    maximum: 10000000;
+                    step: 1;
+                    empty-allowed: true;
+                    placeholder: "–";
+                    edited(v) => { TorrentTabsState.limit-seeds = v < 0 ? "" : "" + v; }
+                }
+                Dropdown {
+                    label: @tr("Then");
+                    label-width: limit-form.label-width;
+                    options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
+                    current <=> TorrentTabsState.limit-action;
+                }
             }
             if TorrentTabsState.choice == 2: CheckRow { text: @tr("Only when all of them are reached"); checked <=> TorrentTabsState.limit-all; }
-            if TorrentTabsState.choice == 2: Dropdown {
-                label: @tr("Then");
-                options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
-                current <=> TorrentTabsState.limit-action;
-            }
         }
     }
     Section {
@@ -380,11 +411,38 @@ export component ShareLimitFields inherits VerticalLayout {
             padding: 16px;
             spacing: 12px;
             Head { text: @tr("Limits of this torrent"); }
-            HorizontalLayout {
-                spacing: 8px;
-                TextField { horizontal-stretch: 1; label: @tr("Download (KB/s)"); text <=> TorrentTabsState.max-down; }
-                TextField { horizontal-stretch: 1; label: @tr("Upload (KB/s)"); text <=> TorrentTabsState.max-up; }
-                TextField { horizontal-stretch: 1; label: @tr("Peers"); text <=> TorrentTabsState.max-peers; }
+            speed-form := Form {
+                labels: [@tr("Download (KB/s)"), @tr("Upload (KB/s)"), @tr("Peers")];
+                NumberLine {
+                    label: @tr("Download (KB/s)");
+                    label-width: speed-form.label-width;
+                    value: TorrentTabsState.max-down == "" ? -1 : TorrentTabsState.max-down.to-float();
+                    maximum: 10000000;
+                    step: 100;
+                    empty-allowed: true;
+                    placeholder: "–";
+                    edited(v) => { TorrentTabsState.max-down = v < 0 ? "" : "" + v; }
+                }
+                NumberLine {
+                    label: @tr("Upload (KB/s)");
+                    label-width: speed-form.label-width;
+                    value: TorrentTabsState.max-up == "" ? -1 : TorrentTabsState.max-up.to-float();
+                    maximum: 10000000;
+                    step: 100;
+                    empty-allowed: true;
+                    placeholder: "–";
+                    edited(v) => { TorrentTabsState.max-up = v < 0 ? "" : "" + v; }
+                }
+                NumberLine {
+                    label: @tr("Peers");
+                    label-width: speed-form.label-width;
+                    value: TorrentTabsState.max-peers == "" ? -1 : TorrentTabsState.max-peers.to-float();
+                    maximum: 10000000;
+                    step: 10;
+                    empty-allowed: true;
+                    placeholder: "–";
+                    edited(v) => { TorrentTabsState.max-peers = v < 0 ? "" : "" + v; }
+                }
             }
             Small { text: @tr("Empty follows the settings."); }
             CheckRow {

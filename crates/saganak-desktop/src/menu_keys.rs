@@ -1,6 +1,6 @@
 //! Which entry of a menu the keyboard goes to; separators, left out and greyed out entries are passed over.
 
-use slint::{ComponentHandle, Model, ModelRc};
+use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 use crate::{AppWindow, MenuEntry, MenuKeys, SubMenu};
 
@@ -10,6 +10,11 @@ pub fn install(w: &AppWindow) {
     let keys = w.global::<MenuKeys>();
     keys.on_step(|entries, from, by| step(&all(&entries), from, by));
     keys.on_find(|entries, from, letter| find(&all(&entries), from, &letter));
+    keys.on_find_text(|texts, from, letter| {
+        let texts: Vec<SharedString> = texts.iter().collect();
+        search(texts.iter().map(SharedString::as_str), from, &letter)
+    });
+    keys.on_is_letter(|text| text.chars().any(char::is_alphanumeric));
     keys.on_top(|entries, entry, line| top(&all(&entries), entry, line));
     keys.on_sub_of(|submenus, entry| {
         let place = submenus.iter().position(|s: SubMenu| s.of == entry);
@@ -35,12 +40,16 @@ fn step(entries: &[MenuEntry], from: i32, by: i32) -> i32 {
 }
 
 fn find(entries: &[MenuEntry], from: i32, letter: &str) -> i32 {
-    if letter.trim().is_empty() {
-        return from;
-    }
     let names = entries
         .iter()
         .map(|e| if can_be_chosen(e) { e.text.as_str() } else { "" });
+    search(names, from, letter)
+}
+
+fn search<'a>(names: impl ExactSizeIterator<Item = &'a str> + Clone, from: i32, letter: &str) -> i32 {
+    if letter.trim().is_empty() {
+        return from;
+    }
     crate::type_ahead::find(names, usize::try_from(from).ok(), &letter.to_lowercase())
         .and_then(|i| i32::try_from(i).ok())
         .unwrap_or(from)
