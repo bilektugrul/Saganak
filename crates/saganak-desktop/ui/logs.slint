@@ -300,22 +300,22 @@ export component LogMenu inherits Rectangle {
     height: 100%;
     property <int> asked: LogState.menu-asked;
     changed asked => { menu.show(); }
-    property <LogRow> row: LogState.menu-row;
+    property <LogRow> entry: LogState.menu-row;
     menu := ContextMenu {
         x: max(0px, min(LogState.menu-x, root.width - self.width));
         y: LogState.menu-y;
         width: 240px;
         entries: [
             { id: "copy", text: @tr("Copy message"), icon: Icons.content-copy-o, shortcut: "Ctrl+C" },
-            { id: "detail", text: root.row.detail != "" ? @tr("Copy with details") : "" },
-            { separator: root.row.of-download },
-            { id: "show", text: root.row.can-show ? @tr("Show the download") : "" },
-            { id: "only", text: root.row.of-download && LogState.download-name == "" ? @tr("Only this download") : "" },
+            { id: "detail", text: root.entry.detail != "" ? @tr("Copy with details") : "" },
+            { separator: root.entry.of-download },
+            { id: "show", text: root.entry.can-show ? @tr("Show the download") : "" },
+            { id: "only", text: root.entry.of-download && LogState.download-name == "" ? @tr("Only this download") : "" },
         ];
         pick(id) => {
-            if (id == "copy" || id == "detail") { LogState.copy(root.row.id, id == "detail"); }
-            if (id == "show") { LogState.show-download(root.row.id); }
-            if (id == "only") { LogState.only-download(root.row.id); }
+            if (id == "copy" || id == "detail") { LogState.copy(root.entry.id, id == "detail"); }
+            if (id == "show") { LogState.show-download(root.entry.id); }
+            if (id == "only") { LogState.only-download(root.entry.id); }
         }
     }
 }
