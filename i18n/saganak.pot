@@ -3072,11 +3072,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Select"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "Find the file"
 msgstr ""
 

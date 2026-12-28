@@ -1332,8 +1332,6 @@ export component DownloadsPane inherits Rectangle {
             { id: root.menu-has-page ? "source" : "", text: root.menu-has-page ? @tr("Open source page") : "", icon: Icons.open-in-new },
             { id: root.menu-file-kept ? "folder" : "", text: root.menu-file-kept ? @tr("Show in folder") : "", icon: Icons.folder-open-o },
             { separator: true },
-            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
-            { separator: true },
             { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o, shortcut: "Del" },
         ] : root.menu-missing ? [
             { id: "locate", text: @tr("Find the file"), icon: Icons.search },
@@ -1341,7 +1339,6 @@ export component DownloadsPane inherits Rectangle {
             { id: "copy", text: @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
-            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : root.menu-finished ? [
@@ -1353,7 +1350,6 @@ export component DownloadsPane inherits Rectangle {
             { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
-            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : [
@@ -1367,7 +1363,6 @@ export component DownloadsPane inherits Rectangle {
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
-            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ];

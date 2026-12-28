@@ -1082,7 +1082,6 @@ impl Presenter {
             "restart" => self.ask_restart(vec![id]),
             "locate" => self.locate(id),
             "copy" => crate::clipboard::set_text(&d.url),
-            "select" => self.toggle(id),
             "delete" => self.ask_delete(vec![id]),
             other => {
                 self.common_action(&[id], other);
@@ -1126,7 +1125,6 @@ impl Presenter {
                     show_in_folder(&path);
                 }
             }
-            "select" => self.toggle(id),
             "purge" => self.ask_purge(vec![id]),
             _ => {}
         }
