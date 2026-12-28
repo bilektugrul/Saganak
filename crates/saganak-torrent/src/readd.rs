@@ -250,7 +250,7 @@ impl Actor {
             AddTorrentResponse::Added(_, handle) => Ok(handle),
             AddTorrentResponse::AlreadyManaged(_, handle) => {
                 if !paused && handle.is_paused() {
-                    session.unpause(&handle).await?;
+                    crate::recheck::unpause(session, &handle).await?;
                 }
                 Ok(handle)
             }
