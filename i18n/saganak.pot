@@ -3258,6 +3258,11 @@ msgctxt "desktop:ExtensionOffer"
 msgid "Choose “Load unpacked” and pick this folder:"
 msgstr ""
 
+#: crates/saganak-desktop/ui/extension_offer.slint
+msgctxt "desktop:ExtensionOffer"
+msgid "Folder"
+msgstr ""
+
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "System ({})"

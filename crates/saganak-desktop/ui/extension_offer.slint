@@ -1,7 +1,7 @@
-import { Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
-import { Icons } from "icons.slint";
-import { DialogBox, Button, ButtonKind, CheckRow, Spinner } from "components.slint";
+import { DialogBox, Button, ButtonKind, CheckRow, Spinner, TextField } from "components.slint";
+import { FormRow, FramedList } from "form.slint";
 
 /// One browser in the extension offer and on the settings page; `state` 0 connected, 1 outdated, 2 missing,
 /// 3 needs repair.
@@ -36,50 +36,48 @@ export global ExtensionState {
 }
 
 /// The browsers and the extension's state in each, with the button that sets it up.
-export component BrowserRows inherits VerticalLayout {
-    spacing: 8px;
+export component BrowserRows inherits FramedList {
     for row[i] in ExtensionState.rows: Rectangle {
-        border-radius: Theme.radius-window;
-        background: Theme.surface-container;
-        height: line.preferred-height;
-        line := HorizontalLayout {
-            padding: 12px;
-            spacing: 12px;
-            Rectangle {
-                width: 36px;
-                height: 36px;
-                y: (parent.height - self.height) / 2 - 12px;
-                border-radius: Theme.radius-control;
-                background: row.gecko ? Theme.tertiary-container : Theme.secondary-container;
-                Text {
-                    text: row.initial;
-                    color: row.gecko ? Theme.on-tertiary-container : Theme.on-secondary-container;
-                    font-size: Type.group;
-                    font-weight: Type.semibold;
-                }
+        height: max(44px, words.preferred-height);
+        if i > 0: Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+        Rectangle {
+            x: Locale.at(10px, self.width, parent.width);
+            width: 24px;
+            height: 24px;
+            border-radius: Theme.radius-control;
+            background: Theme.surface-container-highest;
+            Text { text: row.initial; color: Theme.on-surface; font-size: Type.small; font-weight: Type.semibold; }
+        }
+        words := VerticalLayout {
+            x: Locale.at(44px, self.width, parent.width);
+            width: parent.width - 56px - side.width - 8px;
+            height: 100%;
+            alignment: center;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 1px;
+            Text { text: row.name; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+            Text {
+                text: (row.state == 0 ? @tr("Connected") : row.state == 1 ? @tr("Update available") : row.state == 2 ? @tr("Not installed") : @tr("Needs repair"))
+                    + (row.detail != "" ? " · " + row.detail : "");
+                color: row.state == 3 ? Theme.error : Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
             }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 2px;
-                alignment: center;
-                Text { text: row.name; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
-                Text {
-                    text: row.state == 0 ? @tr("Connected") : row.state == 1 ? @tr("Update available") : row.state == 2 ? @tr("Not installed") : @tr("Needs repair");
-                    color: row.state == 0 ? Theme.primary : row.state == 3 ? Theme.error : Theme.on-surface-variant;
-                    font-size: Type.body;
-                }
-                if row.detail != "": Text { text: row.detail; color: Theme.on-surface-variant; font-size: Type.small; wrap: word-wrap; }
-                if row.error != "": Text { text: row.error; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
-            }
-            if row.busy: Spinner { size: 24px; y: (parent.height - 24px) / 2 - 12px; }
+            if row.error != "": Text { text: row.error; color: Theme.error; font-size: Type.small; wrap: word-wrap; }
+        }
+        side := HorizontalLayout {
+            x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
+            width: self.preferred-width;
+            height: self.preferred-height;
+            if row.busy: Spinner { size: 18px; }
             if !row.busy && row.state != 0 && !row.manual: Button {
-                y: (parent.height - self.height) / 2 - 12px;
-                kind: row.state == 2 ? ButtonKind.filled : ButtonKind.tonal;
+                kind: row.state == 2 ? ButtonKind.filled : ButtonKind.outlined;
                 text: row.state == 1 ? @tr("Update") : row.state == 2 ? @tr("Install") : @tr("Repair");
                 clicked => { ExtensionState.act(i); }
             }
             if !row.busy && row.manual: Button {
-                y: (parent.height - self.height) / 2 - 12px;
+                kind: ButtonKind.outlined;
                 text: @tr("Download by hand");
                 clicked => { ExtensionState.manual(i); }
             }
@@ -87,25 +85,11 @@ export component BrowserRows inherits VerticalLayout {
     }
 }
 
-component CopyLine inherits Rectangle {
+component CopyLine inherits FormRow {
     in property <string> value;
-    border-radius: Theme.radius-control;
-    background: Theme.surface-container;
-    height: l.preferred-height;
-    l := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 4px;
-        spacing: 8px;
-        Text {
-            horizontal-stretch: 1;
-            text: root.value;
-            color: Theme.on-surface;
-            font-size: Type.body;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Button { text: @tr("Copy"); clicked => { ExtensionState.copy(root.value); } }
-    }
+    in property <string> name;
+    TextField { horizontal-stretch: 1; name: root.name; text: root.value; }
+    Button { kind: ButtonKind.outlined; text: @tr("Copy"); clicked => { ExtensionState.copy(root.value); } }
 }
 
 component Step inherits HorizontalLayout {
@@ -113,11 +97,11 @@ component Step inherits HorizontalLayout {
     in property <string> text;
     spacing: 12px;
     Rectangle {
-        width: 28px;
-        height: 28px;
+        width: 24px;
+        height: 24px;
         border-radius: Theme.radius-control;
-        background: Theme.primary-container;
-        Text { text: root.number; color: Theme.on-primary-container; font-size: Type.body; }
+        background: Theme.surface-container-highest;
+        Text { text: root.number; color: Theme.on-surface; font-size: Type.small; font-weight: Type.semibold; }
     }
     Text {
         horizontal-stretch: 1;
@@ -161,6 +145,7 @@ export component ExtensionOffer inherits DialogBox {
             text: @tr("Connected to {}", ExtensionState.connected);
             color: Theme.primary;
             font-size: Type.body;
+            accessible-live-region: AccessibleLiveness.polite;
         }
         CheckRow {
             text: @tr("Don't ask at start");
@@ -176,9 +161,9 @@ export component ExtensionOffer inherits DialogBox {
     if root.page == 1: VerticalLayout {
         spacing: 12px;
         Step { number: 1; text: @tr("Open the extensions page:"); }
-        CopyLine { value: ExtensionState.steps-address; }
+        CopyLine { name: @tr("Open the extensions page:"); value: ExtensionState.steps-address; }
         Step { number: 2; text: @tr("Turn on Developer mode in its corner."); }
         Step { number: 3; text: @tr("Choose “Load unpacked” and pick this folder:"); }
-        CopyLine { value: ExtensionState.steps-folder; }
+        CopyLine { name: @tr("Folder"); value: ExtensionState.steps-folder; }
     }
 }
