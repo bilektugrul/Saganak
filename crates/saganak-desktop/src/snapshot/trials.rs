@@ -44,6 +44,7 @@ slint::slint! {
             height: parent.height - 30px;
             content-width: max(self.visible-width, root.wide);
             for i in 200: Rectangle {
+                width: list.content-width;
                 height: 32px;
                 Rectangle {
                     x: root.rtl ? parent.width - root.first - 100px : root.first;
