@@ -11,6 +11,8 @@
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
              Description="Saganak download manager" SummaryCodepage="1252" />
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Sağanak is already installed." />
+    <!-- Installs the programs again even when the ones there have the same version, as two builds of one version do. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="saganak.ico" SourceFile="$(var.Assets)\saganak.ico" />
     <Property Id="ARPPRODUCTICON" Value="saganak.ico" />
