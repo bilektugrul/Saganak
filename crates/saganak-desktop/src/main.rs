@@ -123,6 +123,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     apply_scale(&data);
+    #[cfg(windows)]
+    free_hidden_windows();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let _guard = rt.enter();
     let pipe = saganak_ipc::pipe::name(&data);
@@ -282,6 +284,16 @@ fn apply_scale(data: &std::path::Path) {
                 format!("{}", os::dpi::system_scale() * f64::from(scale) / 100.0),
             );
         }
+    }
+}
+
+/// Lets a hidden window go with the memory it is drawn with; Slint makes a new one when it is shown again.
+#[cfg(windows)]
+fn free_hidden_windows() {
+    // SAFETY: called at the start of `main`, before the runtime or any other thread is started.
+    #[allow(unsafe_code)]
+    unsafe {
+        std::env::set_var("SLINT_DESTROY_WINDOW_ON_HIDE", "1");
     }
 }
 
