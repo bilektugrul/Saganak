@@ -434,7 +434,7 @@ fn every_android_index_entry_has_a_row_to_scroll_to() {
     let screens = screens.map(|name| std::fs::read_to_string(format!("{ui}{name}.kt")).unwrap());
     let entry = Regex::new(r"SettingsEntry\(SettingsCategory\.\w+, Res\.string\.(\w+),").unwrap();
     let row = Regex::new(
-        r"\b(?:ToggleRow|SliderRow|Label|NavRow|ChoiceRow)\(\s*stringResource\(Res\.string\.(\w+)[,)]|settingAnchor\(stringResource\(Res\.string\.(\w+)\)\)|\bSettingField\(\s*[^,]+, Res\.string\.(\w+),",
+        r"\b(?:ToggleRow|SliderRow|Label|NavRow|ChoiceRow)\(\s*stringResource\(Res\.string\.(\w+)[,)]|settingAnchor\(stringResource\(Res\.string\.(\w+)\)\)|\bSettingField\(\s*[^,]+, Res\.string\.(\w+),|\bLimitField\(\s*Res\.string\.(\w+),",
     )
     .unwrap();
     let mut rows: HashSet<&str> = row

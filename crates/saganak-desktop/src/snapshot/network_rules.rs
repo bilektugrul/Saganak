@@ -67,10 +67,11 @@ fn the_network_rules_answer_keys() {
     let log = Rc::clone(&calls);
     st.on_set_cell(move |kind, column, on| log.borrow_mut().push((kind, column, on)));
     settle(&window, 100);
-    st.set_search_focus(st.get_search_focus() + 1);
+    w.invoke_restore_focus();
     settle(&window, 50);
-    // Reset, the speed limit, then the table as a whole.
+    // The search, Reset, the speed limit, then the table as a whole.
     for key in [
+        Key::Tab,
         Key::Tab,
         Key::Tab,
         Key::Tab,
@@ -87,12 +88,12 @@ fn the_network_rules_answer_keys() {
     for key in [Key::Home, Key::UpArrow, Key::LeftArrow, Key::Space] {
         press(&window, key);
     }
+    save(&window, "network-rules-focus.png", 1000, 620);
     let metered = 4;
     assert_eq!(
         *calls.borrow(),
         [(1, 1, false), (1, metered, false), (2, metered, true), (1, 1, false)]
     );
-    save(&window, "network-rules-focus.png", 1000, 620);
 }
 
 #[test]
