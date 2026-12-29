@@ -459,3 +459,76 @@ fn a_devices_page_opens_and_nothing_is_sent_to_strangers() {
     assert_eq!((core.devices().len(), core.sent().len()), (0, 0));
     core.rt.block_on(core.service.shutdown());
 }
+
+#[test]
+fn an_update_answer_crosses_whole() {
+    use saganak_service::{NoteBlock, NoteKind, NoteRun, Release, UpdateAnswer, UpdateBuild, VersionNotes};
+    let run = NoteRun {
+        text: "page".into(),
+        code: true,
+        link: Some("https://p".into()),
+        ..NoteRun::default()
+    };
+    let block = NoteBlock {
+        kind: NoteKind::Item,
+        depth: 2,
+        runs: vec![run],
+    };
+    let release = Release {
+        version: "0.9.0".into(),
+        page: "https://r".into(),
+        asset_name: "a.apk".into(),
+        asset_url: "https://a".into(),
+        size: 5,
+        sha256: None,
+        build: Some(UpdateBuild {
+            number: 110,
+            commit: "0123456".into(),
+        }),
+    };
+    let answer = FfiUpdateAnswer::from(UpdateAnswer {
+        offer: Some(release.clone()),
+        notes: vec![VersionNotes {
+            version: "0123456".into(),
+            blocks: vec![block],
+        }],
+        changes: Some(1),
+        ignored: true,
+        note: None,
+    });
+    assert_eq!((answer.changes, answer.ignored, answer.note), (Some(1), true, None));
+    let offer = answer.offer.unwrap_or_else(|| panic!("an offer"));
+    assert_eq!(offer.id, "build:0123456");
+    assert_eq!(Release::from(offer), release);
+    let block = &answer.notes[0].blocks[0];
+    assert_eq!(
+        (answer.notes[0].version.as_str(), block.kind, block.depth),
+        ("0123456", FfiNoteKind::Item, 2)
+    );
+    let run = &block.runs[0];
+    assert_eq!((run.text.as_str(), run.link.as_deref()), ("page", Some("https://p")));
+    assert_eq!((run.bold, run.italic, run.code), (false, false, true));
+}
+
+#[derive(Default)]
+struct Told(Mutex<Vec<(u64, u64)>>);
+
+impl crate::video::InstallProgress for Told {
+    fn progress(&self, done: u64, total: u64) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((done, total));
+    }
+}
+
+#[test]
+fn the_first_and_the_last_progress_are_told() {
+    let told = Arc::new(Told::default());
+    let progress = crate::video::throttled(told.clone());
+    for done in 1..=10 {
+        progress(done, 10);
+    }
+    let seen = told.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    assert_eq!((seen.first(), seen.last()), (Some(&(1, 10)), Some(&(10, 10))));
+}
