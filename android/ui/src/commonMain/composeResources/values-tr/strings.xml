@@ -341,6 +341,17 @@
     <string name="rule_note_mobile">Mobil veri çoğunlukla tarifelidir. Orada da çalışsın istediğiniz satırda Tarifeli de işaretli olmalı: %1$s</string>
     <string name="rule_note_nowhere">Bu satırlar hiçbir ağda çalışmaz: %1$s</string>
     <string name="add_network_rule_hint">Ayarlardaki satırın yerine geçer, yalnız bu indirme için.</string>
+    <string name="rule_holds">Ağ kuralı: %1$s</string>
+    <string name="rule_holds_sharing">Paylaşım bekliyor: %1$s</string>
+    <string name="rule_holds_because">Ağ kuralı yüzünden bekliyor: %1$s</string>
+    <string name="rule_holds_sharing_because">Paylaşım ağ kuralı yüzünden bekliyor: %1$s</string>
+    <string name="rule_off_here">%1$s bu ağda kapalı. İzin verilen ağa geçince kendiliğinden sürer.</string>
+    <string name="rule_own_holds">Bu indirmenin kendi ağ kuralı bekletiyor.</string>
+    <string name="rule_everywhere">Her ağda iner</string>
+    <string name="info_network_rule">Ağ kuralı</string>
+    <string name="action_run_anyway">Yine de indir</string>
+    <string name="action_follow_rule">Ayarlardaki kurala dön</string>
+    <string name="notif_rule_waits">Ağ kuralı bekletiyor</string>
     <string name="add_network_rule">Bu indirmenin bağlantı kuralı</string>
     <string name="settings_http2">HTTP/2 kullan</string>
     <string name="settings_http2_desc">Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)</string>
@@ -1315,7 +1326,7 @@
     <string name="torrent_stop_declined">Paylaşım kapalı</string>
     <string name="torrent_stop_user">Siz durdurdunuz</string>
     <string name="torrent_stop_limit">Paylaşım sınırına ulaştı</string>
-    <string name="torrent_stop_metered">Bağlantı kotalı</string>
+    <string name="torrent_stop_metered">Ağ kuralı</string>
     <string name="torrent_stop_background">Paylaşım uygulama açılınca sürecek</string>
     <string name="torrent_stop_waiting">Bağlantı bekleniyor</string>
     <string name="torrent_uploaded">Yüklenen</string>

@@ -12655,6 +12655,61 @@ msgid "Replaces the row in settings, for this download only."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_holds"
+msgid "Network rule: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_holds_sharing"
+msgid "Sharing waits: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_holds_because"
+msgid "Waiting because of the network rule: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_holds_sharing_because"
+msgid "Sharing waits because of the network rule: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_off_here"
+msgid "%1$s is off on this network. It goes on by itself on an allowed one."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_own_holds"
+msgid "This download's own network rule holds it."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_everywhere"
+msgid "Downloads on any network"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:info_network_rule"
+msgid "Network rule"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:action_run_anyway"
+msgid "Download anyway"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:action_follow_rule"
+msgid "Follow the rule in settings"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_rule_waits"
+msgid "Network rule waits"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:add_network_rule"
 msgid "Connection rule for this download"
 msgstr ""
@@ -17120,7 +17175,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_stop_metered"
-msgid "The connection is metered"
+msgid "The network rule"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

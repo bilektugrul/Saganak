@@ -348,6 +348,17 @@
     <string name="rule_note_mobile">Mobile data is usually metered. Rows that should run there need Metered ticked too: %1$s</string>
     <string name="rule_note_nowhere">These run on no network: %1$s</string>
     <string name="add_network_rule_hint">Replaces the row in settings, for this download only.</string>
+    <string name="rule_holds">Network rule: %1$s</string>
+    <string name="rule_holds_sharing">Sharing waits: %1$s</string>
+    <string name="rule_holds_because">Waiting because of the network rule: %1$s</string>
+    <string name="rule_holds_sharing_because">Sharing waits because of the network rule: %1$s</string>
+    <string name="rule_off_here">%1$s is off on this network. It goes on by itself on an allowed one.</string>
+    <string name="rule_own_holds">This download's own network rule holds it.</string>
+    <string name="rule_everywhere">Downloads on any network</string>
+    <string name="info_network_rule">Network rule</string>
+    <string name="action_run_anyway">Download anyway</string>
+    <string name="action_follow_rule">Follow the rule in settings</string>
+    <string name="notif_rule_waits">Network rule waits</string>
     <string name="add_network_rule">Connection rule for this download</string>
     <string name="settings_http2">Use HTTP/2</string>
     <string name="settings_http2_desc">When off, each connection opens its own TCP connection (usually faster)</string>
@@ -1326,7 +1337,7 @@
     <string name="torrent_stop_declined">Sharing is turned off</string>
     <string name="torrent_stop_user">You stopped it</string>
     <string name="torrent_stop_limit">It reached its share limit</string>
-    <string name="torrent_stop_metered">The connection is metered</string>
+    <string name="torrent_stop_metered">The network rule</string>
     <string name="torrent_stop_background">Sharing waits until the app is open</string>
     <string name="torrent_stop_waiting">Waiting for the connection</string>
     <string name="torrent_uploaded">Uploaded</string>

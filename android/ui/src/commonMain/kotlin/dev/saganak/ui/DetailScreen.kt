@@ -126,7 +126,7 @@ import java.util.Date
 @Composable
 fun DetailScreen(
     vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onOpenSources: () -> Unit,
-    onBack: () -> Unit,
+    onOpenRules: (String) -> Unit, onBack: () -> Unit,
 ) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
@@ -147,7 +147,7 @@ fun DetailScreen(
     LaunchedEffect(id) { vm.checkMissing() }
 
     if (item?.isTorrent == true) {
-        TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onBack)
+        TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onOpenRules, onBack)
         return
     }
 
@@ -314,6 +314,7 @@ fun DetailScreen(
                 )
             }
 
+            HoldCard(vm, item, onOpenRules)
             ErrorCard(item, verified, onVerify)
 
             // Details
@@ -345,6 +346,7 @@ fun DetailScreen(
                     }
                     InfoRow(stringResource(Res.string.info_connections), pluralStringResource(Res.plurals.connections, item.connections, item.connections))
                     InfoRow(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited))
+                    ownRuleText(item)?.let { InfoRow(stringResource(Res.string.info_network_rule), it) }
                     InfoRow(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
                     item.etag?.let { InfoRow("ETag", it, mono = true) }
                     item.lastModified?.let { InfoRow("Last-Modified", it) }

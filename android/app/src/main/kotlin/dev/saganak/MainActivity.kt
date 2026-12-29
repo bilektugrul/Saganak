@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                             onVerify = { open(Screen.Verify(screen.id)) },
                             onOpenStream = { open(Screen.Stream(screen.id)) },
                             onOpenSources = { open(Screen.Sources(screen.id)) },
+                            onOpenRules = { open(Screen.SettingsPage(SettingsCategory.SPEED, it)) },
                             onBack = back,
                         )
                         is Screen.Stream -> StreamScreen(vm, screen.id, back)

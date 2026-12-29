@@ -19,6 +19,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         when (name) {
             ACTION_PAUSE -> controller.pause(listOf(id))
             ACTION_RESUME -> controller.resume(listOf(id))
+            ACTION_RUN_ANYWAY -> controller.runOnAnyNetwork(listOf(id))
             ACTION_CANCEL -> controller.delete(listOf(id), DeleteMode.RECORD_AND_FILES)
             ACTION_PAUSE_ALL -> controller.pauseAll(skipNonResumable = true)
             ACTION_RESUME_ALL -> controller.resumeAll()
@@ -44,6 +45,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_REJECT_REQUEST = "dev.saganak.REJECT_REQUEST"
         const val ACTION_PAUSE = "dev.saganak.PAUSE"
         const val ACTION_RESUME = "dev.saganak.RESUME"
+        const val ACTION_RUN_ANYWAY = "dev.saganak.RUN_ANYWAY"
         const val ACTION_CANCEL = "dev.saganak.CANCEL"
         const val ACTION_PAUSE_ALL = "dev.saganak.PAUSE_ALL"
         const val ACTION_RESUME_ALL = "dev.saganak.RESUME_ALL"
