@@ -141,6 +141,7 @@
     <string name="error_unknown">Unexpected error</string>
     <string name="error_missing_files">The torrent's files are no longer where they were saved</string>
     <string name="error_torrent">Torrent error</string>
+    <string name="error_offer_ended">The sender no longer offers this file</string>
 
     <string name="detail_title">Details</string>
     <string name="detail_missing">Download not found.</string>

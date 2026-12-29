@@ -137,6 +137,7 @@
     <string name="error_unknown">Beklenmeyen hata</string>
     <string name="error_missing_files">Torrentin dosyaları kaydedildikleri yerde değil</string>
     <string name="error_torrent">Torrent hatası</string>
+    <string name="error_offer_ended">Gönderen bu dosyayı artık sunmuyor</string>
     <string name="detail_title">Ayrıntılar</string>
     <string name="detail_missing">İndirme bulunamadı.</string>
     <string name="detail_segments">Parçalar</string>

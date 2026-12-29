@@ -14,6 +14,7 @@ error_background = The system did not allow starting in the background
 error_unknown = Unexpected error
 error_missing_files = The torrent's files are no longer where they were saved
 error_torrent = Torrent error
+error_offer_ended = The sender no longer offers this file
 net_wired = Wired
 net_wifi = Wi-Fi
 net_cellular = Mobile data

@@ -90,6 +90,8 @@ text_enum! {
         MissingFiles = "MISSING_FILES",
         /// The torrent itself is damaged or the torrent engine failed.
         Torrent = "TORRENT",
+        /// The device that offered the file no longer gives it.
+        OfferEnded = "OFFER_ENDED",
         Unknown = "UNKNOWN",
     }
 }

@@ -2,6 +2,8 @@
 
 use std::net::IpAddr;
 
+use crate::download::DownloadId;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RequestId(pub i64);
 
@@ -31,6 +33,8 @@ text_enum! {
         Stream = "STREAM",
         Page = "PAGE",
         Torrent = "TORRENT",
+        /// Files a paired device gives over the local network.
+        Files = "FILES",
     }
 }
 
@@ -44,7 +48,70 @@ text_enum! {
         Rejected = "REJECTED",
         Expired = "EXPIRED",
         Failed = "FAILED",
+        /// The offered files arrived.
+        Done = "DONE",
+        /// The person took the offered files back.
+        Stopped = "STOPPED",
     }
+}
+
+text_enum! {
+    /// How far a file offered to a device is.
+    pub enum FileState {
+        Waiting = "WAITING",
+        Running = "RUNNING",
+        Paused = "PAUSED",
+        /// It couldn't be saved there and may be tried again.
+        Failed = "FAILED",
+        Done = "DONE",
+        Cancelled = "CANCELLED",
+        /// It can no longer be read, or is no longer offered.
+        Lost = "LOST",
+    }
+}
+
+impl FileState {
+    pub const fn is_final(self) -> bool {
+        matches!(self, Self::Done | Self::Cancelled | Self::Lost)
+    }
+}
+
+/// A file offered to a device.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentFile {
+    pub no: u32,
+    pub name: String,
+    pub size: u64,
+    /// Changes with the file, quotes included.
+    pub tag: String,
+    /// Where it is on this device; never told to anyone.
+    pub place: String,
+    pub state: FileState,
+    pub done: u64,
+    pub error: Option<String>,
+}
+
+/// What the files of an offer add up to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SentOffer {
+    pub files: u32,
+    pub size: u64,
+    pub done: u64,
+    /// Paused at the receiver, with no file under way.
+    pub paused: bool,
+    /// A file couldn't be saved at the receiver, and none is under way.
+    pub failed: bool,
+}
+
+/// A file a device offered, and the download it became here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReceivedFile {
+    pub device_id: String,
+    pub uid: String,
+    pub no: u32,
+    pub download: DownloadId,
+    pub state: FileState,
+    pub error: Option<String>,
 }
 
 /// A request sent to a paired device. Times are epoch milliseconds.
@@ -61,8 +128,11 @@ pub struct SentRequest {
     pub state: SentState,
     pub tries: u32,
     pub next_try: Option<i64>,
-    /// Why it failed: `unpaired`, `version`, `timeout` or what the device answered.
+    /// Why it failed: `unpaired`, `version`, `timeout` or what the device answered. An offer of files also has `old`,
+    /// `changed`, `gone`, `reselect` and `cancelled`, and `blocked` while its device can't reach this one.
     pub error: Option<String>,
+    /// The files, when files were offered rather than links.
+    pub offer: Option<SentOffer>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

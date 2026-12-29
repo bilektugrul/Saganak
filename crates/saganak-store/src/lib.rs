@@ -3,6 +3,7 @@
 mod downloads;
 mod legacy;
 mod logs;
+mod received;
 mod requests;
 mod schema;
 mod sent;
@@ -17,6 +18,7 @@ use rusqlite::Connection;
 
 pub use downloads::Downloads;
 pub use logs::Logs;
+pub use received::Received;
 pub use requests::{NewRequest, Requests};
 pub use sent::Sent;
 pub use stats::Stats;
@@ -66,6 +68,10 @@ impl Database {
 
     pub fn logs(&self) -> Logs<'_> {
         Logs::new(self)
+    }
+
+    pub fn received(&self) -> Received<'_> {
+        Received::new(self)
     }
 
     pub fn requests(&self) -> Requests<'_> {

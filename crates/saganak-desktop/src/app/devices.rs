@@ -85,6 +85,8 @@ pub fn sent_row(s: &SentRequest, t: &RowTexts<'_>) -> SentRow {
             SentState::Rejected => 4,
             SentState::Expired => 5,
             SentState::Failed => 6,
+            SentState::Done => 11,
+            SentState::Stopped => 12,
         },
         error: s.error.as_deref().unwrap_or_default().into(),
     }

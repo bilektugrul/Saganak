@@ -2688,6 +2688,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "The sender no longer offers this file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "Unexpected error"
 msgstr ""
 
@@ -8392,6 +8397,11 @@ msgid "Torrent error"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:error_offer_ended"
+msgid "The sender no longer offers this file"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:net_wired"
 msgid "Wired"
 msgstr ""
@@ -11447,6 +11457,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:error_torrent"
 msgid "Torrent error"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:error_offer_ended"
+msgid "The sender no longer offers this file"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

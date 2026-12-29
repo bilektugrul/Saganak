@@ -140,6 +140,7 @@ impl DownloadService {
                     tries: 0,
                     next_try: Some(now),
                     error: None,
+                    offer: None,
                 };
                 new.push((request, text));
             }
@@ -261,7 +262,7 @@ impl DownloadService {
             SentState::Delivered => "log_request_sent",
             SentState::Accepted => "log_request_answered",
             SentState::Rejected => "log_request_refused",
-            SentState::Queued | SentState::Expired | SentState::Failed => return,
+            SentState::Queued | SentState::Expired | SentState::Failed | SentState::Done | SentState::Stopped => return,
         };
         if let Some(s) = self.sent().iter().find(|s| s.uid == uid) {
             self.inner.log.say(

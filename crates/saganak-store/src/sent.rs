@@ -1,15 +1,61 @@
 //! Downloads sent to paired devices. What is sent (`payload`) is forgotten once it arrived.
 
 use rusqlite::{OptionalExtension, Row, params};
-use saganak_domain::requests::{SentRequest, SentState};
+use saganak_domain::requests::{FileState, SentFile, SentOffer, SentRequest, SentState};
 
 use crate::{Database, Result};
 
-const COLUMNS: &str =
-    "id, uid, device_id, device_name, created_at, title, items, state, tries, next_try, error FROM sent_requests";
+const COLUMNS: &str = "id, uid, device_id, device_name, created_at, title, items, state, tries, next_try, error, offer,
+    files, bytes, arrived, running, paused, failed FROM sent_requests LEFT JOIN
+    (SELECT uid AS offer_uid, COUNT(*) AS files, SUM(size) AS bytes,
+        SUM(CASE state WHEN 'DONE' THEN size ELSE done END) AS arrived, SUM(state = 'RUNNING') AS running,
+        SUM(state = 'PAUSED') AS paused, SUM(state = 'FAILED') AS failed
+        FROM sent_files GROUP BY uid) ON offer_uid = uid";
+
+/// An offer whose files may still be fetched.
+const OPEN_OFFER: &str = "(offer = 1 AND state IN ('DELIVERED', 'ACCEPTED'))";
+
+fn signed(n: u64) -> i64 {
+    i64::try_from(n).unwrap_or(i64::MAX)
+}
+
+fn unsigned(n: i64) -> u64 {
+    u64::try_from(n).unwrap_or(0)
+}
 
 pub struct Sent<'a> {
     db: &'a Database,
+}
+
+fn offer_from(row: &Row<'_>) -> rusqlite::Result<Option<SentOffer>> {
+    if !row.get::<_, bool>(11)? {
+        return Ok(None);
+    }
+    let count = |i| row.get::<_, Option<i64>>(i).map(Option::unwrap_or_default);
+    let idle = count(15)? == 0;
+    Ok(Some(SentOffer {
+        files: u32::try_from(count(12)?).unwrap_or(u32::MAX),
+        size: unsigned(count(13)?),
+        done: unsigned(count(14)?),
+        paused: idle && count(16)? > 0,
+        failed: idle && count(17)? > 0,
+    }))
+}
+
+fn file_from(row: &Row<'_>) -> rusqlite::Result<Option<SentFile>> {
+    let Ok(state) = row.get::<_, String>(5)?.parse() else {
+        return Ok(None);
+    };
+    Ok(Some(SentFile {
+        no: row.get(0)?,
+        name: row.get(1)?,
+        size: unsigned(row.get(2)?),
+        tag: row.get(3)?,
+        place: row.get(4)?,
+        state,
+        done: unsigned(row.get(6)?),
+        error: row.get(7)?,
+    }))
 }
 
 /// `None` for a row with a state only a newer version knows.
@@ -29,6 +75,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Option<SentRequest>> {
         tries: row.get(8)?,
         next_try: row.get(9)?,
         error: row.get(10)?,
+        offer: offer_from(row)?,
     }))
 }
 
@@ -66,6 +113,157 @@ impl<'a> Sent<'a> {
         }
         tx.commit()?;
         Ok(ids)
+    }
+
+    /// Saves an offer with its files.
+    pub fn insert_offer(&self, s: &SentRequest, files: &[SentFile]) -> Result<i64> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO sent_requests (uid, device_id, device_name, created_at, title, items, state, tries, next_try,
+             error, payload, offer, touched_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, '{}', 1, ?4)",
+            params![
+                s.uid,
+                s.device_id,
+                s.device_name,
+                s.created_at,
+                s.title,
+                s.items,
+                s.state.as_str(),
+                s.tries,
+                s.next_try,
+                s.error
+            ],
+        )?;
+        let id = tx.last_insert_rowid();
+        for f in files {
+            tx.execute(
+                "INSERT INTO sent_files (uid, no, name, size, tag, place, state, done, error)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    s.uid,
+                    f.no,
+                    f.name,
+                    signed(f.size),
+                    f.tag,
+                    f.place,
+                    f.state.as_str(),
+                    signed(f.done),
+                    f.error
+                ],
+            )?;
+        }
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// The files of an offer, in the order they were chosen.
+    pub fn files(&self, uid: &str) -> Result<Vec<SentFile>> {
+        let conn = self.db.conn();
+        let mut statement = conn.prepare_cached(
+            "SELECT no, name, size, tag, place, state, done, error FROM sent_files WHERE uid = ?1 ORDER BY no",
+        )?;
+        let rows = statement.query_map([uid], file_from)?;
+        Ok(rows
+            .filter_map(rusqlite::Result::transpose)
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// An offer made to this device; nothing about offers made to others.
+    pub fn offered(&self, device: &str, uid: &str) -> Result<Option<(i64, SentState)>> {
+        let found: Option<(i64, String)> = self
+            .db
+            .conn()
+            .prepare_cached("SELECT id, state FROM sent_requests WHERE device_id = ?1 AND uid = ?2 AND offer = 1")?
+            .query_row([device, uid], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?;
+        Ok(found.and_then(|(id, state)| Some((id, state.parse().ok()?))))
+    }
+
+    /// Notes how far a file is; false when nothing changed or its end was already known.
+    pub fn set_file(&self, uid: &str, no: u32, state: FileState, error: Option<&str>) -> Result<bool> {
+        let changed = self
+            .db
+            .conn()
+            .prepare_cached(
+                "UPDATE sent_files SET state = ?3, error = ?4 WHERE uid = ?1 AND no = ?2
+                 AND (state <> ?3 OR error IS NOT ?4) AND state NOT IN ('DONE', 'CANCELLED', 'LOST')",
+            )?
+            .execute(params![uid, no, state.as_str(), error])?;
+        Ok(changed == 1)
+    }
+
+    /// Notes how much of a file is at the receiver.
+    pub fn set_done(&self, uid: &str, no: u32, done: u64) -> Result<()> {
+        self.db
+            .conn()
+            .prepare_cached("UPDATE sent_files SET done = min(?3, size) WHERE uid = ?1 AND no = ?2")?
+            .execute(params![uid, no, signed(done)])?;
+        Ok(())
+    }
+
+    /// Notes that something of an offer was asked for.
+    pub fn touch(&self, uid: &str, now: i64) -> Result<()> {
+        self.db
+            .conn()
+            .prepare_cached("UPDATE sent_requests SET touched_at = ?2 WHERE uid = ?1")?
+            .execute(params![uid, now])?;
+        Ok(())
+    }
+
+    /// The offers whose files may still be fetched and weren't since `before`: the device and the number.
+    pub fn stale(&self, before: i64) -> Result<Vec<(String, String)>> {
+        let conn = self.db.conn();
+        let mut statement = conn.prepare_cached(&format!(
+            "SELECT device_id, uid FROM sent_requests WHERE {OPEN_OFFER} AND touched_at < ?1"
+        ))?;
+        let rows = statement.query_map([before], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Ends an offer that isn't over, in `state`, and has its device told; false when it was over.
+    pub fn end(&self, uid: &str, state: SentState, error: Option<&str>, now: i64) -> Result<bool> {
+        let changed = self
+            .db
+            .conn()
+            .prepare_cached(
+                "UPDATE sent_requests SET state = ?2, error = ?3, touched_at = ?4, end_due = 1, next_try = NULL,
+                 payload = NULL WHERE uid = ?1 AND offer = 1 AND state IN ('QUEUED', 'DELIVERED', 'ACCEPTED')",
+            )?
+            .execute(params![uid, state.as_str(), error, now])?;
+        Ok(changed == 1)
+    }
+
+    /// The ended offers the device is still to be told about.
+    pub fn ended(&self, device: &str) -> Result<Vec<String>> {
+        let conn = self.db.conn();
+        let mut statement =
+            conn.prepare_cached("SELECT uid FROM sent_requests WHERE device_id = ?1 AND end_due = 1 ORDER BY id")?;
+        let rows = statement.query_map([device], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The device knows that these offers ended.
+    pub fn end_told(&self, device: &str, uids: &[String]) -> Result<()> {
+        let conn = self.db.conn();
+        let mut statement =
+            conn.prepare_cached("UPDATE sent_requests SET end_due = 0 WHERE device_id = ?1 AND uid = ?2")?;
+        for uid in uids {
+            statement.execute(params![device, uid])?;
+        }
+        Ok(())
+    }
+
+    /// Whether an offer still waits for its device, may be fetched, or has an end to tell.
+    pub fn offers_open(&self) -> Result<bool> {
+        Ok(self.db.conn().query_row(
+            &format!(
+                "SELECT EXISTS (SELECT 1 FROM sent_requests WHERE {OPEN_OFFER} OR end_due = 1
+                OR (offer = 1 AND state = 'QUEUED'))"
+            ),
+            [],
+            |row| row.get(0),
+        )?)
     }
 
     /// Newest first.
@@ -107,7 +305,8 @@ impl<'a> Sent<'a> {
             .conn()
             .prepare_cached(
                 "UPDATE sent_requests SET state = ?3, error = ?4, next_try = NULL, payload = NULL
-                 WHERE device_id = ?1 AND uid = ?2 AND state <> ?3",
+                 WHERE device_id = ?1 AND uid = ?2 AND state <> ?3
+                 AND NOT (offer = 1 AND state IN ('DONE', 'STOPPED', 'FAILED'))",
             )?
             .execute(params![device, uid, state.as_str(), error])?;
         Ok(changed == 1)
@@ -140,16 +339,26 @@ impl<'a> Sent<'a> {
         Ok(removed == 1)
     }
 
-    /// Drops what was settled and is older than `before`, or isn't among the newest `most`.
+    /// Drops what was settled and is older than `before`, or isn't among the newest `most`. Offers that may still be
+    /// fetched stay, and so do ended ones their device doesn't know about yet.
     pub fn prune(&self, before: i64, most: usize) -> Result<()> {
-        self.db.conn().execute(
-            "DELETE FROM sent_requests WHERE state <> ?1 AND (created_at < ?2 OR id NOT IN
-             (SELECT id FROM sent_requests WHERE state <> ?1 ORDER BY created_at DESC, id DESC LIMIT ?3))",
+        let conn = self.db.conn();
+        conn.execute(
+            &format!(
+                "DELETE FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
+                 AND (coalesce(touched_at, created_at) < ?2 OR (end_due = 0 AND id NOT IN
+                 (SELECT id FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
+                  ORDER BY created_at DESC, id DESC LIMIT ?3)))"
+            ),
             params![
                 SentState::Queued.as_str(),
                 before,
                 i64::try_from(most).unwrap_or(i64::MAX)
             ],
+        )?;
+        conn.execute(
+            "DELETE FROM sent_files WHERE uid NOT IN (SELECT uid FROM sent_requests)",
+            [],
         )?;
         Ok(())
     }
@@ -172,6 +381,7 @@ mod tests {
             tries: 0,
             next_try: Some(at),
             error: None,
+            offer: None,
         };
         (request, "{}".into())
     }

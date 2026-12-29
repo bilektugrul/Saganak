@@ -50,6 +50,9 @@ pub enum DownloadError {
     /// A torrent's files are no longer where they were saved.
     #[error("{0}")]
     MissingFiles(String),
+    /// The device that offered the file no longer gives it; the text is the reason's code.
+    #[error("{0}")]
+    OfferEnded(String),
     #[error("{0}")]
     Unknown(String),
 }
@@ -107,6 +110,7 @@ impl DownloadError {
             Self::Storage(_) => ErrorKind::Storage,
             Self::Torrent(_) => ErrorKind::Torrent,
             Self::MissingFiles(_) => ErrorKind::MissingFiles,
+            Self::OfferEnded(_) => ErrorKind::OfferEnded,
             Self::Unknown(_) => ErrorKind::Unknown,
         }
     }

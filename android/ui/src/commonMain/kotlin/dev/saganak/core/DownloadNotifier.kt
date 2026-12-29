@@ -36,5 +36,6 @@ fun errorText(kind: ErrorKind?): StringResource = when (kind) {
     ErrorKind.BACKGROUND_RESTRICTED -> Res.string.error_background
     ErrorKind.MISSING_FILES -> Res.string.error_missing_files
     ErrorKind.TORRENT -> Res.string.error_torrent
+    ErrorKind.OFFER_ENDED -> Res.string.error_offer_ended
     ErrorKind.UNKNOWN, null -> Res.string.error_unknown
 }

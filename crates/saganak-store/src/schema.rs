@@ -160,6 +160,35 @@ CREATE TABLE sent_requests (
 ALTER TABLE files ADD COLUMN download_id INTEGER;
 CREATE INDEX files_download ON files (download_id) WHERE download_id IS NOT NULL;
 ",
+    r"
+ALTER TABLE sent_requests ADD COLUMN offer INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sent_requests ADD COLUMN touched_at INTEGER;
+ALTER TABLE sent_requests ADD COLUMN end_due INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE sent_files (
+    uid TEXT NOT NULL,
+    no INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    place TEXT NOT NULL,
+    state TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    PRIMARY KEY (uid, no)
+) WITHOUT ROWID;
+CREATE TABLE received_files (
+    device_id TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    no INTEGER NOT NULL,
+    download_id INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    error TEXT,
+    due INTEGER NOT NULL DEFAULT 1,
+    changed_at INTEGER NOT NULL,
+    PRIMARY KEY (device_id, uid, no)
+) WITHOUT ROWID;
+CREATE INDEX received_files_download ON received_files (download_id);
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

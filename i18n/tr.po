@@ -2712,6 +2712,11 @@ msgstr "Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "The sender no longer offers this file"
+msgstr "Gönderen bu dosyayı artık sunmuyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "Unexpected error"
 msgstr "Beklenmeyen hata"
 
@@ -8431,6 +8436,11 @@ msgid "Torrent error"
 msgstr "Torrent hatası"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:error_offer_ended"
+msgid "The sender no longer offers this file"
+msgstr "Gönderen bu dosyayı artık sunmuyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:net_wired"
 msgid "Wired"
 msgstr "Kablolu"
@@ -11496,6 +11506,11 @@ msgstr "Torrentin dosyaları kaydedildikleri yerde değil"
 msgctxt "android:error_torrent"
 msgid "Torrent error"
 msgstr "Torrent hatası"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:error_offer_ended"
+msgid "The sender no longer offers this file"
+msgstr "Gönderen bu dosyayı artık sunmuyor"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:detail_title"

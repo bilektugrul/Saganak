@@ -97,6 +97,7 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
             tries,
             next_try: None,
             error: error.map(str::to_owned),
+            offer: None,
         };
         sent_row(&request, &t)
     };
