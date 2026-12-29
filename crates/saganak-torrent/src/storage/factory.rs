@@ -18,9 +18,11 @@ use super::space::{GIVE_UP_AFTER, RETRY_EVERY, with_space};
 use super::{HandleBudget, Notes, OpenMode, StorageNote, TorrentPlacement};
 use crate::status::HashKey;
 
+type Unchecked = (Arc<Geometry>, Arc<Pending>);
+
 pub struct StorageRegistry {
     map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
-    pending: RwLock<HashMap<HashKey, (Arc<Geometry>, Arc<Pending>)>>,
+    pending: RwLock<HashMap<HashKey, Unchecked>>,
     pub handles: HandleBudget,
     /// Finished files leave the system's memory cache.
     pub release_cache: AtomicBool,
