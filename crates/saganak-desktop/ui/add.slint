@@ -82,9 +82,12 @@ export global AddState {
     callback schedule-month-shift(int);
     callback schedule-day-picked(int);
     in-out property <bool> advanced;
-    in-out property <bool> avoid-metered;
     in-out property <bool> wired: true;
     in-out property <bool> wifi: true;
+    in-out property <bool> on-public: true;
+    in-out property <bool> on-metered: true;
+    in property <bool> has-public;
+    in property <bool> has-metered;
     in-out property <string> speed-limit;
     in property <[string]> agents;
     in property <[string]> queues;
@@ -662,14 +665,27 @@ component Advanced inherits VerticalLayout {
         }
         Rectangle { horizontal-stretch: 1; }
     }
-    FormRow {
+    if AddState.has-public || AddState.has-metered: FormRow {
         label-width: root.label-width;
-        CheckRow {
-            text: @tr("Don't download on metered connections");
-            checked <=> AddState.avoid-metered;
+        if AddState.has-public: CheckRow {
+            text: @tr("Public");
+            checked <=> AddState.on-public;
+            toggled => { AddState.network-edited(); }
+        }
+        if AddState.has-metered: CheckRow {
+            text: @tr("Metered");
+            checked <=> AddState.on-metered;
             toggled => { AddState.network-edited(); }
         }
         Rectangle { horizontal-stretch: 1; }
+    }
+    FormRow {
+        label-width: root.label-width;
+        Note {
+            horizontal-stretch: 1;
+            text: @tr("Replaces the row in settings, for this download only.");
+            vertical-alignment: center;
+        }
     }
     Dropdown {
         label: @tr("User agent");

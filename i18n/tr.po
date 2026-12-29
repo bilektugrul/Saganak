@@ -436,8 +436,18 @@ msgstr "Wi-Fi"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
-msgid "Don't download on metered connections"
-msgstr "Sayaçlı bağlantıda indirme yapma"
+msgid "Public"
+msgstr "Genel ağ"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
+msgid "Metered"
+msgstr "Tarifeli"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
+msgid "Replaces the row in settings, for this download only."
+msgstr "Ayarlardaki satırın yerine geçer, yalnız bu indirme için."
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
@@ -19011,6 +19021,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Advanced"
+#~ msgid "Don't download on metered connections"
+#~ msgstr "Sayaçlı bağlantıda indirme yapma"
 
 #~ msgctxt "desktop:Speed"
 #~ msgid "Don't download on metered connections"
