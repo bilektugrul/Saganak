@@ -42,8 +42,8 @@
 - **Respecting servers.** The number of connections a server accepts is learned per host, `429` and `503` answers
   wait as long as `Retry-After` asks, and servers that refuse range requests fall back to a single stream. Each
   download's segment table shows what every connection is doing and why a segment is waiting.
-- **Stalled connections.** When a connection goes quiet, or crawls near the end of the file, its part is requested
-  again. The connection count of a running download can be changed on the spot.
+- **Stalled connections.** When a connection goes quiet, or crawls near the end of a file or video, its part is
+  requested again. The connection count of a running download can be changed on the spot.
 - **Sources (mirrors).** A file can have other addresses. Segments are taken from all of them once each is
   confirmed to serve the same bytes. Limits, errors and speed are followed per source, so a slow or failing one doesn't
   hold up the rest, and each connection shows the source it downloads from.
@@ -126,10 +126,13 @@
   a double click opens a download and a click on empty space clears the selection. Typing the start of a name jumps
   to it.
 - **Keyboard.** Shortcuts for pausing, resuming, opening, showing in the folder, copying the link and deleting, with
-  `Ctrl+Z` to undo a delete. Tab reaches the buttons, and Escape and Enter work in every dialog.
-- **Layout.** A toolbar, a sidebar with status, category and queue filters, a status bar with the total speed, and
-  the list and details side by side with a splitter (`Alt+Shift+P` hides the details). Narrow windows show the
-  details over the list. A compact list has a sortable header and a column menu.
+  `Ctrl+Z` to undo a delete. Tab reaches the buttons, Escape and Enter work in every dialog, and the menus open and
+  work with the keyboard and show the shortcuts.
+- **Layout.** The downloads are a table: sort by a title, and choose, resize and move the columns. The sidebar has the
+  status, category and queue filters, and the details open in tabs below the list or on its right (`Alt+Shift+P` hides
+  them). Connections, files, peers, trackers and sources sort by their titles too.
+- **Windows of their own.** The add form and the settings open in separate windows; *Reset window positions* in the
+  settings puts every window back where it first opened.
 - **Mouse.** Right-click menus on downloads, empty space and text fields, downloads dragged onto a queue, the mouse
   back button, a calendar for scheduling, and links or `.url`/`.txt` files dropped from other apps (Windows).
 - **Several at once.** The details pane sums up several selected downloads; detail values can be selected and
@@ -162,10 +165,11 @@
 - **Settings search.** Searches titles, descriptions and keywords in English or Turkish, forgives a typo, and
   scrolls to the setting it finds. `Ctrl+F` on the desktop.
 - **Backup.** Settings, the download list and the statistics export to one file and import on another install.
-- **Updates.** New releases are found on GitHub and installed from the app: the MSI on Windows, the AppImage
-  replaces itself on Linux, the disk image opens on macOS, and Android picks the APK that matches the device.
-- **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities, an interface
-  size, and a language that changes without a restart (English and Turkish).
+- **Updates.** New releases are found on GitHub and installed from the app once their size and SHA-256 are checked: the
+  MSI on Windows, the AppImage replaces itself on Linux, the disk image opens on macOS, and Android picks the APK that
+  matches the device. The *Latest Build* channel offers the newest changes before a release; they are tested less.
+- **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, list densities, corner styles, an
+  interface size, and a language that changes without a restart (English and Turkish).
 - **Tray.** The tray menu pauses and resumes everything, sets a speed limit, chooses what happens when all
   downloads finish and turns the mini window on; hovering shows the live speed. The close button hides Sağanak to the
   tray or quits (your choice), and quitting asks first when running downloads can't resume. Clicking a notification
@@ -198,7 +202,19 @@
   </tr>
 </table>
 
-<sub>The screenshots are drawn by the desktop app's snapshot tests from test data.</sub>
+### Android
+
+<table>
+  <tr>
+    <td width="25%"><img src=".github/screenshots/android-list.png" alt="The download list on Android"><br><sub><b>Downloads</b> with each connection's progress.</sub></td>
+    <td width="25%"><img src=".github/screenshots/android-details.png" alt="A download's details on Android"><br><sub><b>Details</b> of a running download.</sub></td>
+    <td width="25%"><img src=".github/screenshots/android-add.png" alt="Adding a download on Android"><br><sub><b>Adding</b> a download.</sub></td>
+    <td width="25%"><img src=".github/screenshots/android-list-dark.png" alt="The dark theme on Android"><br><sub><b>Dark theme.</b></sub></td>
+  </tr>
+</table>
+
+<sub>The desktop screenshots are drawn by the app's snapshot tests from test data. The Android ones are taken in the app
+on an emulator, downloading made-up files.</sub>
 
 ## Download
 
@@ -207,10 +223,12 @@ extension has its own `ext-v<version>` releases. Once installed, later versions 
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10 or later (x64) | `Saganak-<version>.msi` | |
-| Linux (x86_64) | `Saganak-<version>-x86_64.AppImage` or `Saganak-<version>-linux-x86_64.tar.gz` | Built on Ubuntu 22.04. The AppImage needs FUSE. From 0.6.0. |
+| Windows 10 or later | `Saganak-<version>-x86_64.msi`, `-arm64.msi` or `-x86.msi` | Most computers need `x86_64`; `x86` is for 32-bit Windows. |
+| Linux | `Saganak-<version>-x86_64.AppImage`, `-aarch64`, `-i686` or `-armv7`, or the same as `Saganak-<version>-linux-<processor>.tar.gz` | Built on Ubuntu 22.04. The AppImage needs FUSE. |
 | macOS (Apple silicon and Intel) | `Saganak-<version>.dmg` | One universal app, signed ad hoc only: allow it in System Settings › Privacy & Security the first time. From 0.6.0. |
-| Android 8.0 or later | `Saganak-<version>-arm64.apk`, `-armv7.apk`, `-x86_64.apk`, or the universal `Saganak-<version>.apk` | Android asks once to allow installs from this source. |
+| Android 8.0 or later | `Saganak-<version>-arm64-v8a.apk`, `-armeabi-v7a.apk`, `-x86_64.apk`, or the universal `Saganak-<version>.apk` | Android asks once to allow installs from this source. |
+
+The 32-bit desktop packages draw the interface without the graphics card.
 
 On the desktop, merging streams and converting to other formats need **ffmpeg** on `PATH` (or at
 `SAGANAK_FFMPEG`). Sağanak installs yt-dlp and Node.js itself when a video site needs them.
@@ -287,7 +305,8 @@ cargo fmt --all
 
 `saganak-nmhost` must sit next to `saganak` for the browser extension to reach the app.
 
-Packages: `scripts/msi.ps1` (Windows, needs WiX Toolset 3), `scripts/appimage.sh` (Linux) and `scripts/macos.sh`
+Packages: `scripts/msi.ps1` (Windows, needs WiX Toolset 3; `-Arch arm64` or `x86` for other
+processors), `scripts/appimage.sh` (Linux; also takes the processor) and `scripts/macos.sh`
 (macOS). Releases are built by the workflows in [.github/workflows](.github/workflows).
 
 Between releases every build is a **development build**: its files are named `Saganak-dev-<commit>` and the app shows
@@ -332,7 +351,8 @@ node browser/release.mjs <version>      # new version, Mozilla signing, the Chro
 downloads, servers that drop connections or limit requests, sources serving different files, HLS and DASH streams,
 proxies, the store's migrations and the service end to end. `cargo test -p saganak-desktop` renders the desktop
 screens without a window to `target/snapshots/`; with `SAGANAK_SNAPSHOT_LANG=en` they are drawn in English to
-`target/snapshots-en/`, where the screenshots above come from. Tests that need the internet are marked `#[ignore]`
+`target/snapshots-en/`, where the desktop screenshots above come from. The
+[Android screenshots](.github/workflows/android-screenshots.yml) workflow takes the ones of the phone. Tests that need the internet are marked `#[ignore]`
 and run with `--include-ignored`.
 
 `python scripts/third_party.py` regenerates the list of libraries and licenses shown under About.
