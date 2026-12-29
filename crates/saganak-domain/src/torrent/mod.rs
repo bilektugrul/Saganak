@@ -197,6 +197,7 @@ pub enum SeedStop {
     User,
     PauseAll,
     Limit(LimitHit),
+    /// The network rule for sharing is closed here.
     Metered,
     Background,
     Waiting,

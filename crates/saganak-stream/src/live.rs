@@ -49,6 +49,8 @@ pub struct LiveRecorder {
     pub throttles: Vec<Arc<Throttle>>,
     /// Stops after this much media time.
     pub limit: Option<Duration>,
+    /// Nothing is asked for while this is `false`; what is broadcast meanwhile isn't recorded.
+    pub network: Option<watch::Receiver<bool>>,
 }
 
 impl LiveRecorder {
@@ -58,7 +60,8 @@ impl LiveRecorder {
         let mut keys: HashMap<String, [u8; 16]> = HashMap::new();
         let mut quiet = 0;
         let mut init_done = false;
-        loop {
+        'playlist: loop {
+            self.allowed(&mut stop).await;
             if *stop.borrow() {
                 return Ok(LiveEnd::Stopped);
             }
@@ -80,6 +83,10 @@ impl LiveRecorder {
                 if *stop.borrow() {
                     return Ok(LiveEnd::Stopped);
                 }
+                // The rest may be gone from the server once the network is allowed again.
+                if self.held() {
+                    continue 'playlist;
+                }
                 self.save_segment(&media, segment, &mut keys).await?;
                 last = Some(segment.sequence);
                 if self.limit.is_some_and(|l| self.recorded() >= l) {
@@ -94,6 +101,26 @@ impl LiveRecorder {
                 () = tokio::time::sleep(wait) => {}
                 _ = stop.changed() => {}
             }
+        }
+    }
+
+    fn held(&self) -> bool {
+        self.network.as_ref().is_some_and(|on| !*on.borrow())
+    }
+
+    async fn allowed(&self, stop: &mut watch::Receiver<bool>) {
+        let Some(mut network) = self.network.clone() else {
+            return;
+        };
+        let opened = async {
+            let _ = network.wait_for(|on| *on).await;
+        };
+        let stopped = async {
+            let _ = stop.wait_for(|on| *on).await;
+        };
+        tokio::select! {
+            () = opened => {}
+            () = stopped => {}
         }
     }
 

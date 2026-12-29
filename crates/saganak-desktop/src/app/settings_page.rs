@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use rfd::AsyncFileDialog;
 use saganak_domain::download::StorageKind;
-use saganak_domain::network::NetType;
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
 use saganak_domain::settings::{
     ConflictPolicy, DeleteMode, DnsMode, DnsProtocol, DnsProvider, ListColumn, ListDensity, ProxyMode, Settings,
@@ -157,7 +156,8 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         }
         cat::SPEED => {
             s.global_speed_limit = d.global_speed_limit;
-            s.network = d.network;
+            s.reset_rules();
+            s.torrent_metered_upload_kib = d.torrent_metered_upload_kib;
         }
         cat::FILES => {
             s.storage_kind = d.storage_kind;
@@ -252,7 +252,6 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "receive-links" => s.receive_links = v,
         "remote-control" => s.remote_control = v,
         "accept-requests" => s.accept_requests = v,
-        "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,
         "proxy-remote-dns" => s.proxy_remote_dns = v,
         "proxy-http" => s.proxy_http = v,
@@ -264,14 +263,6 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "stats-record" => s.stats_record = v,
         "extension-offer" => s.extension_offer_at_start = v,
         "notify-each" => s.notify_per_download = v,
-        "wired" | "wifi" => {
-            let kind = if key == "wired" { NetType::Wired } else { NetType::Wifi };
-            if v {
-                s.network.types.insert(kind);
-            } else {
-                s.network.types.remove(&kind);
-            }
-        }
         _ => {}
     }
 }
@@ -418,9 +409,6 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
         }
         .into(),
     );
-    st.set_avoid_metered(s.network.avoid_metered);
-    st.set_wired(s.network.types.contains(&NetType::Wired));
-    st.set_wifi(s.network.types.contains(&NetType::Wifi));
     st.set_http2(s.use_http2);
     st.set_proxy_mode(index_of(&PROXY_MODES, &s.proxy_mode));
     fill_proxy(st, s);
@@ -522,6 +510,7 @@ impl Presenter {
         let agent = saganak_domain::agents::for_platform(crate::platform::DesktopPlatform::NAME);
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
+        self.show_network_rules(&st);
         super::site_rules_page::fill(&st, &s, self.decimal());
         super::queues_page::fill(
             &st,
@@ -876,13 +865,11 @@ mod tests {
     #[test]
     fn keys_change_the_right_settings() {
         let mut s = Settings::default();
-        set_bool(&mut s, "wifi", false);
         set_int(&mut s, "theme", 2);
         s.language = Some("tr".into());
         set_int(&mut s, "delete-mode", 2);
         set_bool(&mut s, "keep-deleted", true);
         set_int(&mut s, "deleted-days", 3);
-        assert!(!s.network.types.contains(&NetType::Wifi));
         assert_eq!((s.keep_deleted, s.deleted_keep_days), (true, 90));
         assert_eq!(
             (s.theme_mode, s.language.as_deref(), s.delete_mode),

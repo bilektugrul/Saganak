@@ -25,6 +25,7 @@ use crate::checksum::compute;
 use crate::devices::DeviceSource;
 use crate::events::{ConnectionStats, LiveStats, MergeStage, SourceStats, ThreadState, ThreadStats, TrackParts};
 use crate::hosts::host_of;
+use crate::network_rules::{Hold, column_key, kind_of};
 use crate::run::{AbortOnDrop, Active, EndMirrorChecks, MergeTracker, Run, StreamTracks};
 use crate::service::{Inner, stream_choice};
 
@@ -126,40 +127,50 @@ impl Inner {
     }
 
     pub fn rule_for(&self, d: &Download) -> NetworkRule {
-        d.network.effective(&self.settings.borrow().network)
+        d.network.effective(&self.settings.borrow().rule(kind_of(d)))
     }
 
     fn network_allows(&self, d: &Download) -> bool {
-        match d.device_id() {
-            Some(device) => self.may_receive(device),
-            None => self.network.borrow().allows(&self.rule_for(d)),
-        }
+        self.hold_of(d) == Hold::None
     }
 
-    fn log_waiting(&self, d: &Download) {
-        let key = if self.network.borrow().connected {
-            "log_waiting_wifi"
-        } else {
-            "log_waiting_network"
+    fn log_waiting(&self, d: &Download, hold: &Hold) {
+        let Hold::Rule(columns) = hold else {
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Network,
+                Some(d),
+                "log_waiting_network",
+                &[],
+                None,
+            );
+            return;
         };
-        self.log
-            .say(LogLevel::Warn, LogCategory::Network, Some(d), key, &[], None);
+        let names: Vec<String> = columns.iter().map(|c| self.log.text(column_key(*c), &[])).collect();
+        self.log.say(
+            LogLevel::Warn,
+            LogCategory::Network,
+            Some(d),
+            "log_waiting_rule",
+            &[&names.join(", ")],
+            None,
+        );
     }
 
     /// Waits until the download's network rule lets it run.
-    async fn wait_network(&self, run: &Run) {
-        let Some(d) = self.repo.get(run.id) else { return };
-        if self.network_allows(&d) {
+    pub(crate) async fn wait_network(&self, run: &Run) {
+        let mut rules = self.watch_rules();
+        let Some(mut d) = self.repo.get(run.id) else { return };
+        let hold = self.hold_of(&d);
+        if hold == Hold::None {
             return;
         }
+        self.log_waiting(&d, &hold);
         self.set_status(&d, Status::WaitingNetwork);
-        self.log_waiting(&d);
-        let (mut net, mut settings) = (self.network.clone(), self.settings.subscribe());
         while !self.network_allows(&d) {
-            tokio::select! {
-                r = net.changed() => if r.is_err() { std::future::pending::<()>().await },
-                r = settings.changed() => if r.is_err() { std::future::pending::<()>().await },
-            }
+            rules.changed().await;
+            let Some(now) = self.repo.get(run.id) else { return };
+            d = now;
         }
         self.log.say(
             LogLevel::Info,
@@ -188,10 +199,11 @@ impl Inner {
         let inner = Arc::clone(self);
         let run = Arc::clone(run);
         let task = tokio::spawn(async move {
-            let (mut net, mut settings) = (inner.network.clone(), inner.settings.subscribe());
+            let mut rules = inner.watch_rules();
             loop {
                 if let Some(d) = inner.repo.get(run.id) {
-                    let allowed = inner.network_allows(&d);
+                    let hold = inner.hold_of(&d);
+                    let allowed = hold == Hold::None;
                     let was = *tx.borrow();
                     if allowed != was {
                         tx.send_replace(allowed);
@@ -211,15 +223,12 @@ impl Inner {
                                 }
                             });
                         } else {
+                            inner.log_waiting(&d, &hold);
                             inner.set_status(&d, Status::WaitingNetwork);
-                            inner.log_waiting(&d);
                         }
                     }
                 }
-                tokio::select! {
-                    r = net.changed() => if r.is_err() { return },
-                    r = settings.changed() => if r.is_err() { return },
-                }
+                rules.changed().await;
             }
         });
         (rx, AbortOnDrop(task))
@@ -376,7 +385,7 @@ impl Inner {
         self.begin_attempt(run, &d).await;
         #[cfg(feature = "torrent")]
         if d.torrent.is_some() {
-            return self.run_torrent(run, d).await;
+            return self.run_torrent_by_rule(run, d).await;
         }
         if d.from_device() {
             return self.run_device_file(run, d).await;

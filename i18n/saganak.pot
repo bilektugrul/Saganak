@@ -432,7 +432,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
-msgid "Don't download on metered connections"
+msgid "Public"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
+msgid "Metered"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:Advanced"
+msgid "Replaces the row in settings, for this download only."
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
@@ -1650,8 +1660,53 @@ msgid "Download not found."
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Sharing waits because of the network rule: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Waiting because of the network rule: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "This download's own network rule holds it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "{} is off on this network. It goes on by itself on an allowed one."
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Download anyway"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Follow the rule in settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Network rules…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
 msgctxt "desktop:Fact"
 msgid "Copy"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:OwnRule"
+msgid "Network rule"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:OwnRule"
+msgid "Follow the rule in settings"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
@@ -2548,11 +2603,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
-msgid "Sharing paused (metered)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:Labels"
 msgid "Sharing paused in the background"
 msgstr ""
 
@@ -2765,6 +2815,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
 msgid "File not found"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Network rule: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Sharing waits: {}"
 msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
@@ -3127,6 +3187,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Pause"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Download anyway"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3637,6 +3702,51 @@ msgstr ""
 #: crates/saganak-desktop/ui/mini.slint
 msgctxt "desktop:MiniWindow"
 msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Right now:"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "not connected"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Transfer"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Connection"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "If the network is"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Runs"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Waits"
+msgstr ""
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "the current network"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -4173,22 +4283,22 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Don't download on metered connections"
+msgid "Network rules"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
+msgid "A transfer runs when it is ticked in every column that fits your network. Where it isn't, it waits and goes on by itself on an allowed network."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Allowed connections"
+msgid "Upload on metered connections (KB/s)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Downloads wait on unchecked connection types."
+msgid "Torrents upload at most this fast on a metered connection, and while they download where sharing isn't allowed. At least 16."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -4369,16 +4479,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "At the limit"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Torrents"
-msgid "Share on metered connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Torrents"
-msgid "Upload on metered connections"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5275,12 +5375,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Wired"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Speed"
-msgid "Wi-Fi"
+msgid "Metered connections"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5792,11 +5887,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "Remove with its files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Torrents"
-msgid "Other torrents need a little upload to download well"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -8417,6 +8507,96 @@ msgid "Mobile data"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_wired"
+msgid "wired connection"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_cellular"
+msgid "mobile data"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_public"
+msgid "public network"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_metered"
+msgid "metered connection"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_web"
+msgid "Web downloads"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_torrent"
+msgid "Torrent downloads"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_share"
+msgid "Torrent sharing"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_receive"
+msgid "Receiving files from devices"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_send"
+msgid "Sending files to devices"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_cellular"
+msgid "Mobile data"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_public"
+msgid "Public"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_metered"
+msgid "Metered"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_everywhere"
+msgid "Downloads on any network"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_cell"
+msgid "{ $a1 }, { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_now_unknown"
+msgid "connected"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_note_mobile"
+msgid "Mobile data is usually metered. Rows that should run there need Metered ticked too: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_note_nowhere"
+msgid "These run on no network: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:unit_hour"
 msgid "h"
 msgstr ""
@@ -8464,6 +8644,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_net_metered"
 msgid "metered"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_net_public"
+msgid "public"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -8722,8 +8907,8 @@ msgid "Waiting for network"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:log_waiting_wifi"
-msgid "Waiting for an allowed connection (connection rule)"
+msgctxt "core:log_waiting_rule"
+msgid "Waiting because of the network rule: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -10086,7 +10271,7 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_stop_metered"
-msgid "The connection is metered"
+msgid "The network rule"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -13051,11 +13236,6 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:log_waiting_network"
 msgid "Waiting for network"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:log_waiting_wifi"
-msgid "Waiting for an allowed connection (connection rule)"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

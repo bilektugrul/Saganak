@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use rusqlite::types::Type;
@@ -7,9 +6,12 @@ use saganak_domain::checksum::Checksum;
 use saganak_domain::download::{
     Download, DownloadId, ErrorKind, Failure, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget,
 };
-use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::network::NetworkRule;
 
 use crate::{Database, Result};
+
+/// Stands among the connection types of a download that waits on public networks. Older versions skip it.
+const NOT_PUBLIC: &str = "NOT_PUBLIC";
 
 const COLUMNS: [&str; 43] = [
     "url",
@@ -168,7 +170,7 @@ impl<'a> Downloads<'a> {
 fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
     let (avoid_metered, networks) = match &d.network {
         NetworkChoice::Settings { avoid_metered } => (*avoid_metered, None),
-        NetworkChoice::Own(rule) => (rule.avoid_metered, Some(net_names(&rule.types))),
+        NetworkChoice::Own(rule) => (rule.avoid_metered, Some(net_names(rule))),
     };
     let stream = d.stream.as_ref().map(serde_json::to_string).transpose()?;
     let options = if d.options.is_empty() {
@@ -246,11 +248,7 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<(Download, bool)> {
     let avoid_metered: bool = row.get(15)?;
     let network = match networks {
         None => NetworkChoice::Settings { avoid_metered },
-        Some(names) => NetworkChoice::Own(NetworkRule {
-            avoid_metered,
-            types: parse_nets(&names),
-            ..NetworkRule::default()
-        }),
+        Some(names) => NetworkChoice::Own(parse_rule(&names, avoid_metered)),
     };
     let checksum = match row.get::<_, Option<String>>(26)? {
         Some(kind) => Some(Checksum {
@@ -339,18 +337,30 @@ fn parse_json<T: serde::de::DeserializeOwned>(row: &Row<'_>, index: usize) -> ru
         .transpose()
 }
 
-fn net_names(types: &BTreeSet<NetType>) -> String {
-    types.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(",")
+fn net_names(rule: &NetworkRule) -> String {
+    let types = rule.types.iter().map(|t| t.as_str());
+    types
+        .chain(rule.avoid_public.then_some(NOT_PUBLIC))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
-fn parse_nets(names: &str) -> BTreeSet<NetType> {
-    names.split(',').filter_map(|name| name.trim().parse().ok()).collect()
+fn parse_rule(names: &str, avoid_metered: bool) -> NetworkRule {
+    let names = || names.split(',').map(str::trim);
+    NetworkRule {
+        avoid_metered,
+        avoid_public: names().any(|name| name == NOT_PUBLIC),
+        types: names().filter_map(|name| name.parse().ok()).collect(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use saganak_domain::checksum::ChecksumType;
     use saganak_domain::download::{ErrorKind, ResumeSupport, Status};
+    use saganak_domain::network::NetType;
     use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 
     use super::*;

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use saganak_domain::checksum::{Checksum, ChecksumType};
 use saganak_domain::download::{Download, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget};
 use saganak_domain::files;
-use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::network::{NetworkRule, TransferKind};
 use saganak_domain::output::OutputSpec;
 use saganak_domain::patterns;
 use saganak_domain::request::{PageSource, RequestOptions, StreamChoice, Subtitle};
@@ -115,8 +115,7 @@ pub struct Form {
     pub schedule_at: Option<i64>,
     pub start_paused: bool,
     pub network_edited: bool,
-    pub avoid_metered: bool,
-    pub networks: Vec<NetType>,
+    pub rule: NetworkRule,
     /// Index into the identities; `agents.len()` for a custom one.
     pub agent: usize,
     pub custom_agent: String,
@@ -162,8 +161,7 @@ impl Form {
             schedule_at: None,
             start_paused: false,
             network_edited: false,
-            avoid_metered: settings.network.avoid_metered,
-            networks: settings.network.types.iter().copied().collect(),
+            rule: settings.rule(TransferKind::Web),
             agent,
             custom_agent: if agent == settings.user_agents.len() {
                 effective.to_owned()
@@ -305,11 +303,7 @@ impl Form {
             _ => Status::Queued,
         };
         let network = if self.network_edited {
-            NetworkChoice::Own(NetworkRule {
-                avoid_metered: self.avoid_metered,
-                types: self.networks.iter().copied().collect(),
-                ..NetworkRule::default()
-            })
+            NetworkChoice::Own(self.rule.clone())
         } else {
             NetworkChoice::default()
         };

@@ -1,0 +1,254 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, CheckMark } from "components.slint";
+
+export struct RuleColumn {
+    title: string,
+    // The network now is one of these.
+    fits: bool,
+}
+
+export struct RuleCell {
+    column: int,
+    on: bool,
+    // What a screen reader says.
+    label: string,
+}
+
+export struct RuleRow {
+    kind: int,
+    name: string,
+    runs: bool,
+    cells: [RuleCell],
+}
+
+component Line inherits Rectangle {
+    background: Theme.outline-variant.with-alpha(0.6);
+}
+
+component HeadText inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.small;
+    vertical-alignment: center;
+    wrap: word-wrap;
+    overflow: elide;
+}
+
+/// Which transfers may run on which networks. It is one Tab stop: the arrow keys go through the cells, Space ticks one.
+export component NetworkTable inherits Rectangle {
+    in property <string> name;
+    in property <[RuleColumn]> columns;
+    /// How many of them, from the first on, are kinds of connection.
+    in property <int> kinds;
+    in property <[RuleRow]> rows;
+    /// The network now; empty without a connection.
+    in property <string> now;
+    in property <string> note;
+    callback toggled(/* kind */ int, /* column */ int, bool);
+    property <int> focused;
+    property <int> count: root.columns.length;
+    property <int> last: root.rows.length * root.count - 1;
+    property <int> focused-row: root.count > 0 ? floor(root.focused / root.count) : 0;
+    property <bool> narrow: root.width < 560px;
+    property <length> cell-width: root.narrow ? 72px : root.count > 4 ? 80px : 92px;
+    property <length> end-width: root.narrow ? 0px : 96px;
+    property <length> name-width: max(80px, root.width - root.count * root.cell-width - root.end-width);
+    changed last => { root.focused = max(0, min(root.last, root.focused)); }
+    function step(by: int) {
+        let to = root.focused + by;
+        if (to >= 0 && floor(to / root.count) == root.focused-row) { root.focused = to; }
+    }
+    function toggle(row: RuleRow, cell: RuleCell) { root.toggled(row.kind, cell.column, !cell.on); }
+    height: top.height + body.height + foot.height;
+    top := Rectangle {
+        y: 0;
+        height: 36px;
+        Icon {
+            x: Locale.at(12px, self.width, parent.width);
+            size: 16px;
+            source: root.now == "" ? Icons.sync-disabled-o : Icons.lan-o;
+            colorize: Theme.on-surface-variant;
+        }
+        lead := Text {
+            x: Locale.at(36px, self.width, parent.width);
+            width: self.preferred-width;
+            height: 100%;
+            text: @tr("Right now:");
+            color: Theme.on-surface;
+            font-size: Type.body;
+            vertical-alignment: center;
+        }
+        Text {
+            x: Locale.at(40px + lead.width, self.width, parent.width);
+            width: max(0px, parent.width - lead.width - 52px);
+            height: 100%;
+            text: root.now == "" ? @tr("not connected") : root.now;
+            color: Theme.on-surface;
+            font-size: Type.body;
+            font-weight: Type.semibold;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    body := Rectangle {
+        y: top.height;
+        height: 60px + list.preferred-height;
+        for c[i] in root.columns: Rectangle {
+            x: Locale.at(root.name-width + i * root.cell-width, self.width, body.width);
+            y: 24px;
+            width: root.cell-width;
+            height: body.height - 24px;
+            background: c.fits ? Theme.primary.with-alpha(0.12) : transparent;
+            HeadText {
+                x: 4px;
+                y: 0;
+                width: parent.width - 8px;
+                height: 36px;
+                text: c.title;
+                color: c.fits ? Theme.on-surface : Theme.on-surface-variant;
+                font-weight: c.fits ? Type.semibold : 400;
+                horizontal-alignment: center;
+            }
+        }
+        HeadText {
+            x: Locale.at(12px, self.width, parent.width);
+            y: 24px;
+            width: root.name-width - 16px;
+            height: 36px;
+            text: @tr("Transfer");
+        }
+        HeadText {
+            x: Locale.at(root.name-width + 4px, self.width, parent.width);
+            y: 0;
+            width: max(0px, root.kinds * root.cell-width - 8px);
+            height: 28px;
+            text: @tr("Connection");
+            horizontal-alignment: center;
+        }
+        if root.count > root.kinds: HeadText {
+            x: Locale.at(root.name-width + root.kinds * root.cell-width + 4px, self.width, parent.width);
+            y: 0;
+            width: (root.count - root.kinds) * root.cell-width - 8px;
+            height: 28px;
+            text: @tr("If the network is");
+            horizontal-alignment: center;
+        }
+        if !root.narrow: HeadText {
+            x: Locale.at(parent.width - root.end-width + 4px, self.width, parent.width);
+            y: 24px;
+            width: root.end-width - 8px;
+            height: 36px;
+            text: @tr("Now");
+            horizontal-alignment: center;
+        }
+        keys := FocusScope {
+            y: 60px;
+            height: list.preferred-height;
+            focus-on-click: false;
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.name;
+            accessible-delegate-focus: root.focused;
+            key-pressed(e) => {
+                if (e.modifiers.control || e.modifiers.alt || root.last < 0) { return reject; }
+                if (e.text == Key.LeftArrow) { root.step(Locale.rtl ? 1 : -1); return accept; }
+                if (e.text == Key.RightArrow) { root.step(Locale.rtl ? -1 : 1); return accept; }
+                if (e.text == Key.UpArrow) {
+                    if (root.focused >= root.count) { root.focused -= root.count; }
+                    return accept;
+                }
+                if (e.text == Key.DownArrow) {
+                    if (root.focused + root.count <= root.last) { root.focused += root.count; }
+                    return accept;
+                }
+                if (e.text == Key.Home) { root.focused = root.focused-row * root.count; return accept; }
+                if (e.text == Key.End) { root.focused = (root.focused-row + 1) * root.count - 1; return accept; }
+                if (e.text == " ") {
+                    root.toggle(root.rows[root.focused-row], root.rows[root.focused-row].cells[mod(root.focused, root.count)]);
+                    return accept;
+                }
+                reject
+            }
+            list := VerticalLayout {
+                width: 100%;
+                for r[row] in root.rows: Rectangle {
+                    height: max(36px, words.preferred-height + 12px);
+                    Line { y: 0; height: 1px; }
+                    words := VerticalLayout {
+                        x: Locale.at(12px, self.width, parent.width);
+                        width: root.name-width - 16px;
+                        height: 100%;
+                        alignment: center;
+                        Text { text: r.name; color: Theme.on-surface; font-size: Type.body; wrap: word-wrap; }
+                        if root.narrow: Text { text: r.runs ? @tr("Runs") : @tr("Waits"); color: Theme.on-surface-variant; font-size: Type.small; }
+                    }
+                    for c[i] in r.cells: box := Rectangle {
+                        property <int> place: row * root.count + i;
+                        x: Locale.at(root.name-width + i * root.cell-width, self.width, parent.width);
+                        width: root.cell-width;
+                        accessible-role: checkbox;
+                        accessible-label: c.label;
+                        accessible-description: root.columns[i].fits ? @tr("the current network") : "";
+                        accessible-item-index: box.place;
+                        accessible-checkable: true;
+                        accessible-checked: c.on;
+                        accessible-action-default => { root.toggle(r, c); }
+                        CheckMark {
+                            checked: c.on;
+                            hovered: touch.has-hover;
+                            content: Theme.on-surface;
+                        }
+                        if keys.has-focus && root.focused == box.place: Rectangle {
+                            width: 26px;
+                            height: 26px;
+                            border-radius: Theme.radius-control;
+                            border-width: 2px;
+                            border-color: Theme.primary;
+                        }
+                        touch := TouchArea {
+                            clicked => {
+                                keys.focus();
+                                root.focused = box.place;
+                                root.toggle(r, c);
+                            }
+                        }
+                    }
+                    if !root.narrow: Icon {
+                        x: Locale.at(parent.width - root.end-width + 12px, self.width, parent.width);
+                        size: 16px;
+                        source: r.runs ? Icons.check : Icons.schedule-o;
+                        colorize: Theme.on-surface-variant;
+                    }
+                    if !root.narrow: Text {
+                        x: Locale.at(parent.width - root.end-width + 34px, self.width, parent.width);
+                        width: root.end-width - 38px;
+                        height: 100%;
+                        text: r.runs ? @tr("Runs") : @tr("Waits");
+                        color: Theme.on-surface;
+                        font-size: Type.small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+        Line { y: 0; height: 1px; }
+        Line { x: Locale.at(root.name-width, self.width, parent.width); width: 1px; }
+        if root.count > root.kinds: Line { x: Locale.at(root.name-width + root.kinds * root.cell-width, self.width, parent.width); width: 1px; }
+        if !root.narrow: Line { x: Locale.at(parent.width - root.end-width, self.width, parent.width); width: 1px; }
+    }
+    foot := Rectangle {
+        y: top.height + body.height;
+        height: root.note == "" ? 0px : remark.preferred-height + 16px;
+        visible: root.note != "";
+        Line { y: 0; height: 1px; }
+        remark := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            text: root.note;
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+}

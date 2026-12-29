@@ -9,7 +9,7 @@ use saganak_domain::download::{Download, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_engine::Sink;
 use saganak_net::DownloadError;
-use saganak_stream::{LiveEnd, LiveProgress, LiveRecorder, Stream};
+use saganak_stream::{LiveEnd, LiveProgress, LiveRecorder, Stream, Track};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -72,11 +72,6 @@ impl Inner {
             progress: progress.clone(),
             stop,
         });
-        let limit = d
-            .output
-            .clip
-            .filter(|c| c.start_ms == 0 && c.end_ms > 0)
-            .map(|c| Duration::from_millis(c.end_ms));
         run.begin(&d.url, Active::Live(Arc::clone(&live)));
         self.set_status(&d, Status::Downloading);
         self.log.say(
@@ -88,24 +83,7 @@ impl Inner {
             None,
         );
         let ticker = self.live_ticker_for(run);
-        let mut jobs = JoinSet::new();
-        for (i, track) in tracks.iter().enumerate() {
-            let recorder = LiveRecorder {
-                client: self.client(),
-                url: track.url.clone(),
-                request: d.options.clone(),
-                sink: Arc::clone(&sinks[i]),
-                progress: Arc::clone(&progress[i]),
-                throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
-                limit,
-            };
-            let (stopped, live) = (stopped.clone(), Arc::clone(&live));
-            jobs.spawn(async move {
-                let end = recorder.record(stopped).await;
-                live.stop();
-                end
-            });
-        }
+        let mut jobs = self.record_tracks(run, &d, &tracks, &sinks, &live, &stopped);
         let mut end = LiveEnd::Stopped;
         let mut error = None;
         while let Some(joined) = jobs.join_next().await {
@@ -140,6 +118,44 @@ impl Inner {
             video_bytes
         };
         self.finish(run, d, size).await
+    }
+
+    fn record_tracks(
+        self: &Arc<Self>,
+        run: &Arc<Run>,
+        d: &Download,
+        tracks: &[Track],
+        sinks: &[Arc<dyn Sink>],
+        live: &Arc<LiveRun>,
+        stopped: &watch::Receiver<bool>,
+    ) -> JoinSet<Result<LiveEnd, DownloadError>> {
+        let (network, gate) = self.network_gate(run);
+        run.lock().network_gate = Some(gate);
+        let limit = d
+            .output
+            .clip
+            .filter(|c| c.start_ms == 0 && c.end_ms > 0)
+            .map(|c| Duration::from_millis(c.end_ms));
+        let mut jobs = JoinSet::new();
+        for (i, track) in tracks.iter().enumerate() {
+            let recorder = LiveRecorder {
+                client: self.client(),
+                url: track.url.clone(),
+                request: d.options.clone(),
+                sink: Arc::clone(&sinks[i]),
+                progress: Arc::clone(&live.progress[i]),
+                throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
+                limit,
+                network: Some(network.clone()),
+            };
+            let (stopped, live) = (stopped.clone(), Arc::clone(live));
+            jobs.spawn(async move {
+                let end = recorder.record(stopped).await;
+                live.stop();
+                end
+            });
+        }
+        jobs
     }
 
     fn log_live_end(&self, d: &Download, live: &LiveRun, end: LiveEnd, error: Option<&DownloadError>) {

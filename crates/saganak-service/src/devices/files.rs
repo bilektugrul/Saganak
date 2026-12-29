@@ -14,6 +14,7 @@ use super::book::Device;
 use super::messages::Note;
 use super::outbox::{MAX_QUEUED, WriteError, told_state};
 use super::{HELLO, client, to_hex};
+use crate::network_rules::Hold;
 use crate::requests::{OfferedFile, clean_text};
 use crate::service::{DownloadService, Inner};
 
@@ -99,10 +100,14 @@ pub(super) fn checked_files(offered: Vec<OfferedFile>) -> Option<Vec<OfferedFile
 }
 
 impl Inner {
-    /// Whether files may go to or come from the device at `peer` on this network.
-    pub(crate) fn device_files_allowed(&self, kind: TransferKind, peer: Option<Ipv4Addr>) -> bool {
-        self.network_permits(kind)
-            || (self.settings.borrow().local_over_hotspot && peer.is_some_and(|ip| self.platform.on_hotspot(ip)))
+    /// What keeps files from going to or coming from the device at `peer` on this network.
+    pub(super) fn device_files_hold(&self, kind: TransferKind, peer: Option<Ipv4Addr>) -> Hold {
+        let hold = self.transfer_hold(kind);
+        let over_hotspot = hold != Hold::None && self.settings.borrow().local_over_hotspot;
+        if over_hotspot && peer.is_some_and(|ip| self.platform.on_hotspot(ip)) {
+            return Hold::None;
+        }
+        hold
     }
 }
 

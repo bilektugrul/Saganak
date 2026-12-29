@@ -65,7 +65,7 @@ fn a_screen_reader_cannot_press_a_disabled_button() {
     let _main = open_dark();
     let (window, w) = open_settings(saganak_domain::settings::ThemeMode::Dark, |w| {
         fill_settings(w);
-        w.global::<SettingsState>().set_category(cat::CONNECTION);
+        w.global::<SettingsState>().set_category(cat::DNS);
     });
     let st = w.global::<SettingsState>();
     let tested = Rc::new(std::cell::Cell::new(0));

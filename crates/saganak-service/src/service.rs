@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
 use saganak_domain::checksum::{self, Checksum, ChecksumType};
-use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status, StorageTarget};
+use saganak_domain::download::{
+    Download, DownloadId, ErrorKind, Failure, NetworkChoice, ResumeSupport, Status, StorageTarget,
+};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
 use saganak_domain::queues::WhenDone;
@@ -80,6 +82,8 @@ pub(crate) struct Inner {
     pub platform: Arc<dyn Platform>,
     pub network: watch::Receiver<NetworkState>,
     pub settings: watch::Sender<Settings>,
+    /// Goes up when a download gets another network rule.
+    pub(crate) rule_edits: watch::Sender<u64>,
     pub db: Arc<Database>,
     client: RwLock<HttpClient>,
     pub global_throttle: Arc<Throttle>,
@@ -257,6 +261,7 @@ impl DownloadService {
             local_send,
             local_receive,
             settings,
+            rule_edits: watch::Sender::new(0),
             db: config.db,
             client: RwLock::new(client),
             running: Mutex::default(),
@@ -1414,6 +1419,12 @@ impl DownloadService {
         self.inner.apply_torrent_limits(id);
     }
 
+    /// Gives a download its own network rule or the one in settings again; it stops or goes on at once.
+    pub fn set_network(&self, id: DownloadId, choice: NetworkChoice) {
+        self.inner.repo.update(id, |d| d.network = choice);
+        self.inner.rule_edits.send_modify(|n| *n += 1);
+    }
+
     /// A file being downloaded changes at once; a stream uses the new number from its next start.
     pub fn set_connections(&self, id: DownloadId, connections: u16) {
         let connections = connections.clamp(1, 32);
@@ -1803,6 +1814,9 @@ impl Inner {
                         },
                         &[],
                     ));
+                    if n.public {
+                        parts.push(inner.log.text("log_net_public", &[]));
+                    }
                     parts.join(" · ")
                 } else {
                     inner.log.text("log_net_none", &[])

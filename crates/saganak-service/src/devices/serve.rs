@@ -14,6 +14,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::WeakService;
 use super::shared::Shared;
+use crate::network_rules::Hold;
 use crate::service::{DownloadService, lock};
 
 /// Files going to one device at once, and to all of them.
@@ -208,7 +209,7 @@ impl DownloadService {
             IpAddr::V4(ip) => Some(ip),
             IpAddr::V6(_) => None,
         };
-        if !self.inner.device_files_allowed(TransferKind::Send, ip) {
+        if self.inner.device_files_hold(TransferKind::Send, ip) != Hold::None {
             return Err((503, "network"));
         }
         Ok(file)

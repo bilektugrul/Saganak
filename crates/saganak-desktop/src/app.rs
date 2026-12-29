@@ -35,6 +35,7 @@ pub mod devices;
 mod diagnose;
 mod extension_offer;
 mod language;
+mod network_rules;
 pub mod pick;
 pub use language::{load_translations, log_unread};
 pub mod logs;
@@ -131,6 +132,8 @@ struct ListState {
     pending: Vec<DownloadId>,
     asked: asked::Asked,
     refresh_queued: bool,
+    /// The networks whose rule holds each waiting download, in words.
+    holds: HashMap<DownloadId, String>,
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,
     undo: undo::Undo,
@@ -206,6 +209,7 @@ fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Form
         f,
     );
     row.focused = s.selection.focus == Some(d.id);
+    row.hold = s.holds.get(&d.id).map_or_default(|h| h.as_str().into());
     #[cfg(feature = "torrent")]
     if row.torrent {
         crate::torrent_row::fill(&mut row, d, s.torrents.get(&d.id).map(AsRef::as_ref), f);
@@ -305,6 +309,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         site: r.site.into(),
         file_missing: missing && d.status == Status::Completed && d.deleted_at.is_none(),
         scheduled: scheduled.into(),
+        hold: SharedString::new(),
         deleted: r.deleted.into(),
         file_kept: r.file_kept,
         has_page: r.has_page,
@@ -539,6 +544,12 @@ impl Presenter {
                         later(move |p| p.settings_changed(s));
                     }
                 }
+            }
+        });
+        let mut network = self.service.watch_network();
+        self.rt.spawn(async move {
+            while network.changed().await.is_ok() {
+                later(Presenter::network_changed);
             }
         });
         #[cfg(feature = "torrent")]
@@ -776,6 +787,7 @@ impl Presenter {
             let settings = self.settings.borrow();
             ((settings.sort_order, settings.sort_reversed), settings.keep_deleted)
         };
+        self.note_holds();
         #[cfg(feature = "torrent")]
         self.prepare_torrent_rows();
         let (rows, old, selected, focused, deleted, detail) = {
@@ -1211,6 +1223,8 @@ impl Presenter {
             self.send_downloads(ids, device);
         } else if let Some(to) = shortcuts::move_of(action) {
             self.service.move_in_queue(ids, to);
+        } else {
+            self.rule_action(ids, action);
         }
         #[cfg(feature = "torrent")]
         if let Some(action) = action.strip_prefix("t-") {
@@ -1740,6 +1754,8 @@ impl Presenter {
 
     fn connect_settings(se: &crate::SettingsState<'_>, on: &On) {
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
+        bind!(se, on, on_set_cell, |p, kind: i32, column: i32, v: bool| p
+            .set_rule_cell(kind, column, v));
         bind!(se, on, on_reset_places, |_p| later(|p| p.reset_window_places()));
         bind!(se, on, on_stats_clear, |p| p.stats_clear());
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));

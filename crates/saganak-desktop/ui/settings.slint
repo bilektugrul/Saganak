@@ -9,6 +9,7 @@ import { BrowserRows, ExtensionState } from "extension_offer.slint";
 import { LanguageState } from "language_picker.slint";
 import { Fold, LabelColumn, FormRow, NumberField, NumberLine } from "form.slint";
 import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
+import { NetworkTable, RuleColumn, RuleRow } from "network_rules.slint";
 
 export struct LibraryItem {
     name: string,
@@ -33,7 +34,6 @@ export struct ServerItem {
 export struct TorrentMore {
     recheck: bool,
     share-all: bool,
-    share-metered: bool,
     awake: bool,
     notify-added: bool,
     notify-done: bool,
@@ -188,9 +188,11 @@ export global SettingsState {
     in property <bool> keep-deleted;
     in property <int> deleted-days;
     in property <string> speed-limit;
-    in property <bool> avoid-metered;
-    in property <bool> wired;
-    in property <bool> wifi;
+    in property <[RuleColumn]> rule-columns;
+    in property <int> rule-kinds;
+    in property <[RuleRow]> rule-rows;
+    in property <string> rule-now;
+    in property <string> rule-note;
     in property <bool> http2;
     in property <int> proxy-mode;
     in property <int> proxy-kind;
@@ -335,6 +337,7 @@ export global SettingsState {
     callback set-bool(string, bool);
     callback set-int(string, int);
     callback set-text(string, string);
+    callback set-cell(/* kind */ int, /* column */ int, bool);
     in-out property <string> search-text;
     in property <[SearchHit]> search-results;
     in property <bool> search-fuzzy;
@@ -800,8 +803,8 @@ export global SettingsIndex {
         { category: Cat.queues, anchor: "queues-add-queue", reveal: "", title: @tr("Queues" => "Add queue"), description: "", keywords: "queue queues kuyruk kuyruklar new yeni ekle add" },
         { category: Cat.queues, anchor: "queues-main-queue", reveal: "", title: @tr("Queues" => "New downloads go to"), description: "", keywords: "default queue varsayılan kuyruk new downloads yeni indirmeler" },
         { category: Cat.speed, anchor: "speed-total-speed-limit-kb", reveal: "", title: @tr("Speed" => "Total speed limit (KB/s)"), description: "", keywords: "speed limit hız sınır throttle" },
-        { category: Cat.speed, anchor: "speed-dont-download-metered-connections", reveal: "", title: @tr("Speed" => "Don't download on metered connections"), description: @tr("Speed" => "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."), keywords: "metered mobile data tarifeli mobil veri" },
-        { category: Cat.speed, anchor: "speed-allowed-connections", reveal: "", title: @tr("Speed" => "Allowed connections"), description: @tr("Speed" => "Downloads wait on unchecked connection types."), keywords: "wifi wired ethernet kablolu bağlantı türü network ağ" },
+        { category: Cat.speed, anchor: "speed-network-rules", reveal: "", title: @tr("Speed" => "Network rules"), description: @tr("Speed" => "A transfer runs when it is ticked in every column that fits your network. Where it isn't, it waits and goes on by itself on an allowed network."), keywords: "network rules ağ kuralları metered tarifeli sayaçlı kotalı mobile data mobil veri wifi wired ethernet kablolu public genel ortak hotspot share paylaş seed torrent bağlantı türü allowed connections" },
+        { category: Cat.speed, anchor: "speed-metered-upload", reveal: "", title: @tr("Speed" => "Upload on metered connections (KB/s)"), description: @tr("Speed" => "Torrents upload at most this fast on a metered connection, and while they download where sharing isn't allowed. At least 16."), keywords: "metered upload tarifeli sayaçlı kotalı yükleme hız torrent" },
         { category: Cat.files, anchor: "files-default-location", reveal: "", title: @tr("Files" => "Default location"), description: "", keywords: "folder location klasör konum dizin directory" },
         { category: Cat.files, anchor: "files-category-subfolders", reveal: "", title: @tr("Files" => "Category subfolders"), description: @tr("Files" => "Sort into Video, Music, Documents… folders"), keywords: "category subfolder kategori alt klasör" },
         { category: Cat.files, anchor: "files-folder-each-download", reveal: "", title: @tr("Files" => "A folder for each download"), description: @tr("Files" => "Put each file in a folder named after it; can be changed per download"), keywords: "folder own klasör ayrı" },
@@ -829,8 +832,6 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-share-idle", reveal: "", title: @tr("Torrents" => "Stop when nobody takes it for (minutes)"), description: "", keywords: "inactive idle seed hareketsiz boşta paylaş" },
         { category: Cat.torrents, anchor: "torrents-share-all", reveal: "", title: @tr("Torrents" => "Only when all limits are reached"), description: "", keywords: "limits all sınır bütün hepsi" },
         { category: Cat.torrents, anchor: "torrents-share-then", reveal: "", title: @tr("Torrents" => "At the limit"), description: "", keywords: "limit action remove stop sınır kaldır durdur" },
-        { category: Cat.torrents, anchor: "torrents-share-metered", reveal: "", title: @tr("Torrents" => "Share on metered connections"), description: "", keywords: "metered hotspot kotalı bağlantı" },
-        { category: Cat.torrents, anchor: "torrents-metered-upload", reveal: "", title: @tr("Torrents" => "Upload on metered connections"), description: "", keywords: "metered upload kotalı yükleme hız" },
         { category: Cat.torrents, anchor: "torrents-awake", reveal: "", title: @tr("Torrents" => "Keep the computer awake"), description: "", keywords: "sleep awake uyku uyanık" },
         { category: Cat.torrents, anchor: "torrents-notify-added", reveal: "", title: @tr("Torrents" => "Notify when a torrent is added"), description: "", keywords: "notification bildirim added eklendi" },
         { category: Cat.torrents, anchor: "torrents-notify-done", reveal: "", title: @tr("Torrents" => "Notify when sharing ends"), description: "", keywords: "notification bildirim seed paylaşım" },
@@ -1326,20 +1327,32 @@ component Speed inherits VerticalLayout {
                 edited(t) => { SettingsState.set-text("speed-limit", t); }
             }
         }
-        ToggleRow {
-            anchor: "speed-dont-download-metered-connections";
-            title: @tr("Don't download on metered connections");
-            description: @tr("Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows).");
-            checked: SettingsState.avoid-metered;
-            toggled(v) => { SettingsState.set-bool("avoid-metered", v); }
+    }
+    Group {
+        anchor: "speed-network-rules";
+        title: @tr("Network rules");
+        description: @tr("A transfer runs when it is ticked in every column that fits your network. Where it isn't, it waits and goes on by itself on an allowed network.");
+        NetworkTable {
+            name: @tr("Network rules");
+            columns: SettingsState.rule-columns;
+            kinds: SettingsState.rule-kinds;
+            rows: SettingsState.rule-rows;
+            now: SettingsState.rule-now;
+            note: SettingsState.rule-note;
+            toggled(kind, column, on) => { SettingsState.set-cell(kind, column, on); }
         }
     }
     Group {
-        anchor: "speed-allowed-connections";
-        title: @tr("Allowed connections");
-        description: @tr("Downloads wait on unchecked connection types.");
-        CheckLine { title: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
-        CheckLine { title: @tr("Wi-Fi"); checked: SettingsState.wifi; toggled(v) => { SettingsState.set-bool("wifi", v); } }
+        title: @tr("Metered connections");
+        NumberRow {
+            anchor: "speed-metered-upload";
+            title: @tr("Upload on metered connections (KB/s)");
+            description: @tr("Torrents upload at most this fast on a metered connection, and while they download where sharing isn't allowed. At least 16.");
+            minimum: 16;
+            maximum: 256;
+            value: SettingsState.torrent-more.metered-upload;
+            changed(v) => { SettingsState.set-int("torrent-metered-upload", v); }
+        }
     }
 }
 
@@ -2199,23 +2212,6 @@ component Torrents inherits VerticalLayout {
                 current: SettingsState.torrent-more.share-then;
                 picked(i) => { SettingsState.set-int("torrent-share-then", i); }
             }
-        }
-        ToggleRow {
-            anchor: "torrents-share-metered";
-            title: @tr("Share on metered connections");
-            description: "";
-            checked: SettingsState.torrent-more.share-metered;
-            toggled(v) => { SettingsState.set-bool("torrent-share-metered", v); }
-        }
-        NumberRow {
-            anchor: "torrents-metered-upload";
-            title: @tr("Upload on metered connections");
-            description: @tr("Other torrents need a little upload to download well");
-            minimum: 16;
-            maximum: 256;
-            value: SettingsState.torrent-more.metered-upload;
-            suffix: " KB/s";
-            changed(v) => { SettingsState.set-int("torrent-metered-upload", v); }
         }
     }
     Group {

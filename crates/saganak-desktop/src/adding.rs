@@ -8,7 +8,7 @@ use saganak_domain::agents;
 use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::{DownloadId, StorageKind};
 use saganak_domain::format;
-use saganak_domain::network::NetType;
+use saganak_domain::network::{NetColumn, NetworkRule};
 use saganak_domain::output::Container;
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
@@ -127,11 +127,33 @@ impl From<saganak_ipc::AddRequest> for Request {
     }
 }
 
+/// A box for each network the system tells apart, and for each that the rule in settings already stops.
+fn show_rule(a: &AddState<'_>, rule: &NetworkRule) {
+    a.set_wired(rule.allows(NetColumn::Wired));
+    a.set_wifi(rule.allows(NetColumn::Wifi));
+    a.set_on_public(rule.allows(NetColumn::Public));
+    a.set_on_metered(rule.allows(NetColumn::Metered));
+    a.set_has_public(crate::os::network::tells_public() || rule.avoid_public);
+    a.set_has_metered(crate::os::network::tells_metered() || rule.avoid_metered);
+}
+
+/// What the boxes say; the networks without one stay as they were.
+fn picked_rule(a: &AddState<'_>, kept: &NetworkRule) -> NetworkRule {
+    let mut rule = kept.clone();
+    rule.set(NetColumn::Wired, a.get_wired());
+    rule.set(NetColumn::Wifi, a.get_wifi());
+    rule.set(NetColumn::Public, a.get_on_public());
+    rule.set(NetColumn::Metered, a.get_on_metered());
+    rule
+}
+
 struct State {
     probe: Option<ProbeResult>,
     stream: Option<Stream>,
     name_edited: bool,
     network_edited: bool,
+    /// The rule it began with; the boxes change what they show of it.
+    rule: NetworkRule,
     kind: StorageKind,
     dir_ref: Option<String>,
     schedule_at: Option<i64>,
@@ -169,6 +191,7 @@ impl Default for State {
             stream: None,
             name_edited: false,
             network_edited: false,
+            rule: NetworkRule::default(),
             kind: StorageKind::Default,
             dir_ref: None,
             schedule_at: None,
@@ -336,6 +359,7 @@ impl AddView {
             kind: form.kind,
             dir_ref: form.dir_ref.clone(),
             name_edited: request.file_name.is_some(),
+            rule: form.rule.clone(),
             subtitles: request
                 .choice
                 .as_ref()
@@ -358,9 +382,7 @@ impl AddView {
         a.set_helper_failed(false);
         a.set_schedule_label(SharedString::new());
         a.set_advanced(false);
-        a.set_avoid_metered(form.avoid_metered);
-        a.set_wired(form.networks.contains(&NetType::Wired));
-        a.set_wifi(form.networks.contains(&NetType::Wifi));
+        show_rule(&a, &form.rule);
         a.set_speed_limit(SharedString::new());
         let mut names: Vec<SharedString> = settings.user_agents.iter().map(|u| u.name.as_str().into()).collect();
         names.push(Self::custom_label());
@@ -497,14 +519,6 @@ impl AddView {
         let a = w.global::<AddState>();
         let settings = self.settings();
         let s = self.state.borrow();
-        let mut networks = Vec::new();
-        if a.get_wired() {
-            networks.push(NetType::Wired);
-        }
-        if a.get_wifi() {
-            networks.push(NetType::Wifi);
-        }
-        networks.push(NetType::Cellular);
         Form {
             text: a.get_text().into(),
             file_name: a.get_file_name().into(),
@@ -516,8 +530,7 @@ impl AddView {
             schedule_at: s.schedule_at,
             start_paused: a.get_start_paused(),
             network_edited: s.network_edited,
-            avoid_metered: a.get_avoid_metered(),
-            networks,
+            rule: picked_rule(&a, &s.rule),
             agent: usize::try_from(a.get_agent()).unwrap_or(0),
             custom_agent: a.get_custom_agent().into(),
             referer: a.get_referer().into(),

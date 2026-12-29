@@ -103,7 +103,6 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
     TorrentMore {
         recheck: s.torrent_recheck_on_finish,
         share_all: limits.match_all,
-        share_metered: s.torrent_seed_metered,
         awake: s.torrent_prevent_sleep,
         notify_added: s.torrent_notify_added,
         notify_done: s.torrent_notify_seed_done,
@@ -172,7 +171,6 @@ pub fn set_bool(s: &mut Settings, key: &str, v: bool) -> bool {
         "torrent-upnp" => s.torrent_upnp = v,
         "torrent-recheck" => s.torrent_recheck_on_finish = v,
         "torrent-share-all" => s.torrent_share_limits.match_all = v,
-        "torrent-share-metered" => s.torrent_seed_metered = v,
         "torrent-awake" => s.torrent_prevent_sleep = v,
         "torrent-notify-added" => s.torrent_notify_added = v,
         "torrent-notify-done" => s.torrent_notify_seed_done = v,
@@ -249,8 +247,6 @@ pub fn reset_torrents(s: &mut Settings, d: &Settings) {
     s.torrent_recheck_on_finish = d.torrent_recheck_on_finish;
     s.torrent_share_after = d.torrent_share_after;
     s.torrent_share_limits = d.torrent_share_limits;
-    s.torrent_seed_metered = d.torrent_seed_metered;
-    s.torrent_metered_upload_kib = d.torrent_metered_upload_kib;
     s.torrent_prevent_sleep = d.torrent_prevent_sleep;
     s.torrent_notify_added = d.torrent_notify_added;
     s.torrent_notify_seed_done = d.torrent_notify_seed_done;

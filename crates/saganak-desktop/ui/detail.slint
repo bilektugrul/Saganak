@@ -72,6 +72,15 @@ export global DetailState {
     in property <bool> is-stream;
     in property <bool> review;
     in property <bool> retrying;
+    /// The networks whose rule keeps it waiting; empty when none does.
+    in property <string> hold;
+    /// What the rule is for, as the rules table calls it.
+    in property <string> hold-kind;
+    /// The sharing waits, not the download.
+    in property <bool> hold-sharing;
+    /// It has a rule of its own, told by `own-rule`.
+    in property <bool> hold-own;
+    in property <string> own-rule;
 
     in property <string> percent;
     in property <string> sizes;

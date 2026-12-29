@@ -170,6 +170,8 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-torrent;
     property <bool> menu-stream;
     property <bool> menu-failed;
+    // Its network rule holds it.
+    property <bool> menu-held;
     property <bool> menu-waiting;
     // The menu acts on all chosen downloads, not one row.
     property <bool> menu-multi;
@@ -502,6 +504,7 @@ export component DownloadsPane inherits Rectangle {
         root.menu-stream = row.stream;
         root.menu-failed = row.status == S.failed || row.error-kind >= 0;
         root.menu-waiting = row.status == 0;
+        root.menu-held = row.status == 4 && row.hold != "";
         root.menu-by-keys = by-keys;
         root.menu-x = x;
         root.menu-y = y;
@@ -552,6 +555,7 @@ export component DownloadsPane inherits Rectangle {
         ] : root.menu-multi ? [
             { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow, shortcut: "Ctrl+R", off: !root.menu-can-resume },
             { id: "pause", text: @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P", off: !root.menu-can-pause },
+            { id: root.menu-held ? "run-anyway" : "", text: root.menu-held ? @tr("Download anyway") : "", icon: Icons.play-arrow },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
@@ -593,6 +597,7 @@ export component DownloadsPane inherits Rectangle {
             { id: root.menu-sharing ? "folder" : "", text: root.menu-sharing ? @tr("Show in folder") : "", icon: Icons.folder-open-o, shortcut: "Ctrl+Shift+O" },
             { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow, shortcut: "Ctrl+R", off: !root.menu-can-resume },
             { id: "pause", text: @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P", off: !root.menu-can-pause },
+            { id: root.menu-held ? "run-anyway" : "", text: root.menu-held ? @tr("Download anyway") : "", icon: Icons.play-arrow },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "" : "download-menu", text: root.menu-torrent ? "" : @tr("Download…"), icon: Icons.download-o, sub: true },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },

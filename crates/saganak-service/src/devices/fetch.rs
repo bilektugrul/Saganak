@@ -21,6 +21,7 @@ use tokio::io::{AsyncRead, ReadBuf};
 use super::client::{self, Answered, Incoming};
 use super::messages::Told;
 use super::{WeakService, is_uid};
+use crate::network_rules::Hold;
 use crate::requests::Offer;
 use crate::service::{DownloadService, Inner, lock};
 
@@ -191,12 +192,12 @@ impl ReplySource for DeviceSource {
 }
 
 impl Inner {
-    /// Whether files may come from the device on this network.
-    pub(crate) fn may_receive(&self, device: &str) -> bool {
+    /// What keeps files from coming from the device on this network.
+    pub(crate) fn receive_hold(&self, device: &str) -> Hold {
         let address = lock(&self.devices.kept)
             .as_ref()
             .and_then(|k| k.book.device(device)?.address);
-        self.device_files_allowed(TransferKind::Receive, address.map(|a| *a.ip()))
+        self.device_files_hold(TransferKind::Receive, address.map(|a| *a.ip()))
     }
 
     /// Where a download comes from, as the log shows it.

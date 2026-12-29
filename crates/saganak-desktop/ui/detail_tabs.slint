@@ -8,7 +8,7 @@ import { LogLine } from "logs.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
 import { DetailState, HttpText, PartRow } from "detail.slint";
-import { Fact, SpeedGraph, Strip, StripButton, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
+import { Fact, SpeedGraph, Strip, StripButton, HoldStrip, OwnRule, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
 
 component ErrorStrip inherits Strip {
     icon: Icons.error-outline-o;
@@ -191,6 +191,7 @@ export component GeneralTab inherits ScrollView {
             height: self.preferred-height;
             if DetailState.file-missing: MissingStrip { }
             if DetailState.error-kind >= 0 || DetailState.retrying: ErrorStrip { }
+            if DetailState.hold != "": HoldStrip { }
             if DetailState.merging: MergeStrip { }
         }
         left := VerticalLayout {
@@ -216,6 +217,7 @@ export component GeneralTab inherits ScrollView {
             }
             Rectangle { height: 2px; }
             Facts { }
+            if DetailState.own-rule != "": OwnRule { }
             if TorrentDetailState.torrent: TorrentFacts { }
         }
         side := VerticalLayout {
