@@ -256,6 +256,13 @@ impl Download {
         self.url.starts_with(DEVICE_SCHEME)
     }
 
+    /// Whether it waits for the device that gives the file, rather than for a network it may use.
+    pub fn waits_for_device(&self) -> bool {
+        self.from_device()
+            && self.status == Status::WaitingNetwork
+            && self.failure.as_ref().is_some_and(|f| f.kind == ErrorKind::Network)
+    }
+
     /// The paired device that gives the file.
     pub fn device_id(&self) -> Option<&str> {
         self.url.strip_prefix(DEVICE_SCHEME)?.split('/').next()

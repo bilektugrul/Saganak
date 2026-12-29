@@ -233,6 +233,8 @@ impl DownloadService {
             _ => Seen::default(),
         };
         self.note_device(from, ip, seen);
+        self.inner.devices.heard.send_modify(|n| *n += 1);
+        self.inner.wake_parked(Some(from));
         let Some(device) = self.devices().into_iter().find(|d| d.id == from) else {
             return (403, Told::failed("unpaired"));
         };

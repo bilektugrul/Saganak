@@ -8902,6 +8902,11 @@ msgid "New link could not be probed"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_waiting_device"
+msgid "Waiting for the device that sends the file"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_waiting_network"
 msgid "Waiting for network"
 msgstr ""

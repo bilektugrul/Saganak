@@ -22,7 +22,7 @@ use saganak_stream::{Stream, StreamDownloader, StreamProgress, dash, hls};
 use tokio::sync::watch;
 
 use crate::checksum::compute;
-use crate::devices::DeviceSource;
+use crate::devices::{DeviceSource, DeviceWait};
 use crate::events::{ConnectionStats, LiveStats, MergeStage, SourceStats, ThreadState, ThreadStats, TrackParts};
 use crate::hosts::host_of;
 use crate::network_rules::{Hold, column_key, kind_of};
@@ -264,6 +264,7 @@ impl Inner {
 
     pub async fn execute(self: &Arc<Self>, run: &Arc<Run>) {
         let mut attempt = 0u32;
+        let mut device = DeviceWait::new(0);
         loop {
             let result = self.run_once(run).await;
             let Some(d) = self.repo.get(run.id) else { return };
@@ -299,6 +300,12 @@ impl Inner {
                 self.fail(Some(run), &d, kind, Some(&error.to_string()));
                 return;
             };
+            if d.from_device() {
+                if self.wait_device(&d, &mut device).await {
+                    continue;
+                }
+                return;
+            }
             attempt += 1;
             let max = u32::from(self.settings().auto_retries);
             if attempt > max {
@@ -449,7 +456,12 @@ impl Inner {
             s.base_active_ms = d.active_ms.max(active);
             s.session_start = None;
         }
-        self.set_status(d, Status::Connecting);
+        self.repo.update(d.id, |d| {
+            d.status = Status::Connecting;
+            if d.from_device() {
+                d.failure = None;
+            }
+        });
         if d.downloaded_bytes > 0 {
             let bytes = self.log.bytes(d.downloaded_bytes);
             self.log.say(

@@ -7,10 +7,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use saganak_domain::download::{DEVICE_SCHEME, Download, DownloadId, ResumeSupport};
+use saganak_domain::download::{DEVICE_SCHEME, Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
+use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::TransferKind;
 use saganak_domain::requests::{FileState, ReceivedFile};
 use saganak_engine::now_ms;
@@ -32,6 +33,40 @@ const LOOK_EVERY: Duration = Duration::from_mins(1);
 const MAX_ERROR: usize = 64 * 1024;
 /// How many connections one file gets.
 const CONNECTIONS: u16 = 2;
+
+/// How long a download stays ready for its device. After that it goes on once the device is heard from.
+const PATIENCE: Duration = Duration::from_mins(10);
+
+/// How long a download has waited for its device.
+pub(crate) struct DeviceWait {
+    tries: usize,
+    since: Instant,
+    /// What was here when it last got something.
+    had: u64,
+}
+
+impl DeviceWait {
+    pub fn new(had: u64) -> Self {
+        Self {
+            tries: 0,
+            since: Instant::now(),
+            had,
+        }
+    }
+
+    /// Starts anew when something arrived since.
+    fn note(&mut self, had: u64) {
+        if had > self.had {
+            *self = Self::new(had);
+        }
+    }
+
+    fn pause(&mut self) -> Duration {
+        let seconds = [5, 15, 60][self.tries.min(2)];
+        self.tries += 1;
+        Duration::from_secs(seconds)
+    }
+}
 
 /// Which file of which offer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -192,6 +227,57 @@ impl ReplySource for DeviceSource {
 }
 
 impl Inner {
+    /// Waits a while for the device of a download, or until any device is heard from. False once it waited too long;
+    /// the download then stays as it is without running.
+    pub(crate) async fn wait_device(&self, d: &Download, wait: &mut DeviceWait) -> bool {
+        wait.note(d.downloaded_bytes);
+        if wait.tries == 0 {
+            wait.since = Instant::now();
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Network,
+                Some(d),
+                "log_waiting_device",
+                &[],
+                None,
+            );
+        }
+        let mut heard = self.devices.heard.subscribe();
+        self.repo.update(d.id, |d| {
+            d.status = Status::WaitingNetwork;
+            d.failure = Some(Failure {
+                kind: ErrorKind::Network,
+                message: None,
+            });
+        });
+        if wait.since.elapsed() >= PATIENCE {
+            return false;
+        }
+        tokio::select! {
+            () = tokio::time::sleep(wait.pause()) => {}
+            _ = heard.changed() => {}
+        }
+        true
+    }
+
+    /// Queues the downloads that gave up waiting for this device, or for any of them.
+    pub(super) fn wake_parked(self: &Arc<Self>, device: Option<&str>) {
+        let parked = self
+            .repo
+            .ids_where(|d| d.waits_for_device() && (device.is_none() || d.device_id() == device));
+        let parked: Vec<DownloadId> = parked.into_iter().filter(|id| self.running(*id).is_none()).collect();
+        for id in &parked {
+            self.repo.update(*id, |d| {
+                if d.waits_for_device() {
+                    d.status = Status::Queued;
+                }
+            });
+        }
+        if !parked.is_empty() {
+            self.pump();
+        }
+    }
+
     /// What keeps files from coming from the device on this network.
     pub(crate) fn receive_hold(&self, device: &str) -> Hold {
         let address = lock(&self.devices.kept)
@@ -255,8 +341,8 @@ impl Inner {
 
     pub(super) fn received_failed(&self, e: &saganak_store::Error) {
         self.log.log(
-            saganak_domain::log::LogLevel::Error,
-            saganak_domain::log::LogCategory::Storage,
+            LogLevel::Error,
+            LogCategory::Storage,
             None,
             "Could not save the files received from a device",
             Some(&e.to_string()),

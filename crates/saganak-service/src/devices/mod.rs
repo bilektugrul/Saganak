@@ -15,7 +15,7 @@ mod shared;
 mod tls;
 
 pub use book::{Device, DeviceKind};
-pub(crate) use fetch::DeviceSource;
+pub(crate) use fetch::{DeviceSource, DeviceWait};
 pub use files::{RefusedFiles, ShareFile};
 pub use find::Found;
 pub(crate) use messages::device_of;
@@ -93,6 +93,8 @@ pub(crate) struct Hub {
     serving: serve::Serving,
     /// Goes up when the files under way may no longer be allowed.
     recheck: watch::Sender<u64>,
+    /// Goes up whenever a paired device is heard from.
+    heard: watch::Sender<u64>,
     /// When a device was last looked for at a new address.
     looked: Mutex<HashMap<String, Instant>>,
     rt: tokio::runtime::Handle,
@@ -143,6 +145,7 @@ impl Hub {
             held: Mutex::default(),
             serving: serve::Serving::default(),
             recheck: watch::Sender::new(0),
+            heard: watch::Sender::new(0),
             looked: Mutex::default(),
             rt: tokio::runtime::Handle::current(),
         }

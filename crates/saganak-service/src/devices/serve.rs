@@ -315,12 +315,23 @@ impl DownloadService {
         tokio::spawn(async move {
             let mut follows = true;
             loop {
-                tokio::select! {
-                    changed = network.changed(), if follows => follows = changed.is_ok(),
-                    changed = settings.changed() => if changed.is_err() { return },
-                }
+                let moved = tokio::select! {
+                    changed = network.changed(), if follows => {
+                        follows = changed.is_ok();
+                        follows
+                    }
+                    changed = settings.changed() => {
+                        if changed.is_err() {
+                            return;
+                        }
+                        false
+                    }
+                };
                 let Some(service) = service.upgrade() else { return };
                 service.recheck_files();
+                if moved {
+                    service.inner.wake_parked(None);
+                }
             }
         });
     }

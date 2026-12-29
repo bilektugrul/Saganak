@@ -97,6 +97,7 @@ log_deleted = Deleted · { $a1 }
 log_link_refreshed = Link refreshed
 log_link_refreshed_restart = Link refreshed; file differs, restarting
 log_link_refresh_failed = New link could not be probed
+log_waiting_device = Waiting for the device that sends the file
 log_waiting_network = Waiting for network
 log_waiting_rule = Waiting because of the network rule: { $a1 }
 log_network_back = Network is back

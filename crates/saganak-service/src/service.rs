@@ -594,9 +594,15 @@ impl DownloadService {
                 continue;
             }
             let Some(d) = inner.repo.get(id) else { continue };
-            if d.status.is_pending() {
+            if d.status.is_pending() || d.waits_for_device() {
                 inner.cancel_schedule(id);
-                if let Some(d) = inner.repo.update(id, |d| d.status = Status::Paused) {
+                let paused = inner.repo.update(id, |d| {
+                    d.status = Status::Paused;
+                    if d.from_device() {
+                        d.failure = None;
+                    }
+                });
+                if let Some(d) = paused {
                     inner.log.say(
                         LogLevel::Info,
                         LogCategory::Queue,
@@ -641,7 +647,7 @@ impl DownloadService {
             if inner.running(id).is_some() {
                 continue;
             }
-            if !d.status.can_resume() && d.status != Status::Scheduled {
+            if !d.status.can_resume() && d.status != Status::Scheduled && !d.waits_for_device() {
                 continue;
             }
             if d.failure
