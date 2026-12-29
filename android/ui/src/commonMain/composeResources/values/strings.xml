@@ -726,6 +726,7 @@
     <string name="update_no_changes">This build has no changes to list. All its commits are on GitHub.</string>
     <string name="update_cant_show">The changes can't be shown here. You can read them on GitHub.</string>
     <string name="update_later">Later</string>
+    <string name="update_ignore">Ignore</string>
     <string name="update_install">Update</string>
     <string name="update_install_now">Install</string>
     <string name="update_check_at_start">Check for updates at start</string>

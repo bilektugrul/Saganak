@@ -715,6 +715,7 @@
     <string name="update_no_changes">Bu derlemede listelenecek bir değişiklik yok. Bütün commit'ler GitHub'da.</string>
     <string name="update_cant_show">Değişiklikler burada gösterilemiyor. GitHub'da okuyabilirsiniz.</string>
     <string name="update_later">Sonra</string>
+    <string name="update_ignore">Görmezden gel</string>
     <string name="update_install">Güncelle</string>
     <string name="update_install_now">Kur</string>
     <string name="update_check_at_start">Açılışta güncellemeleri denetle</string>

@@ -75,7 +75,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** What is new in the offered Sağanak, and the buttons to take it. */
 @Composable
-fun UpdateDialog(offer: UpdateOffer, onUpdate: () -> Unit, onClose: () -> Unit) {
+fun UpdateDialog(offer: UpdateOffer, onUpdate: () -> Unit, onIgnore: () -> Unit, onClose: () -> Unit) {
     // Inside the dialog this is the size of its own window.
     val height = LocalWindowInfo.current.containerSize.height
     val list = key(offer.release.id) { rememberLazyListState() }
@@ -111,7 +111,7 @@ fun UpdateDialog(offer: UpdateOffer, onUpdate: () -> Unit, onClose: () -> Unit) 
                         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, top = 8.dp, end = 24.dp),
                     )
                 }
-                UpdateButtons(stage, onUpdate, onClose)
+                UpdateButtons(stage, onUpdate, onIgnore, onClose)
             }
         }
     }
@@ -166,7 +166,7 @@ private fun UpdateStatus(stage: UpdateStage) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UpdateButtons(stage: UpdateStage, onUpdate: () -> Unit, onClose: () -> Unit) {
+private fun UpdateButtons(stage: UpdateStage, onUpdate: () -> Unit, onIgnore: () -> Unit, onClose: () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -174,6 +174,7 @@ private fun UpdateButtons(stage: UpdateStage, onUpdate: () -> Unit, onClose: () 
         if (stage is UpdateStage.Downloading) {
             TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close)) }
         } else {
+            TextButton(onClick = onIgnore) { Text(stringResource(Res.string.update_ignore)) }
             Button(onClick = onUpdate) { Text(stringResource(updateAction(stage))) }
         }
     }

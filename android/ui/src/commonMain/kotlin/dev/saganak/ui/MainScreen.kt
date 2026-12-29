@@ -238,7 +238,7 @@ fun MainScreen(
     val updateOpen by vm.updateOpen.collectAsStateWithLifecycle()
     LaunchedEffect(update == null) { if (update == null) vm.updateOpen.value = false }
     update?.let { offer ->
-        if (onTop && updateOpen) UpdateDialog(offer, onUpdate = { takeUpdate(offer) }, onClose = { vm.updateOpen.value = false })
+        if (onTop && updateOpen) UpdateDialog(offer, onUpdate = { takeUpdate(offer) }, onIgnore = { vm.ignoreUpdate() }, onClose = { vm.updateOpen.value = false })
     }
     val shareAsks by vm.shareAsks.collectAsStateWithLifecycle()
     if (onTop && shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)

@@ -162,7 +162,8 @@ class DownloadController private constructor() : Listener, SettingsSource {
             }
             return
         }
-        if (quiet && (release == null || release.id == putOff || shown?.replaceable == false)) return
+        val unwanted = answer.ignored || answer.changes == 0u || release?.id == putOff
+        if (quiet && (release == null || unwanted || shown?.replaceable == false)) return
         dropUpdate()
         if (release != null) _update.value = UpdateOffer(release, answer.notes, answer.changes?.toInt())
     }
@@ -231,6 +232,14 @@ class DownloadController private constructor() : Listener, SettingsSource {
     @Synchronized
     fun putOffUpdate() {
         putOff = _update.value?.release?.id
+        dropUpdate()
+    }
+
+    /** Takes the offer away for good; only a look the user makes finds it again. */
+    @Synchronized
+    fun ignoreUpdate() {
+        val id = _update.value?.release?.id ?: return
+        core.ignoreUpdate(id)
         dropUpdate()
     }
 

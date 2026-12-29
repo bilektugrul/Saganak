@@ -14038,6 +14038,11 @@ msgid "Later"
 msgstr "Sonra"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_ignore"
+msgid "Ignore"
+msgstr "Görmezden gel"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_install"
 msgid "Update"
 msgstr "Güncelle"
