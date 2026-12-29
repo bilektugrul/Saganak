@@ -5,8 +5,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use saganak_domain::download::{DownloadId, StorageKind, StorageTarget};
 use saganak_domain::torrent::{FileDone, FilePriority, LimitAction, SeedStop, ShareChoice, ShareLimits, TorrentSpec};
-use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSubscription, TrackerRow, TrackerState};
-use saganak_torrent::details::PeerRow;
+use saganak_service::torrent::{
+    DetailTab, TorrentCallError, TorrentGeneral, TorrentSubscription, TrackerRow, TrackerState,
+};
+use saganak_torrent::details::{PeerRow, PieceMap};
 
 use crate::Core;
 
@@ -88,6 +90,70 @@ pub struct FfiPieces {
     /// One bit each from the highest down.
     pub have: Vec<u8>,
     pub total: u32,
+    /// The pieces on their way, in order.
+    pub arriving: Vec<u32>,
+}
+
+impl From<PieceMap> for FfiPieces {
+    fn from(map: PieceMap) -> Self {
+        Self {
+            have: map.have.to_vec(),
+            total: map.total,
+            arriving: map.arriving.to_vec(),
+        }
+    }
+}
+
+/// What a torrent's status page shows beside its sharing; -1 for what isn't known.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiTorrentGeneral {
+    /// Since what `torrent_session_from` names.
+    pub session_down: u64,
+    pub session_up: u64,
+    pub wasted: u64,
+    /// -1 while it isn't running.
+    pub connections: i64,
+    pub seeds: i64,
+    pub others: i64,
+    pub peer_limit: u32,
+    /// -1 when no tracker told.
+    pub swarm_seeds: i64,
+    pub swarm_leechers: i64,
+    pub next_announce_ms: i64,
+    /// Epoch ms; 0 for never.
+    pub complete_at: i64,
+    /// Only while it runs.
+    pub pieces: Option<FfiPieces>,
+}
+
+impl From<TorrentGeneral> for FfiTorrentGeneral {
+    fn from(g: TorrentGeneral) -> Self {
+        let shown = |v: Option<u32>| v.map_or(-1, i64::from);
+        Self {
+            session_down: g.session.down,
+            session_up: g.session.up,
+            wasted: g.session.wasted,
+            connections: shown(g.peers.map(|p| p.connected + p.connecting)),
+            seeds: shown(g.peers.map(|p| p.seeders)),
+            others: shown(g.peers.map(|p| p.connected.saturating_sub(p.seeders))),
+            peer_limit: g.peer_limit,
+            swarm_seeds: shown(g.swarm_seeds),
+            swarm_leechers: shown(g.swarm_leechers),
+            next_announce_ms: g
+                .next_announce_ms
+                .map_or(-1, |ms| i64::try_from(ms).unwrap_or(i64::MAX)),
+            complete_at: g.sharing.complete_at.unwrap_or(0),
+            pieces: g.pieces.map(Into::into),
+        }
+    }
+}
+
+/// Who made the torrent file, and when.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiTorrentOrigin {
+    pub created_by: Option<String>,
+    /// Epoch ms; 0 when it doesn't say.
+    pub created_at: i64,
 }
 
 /// Limits as Kotlin sees them; -1 for one that isn't set.
@@ -365,9 +431,21 @@ impl Core {
     /// Blocks, so call it off the main thread.
     pub fn torrent_pieces(&self, id: i64) -> Option<FfiPieces> {
         let map = self.rt.block_on(self.service.torrent_pieces(DownloadId(id)))?;
-        Some(FfiPieces {
-            have: map.have.to_vec(),
-            total: map.total,
+        Some(map.into())
+    }
+
+    /// Blocks, so call it off the main thread.
+    pub fn torrent_general(&self, id: i64) -> Option<FfiTorrentGeneral> {
+        let general = self.rt.block_on(self.service.torrent_general(DownloadId(id)))?;
+        Some(general.into())
+    }
+
+    /// Reads the torrent file, so call it once and off the main thread; `None` until the file is there.
+    pub fn torrent_origin(&self, id: i64) -> Option<FfiTorrentOrigin> {
+        let origin = self.service.torrent_origin(DownloadId(id))?;
+        Some(FfiTorrentOrigin {
+            created_by: origin.created_by,
+            created_at: origin.created_at.unwrap_or(0),
         })
     }
 
