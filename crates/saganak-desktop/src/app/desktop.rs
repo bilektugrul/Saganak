@@ -375,7 +375,7 @@ impl Presenter {
         }
         let _ = mini.show();
         when_ready(&mini, |p, mini| {
-            rescale(mini.window(), p.factor_of(mini.window()), true)
+            rescale(mini.window(), p.factor_of(mini.window()), true);
         });
         DESKTOP.with_borrow_mut(|d| d.mini = Some(mini));
         self.paint_mini();
