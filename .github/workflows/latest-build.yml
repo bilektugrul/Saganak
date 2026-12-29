@@ -1,0 +1,64 @@
+name: Latest Build
+
+# Publishes the packages of a commit as the Latest Build once they are built and the commit has passed Checks. Until the
+# repository variable LATEST_BUILD_PUBLISH is "true" it only says what it would do, with a token that can't write.
+on:
+  workflow_run:
+    workflows: [Windows, Linux, macOS, Android, Checks]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Look at this commit (40 digits) instead of the newest one
+        type: string
+        default: ''
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: latest-build
+  queue: max
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  dry-run:
+    if: >-
+      vars.LATEST_BUILD_PUBLISH != 'true' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Say what would be published
+        run: node scripts/latest-build.mjs "$SHA"
+
+  publish:
+    if: >-
+      vars.LATEST_BUILD_PUBLISH == 'true' && github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish what is newer
+        run: node scripts/latest-build.mjs "$SHA" --publish
