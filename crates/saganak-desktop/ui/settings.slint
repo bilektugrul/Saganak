@@ -576,6 +576,7 @@ component PressRow inherits SettingRow {
     accessible-label: root.title;
     accessible-description: root.description;
     accessible-action-default => { root.pressed(); }
+    @children
 }
 
 /// A row that isn't a single setting: a note, buttons, a list.
