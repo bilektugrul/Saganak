@@ -557,10 +557,64 @@
   }
 
   function overlayCandidate(el, rect) {
-    if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) return false;
+    if (!overlayInView(rect)) return false;
     if (el.tagName === "IMG") return rect.width >= 150 && rect.height >= 150 && el.naturalWidth >= 200;
     if (el.tagName === "AUDIO") return rect.width >= 150 && rect.height >= 20;
     return rect.width >= 160 && rect.height >= 90;
+  }
+
+  /** How an element's box cuts off and holds what is inside it. */
+  function boxTraits(el, seen) {
+    let traits = seen.get(el);
+    if (!traits) {
+      const s = getComputedStyle(el);
+      const holdsFixed = s.transform !== "none" || s.filter !== "none" || s.perspective !== "none";
+      const boxed = s.display !== "inline" && s.display !== "contents";
+      const x = boxed && s.overflowX !== "visible";
+      const y = boxed && s.overflowY !== "visible";
+      traits = {
+        position: s.position,
+        holdsFixed,
+        holdsAbsolute: holdsFixed || s.position !== "static",
+        x,
+        y,
+        scrolls: y && /auto|scroll/.test(s.overflowY),
+        rect: x || y ? el.getBoundingClientRect() : null,
+      };
+      seen.set(el, traits);
+    }
+    return traits;
+  }
+
+  /**
+   * The part of the item its scrolling lists and other boxes around let through, or null when too little of it is left;
+   * `ceiling` is the top of the innermost list it scrolls in. `seen` keeps what was read about the boxes.
+   */
+  function visiblePart(el, rect, seen) {
+    const part = { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom, ceiling: 0 };
+    let position = getComputedStyle(el).position;
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const box = boxTraits(n, seen);
+      if (position === "fixed" ? !box.holdsFixed : position === "absolute" && !box.holdsAbsolute) continue;
+      if (box.x) {
+        part.left = Math.max(part.left, box.rect.left);
+        part.right = Math.min(part.right, box.rect.right);
+      }
+      if (box.y) {
+        part.top = Math.max(part.top, box.rect.top);
+        part.bottom = Math.min(part.bottom, box.rect.bottom);
+        if (box.scrolls) part.ceiling = Math.max(part.ceiling, box.rect.top);
+      }
+      position = box.position;
+    }
+    part.width = part.right - part.left;
+    part.height = part.bottom - part.top;
+    const enough = part.width >= Math.min(rect.width, 80) && part.height >= Math.min(rect.height, 40);
+    return enough && overlayInView(part) ? part : null;
+  }
+
+  function overlayInView(rect) {
+    return rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
   }
 
   function commonAncestor(a, b) {
@@ -572,11 +626,11 @@
    * Whether the item is really visible on screen or behind a dialog or overlay. Players put transparent layers over the
    * video; if the top layer is inside the same small box as the item, the item counts as visible.
    */
-  function onTop(el, rect) {
+  function onTop(el, rect, part) {
     const points = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
     for (const [fx, fy] of points) {
-      const x = rect.left + rect.width * fx;
-      const y = rect.top + rect.height * fy;
+      const x = part.left + part.width * fx;
+      const y = part.top + part.height * fy;
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       const top = document.elementsFromPoint(x, y).find((n) => n !== overlay.host);
       if (!top) continue;
@@ -599,10 +653,13 @@
   /** Groups visible items: largely overlapping ones in one group; a video leads the group, otherwise the largest. */
   function overlayGroups() {
     const found = [];
+    const seen = new Map();
     for (const el of document.querySelectorAll("video, audio, img")) {
       const rect = el.getBoundingClientRect();
-      if (!overlayCandidate(el, rect) || !mediaUrl(el) || !onTop(el, rect)) continue;
-      found.push({ el, rect });
+      if (!overlayCandidate(el, rect) || !mediaUrl(el)) continue;
+      const part = visiblePart(el, rect, seen);
+      if (!part || !onTop(el, rect, part)) continue;
+      found.push({ el, rect, part });
     }
     const rank = (x) => (x.el.tagName === "VIDEO" ? 2 : x.el.tagName === "AUDIO" ? 1 : 0);
     found.sort((a, b) => rank(b) - rank(a) || b.rect.width * b.rect.height - a.rect.width * a.rect.height);
@@ -1100,7 +1157,7 @@
     const suppressed = siteBlocked() || (overlay.hideFullscreen && document.fullscreenElement);
     const shown = new Set();
     for (const group of suppressed ? [] : overlayGroups()) {
-      const { el, rect } = group[0];
+      const { el, rect, part } = group[0];
       if (group.some((g) => overlay.hidden.has(g.el))) continue;
       shown.add(el);
       let box = overlay.boxes.get(el);
@@ -1119,11 +1176,11 @@
       box.members = members;
       labelBox(box);
       const offset = Object.assign({ x: 0, y: 0 }, box.offset);
-      // Outside, the button sits just above the item's top edge; if there's no room above it goes inside.
+      // Outside, the button sits just above the item's top edge; if there's no room above it goes inside what is seen.
       const height = 34 * overlay.scale;
-      const outside = overlay.outer && rect.top - height - 6 >= 0;
-      const top = (outside ? rect.top - height - 6 : Math.max(rect.top, 0) + 8) + offset.y;
-      const left = Math.min(rect.right, innerWidth) - (outside ? 0 : 8) + offset.x;
+      const outside = overlay.outer && part.top <= rect.top + 1 && rect.top - height - 6 >= part.ceiling;
+      const top = (outside ? rect.top - height - 6 : Math.max(part.top, 0) + 8) + offset.y;
+      const left = Math.min(part.right, innerWidth) - (outside ? 0 : 8) + offset.x;
       box.el.style.top = `${Math.max(0, Math.min(top, innerHeight - height))}px`;
       box.el.style.left = `${Math.max(120, Math.min(left, innerWidth))}px`;
     }
