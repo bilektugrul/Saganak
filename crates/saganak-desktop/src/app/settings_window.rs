@@ -81,6 +81,7 @@ pub fn carry(from: &SettingsState<'_>, to: &SettingsState<'_>) {
 
 impl Presenter {
     /// The settings window while it is open.
+    #[allow(clippy::unused_self)]
     pub(super) fn settings_window(&self) -> Option<SettingsWindow> {
         OPEN.with_borrow(|o| o.window.as_ref().map(ComponentHandle::clone_strong))
     }
