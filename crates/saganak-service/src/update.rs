@@ -1,10 +1,65 @@
-//! Finding a newer Sağanak among the GitHub releases and fetching its installer.
+//! Finding a newer Sağanak among the GitHub releases and the published Latest Build, and fetching its installer.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 pub const RELEASES_URL: &str = "https://api.github.com/repos/bilektugrul/Saganak/releases?per_page=30";
+
+/// Where the description and the files of the Latest Build are.
+const LATEST_BUILD_URL: &str = "https://github.com/bilektugrul/Saganak/releases/download/latest-build";
+pub const LATEST_BUILD_PAGE: &str = "https://github.com/bilektugrul/Saganak/releases/tag/latest-build";
+const COMPARE_URL: &str = "https://github.com/bilektugrul/Saganak/compare";
+
+/// Where updates are looked for.
+pub struct UpdateSources {
+    pub releases: String,
+    /// The folder of the Latest Build's files, without a slash at its end.
+    pub latest_build: String,
+}
+
+impl Default for UpdateSources {
+    fn default() -> Self {
+        Self {
+            releases: RELEASES_URL.into(),
+            latest_build: LATEST_BUILD_URL.into(),
+        }
+    }
+}
+
+/// The Sağanak that is running.
+#[derive(Clone, Debug)]
+pub struct Installed {
+    /// The last released version it is based on.
+    pub version: String,
+    /// How many commits it has behind it; `None` when its build didn't know.
+    pub build: Option<u32>,
+    /// What GitHub knows it by: a commit or a tag.
+    pub reference: String,
+}
+
+/// The build a Latest Build offer is of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateBuild {
+    pub number: u32,
+    pub commit: String,
+}
+
+/// Why the Latest Build had nothing to say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateNote {
+    /// None is published for this device.
+    NoBuild,
+    /// The running build has no number to compare with.
+    Unnumbered,
+}
+
+/// What a look for updates found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UpdateAnswer {
+    pub offer: Option<Release>,
+    pub note: Option<UpdateNote>,
+}
 
 /// A newer release and its installer for this platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +72,8 @@ pub struct Release {
     pub size: u64,
     /// What the installer's SHA-256 has to be, in lower-case hex.
     pub sha256: Option<String>,
+    /// Set for a Latest Build; `version` is then the release it comes after.
+    pub build: Option<UpdateBuild>,
 }
 
 #[derive(Deserialize)]
@@ -81,9 +138,141 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
                 asset_url: asset.browser_download_url,
                 size: asset.size,
                 sha256: asset.digest.as_deref().and_then(sha256_of),
+                build: None,
             })
         })
         .max_by_key(|r| parts(&r.version))
+}
+
+/// The description published beside the files of the Latest Build, one for each system.
+#[derive(Deserialize)]
+struct Manifest {
+    format: u32,
+    version: String,
+    number: u32,
+    commit: String,
+    files: Vec<ManifestFile>,
+}
+
+#[derive(Deserialize)]
+struct ManifestFile {
+    name: String,
+    /// An ABI as `own_abi` names it, or "universal".
+    arch: String,
+    size: u64,
+    sha256: String,
+}
+
+impl ManifestFile {
+    /// A plain name that can't lead out of the release, with the size and sum to check it by.
+    fn is_sound(&self) -> bool {
+        self.size > 0
+            && is_hex(&self.sha256, 64)
+            && !self.name.is_empty()
+            && !self.name.starts_with('.')
+            && !self.name.contains("..")
+            && self
+                .name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    }
+}
+
+fn is_hex(text: &str, len: usize) -> bool {
+    text.len() == len && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// What the Latest Build is to the running one.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Latest {
+    Offer(Release),
+    /// Not newer than the running one.
+    Current,
+    /// None for this device.
+    Missing,
+}
+
+/// The name of the description for the system whose installers end in `extension`.
+pub fn manifest_name(extension: &str) -> Option<&'static str> {
+    match extension {
+        ".msi" => Some("windows.json"),
+        ".appimage" => Some("linux.json"),
+        ".dmg" => Some("macos.json"),
+        ".apk" => Some("android.json"),
+        _ => None,
+    }
+}
+
+/// Reads the description of the Latest Build whose files are in `folder`, for the running build `number` that GitHub
+/// knows as `reference`; `None` when it can't be read.
+pub fn read_latest(json: &str, number: u32, reference: &str, extension: &str, folder: &str) -> Option<Latest> {
+    read_latest_for(json, (number, reference), (extension, own_abi()), folder)
+}
+
+fn read_latest_for(
+    json: &str,
+    (number, reference): (u32, &str),
+    (extension, abi): (&str, Option<&str>),
+    folder: &str,
+) -> Option<Latest> {
+    let build: Manifest = serde_json::from_str(json).ok()?;
+    let sound = build.format == 1
+        && is_hex(&build.commit, 40)
+        && parts(&build.version).is_some()
+        && build.files.iter().all(ManifestFile::is_sound);
+    if !sound {
+        return None;
+    }
+    let Some(file) = build.files.into_iter().find(|f| {
+        f.name.to_lowercase().ends_with(extension) && (f.arch == "universal" || Some(f.arch.as_str()) == abi)
+    }) else {
+        return Some(Latest::Missing);
+    };
+    if build.number <= number {
+        return Some(Latest::Current);
+    }
+    Some(Latest::Offer(Release {
+        version: build.version,
+        notes: String::new(),
+        page: format!("{COMPARE_URL}/{reference}...{}", build.commit),
+        asset_url: format!("{folder}/{}", file.name),
+        asset_name: file.name,
+        size: file.size,
+        sha256: Some(file.sha256),
+        build: Some(UpdateBuild {
+            number: build.number,
+            commit: build.commit,
+        }),
+    }))
+}
+
+/// The Latest Build, unless a release newer than the one it comes after is out.
+fn choose(release: Option<Release>, latest: Option<Release>) -> Option<Release> {
+    match (release, latest) {
+        (Some(r), Some(l)) if is_newer(&r.version, &l.version) => Some(r),
+        (_, Some(l)) => Some(l),
+        (r, None) => r,
+    }
+}
+
+/// Joins what was found among the releases and as the Latest Build. An offer counts even when the other place couldn't
+/// be read; without one, the failure is what is told.
+pub fn merge<E>(release: Result<Option<Release>, E>, latest: Result<Latest, E>) -> Result<UpdateAnswer, E> {
+    let (release, latest) = match (release, latest) {
+        (Err(_), Ok(Latest::Offer(l))) => (None, Latest::Offer(l)),
+        (Err(e), _) | (Ok(None), Err(e)) => return Err(e),
+        (Ok(r), Err(_)) => (r, Latest::Current),
+        (Ok(r), Ok(l)) => (r, l),
+    };
+    let note = (latest == Latest::Missing).then_some(UpdateNote::NoBuild);
+    let latest = match latest {
+        Latest::Offer(l) => Some(l),
+        Latest::Current | Latest::Missing => None,
+    };
+    Ok(UpdateAnswer {
+        offer: choose(release, latest),
+        note,
+    })
 }
 
 /// The newest browser extension release (`ext-v…` tags) and its files.
@@ -315,6 +504,177 @@ mod tests {
             (Some("x10"), Some("c10"))
         );
         assert_eq!(newest_extension("[]"), None);
+    }
+
+    const FOLDER: &str = "https://dl/latest-build";
+
+    fn commit() -> String {
+        "0123456789".repeat(4)
+    }
+
+    /// A description of build `number` after `version`, with an installer called `name` for `arch`.
+    fn manifest(version: &str, number: u32, name: &str, arch: &str) -> String {
+        let (commit, sum) = (commit(), "ab".repeat(32));
+        format!(
+            r#"{{"format":1,"version":"{version}","number":{number},"commit":"{commit}","files":[
+            {{"name":"{name}","arch":"{arch}","size":42,"sha256":"{sum}"}}]}}"#
+        )
+    }
+
+    fn read(json: &str) -> Option<Latest> {
+        read_latest_for(json, (100, "v0.8.0"), (".msi", Some("x86_64")), FOLDER)
+    }
+
+    fn release(version: &str) -> Release {
+        let json = format!(
+            r#"[{{"tag_name":"v{version}","assets":[{{"name":"Saganak-{version}.msi","browser_download_url":"m"}}]}}]"#
+        );
+        newest(&json, "0.0.1", ".msi").unwrap()
+    }
+
+    /// "build 110", "0.9.0", or "nothing".
+    fn told(offer: Option<Release>) -> String {
+        offer.map_or_else(
+            || "nothing".into(),
+            |r| r.build.map_or(r.version, |b| format!("build {}", b.number)),
+        )
+    }
+
+    #[test]
+    fn describes_the_latest_build() {
+        let Some(Latest::Offer(r)) = read(&manifest("0.8.0", 110, "Saganak-dev-0123456.msi", "x86_64")) else {
+            panic!("an offer");
+        };
+        assert_eq!(
+            r,
+            Release {
+                version: "0.8.0".into(),
+                notes: String::new(),
+                page: format!("https://github.com/bilektugrul/Saganak/compare/v0.8.0...{}", commit()),
+                asset_name: "Saganak-dev-0123456.msi".into(),
+                asset_url: "https://dl/latest-build/Saganak-dev-0123456.msi".into(),
+                size: 42,
+                sha256: Some("ab".repeat(32)),
+                build: Some(UpdateBuild {
+                    number: 110,
+                    commit: commit(),
+                }),
+            }
+        );
+    }
+
+    #[test]
+    fn offers_the_newer_of_a_release_and_the_latest_build() {
+        // The running build is number 100.
+        let cases = [
+            ("a newer build", None, ("0.9.0", 110), "build 110"),
+            ("a release after an old build", Some("0.9.0"), ("0.8.0", 90), "0.9.0"),
+            ("an older build", None, ("0.8.0", 90), "nothing"),
+            ("the same number", None, ("0.8.0", 100), "nothing"),
+            ("a release after a newer build", Some("0.9.0"), ("0.8.0", 110), "0.9.0"),
+            ("a build after the release", Some("0.9.0"), ("0.9.0", 120), "build 120"),
+        ];
+        let mut wrong = Vec::new();
+        for (what, released, (version, number), expected) in cases {
+            let latest = read(&manifest(version, number, "a.msi", "x86_64")).unwrap();
+            let got = told(merge::<()>(Ok(released.map(release)), Ok(latest)).unwrap().offer);
+            if got != expected {
+                wrong.push(format!("{what}: {got} instead of {expected}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn one_place_that_cant_be_read_hides_no_offer() {
+        let build = || Latest::Offer(release("0.8.0"));
+        let offer = |version: &str| {
+            Ok(UpdateAnswer {
+                offer: Some(release(version)),
+                note: None,
+            })
+        };
+        let nothing = |note| Ok(UpdateAnswer { offer: None, note });
+        let got = [
+            merge(Err("releases"), Ok(build())),
+            merge(Err("releases"), Ok(Latest::Missing)),
+            merge(Err("releases"), Err("build")),
+            merge(Ok(Some(release("0.9.0"))), Err("build")),
+            merge(Ok(None), Err("build")),
+            merge(Ok(None), Ok(Latest::Current)),
+            merge(Ok(None), Ok(Latest::Missing)),
+        ];
+        let expected = [
+            offer("0.8.0"),
+            Err("releases"),
+            Err("releases"),
+            offer("0.9.0"),
+            Err("build"),
+            nothing(None),
+            nothing(Some(UpdateNote::NoBuild)),
+        ];
+        assert_eq!(got, expected);
+    }
+
+    #[test]
+    fn a_strange_description_offers_nothing() {
+        let good = manifest("0.8.0", 110, "a.msi", "x86_64");
+        let changed = |from: &str, to: &str| {
+            let json = good.replace(from, to);
+            assert_ne!(json, good, "{from} is in the description");
+            (to.to_owned(), read(&json))
+        };
+        let mut read_as = vec![("nonsense".to_owned(), read("nonsense"))];
+        read_as.extend([
+            changed(r#""format":1"#, r#""format":2"#),
+            changed(r#""version":"0.8.0""#, r#""version":"new""#),
+            changed(&commit(), "0123456"),
+            changed(r#""size":42"#, r#""size":0"#),
+            changed(&"ab".repeat(32), "abab"),
+            changed(&"ab".repeat(32), &"AB".repeat(32)),
+        ]);
+        let names = [
+            "",
+            "../x.msi",
+            "a/b.msi",
+            r"a\\b.msi",
+            "http://a/b.msi",
+            "..msi",
+            ".msi",
+            "a b.msi",
+        ];
+        read_as.extend(names.map(|name| changed(r#""name":"a.msi""#, &format!(r#""name":"{name}""#))));
+        read_as.retain(|(_, latest)| latest.is_some());
+        assert!(read_as.is_empty(), "these were read: {read_as:#?}");
+    }
+
+    #[test]
+    fn a_build_is_for_its_own_devices() {
+        let build = |name: &str, arch: &str| read(&manifest("0.8.0", 110, name, arch));
+        let offered = |latest: Option<Latest>| matches!(latest, Some(Latest::Offer(_)));
+        assert_eq!(build("a.msi", "arm64-v8a"), Some(Latest::Missing));
+        assert_eq!(build("a.tar.gz", "x86_64"), Some(Latest::Missing));
+        assert!(offered(build("a.msi", "universal")));
+        assert!(offered(build("A.MSI", "x86_64")));
+        let names = [".msi", ".appimage", ".dmg", ".apk", ".zip"].map(manifest_name);
+        assert_eq!(
+            names,
+            [
+                Some("windows.json"),
+                Some("linux.json"),
+                Some("macos.json"),
+                Some("android.json"),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn the_latest_build_is_no_release() {
+        let json = r#"[{"tag_name":"latest-build","prerelease":true,"assets":[
+            {"name":"Saganak-dev-0123456.msi","browser_download_url":"m"}]}]"#;
+        assert_eq!(newest(json, "0.8.0", ".msi"), None);
+        assert_eq!(newest(&json.replace("true", "false"), "0.8.0", ".msi"), None);
     }
 
     #[test]

@@ -742,7 +742,7 @@ private fun GeneralSection(vm: MainViewModel, s: Settings) {
     }
     TextButton(onClick = {
         scope.launch {
-            updateStatus = vm.checkUpdate(platform.releasedVersion).fold(
+            updateStatus = vm.checkUpdate(platform.installed).map { it.offer }.fold(
                 onSuccess = { r -> if (r == null) getString(Res.string.update_none, platform.appVersion) else getString(Res.string.update_available, r.version) },
                 onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
             )

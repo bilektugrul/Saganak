@@ -8828,6 +8828,21 @@ msgid "The downloaded file is damaged; try again"
 msgstr "İndirilen dosya bozuk; yeniden deneyin"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_rate_limited"
+msgid "GitHub allows only so many checks an hour from one network; try again later"
+msgstr "GitHub bir ağdan saatte belli sayıda denetime izin veriyor; daha sonra yeniden deneyin"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_replaced"
+msgid "A newer build has taken this one's place; check again"
+msgstr "Bu derlemenin yerini daha yenisi aldı; yeniden denetleyin"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_unreadable"
+msgid "The Latest Build's description can't be read"
+msgstr "Son derlemenin tanımı okunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_converting"
 msgid "Making the { $a1 } file with ffmpeg"
 msgstr "ffmpeg ile { $a1 } dosyası hazırlanıyor"

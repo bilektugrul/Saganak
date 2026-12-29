@@ -528,12 +528,12 @@ impl Core {
             .map_err(Into::into)
     }
 
-    /// A newer release with an APK, if there is one.
-    pub async fn check_update(&self, current: String) -> Result<Option<FfiRelease>, CoreError> {
+    /// What is newer than `installed` on the chosen channel and has an APK for this device.
+    pub async fn check_update(&self, installed: FfiInstalled) -> Result<FfiUpdateAnswer, CoreError> {
         self.service
-            .check_update(&current, ".apk")
+            .check_update(&installed.into(), ".apk")
             .await
-            .map(|r| r.map(Into::into))
+            .map(Into::into)
             .map_err(Into::into)
     }
 

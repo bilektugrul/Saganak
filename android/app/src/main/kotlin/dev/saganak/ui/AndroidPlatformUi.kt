@@ -40,6 +40,7 @@ import dev.saganak.BuildConfig
 import dev.saganak.core.AlarmScheduler
 import dev.saganak.app
 import dev.saganak.core.Logger
+import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.core.localAddress
 import dev.saganak.core.str
 import dev.saganak.data.DownloadItem
@@ -61,6 +62,11 @@ class AndroidPlatformUi(
     override val developmentBuild: Boolean = BuildConfig.COMMIT.isNotEmpty()
     override val appVersion: String = BuildConfig.COMMIT.ifEmpty { BuildConfig.RELEASED_VERSION }
     override val releasedVersion: String = BuildConfig.RELEASED_VERSION
+    override val installed = FfiInstalled(
+        version = BuildConfig.RELEASED_VERSION,
+        build = BuildConfig.BUILD.takeIf { it > 0 }?.toUInt(),
+        reference = BuildConfig.COMMIT.removeSuffix("-dirty").takeIf { it.isNotEmpty() && it != "unknown" } ?: "v${BuildConfig.RELEASED_VERSION}",
+    )
 
     override val updateDir: String
         get() = java.io.File(activity.cacheDir, "updates").apply { mkdirs() }.path

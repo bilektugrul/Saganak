@@ -154,6 +154,9 @@ update_failed = Could not check for updates: { $a1 }
 update_download_failed = Could not download the update: { $a1 }
 update_install_failed = Could not install the update
 update_damaged = The downloaded file is damaged; try again
+update_rate_limited = GitHub allows only so many checks an hour from one network; try again later
+update_replaced = A newer build has taken this one's place; check again
+update_unreadable = The Latest Build's description can't be read
 
 log_converting = Making the { $a1 } file with ffmpeg
 log_cover_failed = The cover picture could not be downloaded; the file has none

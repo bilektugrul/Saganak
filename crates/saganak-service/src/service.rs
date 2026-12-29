@@ -10,7 +10,7 @@ use saganak_domain::network::NetworkState;
 use saganak_domain::queues::WhenDone;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::requests::IncomingRequest;
-use saganak_domain::settings::{DeleteMode, ProxyMode, Settings};
+use saganak_domain::settings::{DeleteMode, ProxyMode, Settings, UpdateChannel};
 use saganak_domain::site_rules;
 use saganak_engine::{Throttle, now_ms};
 use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober, ProxyChoice};
@@ -681,25 +681,75 @@ impl DownloadService {
         inner.pump();
     }
 
-    /// A release on GitHub newer than `current` with an installer ending in `extension` (".msi", ".apk").
-    pub async fn check_update(&self, current: &str, extension: &str) -> Result<Option<crate::Release>, DownloadError> {
+    /// What is newer than `installed` on the chosen channel, with an installer ending in `extension` (".msi", ".apk").
+    pub async fn check_update(
+        &self,
+        installed: &crate::Installed,
+        extension: &str,
+    ) -> Result<crate::UpdateAnswer, DownloadError> {
+        self.check_update_at(&crate::UpdateSources::default(), installed, extension)
+            .await
+    }
+
+    /// Like [`Self::check_update`], looking in `sources`.
+    pub async fn check_update_at(
+        &self,
+        sources: &crate::UpdateSources,
+        installed: &crate::Installed,
+        extension: &str,
+    ) -> Result<crate::UpdateAnswer, DownloadError> {
+        let latest = self.inner.settings().update_channel == UpdateChannel::Latest;
+        let releases = async {
+            let text = self
+                .update_text(&sources.releases, "application/vnd.github+json")
+                .await?;
+            Ok::<_, DownloadError>(crate::update::newest(&text, &installed.version, extension))
+        };
+        let Some(number) = installed.build.filter(|_| latest) else {
+            return Ok(crate::UpdateAnswer {
+                offer: releases.await?,
+                note: latest.then_some(crate::UpdateNote::Unnumbered),
+            });
+        };
+        let build = self.latest_build(&sources.latest_build, number, &installed.reference, extension);
+        let (release, build) = tokio::join!(releases, build);
+        crate::update::merge(release, build)
+    }
+
+    /// What the Latest Build in `folder` is to the running build `number`; none there is no failure.
+    async fn latest_build(
+        &self,
+        folder: &str,
+        number: u32,
+        reference: &str,
+        extension: &str,
+    ) -> Result<crate::update::Latest, DownloadError> {
+        let Some(name) = crate::update::manifest_name(extension) else {
+            return Ok(crate::update::Latest::Missing);
+        };
+        let text = match self.update_text(&format!("{folder}/{name}"), "application/json").await {
+            Err(DownloadError::Http { code: 404, .. }) => return Ok(crate::update::Latest::Missing),
+            text => text?,
+        };
+        crate::update::read_latest(&text, number, reference, extension, folder)
+            .ok_or_else(|| DownloadError::Unknown(saganak_i18n::texts().get("update_unreadable", &[])))
+    }
+
+    async fn update_text(&self, url: &str, accept: &str) -> Result<String, DownloadError> {
         let mut options = RequestOptions::default();
-        options
-            .headers
-            .insert("Accept".into(), "application/vnd.github+json".into());
+        options.headers.insert("Accept".into(), accept.into());
         let client = self.inner.client();
-        let response = client
-            .send(client.get(crate::update::RELEASES_URL, &options, None))
-            .await?;
+        let response = client.send(client.get(url, &options, None)).await?;
         if !response.status().is_success() {
             let code = response.status().as_u16();
-            return Err(DownloadError::Http {
-                code,
-                message: format!("HTTP {code}"),
-            });
+            let message = if matches!(code, 403 | 429) {
+                saganak_i18n::texts().get("update_rate_limited", &[])
+            } else {
+                format!("HTTP {code}")
+            };
+            return Err(DownloadError::Http { code, message });
         }
-        let text = String::from_utf8_lossy(&response.bytes().await?).into_owned();
-        Ok(crate::update::newest(&text, current, extension))
+        Ok(String::from_utf8_lossy(&response.bytes().await?).into_owned())
     }
 
     /// The newest browser extension release, read from GitHub at most once a day; the last one read when offline.
@@ -858,10 +908,12 @@ impl DownloadService {
             .await?;
         if !response.status().is_success() {
             let code = response.status().as_u16();
-            return Err(DownloadError::Http {
-                code,
-                message: format!("HTTP {code}"),
-            });
+            let message = if code == 404 && release.build.is_some() {
+                saganak_i18n::texts().get("update_replaced", &[])
+            } else {
+                format!("HTTP {code}")
+            };
+            return Err(DownloadError::Http { code, message });
         }
         let total = response.content_length().unwrap_or(release.size);
         let mut file = std::fs::File::create(part).map_err(store)?;

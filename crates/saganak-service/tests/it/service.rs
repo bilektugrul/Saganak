@@ -17,7 +17,8 @@ use saganak_domain::stats::{StatsPeriod, StatsReport};
 use saganak_engine::now_ms;
 use saganak_net::DownloadError;
 use saganak_service::{
-    DownloadService, ListUpdate, NoNotifier, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent,
+    DownloadService, Installed, ListUpdate, NoNotifier, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent,
+    UpdateAnswer, UpdateNote, UpdateSources,
 };
 use saganak_store::Database;
 use saganak_stream::{SegmentStatus, StreamProgress};
@@ -1239,6 +1240,7 @@ async fn an_update_installer_is_saved_whole() {
         asset_url: server.url(),
         size: 0,
         sha256: None,
+        build: None,
     };
     let seen = std::sync::atomic::AtomicU64::new(0);
     let path = app
@@ -1263,7 +1265,152 @@ fn installer_release(server: &FileServer, size: usize, sha256: String) -> sagana
         asset_url: format!("{}/app.msi", server.base()),
         size: size as u64,
         sha256: Some(sha256),
+        build: None,
     }
+}
+
+fn installed(build: Option<u32>) -> Installed {
+    Installed {
+        version: "0.8.0".into(),
+        build,
+        reference: "v0.8.0".into(),
+    }
+}
+
+fn update_sources(server: &FileServer) -> UpdateSources {
+    UpdateSources {
+        releases: format!("{}/releases", server.base()),
+        latest_build: format!("{}/latest", server.base()),
+    }
+}
+
+/// Publishes build 110 with `data` as its installer, and no newer release.
+fn publish_build(server: &FileServer, data: &[u8]) {
+    let sum = saganak_service::compute_checksum(data, ChecksumType::Sha256).unwrap();
+    let (size, commit) = (data.len(), "0123456789".repeat(4));
+    let json = format!(
+        r#"{{"format":1,"version":"0.8.0","number":110,"commit":"{commit}","files":[
+        {{"name":"Saganak-dev-0123456.msi","arch":"universal","size":{size},"sha256":"{sum}"}}]}}"#
+    );
+    server.put("/releases", "[]");
+    server.put("/latest/windows.json", json);
+    server.put("/latest/Saganak-dev-0123456.msi", data);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_latest_build_is_offered_and_saved() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let server = FileServer::start().await;
+    publish_build(&server, &data);
+    let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
+    let sources = update_sources(&server);
+    let same = app
+        .service
+        .check_update_at(&sources, &installed(Some(110)), ".msi")
+        .await
+        .unwrap();
+    assert_eq!(same, UpdateAnswer::default(), "the build that is running");
+    let found = app
+        .service
+        .check_update_at(&sources, &installed(Some(100)), ".msi")
+        .await
+        .unwrap();
+    assert_eq!(found.note, None);
+    let offer = found.offer.unwrap();
+    assert_eq!(offer.build.as_ref().map(|b| b.number), Some(110));
+    let updates = dir.path().join("updates");
+    let path = app.service.download_update(&offer, &updates, |_, _| {}).await.unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), data);
+    assert_eq!(
+        names_in(&updates),
+        BTreeSet::from(["Saganak-dev-0123456.msi".to_owned()])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn builds_are_asked_for_only_on_their_channel() {
+    let server = FileServer::start().await;
+    publish_build(&server, b"installer");
+    let mut seen = Vec::new();
+    for (channel, build) in [
+        (UpdateChannel::Release, Some(100)),
+        (UpdateChannel::Latest, None),
+        (UpdateChannel::Latest, Some(100)),
+    ] {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let app = start(dir.path(), ONLINE, |s| s.update_channel = channel);
+        server.reset_hits();
+        let found = app
+            .service
+            .check_update_at(&update_sources(&server), &installed(build), ".msi")
+            .await
+            .unwrap();
+        seen.push((server.hits(), found.offer.is_some(), found.note));
+    }
+    assert_eq!(
+        seen,
+        [
+            (1, false, None),
+            (1, false, Some(UpdateNote::Unnumbered)),
+            (2, true, None)
+        ],
+        "requests, an offer, the note"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_latest_build_is_no_fault() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
+    let sources = update_sources(&server);
+    let here = installed(Some(100));
+    let mut seen = Vec::new();
+    for releases in [
+        "[]",
+        r#"[{"tag_name":"v0.9.0","assets":[{"name":"Saganak-0.9.0.msi","browser_download_url":"m"}]}]"#,
+    ] {
+        server.put("/releases", releases);
+        let found = app.service.check_update_at(&sources, &here, ".msi").await.unwrap();
+        seen.push((found.offer.map(|r| r.version), found.note));
+    }
+    let note = Some(UpdateNote::NoBuild);
+    assert_eq!(seen, [(None, note), (Some("0.9.0".to_owned()), note)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_check_says_why() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    publish_build(&server, b"installer");
+    let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
+    let sources = update_sources(&server);
+    let here = installed(Some(100));
+    let mut offer = app
+        .service
+        .check_update_at(&sources, &here, ".msi")
+        .await
+        .unwrap()
+        .offer
+        .unwrap();
+    offer.asset_url = format!("{}/latest/gone.msi", server.base());
+    let updates = dir.path().join("updates");
+    let gone = app.service.download_update(&offer, &updates, |_, _| {}).await;
+    server.put("/latest/windows.json", "{}");
+    let unreadable = app.service.check_update_at(&sources, &here, ".msi").await;
+    server.route("/releases", |_, _| Reply::status(403));
+    let limited = app.service.check_update_at(&sources, &here, ".msi").await;
+    let texts = saganak_i18n::texts();
+    assert_eq!(
+        [
+            gone.unwrap_err().to_string(),
+            unreadable.unwrap_err().to_string(),
+            limited.unwrap_err().to_string()
+        ],
+        ["update_replaced", "update_unreadable", "update_rate_limited"].map(|key| texts.get(key, &[]))
+    );
+    assert!(names_in(&updates).is_empty());
 }
 
 fn names_in(dir: &Path) -> BTreeSet<String> {

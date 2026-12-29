@@ -495,6 +495,56 @@ pub struct FfiRelease {
     pub asset_url: String,
     pub size: u64,
     pub sha256: Option<String>,
+    /// Set for a Latest Build; `version` is then the release it comes after.
+    pub build: Option<FfiBuild>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiBuild {
+    pub number: u32,
+    pub commit: String,
+}
+
+/// The app that is running.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiInstalled {
+    /// The last released version it is based on.
+    pub version: String,
+    /// How many commits it has behind it; null when its build didn't know.
+    pub build: Option<u32>,
+    /// What GitHub knows it by: a commit or a tag.
+    pub reference: String,
+}
+
+impl From<FfiInstalled> for saganak_service::Installed {
+    fn from(i: FfiInstalled) -> Self {
+        Self {
+            version: i.version,
+            build: i.build,
+            reference: i.reference,
+        }
+    }
+}
+
+/// What a look for updates found.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiUpdateAnswer {
+    pub offer: Option<FfiRelease>,
+    /// Why the Latest Build had nothing to say: `NO_BUILD` or `UNNUMBERED`.
+    pub note: Option<String>,
+}
+
+impl From<saganak_service::UpdateAnswer> for FfiUpdateAnswer {
+    fn from(a: saganak_service::UpdateAnswer) -> Self {
+        let note = a.note.map(|note| match note {
+            saganak_service::UpdateNote::NoBuild => "NO_BUILD",
+            saganak_service::UpdateNote::Unnumbered => "UNNUMBERED",
+        });
+        Self {
+            offer: a.offer.map(Into::into),
+            note: note.map(str::to_owned),
+        }
+    }
 }
 
 impl From<saganak_service::Release> for FfiRelease {
@@ -507,6 +557,10 @@ impl From<saganak_service::Release> for FfiRelease {
             asset_url: r.asset_url,
             size: r.size,
             sha256: r.sha256,
+            build: r.build.map(|b| FfiBuild {
+                number: b.number,
+                commit: b.commit,
+            }),
         }
     }
 }
@@ -521,6 +575,10 @@ impl From<FfiRelease> for saganak_service::Release {
             asset_url: r.asset_url,
             size: r.size,
             sha256: r.sha256,
+            build: r.build.map(|b| saganak_service::UpdateBuild {
+                number: b.number,
+                commit: b.commit,
+            }),
         }
     }
 }

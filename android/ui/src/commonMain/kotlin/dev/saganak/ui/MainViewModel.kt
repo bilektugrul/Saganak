@@ -206,7 +206,7 @@ class MainViewModel(
     fun serverRecords() = controller.serverRecords()
     fun forgetServer(host: String?) = controller.forgetServer(host)
     val update get() = controller.update
-    suspend fun checkUpdate(current: String) = controller.checkUpdate(current)
+    suspend fun checkUpdate(installed: dev.saganak.core.ffi.FfiInstalled) = controller.checkUpdate(installed)
     fun dismissUpdate() = controller.dismissUpdate()
     suspend fun downloadUpdate(release: dev.saganak.core.ffi.FfiRelease, dir: String) = controller.downloadUpdate(release, dir)
     fun importBackup(text: String) = controller.importBackup(text)

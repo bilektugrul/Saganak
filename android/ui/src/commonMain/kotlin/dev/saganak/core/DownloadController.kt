@@ -5,6 +5,7 @@ import dev.saganak.core.ffi.FfiAcceptHow
 import dev.saganak.core.ffi.DeviceFinder
 import dev.saganak.core.ffi.FfiDevice
 import dev.saganak.core.ffi.FfiFound
+import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiListPicker
@@ -12,6 +13,7 @@ import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
 import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiServerRecord
+import dev.saganak.core.ffi.FfiUpdateAnswer
 import dev.saganak.core.ffi.FfiDiagnosis
 import dev.saganak.core.ffi.Core
 import dev.saganak.core.ffi.CoreInterface
@@ -114,12 +116,12 @@ class DownloadController private constructor() : Listener, SettingsSource {
     val whenDone: StateFlow<String> = _whenDone
 
     private val _update = MutableStateFlow<FfiRelease?>(null)
-    /** A newer release with an APK, once a check found one. */
+    /** A newer release or build with an APK, once a check found one. */
     val update: StateFlow<FfiRelease?> = _update
 
-    /** Null when there is nothing newer; the failure when the check could not be made. */
-    suspend fun checkUpdate(current: String): Result<FfiRelease?> =
-        runCatching { core.checkUpdate(current) }.readable().onSuccess { _update.value = it }
+    /** What the chosen channel has that is newer than [installed]; the failure when the check could not be made. */
+    suspend fun checkUpdate(installed: FfiInstalled): Result<FfiUpdateAnswer> =
+        runCatching { core.checkUpdate(installed) }.readable().onSuccess { _update.value = it.offer }
 
     fun dismissUpdate() {
         _update.value = null

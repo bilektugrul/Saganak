@@ -56,5 +56,8 @@ pub use requests::{AcceptHow, AcceptQueue, Accepted, RefusedRequest, RequestPayl
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
 pub use stats::StatsRecorder;
-pub use update::{ExtensionRelease, Release, is_newer};
+pub use update::{
+    ExtensionRelease, Installed, LATEST_BUILD_PAGE, Release, UpdateAnswer, UpdateBuild, UpdateNote, UpdateSources,
+    is_newer,
+};
 pub use ytdlp_updates::{ChannelChange, HelperStatus, HelperVersion};

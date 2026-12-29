@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use saganak_i18n::texts;
 use saganak_net::DownloadError;
-use saganak_service::Release;
+use saganak_service::{Installed, Release};
 use slint::SharedString;
 
 use super::{Presenter, later};
@@ -16,14 +16,23 @@ thread_local! {
     static OFFER: RefCell<Option<Release>> = const { RefCell::new(None) };
 }
 
+fn installed() -> Installed {
+    Installed {
+        version: version::NUMBER.to_owned(),
+        build: version::build(),
+        reference: version::reference(),
+    }
+}
+
 impl Presenter {
     /// Looks for a newer release; `quiet` checks at start say nothing when there is none.
     pub(super) fn check_update(self: &Rc<Self>, quiet: bool) {
         let service = self.service.clone();
         self.rt.spawn(async move {
             let found = service
-                .check_update(version::NUMBER, crate::os::update::EXTENSION)
-                .await;
+                .check_update(&installed(), crate::os::update::EXTENSION)
+                .await
+                .map(|answer| answer.offer);
             later(move |p| {
                 let status = match &found {
                     Ok(Some(r)) => texts().get("update_found", &[&r.version]),

@@ -3,6 +3,7 @@ package dev.saganak.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.StorageKind
 import org.jetbrains.compose.resources.StringResource
@@ -19,8 +20,10 @@ interface PlatformUi {
     /** The version, or the commit of a development build. */
     val appVersion: String
     val developmentBuild: Boolean
-    /** The last released version, which updates are compared with. */
+    /** The last released version. */
     val releasedVersion: String
+    /** What updates are compared with. */
+    val installed: FfiInstalled
     val dynamicColorAvailable: Boolean
     /** Whether to show the "Permissions" section in settings. */
     val hasSystemPermissions: Boolean

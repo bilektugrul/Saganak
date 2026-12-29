@@ -199,7 +199,7 @@ fun MainScreen(
     LaunchedEffect(onTop) {
         if (!onTop) return@LaunchedEffect
         launch { vm.allDone.collect { if (it == "QUIT") platform.quitApp() } }
-        if (settings.checkUpdates) launch { vm.checkUpdate(platform.releasedVersion) }
+        if (settings.checkUpdates) launch { vm.checkUpdate(platform.installed) }
         vm.deleteFailures.collect {
             platform.toast(deleteFailedText)
             permissionsFor = PermissionsReason.DELETE

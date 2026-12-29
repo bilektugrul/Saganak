@@ -20,6 +20,13 @@ pub fn build() -> Option<u32> {
     option_env!("SAGANAK_BUILD")?.parse().ok()
 }
 
+/// What GitHub knows this build by: its commit, or the tag of its version.
+pub fn reference() -> String {
+    NAME.map(|name| name.trim_end_matches("-dirty"))
+        .filter(|name| is_development() && name.len() >= 7 && name.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map_or_else(|| format!("v{NUMBER}"), str::to_owned)
+}
+
 /// The name for logs, where nothing else says that it is a development build.
 pub fn label() -> String {
     if is_development() {
