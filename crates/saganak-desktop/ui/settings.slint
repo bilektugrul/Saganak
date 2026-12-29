@@ -3279,19 +3279,11 @@ export component SettingsPane inherits Rectangle {
     background: Theme.surface;
     property <int> shown: SettingsState.category;
     changed shown => {
-        root.scroll-back = 0px;
+        root.opened-at = 0px;
         flick.content-y = 0px;
     }
-    // Set until the page has its height; before that its place would be cut to a shorter one.
-    property <length> scroll-back;
-    Timer {
-        interval: 32ms;
-        running: root.scroll-back != 0px;
-        triggered => {
-            flick.content-y = min(0px, max(root.scroll-back, flick.visible-height - flick.content-height));
-            root.scroll-back = 0px;
-        }
-    }
+    // Where the page was left, until it is scrolled: it gets its height bit by bit, and must not be moved up meanwhile.
+    property <length> opened-at;
     property <int> focus-asked: SettingsState.search-focus;
     changed focus-asked => {
         search-box.focus-input();
@@ -3329,7 +3321,8 @@ export component SettingsPane inherits Rectangle {
     init => {
         SettingsState.category-title = self.category-title;
         if (SettingsState.page-scroll-of == SettingsState.category && SettingsJump.pending == "") {
-            root.scroll-back = SettingsState.page-scroll;
+            root.opened-at = SettingsState.page-scroll;
+            flick.content-y = SettingsState.page-scroll;
         }
     }
     changed category-title => { SettingsState.category-title = self.category-title; }
@@ -3435,15 +3428,13 @@ export component SettingsPane inherits Rectangle {
                 }
             }
             flick := ScrollView {
-                visible: root.scroll-back == 0px;
                 vertical-stretch: 1;
                 content-width: self.visible-width;
-                content-height: body.preferred-height;
+                content-height: max(body.preferred-height, root.opened-at == 0px ? 0px : self.visible-height - root.opened-at);
+                scrolled => { root.opened-at = 0px; }
                 changed content-y => {
-                    if (root.scroll-back == 0px) {
-                        SettingsState.page-scroll = self.content-y;
-                        SettingsState.page-scroll-of = SettingsState.category;
-                    }
+                    SettingsState.page-scroll = self.content-y;
+                    SettingsState.page-scroll-of = SettingsState.category;
                 }
                 body := VerticalLayout {
                     x: Locale.at(0px, self.width, parent.width);
