@@ -49,7 +49,7 @@ const BESIDE = [/^i18n\//, /(^|\/)Cargo\.toml$/, /^Cargo\.lock$/, /(^|\/)third-p
 const any = (rules, file) => rules.some((r) => r.test(file));
 
 export function isListed({ title, files }, system) {
-  if (/^Bump version to /.test(title)) return false;
+  if (/^(chore: )?bump version to /i.test(title)) return false;
   const here = files.filter((f) => !any(NOWHERE, f) && !any(ELSEWHERE[system], f));
   return here.some((f) => !any(BESIDE, f)) || (here.length > 0 && files.every((f) => any(BESIDE, f)));
 }
