@@ -14,6 +14,7 @@ use super::table::RESORT_EVERY;
 use super::{Presenter, id_of, keep_rows, later};
 use crate::detail::{self, Part, PartSort, Parts, SourceLine};
 use crate::list::{self, Formats};
+use crate::order::Order;
 use crate::platform::{open_file, show_in_folder};
 use crate::{DetailState, PartRow, SegmentBar, SourceRow};
 
@@ -105,7 +106,12 @@ impl Presenter {
                 second: &units[3],
             },
         };
-        state.set_parts_hold(self.holds_parts(id, state.get_parts_sort()));
+        let live_order = if state.get_tab() == SOURCES {
+            state.get_sources_sort() > 0
+        } else {
+            PartSort::of(state.get_parts_sort()).is_some_and(PartSort::is_live)
+        };
+        state.set_parts_hold(self.holds_rows(id, live_order));
         fill(&state, &download, live.as_ref(), &formats, &self.location_of(&download));
         let missing = download.status == Status::Completed && self.is_missing(id);
         state.set_file_missing(missing);
@@ -116,10 +122,10 @@ impl Presenter {
         self.follow_stream(watched.then_some(id));
     }
 
-    /// Whether the connections keep their places: ones sorted by a live figure move only every so often.
-    fn holds_parts(&self, id: DownloadId, column: i32) -> bool {
+    /// Whether the connections or sources keep their places: ones sorted by a live figure move only every so often.
+    fn holds_rows(&self, id: DownloadId, live_order: bool) -> bool {
         let now = Instant::now();
-        let holds = PartSort::of(column).is_some_and(PartSort::is_live)
+        let holds = live_order
             && self
                 .parts_sorted
                 .get()
@@ -143,6 +149,17 @@ impl Presenter {
             by.is_live()
         });
         state.set_parts_sort(column);
+        self.parts_sorted.set(None);
+        self.show_detail();
+    }
+
+    /// A click on a title of the sources.
+    pub(super) fn sort_sources(&self, column: i32) {
+        let Some(w) = self.window() else { return };
+        let state = w.global::<DetailState>();
+        let order = sources_order(&state).clicked(column, column > 0);
+        state.set_sources_sort(order.column);
+        state.set_sources_descending(order.descending);
         self.parts_sorted.set(None);
         self.show_detail();
     }
@@ -438,6 +455,25 @@ fn fill_parts(s: &DetailState<'_>, p: &mut Parts) {
     });
 }
 
+fn sources_order(s: &DetailState<'_>) -> Order {
+    Order {
+        column: s.get_sources_sort(),
+        descending: s.get_sources_descending(),
+    }
+}
+
+/// The servers in the order picked with the table's titles.
+fn fill_sources(s: &DetailState<'_>, mut sources: Vec<SourceLine>) {
+    detail::sort_sources(&mut sources, sources_order(s));
+    if s.get_parts_hold() {
+        let shown: Vec<SharedString> = s.get_parts_sources().iter().map(|r| r.host).collect();
+        sources.sort_by_key(|x| shown.iter().position(|h| *h == x.host).unwrap_or(usize::MAX));
+    }
+    keep_rows(&s.get_parts_sources(), sources.iter().map(source_row).collect(), |m| {
+        s.set_parts_sources(m);
+    });
+}
+
 /// Puts a download's details into the pane's properties.
 pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, location: &str) {
     let mut x = detail::build(d, live, f, Instant::now());
@@ -503,13 +539,13 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
         s.set_parts_connections(i32::try_from(p.connections).unwrap_or(0));
     }
     if s.get_tab() == SOURCES {
-        let several = x.parts.as_ref().map_or(&[][..], |p| &p.sources);
-        let rows = if several.is_empty() {
-            vec![one_source(d, live, &x.speed, f)]
+        let several = x.parts.take().map_or_default(|p| p.sources);
+        if several.is_empty() {
+            let row = vec![one_source(d, live, &x.speed, f)];
+            keep_rows(&s.get_parts_sources(), row, |m| s.set_parts_sources(m));
         } else {
-            several.iter().map(source_row).collect()
-        };
-        keep_rows(&s.get_parts_sources(), rows, |m| s.set_parts_sources(m));
+            fill_sources(s, several);
+        }
     }
     s.set_server_limit(x.server_limit);
     s.set_range_throttled(x.range_throttled);

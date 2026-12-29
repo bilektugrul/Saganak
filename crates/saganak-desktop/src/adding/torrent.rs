@@ -24,6 +24,7 @@ use super::shorten::{self, Shorter};
 use super::waiting::Same;
 use crate::app::later;
 use crate::app::torrent_files::PAGE;
+use crate::order::Order;
 use crate::selection::{Move, Pick};
 use crate::{AddState, AddWindow, TorrentAddState, TorrentFileRow};
 
@@ -97,6 +98,13 @@ impl TorrentAdd {
             Detected::Url(_) => TorrentOrigin::Url,
             Detected::Magnet(_) | Detected::Hash(_) => TorrentOrigin::Magnet,
         }
+    }
+}
+
+fn files_order(st: &TorrentAddState<'_>) -> Order {
+    Order {
+        column: st.get_file_sort(),
+        descending: st.get_file_descending(),
     }
 }
 
@@ -339,6 +347,7 @@ impl AddView {
         let meta = Arc::clone(&preview.meta);
         let files = Rc::new(Files::new(&meta.files, preview.priorities.clone(), decimal));
         let st = w.global::<TorrentAddState>();
+        files.sort(files_order(&st));
         st.set_name(meta.name.as_str().into());
         let count = meta.files.iter().filter(|f| !f.padding).count();
         let hash = meta.hash.key();
@@ -599,7 +608,23 @@ impl AddView {
     pub fn torrent_search(&self) {
         let Some(w) = self.window() else { return };
         let query = Query::parse(&w.global::<TorrentAddState>().get_search());
-        self.with_files(|f| *f.filter.borrow_mut() = query);
+        self.with_files(|f| {
+            *f.filter.borrow_mut() = query;
+            f.arrange();
+        });
+    }
+
+    /// A click on a title of the file table.
+    pub fn torrent_sort(&self, column: i32) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<TorrentAddState>();
+        let order = files_order(&st).flipped(column, column > 0);
+        st.set_file_sort(order.column);
+        st.set_file_descending(order.descending);
+        if let Some(files) = self.torrent.borrow().as_ref().and_then(|t| t.files.as_ref()) {
+            files.sort(order);
+        }
+        self.torrent_select(|_, _| ());
     }
 
     pub fn torrent_search_type(&self, kind: &str) {

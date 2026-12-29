@@ -29,6 +29,10 @@ export global TorrentAddState {
     in property <bool> long-paths;
     in property <bool> can-shorten;
     in property <[TorrentFileRow]> rows;
+    /// The column the files are sorted by inside their folders.
+    in property <int> file-sort;
+    in property <bool> file-descending;
+    callback file-sort-by(/* column */ int);
     in property <string> selection;
     in property <bool> no-room;
     in property <bool> nothing-selected;
@@ -206,6 +210,9 @@ component TorrentFilesPane inherits VerticalLayout {
     Rectangle { height: 1px; background: Theme.outline-variant; }
     FileTree {
         rows: TorrentAddState.rows;
+        sorted-by: TorrentAddState.file-sort;
+        descending: TorrentAddState.file-descending;
+        sort(column) => { TorrentAddState.file-sort-by(column); }
         focused: TorrentAddState.file-focus;
         reveal: TorrentAddState.file-reveal;
         renaming: TorrentAddState.renaming;

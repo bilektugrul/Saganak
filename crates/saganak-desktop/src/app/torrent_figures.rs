@@ -1,5 +1,6 @@
 //! The Trackers, Peers, Pieces, Sharing and Speed tabs of a torrent's details.
 
+use std::cmp::Ordering;
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,7 @@ use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
 use super::{Presenter, keep_rows, later};
 use crate::adding::now_ms;
 use crate::list::Formats;
+use crate::order::{Order, compare};
 use crate::{AppWindow, PeerItem, SourceState, Theme, TorrentDialogState, TorrentTabsState, TrackerItem};
 
 /// How often the open tab asks for new figures.
@@ -56,6 +58,8 @@ pub struct Asking {
     at: Option<Instant>,
     pending: bool,
     filled: bool,
+    /// The figures on screen, to show them again in another order.
+    last: Option<Figures>,
     trackers: Vec<String>,
     peers: Vec<String>,
     /// The address of the row chosen in the open tab.
@@ -103,6 +107,75 @@ fn number(text: &str) -> Option<u32> {
 
 fn shown<T: ToString>(value: Option<T>) -> SharedString {
     value.map_or_default(|v| v.to_string().into())
+}
+
+fn peers_order(st: &TorrentTabsState<'_>) -> Order {
+    Order {
+        column: st.get_peers_sort(),
+        descending: st.get_peers_descending(),
+    }
+}
+
+fn trackers_order(st: &TorrentTabsState<'_>) -> Order {
+    Order {
+        column: st.get_trackers_sort(),
+        descending: st.get_trackers_descending(),
+    }
+}
+
+/// The peers by a column of their table; those alike stay in the order of their addresses.
+fn sorted_peers(rows: &[PeerRow], order: Order) -> Vec<&PeerRow> {
+    fn address(r: &PeerRow) -> Option<std::net::SocketAddr> {
+        r.addr.parse().ok()
+    }
+    fn name(text: Option<&String>) -> Option<String> {
+        text.filter(|t| !t.is_empty()).map(|t| t.to_lowercase())
+    }
+    let mut list: Vec<&PeerRow> = rows.iter().collect();
+    let down = order.descending;
+    let figure = |a: u64, b: u64| compare(Some(a), Some(b), down);
+    let by = |a: &PeerRow, b: &PeerRow| match order.column {
+        0 => compare(address(a), address(b), down),
+        1 => compare(name(a.client.as_ref()), name(b.client.as_ref()), down),
+        2 => compare(name(a.kind.as_ref()), name(b.kind.as_ref()), down),
+        3 => compare(Some(a.incoming), Some(b.incoming), down),
+        4 => compare(
+            Some(a.pieces).filter(|p| *p > 0),
+            Some(b.pieces).filter(|p| *p > 0),
+            down,
+        ),
+        5 => figure(a.down_bps, b.down_bps),
+        6 => figure(a.up_bps, b.up_bps),
+        7 => figure(a.downloaded, b.downloaded),
+        _ => figure(a.uploaded, b.uploaded),
+    };
+    if order.column >= 0 {
+        list.sort_by(|a, b| by(a, b).then_with(|| compare(address(a), address(b), false)));
+    }
+    list
+}
+
+/// The trackers by a column of their table; those alike stay in the torrent's order.
+fn sorted_trackers(rows: &[TrackerRow], order: Order) -> Vec<&TrackerRow> {
+    fn rank(r: &TrackerRow) -> u8 {
+        match r.state {
+            TrackerState::Working => 0,
+            TrackerState::Udp => 1,
+            TrackerState::NotContacted => 2,
+            TrackerState::Failed(_) => 3,
+            TrackerState::Dropped(_) => 4,
+        }
+    }
+    let mut list: Vec<&TrackerRow> = rows.iter().collect();
+    let down = order.descending;
+    list.sort_by(|a, b| match order.column {
+        0 => compare(Some(a.url.to_lowercase()), Some(b.url.to_lowercase()), down),
+        1 => compare(Some(rank(a)), Some(rank(b)), down),
+        2 => compare(a.seeds, b.seeds, down),
+        3 => compare(a.leechers, b.leechers, down),
+        _ => Ordering::Equal,
+    });
+    list
 }
 
 /// Where the chosen address is among the rows; -1 when it is gone.
@@ -211,11 +284,11 @@ impl Presenter {
                 PIECES => Figures::Pieces(service.torrent_pieces(id).await),
                 _ => Figures::Sharing(service.torrent_sharing(id)),
             };
-            later(move |p| p.torrent_figures(id, tab, &figures));
+            later(move |p| p.torrent_figures(id, tab, figures));
         });
     }
 
-    fn torrent_figures(&self, id: DownloadId, tab: i32, figures: &Figures) {
+    fn torrent_figures(&self, id: DownloadId, tab: i32, figures: Figures) {
         let Some(w) = self.window() else { return };
         {
             let mut tabs = self.tabs.borrow_mut();
@@ -225,13 +298,50 @@ impl Presenter {
             tabs.asking.pending = false;
         }
         let st = w.global::<TorrentTabsState>();
-        match figures {
+        match &figures {
             Figures::Trackers(rows) => self.show_trackers(&st, id, rows.as_deref()),
             Figures::Peers(rows) => self.show_peers(&st, rows),
             Figures::Pieces(map) => self.show_pieces(&w, id, map.as_ref()),
             Figures::Sharing(s) if tab == GENERAL => self.show_general_sharing(&w, id, s.as_ref()),
             Figures::Sharing(s) => self.show_sharing(&st, s.as_ref()),
         }
+        self.tabs.borrow_mut().asking.last = Some(figures);
+    }
+
+    /// Shows the trackers or peers on screen again; asking for new ones so soon would upset their speeds.
+    fn show_figures_again(&self) {
+        let Some(w) = self.window() else { return };
+        let (id, last) = {
+            let mut tabs = self.tabs.borrow_mut();
+            (tabs.torrent(), tabs.asking.last.take())
+        };
+        let st = w.global::<TorrentTabsState>();
+        match (id, &last) {
+            (Some(id), Some(Figures::Trackers(rows))) => self.show_trackers(&st, id, rows.as_deref()),
+            (_, Some(Figures::Peers(rows))) => self.show_peers(&st, rows),
+            _ => {}
+        }
+        self.tabs.borrow_mut().asking.last = last;
+    }
+
+    /// A click on a title of the peers.
+    pub(super) fn sort_torrent_peers(&self, column: i32) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<TorrentTabsState>();
+        let order = peers_order(&st).clicked(column, column >= 4);
+        st.set_peers_sort(order.column);
+        st.set_peers_descending(order.descending);
+        self.show_figures_again();
+    }
+
+    /// A click on a title of the trackers.
+    pub(super) fn sort_torrent_trackers(&self, column: i32) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<TorrentTabsState>();
+        let order = trackers_order(&st).clicked(column, column >= 2);
+        st.set_trackers_sort(order.column);
+        st.set_trackers_descending(order.descending);
+        self.show_figures_again();
     }
 
     /// The user changed something the open tab shows.
@@ -248,7 +358,7 @@ impl Presenter {
         let t = &texts();
         let now = now_ms();
         st.set_trackers_known(rows.is_some());
-        let rows = rows.unwrap_or_default();
+        let rows = sorted_trackers(rows.unwrap_or_default(), trackers_order(st));
         let chosen = self.tabs.borrow().asking.chosen.clone();
         st.set_tracker_row(place(rows.iter().map(|r| r.url.as_str()), &chosen));
         let items: Vec<TrackerItem> = rows
@@ -310,6 +420,7 @@ impl Presenter {
     }
 
     fn show_peers(&self, st: &TorrentTabsState<'_>, rows: &[PeerRow]) {
+        let rows = sorted_peers(rows, peers_order(st));
         let chosen = self.tabs.borrow().asking.chosen.clone();
         st.set_peer_row(place(rows.iter().map(|r| r.addr.as_str()), &chosen));
         let items: Vec<PeerItem> = self.with_formats(|f| {
@@ -715,6 +826,62 @@ mod tests {
         assert_eq!(ratio_from(""), None);
         assert_eq!(ratio_from(".5"), Some(50));
         assert_eq!(ratio_from("x"), None);
+    }
+
+    #[test]
+    fn peers_are_sorted_by_what_they_show() {
+        let peer = |addr: &str, client: Option<&str>, pieces, down_bps| PeerRow {
+            addr: addr.into(),
+            client: client.map(Into::into),
+            pieces,
+            down_bps,
+            ..PeerRow::default()
+        };
+        let rows = [
+            peer("10.0.0.20:1", Some("qBittorrent"), 0, 50),
+            peer("10.0.0.3:1", None, 7, 0),
+            peer("[::1]:1", Some("aria2"), 9, 0),
+        ];
+        let order = |column, descending| {
+            let sorted = sorted_peers(&rows, Order { column, descending });
+            let place = |p: &&PeerRow| rows.iter().position(|r| r.addr == p.addr).unwrap();
+            sorted.iter().map(place).collect::<Vec<_>>()
+        };
+        assert_eq!(order(crate::order::OWN, false), [0, 1, 2]);
+        assert_eq!(order(0, false), [1, 0, 2], "by number, not by letter");
+        assert_eq!(order(1, false), [2, 0, 1]);
+        assert_eq!(order(1, true), [0, 2, 1], "an unknown client stays last");
+        assert_eq!(order(4, true), [2, 1, 0]);
+        assert_eq!(order(5, true), [0, 1, 2]);
+        assert_eq!(order(5, false), [1, 2, 0]);
+    }
+
+    #[test]
+    fn trackers_are_sorted_by_what_they_show() {
+        let tracker = |url: &str, state, seeds| TrackerRow {
+            tier: 0,
+            url: url.into(),
+            state,
+            warning: None,
+            seeds,
+            leechers: None,
+            downloaded: None,
+            heard_at: None,
+        };
+        let rows = [
+            tracker("http://c/", TrackerState::Failed("no".into()), None),
+            tracker("http://A/", TrackerState::Working, Some(5)),
+            tracker("http://b/", TrackerState::Working, Some(9)),
+        ];
+        let order = |column, descending| {
+            let sorted = sorted_trackers(&rows, Order { column, descending });
+            sorted.iter().map(|t| &t.url[7..8]).collect::<String>()
+        };
+        assert_eq!(order(crate::order::OWN, false), "cAb");
+        assert_eq!((order(0, false), order(0, true)), ("Abc".into(), "cbA".into()));
+        assert_eq!((order(1, false), order(1, true)), ("Abc".into(), "cAb".into()));
+        assert_eq!((order(2, true), order(2, false)), ("bAc".into(), "Abc".into()));
+        assert_eq!(order(3, true), "cAb");
     }
 
     #[test]

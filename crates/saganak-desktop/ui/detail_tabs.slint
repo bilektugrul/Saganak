@@ -352,14 +352,17 @@ export component SourcesTab inherits PanelBody {
     property <length> got: 100px;
     property <length> speed: 90px;
     property <length> rest: max(60px, root.visible-width - 16px - root.state - root.got - root.speed);
+    pure function sorted(column: int) -> int {
+        DetailState.sources-sort != column ? 0 : DetailState.sources-descending ? 2 : 1
+    }
     property <[TableColumn]> columns: [
-        { title: @tr("Address"), x: 8px, width: root.rest },
-        { title: @tr("Status"), x: 8px + root.rest, width: root.state },
-        { title: @tr("Downloaded"), x: 8px + root.rest + root.state, width: root.got, at-end: true },
-        { title: @tr("Speed"), x: 8px + root.rest + root.state + root.got, width: root.speed, at-end: true },
+        { title: @tr("Address"), x: 8px, width: root.rest, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Status"), x: 8px + root.rest, width: root.state, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Downloaded"), x: 8px + root.rest + root.state, width: root.got, at-end: true, sortable: true, sorted: root.sorted(2) },
+        { title: @tr("Speed"), x: 8px + root.rest + root.state + root.got, width: root.speed, at-end: true, sortable: true, sorted: root.sorted(3) },
     ];
     least: Metrics.header + 2 * Metrics.line + Metrics.control + 16px;
-    PlainHeader { columns: root.columns; }
+    PlainHeader { columns: root.columns; sort(column) => { DetailState.sort-sources(column); } }
     list := ListView {
         vertical-stretch: 1;
         min-height: 0px;

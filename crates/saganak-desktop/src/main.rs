@@ -19,6 +19,7 @@ mod list;
 mod locale;
 mod menu_keys;
 mod notifier;
+mod order;
 #[cfg(windows)]
 #[path = "win/mod.rs"]
 mod os;

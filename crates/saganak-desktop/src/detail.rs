@@ -1,5 +1,6 @@
 //! The details pane's figures, worked out from a download and its live stats.
 
+use std::cmp::Ordering;
 use std::time::Instant;
 
 use saganak_domain::download::{Download, ResumeSupport, Status};
@@ -8,6 +9,7 @@ use saganak_domain::segments::{self, SegmentState};
 use saganak_service::{ConnectionStats, LiveStats, MergeProgress, MergeStage, SourceStats, ThreadState, ThreadStats};
 
 use crate::list::Formats;
+use crate::order::{Order, compare};
 
 /// One part's row: its share done and what its connection is doing.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -79,11 +81,7 @@ impl PartSort {
 
 /// Sorts connections; one without the figure comes last in both directions.
 pub fn sort_parts(rows: &mut [Part], by: PartSort, descending: bool) {
-    rows.sort_by(|a, b| {
-        let (x, y) = (by.key(a), by.key(b));
-        let figures = if descending { y.cmp(&x) } else { x.cmp(&y) };
-        x.is_none().cmp(&y.is_none()).then(figures).then(a.index.cmp(&b.index))
-    });
+    rows.sort_by(|a, b| compare(by.key(a), by.key(b), descending).then(a.index.cmp(&b.index)));
 }
 
 /// One of the servers a file comes from.
@@ -98,6 +96,24 @@ pub struct SourceLine {
     /// Given up, or left alone for a while.
     pub unused: bool,
     pub error: String,
+    /// The bytes received and the speed as numbers, for sorting.
+    pub got: u64,
+    pub rate: Option<u64>,
+}
+
+/// Sorts the sources by a column of their table; those not used come last when it is by status.
+pub fn sort_sources(rows: &mut [SourceLine], order: Order) {
+    let down = order.descending;
+    rows.sort_by(|a, b| match order.column {
+        0 => compare(Some(a.host.to_lowercase()), Some(b.host.to_lowercase()), down),
+        1 => {
+            let working = |s: &SourceLine| (!s.unused).then_some(s.connections);
+            compare(working(a), working(b), down)
+        }
+        2 => compare(Some(a.got), Some(b.got), down),
+        3 => compare(a.rate, b.rate, down),
+        _ => Ordering::Equal,
+    });
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -265,6 +281,8 @@ fn add_sources(p: &mut Parts, live: &LiveStats, threads: &[ThreadStats], f: &For
             limit: s.limit.map_or(0, |l| i32::try_from(l).unwrap_or(0)),
             unused: s.unused,
             error: s.error.clone().filter(|_| s.unused).unwrap_or_default(),
+            got: s.downloaded,
+            rate: (s.connections > 0).then_some(s.speed),
         })
         .collect();
 }
@@ -815,6 +833,33 @@ mod tests {
         live.sources[2].removed = true;
         let p = build(&d, Some(&live), &f(), Instant::now()).parts.unwrap_or_default();
         assert!(p.sources.is_empty() && p.working[0].source.is_empty());
+    }
+
+    #[test]
+    fn sources_are_sorted_by_what_they_show() {
+        let source = |host: &str, connections, got, rate| SourceLine {
+            host: host.into(),
+            connections,
+            got,
+            rate,
+            unused: rate.is_none(),
+            ..SourceLine::default()
+        };
+        let own = [
+            source("b.example", 2, 10, Some(50)),
+            source("A.example", 0, 30, None),
+            source("c.example", 5, 20, Some(40)),
+        ];
+        let order = |column, descending| {
+            let mut rows = own.clone();
+            sort_sources(&mut rows, Order { column, descending });
+            rows.iter().map(|s| s.host[..1].to_owned()).collect::<String>()
+        };
+        assert_eq!(order(crate::order::OWN, false), "bAc");
+        assert_eq!((order(0, false), order(0, true)), ("Abc".into(), "cbA".into()));
+        assert_eq!((order(1, true), order(1, false)), ("cbA".into(), "bcA".into()));
+        assert_eq!((order(2, true), order(2, false)), ("Acb".into(), "bcA".into()));
+        assert_eq!((order(3, true), order(3, false)), ("bcA".into(), "cbA".into()));
     }
 
     #[test]

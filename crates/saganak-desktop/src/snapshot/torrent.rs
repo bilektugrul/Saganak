@@ -143,11 +143,33 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     super::right_click(window, x, y + 28.0);
     save(window, "detail-torrent-files-menu.png", 1900, 1100);
     super::press(window, Key::Escape);
+
+    let asked = std::rc::Rc::new(std::cell::Cell::new(-1));
+    let seen = std::rc::Rc::clone(&asked);
+    t.on_file_sort_by(move |column| seen.set(column));
+    super::click(window, x, y - 28.0, 1);
+    assert_eq!(asked.get(), 0, "the title over the names");
+    t.set_file_sort(1);
+    t.set_file_descending(true);
+    save(window, "detail-torrent-files-sorted.png", 1180, 760);
+    t.set_file_sort(0);
+    t.set_file_descending(false);
+}
+
+/// Clicks up the end of the table until its last title answers.
+#[cfg(feature = "torrent")]
+fn last_title(window: &MinimalSoftwareWindow, asked: &std::cell::Cell<i32>) -> i32 {
+    let mut y = 720.0;
+    while asked.get() < 0 && y > 400.0 {
+        super::click(window, 1127.0, y, 2);
+        y -= 10.0;
+    }
+    asked.replace(-1)
 }
 
 #[cfg(feature = "torrent")]
-fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    use crate::{PeerItem, SourceState, TorrentTabsState, TrackerItem};
+fn render_trackers(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use crate::{SourceState, TorrentTabsState, TrackerItem};
 
     let t = crate::TorrentDetailState::get(app);
     let st = TorrentTabsState::get(app);
@@ -188,6 +210,19 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ])));
     t.set_tab(2);
     save(window, "detail-torrent-trackers.png", 1180, 760);
+    let asked = std::rc::Rc::new(std::cell::Cell::new(-1));
+    let seen = std::rc::Rc::clone(&asked);
+    st.on_sort_trackers(move |column| seen.set(column));
+    assert_eq!(last_title(window, &asked), 3, "the trackers' leechers");
+}
+
+#[cfg(feature = "torrent")]
+fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use crate::{PeerItem, TorrentTabsState};
+
+    render_trackers(app, window);
+    let t = crate::TorrentDetailState::get(app);
+    let st = TorrentTabsState::get(app);
 
     let peer = |addr: &str, client: &str, incoming| PeerItem {
         addr: addr.into(),
@@ -208,7 +243,13 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         peer("198.51.100.23:49160", "", false),
     ])));
     t.set_tab(3);
+    st.set_peers_sort(5);
+    st.set_peers_descending(true);
     save(window, "detail-torrent-peers.png", 1180, 760);
+    let asked = std::rc::Rc::new(std::cell::Cell::new(-1));
+    let seen = std::rc::Rc::clone(&asked);
+    st.on_sort_peers(move |column| seen.set(column));
+    assert_eq!(last_title(window, &asked), 8, "what the peers were sent");
 
     let map = saganak_torrent::details::PieceMap {
         have: (0..150u8)

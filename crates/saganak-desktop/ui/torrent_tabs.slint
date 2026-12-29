@@ -45,6 +45,10 @@ export struct PeerItem {
 export global TorrentTabsState {
     in property <[TrackerItem]> trackers;
     in property <bool> trackers-known;
+    /// The column the trackers are sorted by; -1 for the torrent's own order.
+    in property <int> trackers-sort: -1;
+    in property <bool> trackers-descending;
+    callback sort-trackers(/* column */ int);
     /// DHT, peer exchange and local discovery.
     in property <[SourceState]> other-sources;
     callback announce();
@@ -57,6 +61,10 @@ export global TorrentTabsState {
 
     in property <[PeerItem]> peers;
     in property <string> peers-line;
+    /// The column the peers are sorted by; -1 for the busiest first.
+    in property <int> peers-sort: -1;
+    in property <bool> peers-descending;
+    callback sort-peers(/* column */ int);
     callback add-peers();
     callback peer-action(int, string);
     in property <int> peer-row: -1;
@@ -114,18 +122,21 @@ export component TrackersTab inherits VerticalLayout {
     property <length> state: root.small ? 130px : 240px;
     property <length> count: root.small ? 60px : 84px;
     property <length> rest: max(60px, root.width - 16px - root.state - 2 * root.count);
+    pure function sorted(column: int) -> int {
+        TorrentTabsState.trackers-sort != column ? 0 : TorrentTabsState.trackers-descending ? 2 : 1
+    }
     property <[TableColumn]> columns: [
-        { title: @tr("Address"), x: 8px, width: root.rest },
-        { title: @tr("Status"), x: 8px + root.rest, width: root.state },
-        { title: @tr("Seeds"), x: 8px + root.rest + root.state, width: root.count, at-end: true },
-        { title: @tr("Leechers"), x: 8px + root.rest + root.state + root.count, width: root.count, at-end: true },
+        { title: @tr("Address"), x: 8px, width: root.rest, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Status"), x: 8px + root.rest, width: root.state, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Seeds"), x: 8px + root.rest + root.state, width: root.count, at-end: true, sortable: true, sorted: root.sorted(2) },
+        { title: @tr("Leechers"), x: 8px + root.rest + root.state + root.count, width: root.count, at-end: true, sortable: true, sorted: root.sorted(3) },
     ];
     function open-menu(x: length, y: length) {
         root.menu-x = x;
         root.menu-y = y;
         tracker-menu.show();
     }
-    PlainHeader { columns: root.columns; }
+    PlainHeader { columns: root.columns; sort(column) => { TorrentTabsState.sort-trackers(column); } }
     if TorrentTabsState.trackers.length == 0 && TorrentTabsState.other-sources.length == 0: EmptyNote { text: @tr("The trackers aren't known yet."); }
     keys := RowKeys {
         vertical-stretch: 1;
@@ -225,26 +236,29 @@ export component PeersTab inherits VerticalLayout {
     property <length> menu-x;
     property <length> menu-y;
     // Narrower than its columns the table scrolls sideways.
-    property <length> wide: max(list.visible-width, 904px);
-    property <length> client: root.wide - 784px;
+    property <length> wide: max(list.visible-width, 928px);
+    property <length> client: root.wide - 808px;
     property <length> after: 168px + root.client;
+    pure function sorted(column: int) -> int {
+        TorrentTabsState.peers-sort != column ? 0 : TorrentTabsState.peers-descending ? 2 : 1
+    }
     property <[TableColumn]> columns: [
-        { title: @tr("Address"), x: 8px, width: 160px },
-        { title: @tr("Client"), x: 168px, width: root.client },
-        { title: @tr("Peer" => "Type"), x: root.after, width: 64px },
-        { title: @tr("Direction"), x: root.after + 64px, width: 118px },
-        { title: @tr("Pieces"), x: root.after + 182px, width: 66px, at-end: true },
-        { title: @tr("Peer" => "Download"), x: root.after + 248px, width: 92px, at-end: true },
-        { title: @tr("Upload"), x: root.after + 340px, width: 92px, at-end: true },
-        { title: @tr("Downloaded"), x: root.after + 432px, width: 88px, at-end: true },
-        { title: @tr("Uploaded"), x: root.after + 520px, width: 88px, at-end: true },
+        { title: @tr("Address"), x: 8px, width: 160px, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Client"), x: 168px, width: root.client, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Peer" => "Type"), x: root.after, width: 64px, sortable: true, sorted: root.sorted(2) },
+        { title: @tr("Direction"), x: root.after + 64px, width: 118px, sortable: true, sorted: root.sorted(3) },
+        { title: @tr("Pieces"), x: root.after + 182px, width: 66px, at-end: true, sortable: true, sorted: root.sorted(4) },
+        { title: @tr("Peer" => "Download"), x: root.after + 248px, width: 92px, at-end: true, sortable: true, sorted: root.sorted(5) },
+        { title: @tr("Upload"), x: root.after + 340px, width: 92px, at-end: true, sortable: true, sorted: root.sorted(6) },
+        { title: @tr("Downloaded"), x: root.after + 432px, width: 100px, at-end: true, sortable: true, sorted: root.sorted(7) },
+        { title: @tr("Uploaded"), x: root.after + 532px, width: 100px, at-end: true, sortable: true, sorted: root.sorted(8) },
     ];
     function open-menu(x: length, y: length) {
         root.menu-x = x;
         root.menu-y = y;
         peer-menu.show();
     }
-    PlainHeader { columns: root.columns; content-x: list.content-x; content-width: root.wide; }
+    PlainHeader { columns: root.columns; content-x: list.content-x; content-width: root.wide; sort(column) => { TorrentTabsState.sort-peers(column); } }
     if TorrentTabsState.peers.length == 0: EmptyNote { text: @tr("No peer is connected."); }
     keys := RowKeys {
         vertical-stretch: 1;

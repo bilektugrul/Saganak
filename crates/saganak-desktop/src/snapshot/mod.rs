@@ -2758,7 +2758,22 @@ fn render_sources(
         r"C:\Users\User\Downloads\Sağanak",
     );
     save(window, "details-sources.png", 1180, 760);
-    app.global::<DetailState>().set_tab(0);
+    let state = app.global::<DetailState>();
+    let order = |column, descending| {
+        state.set_sources_sort(column);
+        state.set_sources_descending(descending);
+        fill(&state, running, Some(&several), f, r"C:\Users\User\Downloads\Sağanak");
+        let hosts = state.get_parts_sources();
+        hosts.iter().map(|s| s.host[..3].to_owned()).collect::<Vec<_>>()
+    };
+    assert_eq!(order(3, false), ["ftp", "rel", "mir"], "one without a speed stays last");
+    save(window, "details-sources-sorted.png", 1180, 760);
+    state.set_parts_hold(true);
+    assert_eq!(order(3, true), ["ftp", "rel", "mir"], "the rows keep their places");
+    state.set_parts_hold(false);
+    assert_eq!(order(0, false), ["ftp", "mir", "rel"]);
+    assert_eq!(order(-1, false), ["rel", "ftp", "mir"]);
+    state.set_tab(0);
 }
 
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {

@@ -111,6 +111,9 @@ export global DetailState {
     /// The connections keep their places although their figures changed.
     in property <bool> parts-hold;
     in property <[SourceRow]> parts-sources;
+    /// The column the sources are sorted by; -1 for their own order.
+    in property <int> sources-sort: -1;
+    in property <bool> sources-descending;
     in property <int> parts-waiting-total;
     in property <string> parts-retry-in;
     in property <string> parts-reply;
@@ -146,6 +149,7 @@ export global DetailState {
     callback act(string);
     callback copy(string);
     callback sort-parts(/* column */ int);
+    callback sort-sources(/* column */ int);
 }
 
 /// What an HTTP status usually means, in plain words.

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
@@ -14,9 +15,11 @@ use saganak_service::torrent::FileRow;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 use tokio::sync::mpsc;
 
+use super::table::RESORT_EVERY;
 use super::{Presenter, later};
 use crate::adding::file_rows::{Files, PRIORITIES};
 use crate::adding::file_tree::Check;
+use crate::order::Order;
 use crate::platform::{open_file, show_in_folder};
 use crate::selection::{Move, Pick};
 use crate::{AppWindow, TorrentDetailState, TorrentFileRow};
@@ -35,6 +38,8 @@ pub struct FilesTab {
     applied: Vec<FilePriority>,
     status: Status,
     seen: Option<Arc<[u64]>>,
+    /// When the files were last put in order.
+    arranged: Instant,
     changes: mpsc::UnboundedSender<Changes>,
 }
 
@@ -60,6 +65,13 @@ fn by_index(rows: &[FileRow]) -> Vec<TorrentFile> {
         };
     }
     files
+}
+
+fn files_order(st: &TorrentDetailState<'_>) -> Order {
+    Order {
+        column: st.get_file_sort(),
+        descending: st.get_file_descending(),
+    }
 }
 
 impl FilesTab {
@@ -110,9 +122,11 @@ impl Presenter {
             applied: prio,
             status: d.status,
             seen: None,
+            arranged: Instant::now(),
             changes,
         };
         tab.take(&rows);
+        tab.files.sort(files_order(&st));
         st.set_files_known(true);
         st.set_file_rows(ModelRc::from(
             Rc::clone(&tab.files) as Rc<dyn Model<Data = TorrentFileRow>>
@@ -166,7 +180,35 @@ impl Presenter {
         }
         *tab.files.have.borrow_mut() = have.to_vec();
         tab.seen = Some(have);
+        let st = w.global::<TorrentDetailState>();
+        // A row that moves would lose the name being typed into it.
+        let moves =
+            tab.files.is_sorted_by_progress() && tab.arranged.elapsed() >= RESORT_EVERY && st.get_renaming() < 0;
+        if moves {
+            tab.files.arrange();
+            tab.arranged = Instant::now();
+        }
         tab.files.repaint();
+        if moves && let Some(row) = tab.files.focused_row() {
+            st.set_file_focus(row);
+        }
+    }
+
+    /// A click on a title of the files.
+    pub(super) fn sort_torrent_files(&self, column: i32) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<TorrentDetailState>();
+        let order = files_order(&st).flipped(column, column > 0);
+        st.set_file_sort(order.column);
+        st.set_file_descending(order.descending);
+        let mut tabs = self.tabs.borrow_mut();
+        let Some(tab) = tabs.files.as_mut() else { return };
+        tab.files.sort(order);
+        tab.arranged = Instant::now();
+        tab.files.repaint();
+        if let Some(row) = tab.files.focused_row() {
+            st.set_file_focus(row);
+        }
     }
 
     fn torrent_files_summary(&self, w: &AppWindow) {
@@ -212,6 +254,7 @@ impl Presenter {
         let query = Query::parse(&w.global::<TorrentDetailState>().get_file_search());
         self.with_torrent_files(|f| {
             *f.filter.borrow_mut() = query;
+            f.arrange();
             f.changed();
         });
     }

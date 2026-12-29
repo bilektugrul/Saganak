@@ -1,6 +1,6 @@
 //! A torrent's file tree as rows for a list; only the rows on screen are made.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use saganak_domain::format;
 use saganak_domain::torrent::filter::Query;
@@ -9,6 +9,7 @@ use slint::{Model, ModelNotify, ModelTracker};
 
 use super::file_tree::{Check, Row, Tree};
 use crate::TorrentFileRow;
+use crate::order::Order;
 use crate::selection::Selection;
 
 pub const PRIORITIES: [FilePriority; 4] = [
@@ -27,6 +28,7 @@ pub struct Files {
     /// The chosen nodes.
     pub selection: RefCell<Selection<u32>>,
     pub decimal: char,
+    sorted: Cell<Order>,
     notify: ModelNotify,
 }
 
@@ -39,6 +41,10 @@ impl Files {
             have: RefCell::default(),
             selection: RefCell::default(),
             decimal,
+            sorted: Cell::new(Order {
+                column: 0,
+                descending: false,
+            }),
             notify: ModelNotify::default(),
         }
     }
@@ -84,6 +90,33 @@ impl Files {
         for row in 0..self.row_count() {
             self.notify.row_changed(row);
         }
+    }
+
+    /// Puts the files in another order; they have to be repainted afterwards.
+    pub fn sort(&self, order: Order) {
+        self.sorted.set(order);
+        self.arrange();
+    }
+
+    /// Puts the files in their order again after what they are sorted by changed.
+    pub fn arrange(&self) {
+        self.tree.borrow().arrange(
+            self.sorted.get(),
+            &self.filter.borrow(),
+            &self.prio.borrow(),
+            &self.have.borrow(),
+        );
+    }
+
+    pub fn is_sorted_by_progress(&self) -> bool {
+        self.sorted.get().column == 2
+    }
+
+    /// The row of the focused file.
+    pub fn focused_row(&self) -> Option<i32> {
+        let focus = self.selection.borrow().focus?;
+        let row = self.order().iter().position(|n| *n == focus)?;
+        i32::try_from(row).ok()
     }
 
     pub fn order(&self) -> Vec<u32> {

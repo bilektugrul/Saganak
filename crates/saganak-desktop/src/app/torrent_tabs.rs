@@ -27,6 +27,10 @@ pub struct Tabs {
 }
 
 impl Tabs {
+    pub fn torrent(&self) -> Option<DownloadId> {
+        self.open.map(|(id, _)| id)
+    }
+
     pub fn is_open(&self, id: DownloadId, tab: i32) -> bool {
         self.open == Some((id, tab))
     }

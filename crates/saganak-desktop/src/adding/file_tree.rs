@@ -9,6 +9,9 @@ use saganak_domain::torrent::filter::Query;
 use saganak_domain::torrent::names::{NameProblemKind, NameRules, check_component};
 use saganak_domain::torrent::{FilePriority, RelPath, TorrentFile};
 
+use super::file_rows::PRIORITIES;
+use crate::order::{Order, compare};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {
     Off,
@@ -62,6 +65,20 @@ pub struct Tree {
     sizes: Vec<u64>,
     counts: RefCell<Counts>,
     shown: RefCell<Option<(Query, Vec<u32>)>>,
+    /// Each node's place in the picked order; empty while that is by name.
+    places: RefCell<Vec<u32>>,
+    /// The shown nodes in that order.
+    arranged: RefCell<Option<Vec<u32>>>,
+}
+
+/// What a node adds up to, for sorting.
+#[derive(Clone, Copy, Default)]
+struct Sum {
+    size: u64,
+    have: u64,
+    ticked: bool,
+    priority: Option<FilePriority>,
+    mixed: bool,
 }
 
 struct Building {
@@ -160,6 +177,8 @@ impl Tree {
             sizes: files.iter().map(|f| f.size).collect(),
             counts: RefCell::default(),
             shown: RefCell::new(None),
+            places: RefCell::default(),
+            arranged: RefCell::default(),
         }
     }
 
@@ -332,6 +351,7 @@ impl Tree {
                 self.matching_nodes(filter)
             };
             self.shown.replace(Some((filter.clone(), list)));
+            self.arranged.replace(None);
         }
         std::cell::Ref::map(self.shown.borrow(), |s| s.as_ref().map_or(&[][..], |(_, l)| &l[..]))
     }
@@ -373,7 +393,109 @@ impl Tree {
     }
 
     pub fn shown(&self, filter: &Query) -> Vec<u32> {
-        self.shown_nodes(filter).to_vec()
+        self.arranged_nodes(filter).to_vec()
+    }
+
+    /// The shown nodes in the picked order.
+    fn arranged_nodes(&self, filter: &Query) -> std::cell::Ref<'_, [u32]> {
+        let shown = self.shown_nodes(filter);
+        let places = self.places.borrow();
+        if places.is_empty() {
+            return shown;
+        }
+        if self.arranged.borrow().is_none() {
+            let mut list = shown.to_vec();
+            list.sort_unstable_by_key(|n| places[*n as usize]);
+            self.arranged.replace(Some(list));
+        }
+        std::cell::Ref::map(self.arranged.borrow(), |l| l.as_deref().unwrap_or_default())
+    }
+
+    /// Sorts the files inside their folders, and folders among themselves before them, by a column:
+    /// 0 name, 1 size, 2 progress, 3 priority.
+    pub fn arrange(&self, order: Order, filter: &Query, prio: &[FilePriority], have: &[u64]) {
+        self.arranged.replace(None);
+        let mut places = Vec::new();
+        if order.column > 0 || order.descending {
+            places.resize(self.nodes.len(), 0);
+            let keys = self.sort_keys(order.column, filter, prio, have);
+            let mut stack = self.sorted_children(None, &keys, order.descending);
+            let mut next = 0;
+            while let Some(node) = stack.pop() {
+                places[node as usize] = next;
+                next += 1;
+                stack.extend(self.sorted_children(Some(node), &keys, order.descending));
+            }
+        }
+        self.places.replace(places);
+    }
+
+    /// The nodes right under a folder, the last one first.
+    fn sorted_children(&self, parent: Option<u32>, keys: &[Option<u64>], descending: bool) -> Vec<u32> {
+        let range = parent.map_or(0..self.nodes.len(), |p| {
+            let all = self.subtree(p);
+            all.start + 1..all.end
+        });
+        let mut list = Vec::new();
+        let mut i = range.start;
+        while i < range.end {
+            list.push(u32::try_from(i).unwrap_or(u32::MAX));
+            i = self.nodes[i].end as usize;
+        }
+        let is_file = |n: u32| self.nodes[n as usize].file.is_some();
+        list.sort_by(|&a, &b| {
+            let figures = compare(keys[a as usize], keys[b as usize], descending);
+            is_file(a).cmp(&is_file(b)).then(figures).then(a.cmp(&b)).reverse()
+        });
+        list
+    }
+
+    /// Each node's figure in a column, as its row shows it.
+    fn sort_keys(&self, column: i32, filter: &Query, prio: &[FilePriority], have: &[u64]) -> Vec<Option<u64>> {
+        if column == 0 {
+            return (0u64..).take(self.nodes.len()).map(Some).collect();
+        }
+        let counted: Vec<usize> = if filter.is_empty() {
+            (0..self.nodes.len()).collect()
+        } else {
+            self.shown_nodes(filter).iter().map(|n| *n as usize).collect()
+        };
+        let mut sums = vec![Sum::default(); self.nodes.len()];
+        for i in counted.into_iter().rev() {
+            let n = &self.nodes[i];
+            if let Some(f) = n.file {
+                let priority = prio.get(f as usize).copied();
+                sums[i] = Sum {
+                    size: n.size,
+                    have: have.get(f as usize).copied().unwrap_or(0),
+                    ticked: priority.is_some_and(|p| p != FilePriority::Skip),
+                    priority,
+                    mixed: false,
+                };
+            }
+            if let Some(p) = n.parent {
+                let child = sums[i];
+                let folder = &mut sums[p as usize];
+                folder.size += child.size;
+                folder.have += child.have;
+                if child.ticked {
+                    folder.mixed |= child.mixed || (folder.ticked && folder.priority != child.priority);
+                    folder.priority = child.priority;
+                    folder.ticked = true;
+                }
+            }
+        }
+        sums.iter()
+            .map(|s| match column {
+                1 => Some(s.size),
+                2 => s.ticked.then(|| millionths(s.have, s.size)),
+                _ => s
+                    .priority
+                    .filter(|_| !s.mixed)
+                    .and_then(|p| PRIORITIES.iter().position(|x| *x == p))
+                    .and_then(|p| u64::try_from(p).ok()),
+            })
+            .collect()
     }
 
     /// The file a node stands for; a folder has none.
@@ -421,7 +543,7 @@ impl Tree {
     /// The rows in `range` of the shown list, and how many rows there are in all.
     pub fn visible(&self, filter: &Query, prio: &[FilePriority], range: Range<usize>) -> (usize, Vec<Row>) {
         self.ensure_counts(prio);
-        let shown = self.shown_nodes(filter);
+        let shown = self.arranged_nodes(filter);
         let total = shown.len();
         let rows = shown[range.start.min(total)..range.end.min(total)]
             .iter()
@@ -506,6 +628,13 @@ impl Tree {
         self.shown.replace(None);
         Ok(changed)
     }
+}
+
+fn millionths(have: u64, size: u64) -> u64 {
+    if size == 0 {
+        return 1_000_000;
+    }
+    u64::try_from(u128::from(have) * 1_000_000 / u128::from(size)).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]
@@ -604,6 +733,71 @@ mod tests {
         assert_eq!(prio.iter().filter(|p| **p == FilePriority::High).count(), 2);
         tree.toggle(0, false, &q, &mut prio);
         assert_eq!(tree.summary(&prio).selected_files, 0);
+    }
+
+    #[test]
+    fn a_click_on_a_title_sorts_inside_the_folders() {
+        let (mut tree, mut prio) = sample();
+        let all = Query::default();
+        let have = [20, 1, 0, 0, 30];
+        let by = |column, descending| Order { column, descending };
+        let order = |tree: &Tree, prio: &[FilePriority], order, filter: &Query| {
+            tree.arrange(order, filter, prio, &have);
+            names(&tree.visible(filter, prio, 0..100).1).join("|").replace(' ', "")
+        };
+        let own = "album|cd1|a.flac|c.flac|cd2|b.flac|cover.jpg";
+        assert_eq!(order(&tree, &prio, by(0, false), &all), own);
+        assert_eq!(
+            order(&tree, &prio, by(0, true), &all),
+            "album|cd2|b.flac|cd1|c.flac|a.flac|cover.jpg"
+        );
+        assert_eq!(
+            order(&tree, &prio, by(1, true), &all),
+            "album|cd1|c.flac|a.flac|cd2|b.flac|cover.jpg"
+        );
+        assert_eq!(
+            order(&tree, &prio, by(1, false), &all),
+            "album|cd2|b.flac|cd1|a.flac|c.flac|cover.jpg"
+        );
+        assert_eq!(
+            order(&tree, &prio, by(2, true), &all),
+            "album|cd2|b.flac|cd1|c.flac|a.flac|cover.jpg"
+        );
+
+        tree.toggle(3, false, &all, &mut prio);
+        assert_eq!(
+            order(&tree, &prio, by(2, false), &all),
+            "album|cd1|a.flac|c.flac|cd2|b.flac|cover.jpg",
+            "a file left out has no progress and comes last"
+        );
+        prio[0] = FilePriority::High;
+        prio[1] = FilePriority::Maximum;
+        prio[4] = FilePriority::Normal;
+        tree.priorities_changed(&prio);
+        assert_eq!(
+            order(&tree, &prio, by(3, true), &all),
+            "album|cd2|b.flac|cd1|a.flac|c.flac|cover.jpg",
+            "a folder of mixed priorities comes last"
+        );
+
+        let flac = Query::parse("flac");
+        assert_eq!(
+            order(&tree, &prio, by(1, false), &flac),
+            "album|cd2|b.flac|cd1|a.flac|c.flac"
+        );
+        tree.arrange(by(1, false), &all, &prio, &have);
+        tree.expand(4, false);
+        assert_eq!(tree.shown(&all), [0, 4, 1, 2, 3, 6], "a closed folder keeps its place");
+        assert_eq!(tree.check_of(1, &flac, &prio), Check::On);
+        assert_eq!(
+            tree.shown(&flac),
+            [0, 4, 5, 1, 2, 3],
+            "a search shows what a closed folder holds"
+        );
+        assert_eq!(
+            order(&tree, &prio, by(0, false), &flac),
+            "album|cd1|a.flac|c.flac|cd2|b.flac"
+        );
     }
 
     #[test]

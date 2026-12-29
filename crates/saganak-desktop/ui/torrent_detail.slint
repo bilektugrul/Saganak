@@ -24,6 +24,10 @@ export global TorrentDetailState {
 
     in property <bool> files-known;
     in property <[TorrentFileRow]> file-rows;
+    /// The column the files are sorted by inside their folders.
+    in property <int> file-sort;
+    in property <bool> file-descending;
+    callback file-sort-by(/* column */ int);
     in property <string> file-summary;
     in-out property <string> file-search;
     /// The row with the keyboard focus, and a number that changes when it has to come into view.
@@ -76,6 +80,9 @@ export component FilesTab inherits VerticalLayout {
     tree := FileTree {
         with-progress: true;
         rows: TorrentDetailState.file-rows;
+        sorted-by: TorrentDetailState.file-sort;
+        descending: TorrentDetailState.file-descending;
+        sort(column) => { TorrentDetailState.file-sort-by(column); }
         note: TorrentDetailState.files-known ? "" : @tr("The file list isn't known yet.");
         focused: TorrentDetailState.file-focus;
         reveal: TorrentDetailState.file-reveal;

@@ -189,6 +189,9 @@ export component FileTree inherits VerticalLayout {
     in property <int> reveal;
     in property <int> renaming: -1;
     in property <[MenuEntry]> entries;
+    in property <int> sorted-by;
+    in property <bool> descending;
+    callback sort(/* column */ int);
     /// 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 space, 7 left, 8 right, 9 enter, 10 all, 11 rename.
     callback pressed(int, /* ctrl */ bool, /* shift */ bool);
     callback toggle(int, bool);
@@ -205,11 +208,14 @@ export component FileTree inherits VerticalLayout {
     property <length> bar: !root.with-progress ? 0px : root.small ? 60px : 170px;
     property <length> priority: root.small ? 100px : 120px;
     property <length> rest: max(80px, list.visible-width - 16px - root.size - root.bar - root.priority);
+    pure function sorted(column: int) -> int {
+        root.sorted-by != column ? 0 : root.descending ? 2 : 1
+    }
     property <[TableColumn]> columns: [
-        { title: @tr("Name"), x: 8px, width: root.rest },
-        { title: @tr("Size"), x: 8px + root.rest, width: root.size, at-end: true },
-        { title: root.with-progress ? @tr("Progress") : "", x: 8px + root.rest + root.size, width: root.bar },
-        { title: @tr("Priority"), x: 8px + root.rest + root.size + root.bar, width: root.priority },
+        { title: @tr("Name"), x: 8px, width: root.rest, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Size"), x: 8px + root.rest, width: root.size, at-end: true, sortable: true, sorted: root.sorted(1) },
+        { title: root.with-progress ? @tr("Progress") : "", x: 8px + root.rest + root.size, width: root.bar, sortable: root.with-progress, sorted: root.sorted(2) },
+        { title: @tr("Priority"), x: 8px + root.rest + root.size + root.bar, width: root.priority, sortable: true, sorted: root.sorted(3) },
     ];
     property <length> menu-x;
     property <length> menu-y;
@@ -220,7 +226,7 @@ export component FileTree inherits VerticalLayout {
         root.menu-y = y;
         menu.show();
     }
-    PlainHeader { columns: root.columns; }
+    PlainHeader { columns: root.columns; sort(column) => { root.sort(column); } }
     if root.note != "": EmptyNote { text: root.note; }
     area := Rectangle {
         vertical-stretch: 1;

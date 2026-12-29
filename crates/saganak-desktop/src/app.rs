@@ -1424,6 +1424,7 @@ impl Presenter {
     fn connect_torrent_tabs(w: &AppWindow, on: &On) {
         let t = w.global::<crate::TorrentDetailState>();
         bind!(t, on, on_tab_picked, |p, _i: i32| p.torrent_tab_picked());
+        bind!(t, on, on_file_sort_by, |p, column: i32| p.sort_torrent_files(column));
         bind!(t, on, on_file_search_edited, |p| p.torrent_files_search());
         bind!(t, on, on_file_search_type, |p, k: SharedString| p
             .torrent_files_type(&k));
@@ -1440,6 +1441,9 @@ impl Presenter {
         bind!(t, on, on_file_key, |p, k: i32, c: bool, s: bool| p
             .torrent_file_key(k, c, s));
         let t = w.global::<crate::TorrentTabsState>();
+        bind!(t, on, on_sort_trackers, |p, column: i32| p
+            .sort_torrent_trackers(column));
+        bind!(t, on, on_sort_peers, |p, column: i32| p.sort_torrent_peers(column));
         bind!(t, on, on_announce, |p| p.torrent_announce());
         bind!(t, on, on_edit_trackers, |p| p.torrent_edit_trackers());
         bind!(t, on, on_add_trackers, |p| p.torrent_add_trackers());
@@ -1475,6 +1479,7 @@ impl Presenter {
         bind!(t, on, on_search_type, |p, k: SharedString| p
             .adding
             .torrent_search_type(&k));
+        bind!(t, on, on_file_sort_by, |p, column: i32| p.adding.torrent_sort(column));
         bind!(t, on, on_select_shown, |p, v: bool| p.adding.torrent_select_shown(v));
         bind!(t, on, on_invert, |p| p.adding.torrent_invert());
         bind!(t, on, on_stop_lookup, |p| p.adding.torrent_stop_lookup());
@@ -1674,6 +1679,7 @@ impl Presenter {
         bind!(d, on, on_act, |p, action: SharedString| p.detail_action(&action));
         bind!(d, on, on_tab_picked, |p| p.show_detail());
         bind!(d, on, on_sort_parts, |p, column: i32| p.sort_parts(column));
+        bind!(d, on, on_sort_sources, |p, column: i32| p.sort_sources(column));
         bind!(d, on, on_copy, |_p, value: SharedString| crate::clipboard::set_text(
             &value
         ));
