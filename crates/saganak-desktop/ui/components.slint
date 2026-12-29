@@ -89,8 +89,8 @@ export component IconButton inherits Rectangle {
     /// False for buttons inside a list row, so the list stays one Tab stop.
     in property <bool> tab-stop: true;
     callback clicked();
-    /// Before `clicked`, when it was the keyboard.
-    callback by-keys();
+    /// Whether the last press came from the keyboard; it is already right when `clicked` comes.
+    out property <bool> keyed;
     width: Metrics.control;
     height: Metrics.control;
     opacity: root.enabled ? 1 : 0.42;
@@ -102,7 +102,7 @@ export component IconButton inherits Rectangle {
         tab-stop: root.tab-stop;
         radius: Theme.radius-control;
         pressed => {
-            root.by-keys();
+            root.keyed = true;
             root.clicked();
         }
     }
@@ -118,7 +118,10 @@ export component IconButton inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        clicked => { root.clicked(); }
+        clicked => {
+            root.keyed = false;
+            root.clicked();
+        }
     }
     if root.tooltip != "": Tooltip {
         text: @markdown("\{root.tooltip}");
@@ -186,6 +189,8 @@ export component Button inherits Rectangle {
     in property <bool> slim;
     in property <bool> tab-stop: true;
     callback clicked();
+    /// As in `IconButton`.
+    out property <bool> keyed;
     public function focus-button() { keys.focus-by-keys(); }
     property <bool> strong: root.kind == ButtonKind.filled || root.kind == ButtonKind.danger;
     property <color> content: root.kind == ButtonKind.filled ? Theme.on-primary
@@ -244,11 +249,17 @@ export component Button inherits Rectangle {
         tab-stop: root.tab-stop;
         radius: root.border-radius;
         gap: root.strong ? 4px : 0px;
-        pressed => { root.clicked(); }
+        pressed => {
+            root.keyed = true;
+            root.clicked();
+        }
     }
     touch := TouchArea {
         enabled: root.enabled;
-        clicked => { root.clicked(); }
+        clicked => {
+            root.keyed = false;
+            root.clicked();
+        }
     }
     if root.slim && root.has-icon: Tooltip {
         text: @markdown("\{root.text}");

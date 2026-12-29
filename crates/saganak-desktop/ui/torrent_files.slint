@@ -28,6 +28,7 @@ export component FileSearch inherits HorizontalLayout {
     in-out property <string> text;
     callback edited();
     callback type-picked(string);
+    property <bool> menu-by-keys;
     vertical-stretch: 0;
     spacing: 8px;
     SearchField {
@@ -43,11 +44,15 @@ export component FileSearch inherits HorizontalLayout {
             text: @tr("Type");
             has-trailing: true;
             trailing-icon: Icons.expand-more;
-            clicked => { menu.show(); }
+            clicked => {
+                root.menu-by-keys = self.keyed;
+                menu.show();
+            }
         }
         menu := ContextMenu {
             x: button.width - self.width;
             y: button.y + button.height;
+            by-keys: root.menu-by-keys;
             entries: [
                 { id: "all", text: @tr("Every type"), icon: Icons.close },
                 { separator: true },
@@ -226,11 +231,13 @@ export component FileTree inherits VerticalLayout {
     ];
     property <length> menu-x;
     property <length> menu-y;
-    function open-menu(node: int, x: length, y: length) {
+    property <bool> menu-by-keys;
+    function open-menu(node: int, x: length, y: length, by-keys: bool) {
         keys.focus();
         root.menu-for(node);
         root.menu-x = x;
         root.menu-y = y;
+        root.menu-by-keys = by-keys;
         menu.show();
     }
     PlainHeader { columns: root.columns; sort(column) => { root.sort(column); } }
@@ -265,7 +272,7 @@ export component FileTree inherits VerticalLayout {
                     if (root.focused >= 0 && root.focused < root.rows.length) {
                         list.ensure-row-visible(root.focused, ScrollBehavior.instant);
                         root.open-menu(root.rows[root.focused].node, 24px,
-                            keys.absolute-position.y - root.absolute-position.y + list.content-y + (root.focused + 1) * Metrics.line);
+                            keys.absolute-position.y - root.absolute-position.y + list.content-y + (root.focused + 1) * Metrics.line, true);
                     }
                     return EventResult.accept;
                 }
@@ -296,14 +303,15 @@ export component FileTree inherits VerticalLayout {
                         root.clicked(r.node, ctrl, shift);
                     }
                     activated => { root.activated(r.node); }
-                    menu(x, y) => { root.open-menu(r.node, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y); }
-                    priority-clicked(x, y) => { root.open-menu(r.node, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y); }
+                    menu(x, y) => { root.open-menu(r.node, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y, false); }
+                    priority-clicked(x, y) => { root.open-menu(r.node, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y, false); }
                 }
             }
         }
         menu := ContextMenu {
             x: min(root.menu-x, parent.width - self.width);
             y: root.menu-y + root.absolute-position.y - area.absolute-position.y;
+            by-keys: root.menu-by-keys;
             entries: root.entries;
             pick(id) => { root.picked(id); }
         }

@@ -176,10 +176,9 @@ export component CommandBar inherits Rectangle {
         x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
         icon: Icons.more-vert;
         tooltip: @tr("More");
-        by-keys => { root.more-keys = true; }
         clicked => {
+            root.more-keys = self.keyed;
             more-menu.show();
-            root.more-keys = false;
         }
     }
     Rectangle {

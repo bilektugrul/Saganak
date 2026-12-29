@@ -473,7 +473,7 @@ export component CalendarDialog inherits DialogBox {
 }
 
 component StatsBar inherits Rectangle {
-    callback more();
+    callback more(/* by keys */ bool);
     property <bool> slim: root.width < 760px;
     property <[string]> names: [@tr("Today"), @tr("Yesterday"), @tr("7 days"), @tr("30 days"), @tr("12 months"), @tr("All")];
     height: Metrics.bar;
@@ -507,7 +507,7 @@ component StatsBar inherits Rectangle {
             clicked => { StatsState.pick-dates(); }
         }
         Rectangle { horizontal-stretch: 1; }
-        IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more(); } }
+        IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more(self.keyed); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
 }
@@ -639,7 +639,12 @@ export component StatsPane inherits Rectangle {
         return @tr("downloaded (all)");
     }
     VerticalLayout {
-        StatsBar { more => { menu.show(); } }
+        StatsBar {
+            more(by-keys) => {
+                root.menu-by-keys = by-keys;
+                menu.show();
+            }
+        }
         stats-scroll := ScrollView {
             vertical-stretch: 1;
             content-width: self.visible-width;
@@ -660,10 +665,12 @@ export component StatsPane inherits Rectangle {
             }
         }
     }
+    property <bool> menu-by-keys;
     menu := ContextMenu {
         x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
         y: (Metrics.bar + Metrics.control) / 2 + 2px;
         width: 240px;
+        by-keys: root.menu-by-keys;
         entries: [{ id: "clear", text: @tr("Reset statistics"), icon: Icons.delete-o }];
         pick => { StatsState.confirm-clear = true; }
     }

@@ -47,6 +47,7 @@ export component TabBar inherits Rectangle {
     property <[length]> ends: [a.end, b.end, c.end, d.end, e.end, f.end, g.end, h.end];
     property <length> room: h.end <= root.width ? root.width : root.width - Metrics.control;
     property <bool> current-fits: root.fits(root.current);
+    property <bool> menu-by-keys;
     pure function start(i: int) -> length { i <= 0 ? 0px : root.ends[i - 1] }
     pure function fits(i: int) -> bool { root.ends[i] <= root.room }
     pure function hidden(i: int) -> string { root.fits(i) ? "" : root.labels[i] }
@@ -78,7 +79,10 @@ export component TabBar inherits Rectangle {
         icon: Icons.more-vert;
         tint: root.current-fits ? Theme.on-surface-variant : Theme.primary;
         tooltip: @tr("More tabs");
-        clicked => { menu.show(); }
+        clicked => {
+            root.menu-by-keys = false;
+            menu.show();
+        }
     }
     keys := KeyFocus {
         x: root.current-fits ? Locale.at(root.start(root.current), self.width, root.width) : more.x;
@@ -89,12 +93,18 @@ export component TabBar inherits Rectangle {
         stepped(by, vertical) => {
             root.picked(mod(root.current + (Locale.rtl && !vertical ? -by : by) + root.labels.length, root.labels.length));
         }
-        pressed => { if (!root.current-fits) { menu.show(); } }
+        pressed => {
+            if (!root.current-fits) {
+                root.menu-by-keys = true;
+                menu.show();
+            }
+        }
     }
     menu := ContextMenu {
         x: Locale.rtl ? more.x : more.x + more.width - self.width;
         y: root.height;
         width: 200px;
+        by-keys: root.menu-by-keys;
         entries: [
             { id: "0", text: root.hidden(0), check: root.current == 0 ? 4 : 3 },
             { id: "1", text: root.hidden(1), check: root.current == 1 ? 4 : 3 },

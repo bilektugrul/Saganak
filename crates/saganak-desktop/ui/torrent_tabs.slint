@@ -131,9 +131,11 @@ export component TrackersTab inherits VerticalLayout {
         { title: @tr("Seeds"), x: 8px + root.rest + root.state, width: root.count, at-end: true, sortable: true, sorted: root.sorted(2) },
         { title: @tr("Leechers"), x: 8px + root.rest + root.state + root.count, width: root.count, at-end: true, sortable: true, sorted: root.sorted(3) },
     ];
-    function open-menu(x: length, y: length) {
+    property <bool> menu-by-keys;
+    function open-menu(x: length, y: length, by-keys: bool) {
         root.menu-x = x;
         root.menu-y = y;
+        root.menu-by-keys = by-keys;
         tracker-menu.show();
     }
     PlainHeader { columns: root.columns; sort(column) => { TorrentTabsState.sort-trackers(column); } }
@@ -149,7 +151,7 @@ export component TrackersTab inherits VerticalLayout {
             TorrentTabsState.tracker-chosen(i);
             scroll.content-y = clamp(scroll.content-y, scroll.visible-height - (i + 1) * Metrics.line, -i * Metrics.line);
         }
-        menu => { root.open-menu(24px, Metrics.header + scroll.content-y + (self.current + 1) * Metrics.line); }
+        menu => { root.open-menu(24px, Metrics.header + scroll.content-y + (self.current + 1) * Metrics.line, true); }
         scroll := ScrollView {
             width: 100%;
             height: 100%;
@@ -175,7 +177,7 @@ export component TrackersTab inherits VerticalLayout {
                     context-menu(x, y) => {
                         keys.focus();
                         TorrentTabsState.tracker-chosen(i);
-                        root.open-menu(line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y);
+                        root.open-menu(line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y, false);
                     }
                     Cell { column: root.columns[0]; text: t.url; tip: t.url + " · " + t.tier; tint: t.tone == 3 ? Theme.on-surface-variant : Theme.on-surface; }
                     Cell {
@@ -206,6 +208,7 @@ export component TrackersTab inherits VerticalLayout {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
         width: 260px;
+        by-keys: root.menu-by-keys;
         entries: [
             { id: "copy", text: root.secret ? @tr("Copy URL with your private key") : @tr("Copy tracker URL"), icon: Icons.content-copy-o },
             { id: "edit", text: @tr("Edit trackers…"), icon: Icons.edit-o },
@@ -253,9 +256,11 @@ export component PeersTab inherits VerticalLayout {
         { title: @tr("Downloaded"), x: root.after + 432px, width: 100px, at-end: true, sortable: true, sorted: root.sorted(7) },
         { title: @tr("Uploaded"), x: root.after + 532px, width: 100px, at-end: true, sortable: true, sorted: root.sorted(8) },
     ];
-    function open-menu(x: length, y: length) {
+    property <bool> menu-by-keys;
+    function open-menu(x: length, y: length, by-keys: bool) {
         root.menu-x = x;
         root.menu-y = y;
+        root.menu-by-keys = by-keys;
         peer-menu.show();
     }
     PlainHeader { columns: root.columns; content-x: list.content-x; content-width: root.wide; sort(column) => { TorrentTabsState.sort-peers(column); } }
@@ -271,7 +276,7 @@ export component PeersTab inherits VerticalLayout {
             TorrentTabsState.peer-chosen(i);
             list.ensure-row-visible(i, ScrollBehavior.instant);
         }
-        menu => { root.open-menu(24px, Metrics.header + list.content-y + (self.current + 1) * Metrics.line); }
+        menu => { root.open-menu(24px, Metrics.header + list.content-y + (self.current + 1) * Metrics.line, true); }
         property <length> hidden: Locale.rtl ? root.wide - list.visible-width : 0px;
         changed hidden => { list.content-x = -self.hidden; }
         list := ListView {
@@ -291,7 +296,7 @@ export component PeersTab inherits VerticalLayout {
                 context-menu(x, y) => {
                     keys.focus();
                     TorrentTabsState.peer-chosen(i);
-                    root.open-menu(line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y);
+                    root.open-menu(line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y, false);
                 }
             }
         }
@@ -304,6 +309,7 @@ export component PeersTab inherits VerticalLayout {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
         width: 260px;
+        by-keys: root.menu-by-keys;
         entries: [
             { id: "copy", text: @tr("Copy IP and port"), icon: Icons.content-copy-o },
             { separator: true },

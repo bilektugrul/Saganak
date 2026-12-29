@@ -805,7 +805,10 @@ component AddFooter inherits Rectangle {
                 has-icon: true;
                 icon: Icons.devices-o;
                 slim: root.slim;
-                clicked => { send-menu.show(); }
+                clicked => {
+                    root.menu-by-keys = self.keyed;
+                    send-menu.show();
+                }
             }
         }
         Rectangle { horizontal-stretch: 1; }
@@ -832,9 +835,11 @@ component AddFooter inherits Rectangle {
         }
         Button { kind: ButtonKind.outlined; text: @tr("Cancel"); clicked => { AddState.cancel(); } }
     }
+    property <bool> menu-by-keys;
     send-menu := ContextMenu {
         x: 20px;
         y: -self.height;
+        by-keys: root.menu-by-keys;
         entries: DevicesState.targets;
         pick(id) => { AddState.send(id); }
     }

@@ -206,7 +206,7 @@ component PageLine inherits Rectangle {
 
 component LogBar inherits Rectangle {
     callback released();
-    callback more();
+    callback more(/* by keys */ bool);
     public function focus-search() { search.focus-input(); }
     height: Metrics.bar;
     property <bool> slim: root.width < 900px;
@@ -241,7 +241,7 @@ component LogBar inherits Rectangle {
         }
         if !root.slim: Button { text: @tr("Export…"); clicked => { LogState.export(); } }
         if root.slim: IconButton { icon: Icons.share; tooltip: @tr("Export…"); clicked => { LogState.export(); } }
-        IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more(); } }
+        IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more(self.keyed); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
 }
@@ -260,12 +260,16 @@ export component LogPane inherits Rectangle {
         { title: @tr("Download"), x: 210px, width: root.name },
         { title: @tr("Message"), x: 210px + root.name, width: max(100px, root.width - 218px - root.name) },
     ];
+    property <bool> menu-by-keys;
     property <int> focus-asked: LogState.search-focus;
     changed focus-asked => { bar.focus-search(); }
     VerticalLayout {
         bar := LogBar {
             released => { root.released(); }
-            more => { log-menu.show(); }
+            more(by-keys) => {
+                root.menu-by-keys = by-keys;
+                log-menu.show();
+            }
         }
         if LogState.download-name != "": HorizontalLayout {
             padding-left: 16px;
@@ -318,6 +322,7 @@ export component LogPane inherits Rectangle {
         x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
         y: (Metrics.bar + Metrics.control) / 2 + 2px;
         width: 240px;
+        by-keys: root.menu-by-keys;
         entries: [
             { id: "verbose", text: @tr("Verbose log"), check: LogState.verbose ? 2 : 1 },
             { id: "clear", text: @tr("Clear log"), icon: Icons.delete-o },

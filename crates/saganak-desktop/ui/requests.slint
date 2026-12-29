@@ -358,8 +358,8 @@ component RequestHistory inherits ScrollView {
 
 component RequestBar inherits Rectangle {
     in property <bool> has-queues;
-    callback queue-menu(length);
-    callback more-menu();
+    callback queue-menu(length, /* by keys */ bool);
+    callback more-menu(/* by keys */ bool);
     property <bool> any: RequestsState.selected-count > 0;
     property <bool> one: RequestsState.selected-count == 1;
     property <bool> waiting: !RequestsState.history;
@@ -391,7 +391,7 @@ component RequestBar inherits Rectangle {
             has-trailing: true;
             trailing-icon: Icons.arrow-drop-down;
             enabled: root.any;
-            clicked => { root.queue-menu(self.absolute-position.x - root.absolute-position.x); }
+            clicked => { root.queue-menu(self.absolute-position.x - root.absolute-position.x, self.keyed); }
         }
         if !root.waiting: Text { text: "  " + @tr("Sent and answered"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
         Rectangle { horizontal-stretch: 1; }
@@ -399,7 +399,7 @@ component RequestBar inherits Rectangle {
             text: root.waiting ? @tr("Sent and answered") : @tr("Waiting requests");
             clicked => { RequestsState.history = !RequestsState.history; }
         }
-        if root.waiting: IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more-menu(); } }
+        if root.waiting: IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more-menu(self.keyed); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
 }
@@ -424,15 +424,16 @@ export component RequestsPane inherits Rectangle {
     VerticalLayout {
         bar := RequestBar {
             has-queues: root.has-queues;
-            queue-menu(x) => {
+            queue-menu(x, by-keys) => {
                 root.of-all = false;
+                root.menu-by-keys = by-keys;
                 root.menu-x = x;
                 root.menu-y = bar.height;
                 queue-menu.show();
             }
-            more-menu => {
+            more-menu(by-keys) => {
                 root.of-row = false;
-                root.menu-by-keys = false;
+                root.menu-by-keys = by-keys;
                 root.show-menu(Locale.rtl ? 8px : root.width, bar.height);
             }
         }
@@ -505,6 +506,7 @@ export component RequestsPane inherits Rectangle {
     queue-menu := ContextMenu {
         x: max(0px, min(root.menu-x, root.width - self.width - 8px));
         y: root.menu-y;
+        by-keys: root.menu-by-keys;
         entries: root.queues;
         pick(id) => {
             if (root.of-all) { RequestsState.accept-all(id); } else { RequestsState.act(id); }

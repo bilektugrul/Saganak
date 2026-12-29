@@ -57,6 +57,8 @@ component SideItem inherits Rectangle {
     /// Downloads dragged from the list can be dropped here.
     in property <bool> drop-target;
     callback clicked();
+    /// As in `IconButton`.
+    out property <bool> keyed;
     callback dropped();
     property <color> tint: root.selected ? Theme.on-secondary-container : Theme.on-surface;
     property <string> spoken: root.badge > 0 ? @tr("{0}, {1} waiting", root.text, root.badge)
@@ -114,11 +116,17 @@ component SideItem inherits Rectangle {
     keys := KeyFocus {
         radius: root.border-radius;
         arrows: true;
-        pressed => { root.clicked(); }
+        pressed => {
+            root.keyed = true;
+            root.clicked();
+        }
         stepped(by, _) => { SideWalk.to = root.place + by; }
     }
     touch := TouchArea {
-        clicked => { root.clicked(); }
+        clicked => {
+            root.keyed = false;
+            root.clicked();
+        }
     }
     drop := DropArea {
         enabled: root.drop-target;
@@ -232,7 +240,10 @@ export component SideBar inherits Rectangle {
                     text: @tr("Filters");
                     icon: Icons.filter-list;
                     selected: root.home && self.used;
-                    clicked => { filter-menu.show(); }
+                    clicked => {
+                        root.menu-by-keys = self.keyed;
+                        filter-menu.show();
+                    }
                 }
                 if root.wide: GroupTitle {
                     text: @tr("Categories");
@@ -329,10 +340,12 @@ export component SideBar inherits Rectangle {
         width: 1px;
         background: Theme.outline-variant;
     }
+    property <bool> menu-by-keys;
     filter-menu := ContextMenu {
         x: Locale.at(root.width + 2px, self.width, root.width);
         y: 4px + (root.show-deleted ? 6 : 5) * 36px;
         width: 240px;
+        by-keys: root.menu-by-keys;
         entries: root.filter-entries;
         pick(id) => { root.filter-picked(id); }
     }
