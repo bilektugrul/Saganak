@@ -419,6 +419,7 @@
       width: 340px;
       max-height: min(70vh, 560px);
       overflow: auto;
+      overscroll-behavior: contain;
       background: #171b26;
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 14px;
@@ -1093,6 +1094,15 @@
     addEventListener("pointerup", up, true);
   }
 
+  /** While the menu is open, the wheel over it scrolls only the menu, never the page behind. */
+  function keepWheel(box, e) {
+    const { menu } = box;
+    if (menu.hidden || e.ctrlKey) return;
+    e.stopPropagation();
+    const room = e.deltaY < 0 ? menu.scrollTop > 0 : e.deltaY > 0 && menu.scrollTop + menu.clientHeight < menu.scrollHeight - 1;
+    if (!room || !menu.contains(e.target)) e.preventDefault();
+  }
+
   function overlayBox() {
     const box = { el: node("div", "box"), members: [], options: null, view: null };
     box.el.dir = texts && texts.rtl ? "rtl" : "ltr";
@@ -1119,6 +1129,7 @@
       box.el.addEventListener(type, (e) => e.stopPropagation());
     }
     box.menu.addEventListener("keydown", onMenuKey);
+    box.el.addEventListener("wheel", (e) => keepWheel(box, e), { passive: false });
     handle.addEventListener("pointerdown", (e) => startDrag(box, e));
     box.main.addEventListener("click", async (e) => {
       e.preventDefault();
