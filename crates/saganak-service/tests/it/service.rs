@@ -15,6 +15,7 @@ use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_domain::stats::{StatsPeriod, StatsReport};
 use saganak_engine::now_ms;
+use saganak_net::DownloadError;
 use saganak_service::{
     DownloadService, ListUpdate, NoNotifier, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent,
 };
@@ -1215,6 +1216,7 @@ async fn an_update_installer_is_saved_whole() {
         asset_name: "Saganak 9.9.9.msi".into(),
         asset_url: server.url(),
         size: 0,
+        sha256: None,
     };
     let seen = std::sync::atomic::AtomicU64::new(0);
     let path = app
@@ -1227,6 +1229,78 @@ async fn an_update_installer_is_saved_whole() {
     assert_eq!(path.file_name().unwrap(), "Saganak_9.9.9.msi");
     assert_eq!(std::fs::read(&path).unwrap(), data);
     assert_eq!(seen.into_inner(), 50_000);
+}
+
+/// "Saganak-9.9.9.msi" at the server's `/app.msi`, said to be `size` long with the sum `sha256`.
+fn installer_release(server: &FileServer, size: usize, sha256: String) -> saganak_service::Release {
+    saganak_service::Release {
+        version: "9.9.9".into(),
+        notes: String::new(),
+        page: String::new(),
+        asset_name: "Saganak-9.9.9.msi".into(),
+        asset_url: format!("{}/app.msi", server.base()),
+        size: size as u64,
+        sha256: Some(sha256),
+    }
+}
+
+fn names_in(dir: &Path) -> BTreeSet<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_installer_with_the_right_sum_is_kept() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let sum = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
+    let server = FileServer::start().await;
+    server.put("/app.msi", data.clone());
+    let app = start(dir.path(), ONLINE, |_| {});
+    let updates = dir.path().join("updates");
+    std::fs::create_dir(&updates).unwrap();
+    for name in ["Saganak-old.msi", "Saganak-old.part", "other.txt"] {
+        std::fs::write(updates.join(name), "old").unwrap();
+    }
+    let release = installer_release(&server, data.len(), sum);
+    let path = app
+        .service
+        .download_update(&release, &updates, |_, _| {})
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), data);
+    let kept = BTreeSet::from(["Saganak-9.9.9.msi", "other.txt"].map(String::from));
+    assert_eq!(names_in(&updates), kept);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_update_installer_is_thrown_away() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let sum = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
+    let server = FileServer::start().await;
+    server.put("/app.msi", data.clone());
+    let app = start(dir.path(), ONLINE, |_| {});
+    let updates = dir.path().join("updates");
+    let mut faults = Vec::new();
+    for (what, size, sum) in [
+        ("another sum", data.len(), "0".repeat(64)),
+        ("a longer file", data.len() - 1, sum.clone()),
+        ("a shorter file", data.len() + 1, sum),
+    ] {
+        let release = installer_release(&server, size, sum);
+        match app.service.download_update(&release, &updates, |_, _| {}).await {
+            Err(DownloadError::Unknown(_)) => {}
+            other => faults.push(format!("{what}: {other:?}")),
+        }
+        let left = names_in(&updates);
+        if !left.is_empty() {
+            faults.push(format!("{what} left {left:?}"));
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
 }
 
 fn run_ffmpeg(ffmpeg: &Path, dir: &Path, args: &[&str]) {

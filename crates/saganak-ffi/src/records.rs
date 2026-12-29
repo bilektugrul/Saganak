@@ -494,6 +494,7 @@ pub struct FfiRelease {
     pub asset_name: String,
     pub asset_url: String,
     pub size: u64,
+    pub sha256: Option<String>,
 }
 
 impl From<saganak_service::Release> for FfiRelease {
@@ -505,6 +506,7 @@ impl From<saganak_service::Release> for FfiRelease {
             asset_name: r.asset_name,
             asset_url: r.asset_url,
             size: r.size,
+            sha256: r.sha256,
         }
     }
 }
@@ -518,6 +520,7 @@ impl From<FfiRelease> for saganak_service::Release {
             asset_name: r.asset_name,
             asset_url: r.asset_url,
             size: r.size,
+            sha256: r.sha256,
         }
     }
 }

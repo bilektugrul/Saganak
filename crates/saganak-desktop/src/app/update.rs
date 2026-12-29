@@ -56,7 +56,7 @@ impl Presenter {
             w.set_update_progress(0.0);
         }
         let service = self.service.clone();
-        let dir = std::env::temp_dir();
+        let dir = crate::platform::data_dir().join("cache").join("updates");
         self.rt.spawn(async move {
             let result = service
                 .download_update(&release, &dir, |done, total| {

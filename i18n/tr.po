@@ -8803,6 +8803,11 @@ msgid "Could not check for updates: { $a1 }"
 msgstr "Güncellemeler denetlenemedi: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_damaged"
+msgid "The downloaded file is damaged; try again"
+msgstr "İndirilen dosya bozuk; yeniden deneyin"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_converting"
 msgid "Making the { $a1 } file with ffmpeg"
 msgstr "ffmpeg ile { $a1 } dosyası hazırlanıyor"

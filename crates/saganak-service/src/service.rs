@@ -823,13 +823,35 @@ impl DownloadService {
         std::fs::rename(&part, path).map_err(store)
     }
 
-    /// Saves the release's installer into `dir`, reporting bytes received; returns the file.
+    /// Saves the release's installer into `dir`, reporting bytes received, and checks it; returns the file. Installers
+    /// of earlier updates in `dir` are removed.
     pub async fn download_update(
         &self,
         release: &crate::Release,
         dir: &std::path::Path,
         progress: impl Fn(u64, u64),
     ) -> Result<std::path::PathBuf, DownloadError> {
+        let store = |e: std::io::Error| DownloadError::Storage(e.to_string());
+        std::fs::create_dir_all(dir).map_err(store)?;
+        crate::update::clear_old_installers(dir);
+        let path = crate::update::installer_path(dir, release);
+        let part = path.with_extension("part");
+        let saved = self.save_installer(release, &part, progress).await;
+        if let Err(e) = saved.and_then(|()| std::fs::rename(&part, &path).map_err(store)) {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+        Ok(path)
+    }
+
+    async fn save_installer(
+        &self,
+        release: &crate::Release,
+        part: &std::path::Path,
+        progress: impl Fn(u64, u64),
+    ) -> Result<(), DownloadError> {
+        let store = |e: std::io::Error| DownloadError::Storage(e.to_string());
+        let damaged = || DownloadError::Unknown(saganak_i18n::texts().get("update_damaged", &[]));
         let client = self.inner.client();
         let mut response = client
             .send(client.get(&release.asset_url, &RequestOptions::default(), None))
@@ -842,18 +864,26 @@ impl DownloadService {
             });
         }
         let total = response.content_length().unwrap_or(release.size);
-        let path = crate::update::installer_path(dir, release);
-        let part = path.with_extension("part");
-        let mut file = std::fs::File::create(&part).map_err(|e| DownloadError::Storage(e.to_string()))?;
+        let mut file = std::fs::File::create(part).map_err(store)?;
         let mut done = 0;
         while let Some(chunk) = response.chunk().await? {
-            std::io::Write::write_all(&mut file, &chunk).map_err(|e| DownloadError::Storage(e.to_string()))?;
+            std::io::Write::write_all(&mut file, &chunk).map_err(store)?;
             done += chunk.len() as u64;
+            if release.size > 0 && done > release.size {
+                return Err(damaged());
+            }
             progress(done, total);
         }
         drop(file);
-        std::fs::rename(&part, &path).map_err(|e| DownloadError::Storage(e.to_string()))?;
-        Ok(path)
+        if release.size > 0 && done != release.size {
+            return Err(damaged());
+        }
+        if let Some(want) = &release.sha256
+            && saganak_helpers::verify::sha256_file(part).map_err(store)? != *want
+        {
+            return Err(damaged());
+        }
+        Ok(())
     }
 
     /// The settings, the download list and the statistics, those asked for, as a backup file's text.

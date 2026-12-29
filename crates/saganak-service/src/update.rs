@@ -15,6 +15,8 @@ pub struct Release {
     pub asset_name: String,
     pub asset_url: String,
     pub size: u64,
+    /// What the installer's SHA-256 has to be, in lower-case hex.
+    pub sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -38,6 +40,8 @@ struct GhAsset {
     browser_download_url: String,
     #[serde(default)]
     size: u64,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 fn parts(version: &str) -> Option<(u64, u64, u64)> {
@@ -52,6 +56,12 @@ fn parts(version: &str) -> Option<(u64, u64, u64)> {
 /// Whether `candidate` is a later version than `current`.
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     matches!((parts(candidate), parts(current)), (Some(a), Some(b)) if a > b)
+}
+
+/// The SHA-256 in GitHub's `digest` of a file (`sha256:<hex>`).
+fn sha256_of(digest: &str) -> Option<String> {
+    let hex = digest.strip_prefix("sha256:")?;
+    (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
 }
 
 /// The newest app release (`v…` tags; extension releases are `ext-v…`) later than `current` that has an installer
@@ -70,6 +80,7 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
                 asset_name: asset.name,
                 asset_url: asset.browser_download_url,
                 size: asset.size,
+                sha256: asset.digest.as_deref().and_then(sha256_of),
             })
         })
         .max_by_key(|r| parts(&r.version))
@@ -181,6 +192,15 @@ pub fn installer_path(dir: &Path, release: &Release) -> PathBuf {
     dir.join(name)
 }
 
+/// Removes the installers left in `dir` by earlier updates.
+pub fn clear_old_installers(dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with("Saganak-") && entry.path().is_file() {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,6 +274,29 @@ mod tests {
             pick_for(assets, ".apk", abi).unwrap().browser_download_url
         });
         assert_eq!(picked, ["arm64", "armv7", "x64", "all", "all"]);
+    }
+
+    #[test]
+    fn reads_the_installers_sum() {
+        let hex = "0123456789abcdef".repeat(4);
+        let sum = |digest: &str| {
+            let json = format!(
+                r#"[{{"tag_name":"v0.9.0","assets":[{{"name":"Saganak-0.9.0.msi","browser_download_url":"m","digest":{digest}}}]}}]"#
+            );
+            newest(&json, "0.8.0", ".msi").unwrap().sha256
+        };
+        let sums = [
+            sum(&format!(r#""sha256:{hex}""#)),
+            sum(&format!(r#""sha256:{}""#, hex.to_uppercase())),
+            sum(&format!(r#""sha512:{hex}""#)),
+            sum(&format!(r#""{hex}""#)),
+            sum(r#""sha256:0123""#),
+            sum(r#""""#),
+            sum("null"),
+        ];
+        let known = Some(hex);
+        assert_eq!(sums, [known.clone(), known, None, None, None, None, None]);
+        assert_eq!(newest(SAMPLE, "0.5.0", ".msi").unwrap().sha256, None);
     }
 
     #[test]

@@ -8766,6 +8766,11 @@ msgid "Could not check for updates: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_damaged"
+msgid "The downloaded file is damaged; try again"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_converting"
 msgid "Making the { $a1 } file with ffmpeg"
 msgstr ""
