@@ -118,6 +118,7 @@ impl Presenter {
         let missing = download.status == Status::Completed && self.is_missing(id);
         state.set_file_missing(missing);
         show_preview(&state, &download, missing);
+        self.show_hold(&state, &download);
         self.show_torrent_general(&window, &download, &formats);
         self.refresh_detail_logs(false);
         let watched = detail::is_stream(&download) && matches!(state.get_tab(), SOURCES | SEGMENTS);
@@ -270,6 +271,7 @@ impl Presenter {
                 w.invoke_open_details(super::ui_id(id));
                 self.show_detail();
             }
+            "run-anyway" | "follow-rule" | "network-rules" => self.rule_action(&[id], action),
             "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone(), false),
             "refresh" => {
                 self.ask_about(vec![id]);

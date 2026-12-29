@@ -1,11 +1,12 @@
 //! Which transfers may run on the network the device is on, by the rules in settings.
 
-use saganak_domain::download::Download;
+use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::network::{NetColumn, NetworkRule, NetworkState, TransferKind};
 use saganak_domain::settings::Settings;
+use saganak_domain::torrent::SeedStop;
 use tokio::sync::watch;
 
-use crate::service::Inner;
+use crate::service::{DownloadService, Inner};
 
 /// What keeps a transfer waiting.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -57,7 +58,8 @@ async fn changed<T>(receiver: &mut Option<watch::Receiver<T>>) {
     std::future::pending().await
 }
 
-pub(crate) const fn kind_of(d: &Download) -> TransferKind {
+/// The rule a download follows.
+pub const fn kind_of(d: &Download) -> TransferKind {
     if d.torrent.is_some() {
         TransferKind::Torrent
     } else {
@@ -65,7 +67,8 @@ pub(crate) const fn kind_of(d: &Download) -> TransferKind {
     }
 }
 
-pub(crate) const fn column_key(column: NetColumn) -> &'static str {
+/// The text naming the network a column stands for.
+pub const fn column_key(column: NetColumn) -> &'static str {
     match column {
         NetColumn::Wired => "net_hold_wired",
         NetColumn::Wifi => "net_hold_wifi",
@@ -94,7 +97,6 @@ impl Inner {
     }
 }
 
-#[cfg_attr(not(feature = "torrent"), allow(dead_code))]
 impl Inner {
     /// Files between devices go over the local network, so they need no connection to the internet.
     pub(crate) fn transfer_hold(&self, kind: TransferKind) -> Hold {
@@ -109,7 +111,33 @@ impl Inner {
         Hold::by(state, &self.settings.borrow().rule(kind))
     }
 
+    #[cfg_attr(not(feature = "torrent"), allow(dead_code))]
     pub(crate) fn network_permits(&self, kind: TransferKind) -> bool {
         self.transfer_hold(kind) == Hold::None
+    }
+}
+
+impl DownloadService {
+    pub fn watch_network(&self) -> watch::Receiver<NetworkState> {
+        self.inner.network.clone()
+    }
+
+    /// Why the network keeps this download, or the sharing of a finished torrent, waiting now.
+    pub fn network_hold(&self, id: DownloadId) -> Hold {
+        let Some(d) = self.inner.repo.get(id) else {
+            return Hold::None;
+        };
+        let torrent = d.torrent.as_ref();
+        match d.status {
+            Status::WaitingNetwork if torrent.is_none_or(|t| t.wait.is_none()) => self.inner.hold_of(&d),
+            Status::Completed if torrent.is_some_and(|t| t.seed_stop == Some(SeedStop::Metered)) => {
+                if self.inner.network.borrow().connected {
+                    self.inner.transfer_hold(TransferKind::Share)
+                } else {
+                    Hold::Offline
+                }
+            }
+            _ => Hold::None,
+        }
     }
 }

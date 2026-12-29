@@ -5,7 +5,8 @@ import { ListView, ScrollView } from "std-widgets.slint";
 import { Button, ButtonKind, CheckRow, ContextMenu, Dropdown, Segmented, LineField } from "components.slint";
 import { Form, FormRow, NumberLine } from "form.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
-import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote } from "detail_parts.slint";
+import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote, HoldStrip } from "detail_parts.slint";
+import { DetailState } from "detail.slint";
 
 export struct TrackerItem {
     // Without the user's private key in it.
@@ -501,6 +502,7 @@ export component ShareLimitFields inherits VerticalLayout {
 }
 
 export component SharingTab inherits VerticalLayout {
+    if DetailState.hold-sharing: HoldStrip { }
     scroll := ScrollView {
         vertical-stretch: 1;
         min-height: 0px;

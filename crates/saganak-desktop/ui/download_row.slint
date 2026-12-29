@@ -43,6 +43,8 @@ export struct DownloadRow {
     up-speed: string,
     peers: int,
     seeds: int,
+    // The networks whose rule keeps it waiting, or its sharing; empty when none does.
+    hold: string,
     // Why a torrent waits, as `Labels.wait` numbers it; -1 when it doesn't.
     wait: int,
     // Checking progress in thousandths; -1 when not checking.
@@ -89,7 +91,7 @@ export global Labels {
         if (s == 3) { return @tr("Shared · time limit"); }
         if (s == 4) { return @tr("Shared · nobody needed it"); }
         if (s == 5) { return @tr("Shared · others share it"); }
-        if (s == 6) { return @tr("Sharing paused (metered)"); }
+        if (s == 6) { return @tr("Waiting for network"); }
         if (s == 7) { return @tr("Sharing paused in the background"); }
         if (s == 8) { return @tr("Waiting to share"); }
         return @tr("Files changed on disk");
@@ -328,6 +330,9 @@ export component DownloadLine inherits TableRow {
     in property <int> count;
     callback primary-action();
     property <bool> finished: root.item.status == S.completed;
+    /// For a network it may use.
+    property <bool> waits: root.item.status == 4;
+    property <bool> works: Labels.is-running(root.item.status) && !root.waits;
     property <bool> gone: root.item.deleted != "";
     property <bool> failed: !root.gone && (root.item.status == S.failed || root.item.file-missing || root.item.checksum-bad);
     property <string> gone-state: (root.finished ? Labels.status(S.completed) : @tr("Unfinished"))
@@ -355,9 +360,11 @@ export component DownloadLine inherits TableRow {
         if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
         if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
         if (root.item.status == 1 && root.item.scheduled != "") { return root.item.scheduled; }
+        if (root.waits && root.item.hold != "") { return @tr("Network rule: {}", root.item.hold); }
         return Labels.status(root.item.status);
     }
     property <string> torrent-state: {
+        if (root.finished && root.item.hold != "") { return @tr("Sharing waits: {}", root.item.hold); }
         if (root.finished) { return root.item.share-stop < 0 ? "" : Labels.share-stop(root.item.share-stop); }
         if (root.item.checking >= 0 && root.item.status == 14) { return @tr("Moving {}%", floor(root.item.checking / 10)); }
         if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }
@@ -406,12 +413,13 @@ export component DownloadLine inherits TableRow {
         if (root.finished) { return root.item.sizes + " · " + Labels.status(root.item.status); }
         if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
         if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
-        return root.item.sizes + " · " + Labels.status(root.item.status);
+        return root.item.sizes + " · " + (root.waits ? root.state-text : Labels.status(root.item.status));
     }
     pure function state-icon() -> image {
         if (root.gone) { return Icons.delete-o; }
         if (root.item.file-missing || root.item.checksum-bad) { return Icons.warning-amber-o; }
         if (root.item.status == S.failed || (root.item.status == S.paused && root.item.error-kind >= 0)) { return Icons.error-outline-o; }
+        if (root.waits || (root.finished && root.item.share-stop == 6)) { return Icons.schedule-o; }
         if (root.finished) { return Icons.check; }
         if (root.item.status == 13) { return Icons.share; }
         if (root.item.status == S.paused || root.item.status == 10) { return Icons.pause; }
@@ -443,12 +451,12 @@ export component DownloadLine inherits TableRow {
         if c.kind == 2 && !root.finished && !root.gone: ProgressCell {
             item: root.item;
             show-map: root.show-map;
-            tint: root.failed ? Theme.error : Labels.is-running(root.item.status) ? Theme.primary : Theme.on-surface-variant.with-alpha(0.7);
+            tint: root.failed ? Theme.error : root.works ? Theme.primary : Theme.on-surface-variant.with-alpha(0.7);
         }
         if c.kind == 3: StatusCell {
             icon: root.state-icon();
             tint: root.failed ? Theme.error : root.item.selected ? Theme.on-secondary-container
-                : !root.gone && (Labels.is-running(root.item.status) || root.item.status == 13) ? Theme.primary : Theme.on-surface-variant;
+                : !root.gone && (root.works || root.item.status == 13) ? Theme.primary : Theme.on-surface-variant;
             ink: root.failed ? Theme.error : Theme.on-surface;
             text: root.state-text;
             full: root.item.torrent && !root.gone && root.item.status == 13 ? root.torrent-text : root.state-text;

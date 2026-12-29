@@ -1668,9 +1668,54 @@ msgid "Download not found."
 msgstr "İndirme bulunamadı."
 
 #: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Sharing waits because of the network rule: {}"
+msgstr "Paylaşım ağ kuralı yüzünden bekliyor: {}"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Waiting because of the network rule: {}"
+msgstr "Ağ kuralı yüzünden bekliyor: {}"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "This download's own network rule holds it."
+msgstr "Bu indirmenin kendi ağ kuralı bekletiyor."
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "{} is off on this network. It goes on by itself on an allowed one."
+msgstr "{} bu ağda kapalı. İzin verilen ağa geçince kendiliğinden sürer."
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Download anyway"
+msgstr "Yine de indir"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Follow the rule in settings"
+msgstr "Ayarlardaki kurala dön"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:HoldStrip"
+msgid "Network rules…"
+msgstr "Ağ kuralları…"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
 msgctxt "desktop:Fact"
 msgid "Copy"
 msgstr "Kopyala"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:OwnRule"
+msgid "Network rule"
+msgstr "Ağ kuralı"
+
+#: crates/saganak-desktop/ui/detail_parts.slint
+msgctxt "desktop:OwnRule"
+msgid "Follow the rule in settings"
+msgstr "Ayarlardaki kurala dön"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:ErrorStrip"
@@ -2572,11 +2617,6 @@ msgstr "Paylaşıldı · başkaları paylaşıyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
-msgid "Sharing paused (metered)"
-msgstr "Paylaşım duraklatıldı (kotalı bağlantı)"
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:Labels"
 msgid "Sharing paused in the background"
 msgstr "Paylaşım arka planda duraklatıldı"
 
@@ -2786,6 +2826,16 @@ msgstr "Kaydediliyor {}"
 msgctxt "desktop:DownloadLine"
 msgid "File not found"
 msgstr "Dosya bulunamadı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Network rule: {}"
+msgstr "Ağ kuralı: {}"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Sharing waits: {}"
+msgstr "Paylaşım bekliyor: {}"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
@@ -3150,6 +3200,11 @@ msgstr "Devam et"
 msgctxt "desktop:DownloadsPane"
 msgid "Pause"
 msgstr "Duraklat"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Download anyway"
+msgstr "Yine de indir"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -8471,6 +8526,61 @@ msgid "metered connection"
 msgstr "tarifeli bağlantı"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_web"
+msgid "Web downloads"
+msgstr "Web'den indirme"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_torrent"
+msgid "Torrent downloads"
+msgstr "Torrent indirme"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_share"
+msgid "Torrent sharing"
+msgstr "Torrent paylaşma"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_receive"
+msgid "Receiving files from devices"
+msgstr "Cihazdan dosya alma"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_send"
+msgid "Sending files to devices"
+msgstr "Cihaza dosya gönderme"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_wired"
+msgid "Wired"
+msgstr "Kablolu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_wifi"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_cellular"
+msgid "Mobile data"
+msgstr "Mobil veri"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_public"
+msgid "Public"
+msgstr "Genel ağ"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_column_metered"
+msgid "Metered"
+msgstr "Tarifeli"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_everywhere"
+msgid "Downloads on any network"
+msgstr "Her ağda iner"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:unit_hour"
 msgid "h"
 msgstr "sa"
@@ -10151,8 +10261,8 @@ msgstr "Paylaşım sınırına ulaştı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_stop_metered"
-msgid "The connection is metered"
-msgstr "Bağlantı kotalı"
+msgid "The network rule"
+msgstr "Ağ kuralı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_stop_background"
@@ -18866,6 +18976,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Labels"
+#~ msgid "Sharing paused (metered)"
+#~ msgstr "Paylaşım duraklatıldı (kotalı bağlantı)"
 
 #~ msgctxt "core:log_waiting_wifi"
 #~ msgid "Waiting for an allowed connection (connection rule)"
