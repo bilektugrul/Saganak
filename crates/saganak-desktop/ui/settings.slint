@@ -61,6 +61,7 @@ export struct TorrentMore {
     excluded: string,
     download-limit: string,
     upload-limit: string,
+    session-from: int,
 }
 
 /// Torrent settings about the router, lists, trackers and limits.
@@ -835,6 +836,7 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-notify-added", reveal: "", title: @tr("Torrents" => "Notify when a torrent is added"), description: "", keywords: "notification bildirim added eklendi" },
         { category: Cat.torrents, anchor: "torrents-notify-done", reveal: "", title: @tr("Torrents" => "Notify when sharing ends"), description: "", keywords: "notification bildirim seed paylaşım" },
         { category: Cat.torrents, anchor: "torrents-notify-errors", reveal: "", title: @tr("Torrents" => "Notify about torrent problems"), description: "", keywords: "notification error bildirim hata disk" },
+        { category: Cat.torrents, anchor: "torrents-session-from", reveal: "", title: @tr("Torrents" => "“This session” counts from"), description: "", keywords: "session downloaded uploaded wasted statistics oturum indirilen yüklenen boşa giden sayaç" },
         { category: Cat.torrents, anchor: "torrents-notify-errors", reveal: "", title: @tr("Torrents" => "Open .torrent files and magnet links with Sağanak"), description: "", keywords: "default app association magnet varsayılan uygulama ilişkilendir aç" },
         { category: Cat.torrents, anchor: "torrents-links-as-files", reveal: "", title: @tr("Torrents" => "Download .torrent links as files"), description: "", keywords: "torrent link file bağlantı dosya" },
         { category: Cat.torrents, anchor: "torrents-leave-magnets", reveal: "", title: @tr("Torrents" => "Leave magnet links to the browser"), description: "", keywords: "magnet browser extension tarayıcı eklenti" },
@@ -2247,6 +2249,18 @@ component Torrents inherits VerticalLayout {
             description: @tr("A full disk, a missing drive or missing files");
             checked: SettingsState.torrent-more.notify-errors;
             toggled(v) => { SettingsState.set-bool("torrent-notify-errors", v); }
+        }
+        SettingRow {
+            anchor: "torrents-session-from";
+            title: @tr("“This session” counts from");
+            description: @tr("The downloaded, uploaded and wasted data in a torrent's details");
+            Dropdown {
+                width: 260px;
+                name: @tr("“This session” counts from");
+                options: [@tr("When Sağanak was opened"), @tr("When the torrent was last started")];
+                current: SettingsState.torrent-more.session-from;
+                picked(i) => { SettingsState.set-int("torrent-session-from", i); }
+            }
         }
     }
     Group {

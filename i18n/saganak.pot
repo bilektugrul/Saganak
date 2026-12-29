@@ -4192,6 +4192,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "“This session” counts from"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Open .torrent files and magnet links with Sağanak"
 msgstr ""
 
@@ -5601,6 +5606,21 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "A full disk, a missing drive or missing files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "The downloaded, uploaded and wasted data in a torrent's details"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "When Sağanak was opened"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "When the torrent was last started"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
