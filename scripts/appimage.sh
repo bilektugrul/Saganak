@@ -29,6 +29,8 @@ if [ -n "${triple:-}" ]; then
     export "PKG_CONFIG_LIBDIR_$name=/usr/lib/$libs/pkgconfig:/usr/share/pkgconfig"
     export "CC_$name=$gcc-gcc" "CXX_$name=$gcc-g++" "AR_$name=$gcc-ar"
     export "CARGO_TARGET_${name^^}_LINKER=$gcc-gcc"
+    # BoringSSL needs SSE2, which Rust takes for granted there too.
+    [ "$arch" != i686 ] || export "CFLAGS_$name=-msse2" "CXXFLAGS_$name=-msse2"
     output="target/$triple/$profile"
     target=(--target "$triple")
 fi
