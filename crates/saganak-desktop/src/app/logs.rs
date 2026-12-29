@@ -58,6 +58,16 @@ const fn category_code(c: LogCategory) -> i32 {
     }
 }
 
+/// The records the log screen shows at this level, with its search and its download.
+fn shown_filter(level: i32) -> LogFilter {
+    PAGE.with_borrow(|p| LogFilter {
+        min_level: LEVELS[usize::try_from(level).unwrap_or(0).min(3)],
+        search: p.search.clone(),
+        download_id: p.download.map(DownloadId),
+        ..LogFilter::default()
+    })
+}
+
 /// Day headers and records, newest first; `day` is 0 today, 1 yesterday, 2 an older date in `date`.
 pub fn rows(entries: &[LogEntry], expanded: &BTreeSet<i64>, names: &Names) -> Vec<LogRow> {
     let today = calendar::today();
@@ -108,13 +118,7 @@ impl Presenter {
         if w.get_section() != 2 {
             return;
         }
-        let s = w.global::<LogState>();
-        let filter = LogFilter {
-            min_level: LEVELS[usize::try_from(s.get_level()).unwrap_or(0).min(3)],
-            search: PAGE.with_borrow(|p| p.search.clone()),
-            download_id: PAGE.with_borrow(|p| p.download).map(DownloadId),
-            ..LogFilter::default()
-        };
+        let filter = shown_filter(w.global::<LogState>().get_level());
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
             let entries = service.logger().query(&filter);
@@ -335,12 +339,7 @@ impl Presenter {
 
     pub(super) fn log_export(&self) {
         let Some(w) = self.window() else { return };
-        let s = w.global::<LogState>();
-        let filter = LogFilter {
-            min_level: LEVELS[usize::try_from(s.get_level()).unwrap_or(0).min(3)],
-            search: PAGE.with_borrow(|p| p.search.clone()),
-            ..LogFilter::default()
-        };
+        let filter = shown_filter(w.global::<LogState>().get_level());
         let header = vec![format!("Sağanak {} · {}", crate::version::label(), os_name())];
         let name = format!("saganak-log-{}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
         let Some(target) = rfd::FileDialog::new()
