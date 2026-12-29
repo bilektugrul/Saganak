@@ -294,6 +294,8 @@ export component DialogBox inherits DialogFrame {
     callback dismiss-clicked();
     dismiss-clicked => { root.cancel(); }
     can-accept: root.can-confirm && root.confirm-text != "";
+    accessible-role: groupbox;
+    accessible-label: root.title;
     Rectangle {
         width: min(root.box-width, root.width - 32px);
         height: min(head.height + body.preferred-height + foot.height, root.height - 32px);

@@ -117,6 +117,7 @@ export component LanguageDialog inherits DialogBox {
                 show-focus: keys.has-focus && i == root.focused;
                 accessible-role: list-item;
                 accessible-label: row.name + (more.text != "" ? ", " + more.text : "");
+                accessible-item-index: i;
                 accessible-item-selected: row.selected;
                 accessible-action-default => { LanguageState.pick(row.code); }
                 clicked => { LanguageState.pick(row.code); }

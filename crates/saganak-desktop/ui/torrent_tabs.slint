@@ -166,6 +166,13 @@ export component TrackersTab inherits VerticalLayout {
                     text: TorrentTabsState.trackers-known ? @tr("This torrent has no trackers.") : @tr("The trackers aren't known yet.");
                 }
                 for t[i] in TorrentTabsState.trackers: line := TableRow {
+                    accessible-role: list-item;
+                    accessible-label: t.url;
+                    accessible-description: t.message != "" ? t.state + ", " + t.message : t.state;
+                    accessible-item-index: i;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: t.selected;
+                    accessible-action-default => { TorrentTabsState.tracker-chosen(i); }
                     height: Metrics.line;
                     index: i;
                     selected: t.selected;
@@ -190,6 +197,10 @@ export component TrackersTab inherits VerticalLayout {
                     Cell { column: root.columns[3]; text: t.leechers; }
                 }
                 for s[i] in TorrentTabsState.other-sources: TableRow {
+                    accessible-role: list-item;
+                    accessible-label: s.name;
+                    accessible-description: s.state;
+                    accessible-item-index: TorrentTabsState.trackers.length + i;
                     height: Metrics.line;
                     index: TorrentTabsState.trackers.length + i;
                     Cell { column: root.columns[0]; text: s.name; }
@@ -224,6 +235,14 @@ component PeerLine inherits TableRow {
     in property <[TableColumn]> columns;
     height: Metrics.line;
     selected: root.item.selected;
+    accessible-role: list-item;
+    accessible-label: root.item.addr;
+    accessible-description: (root.item.client != "" ? root.item.client : @tr("Unknown client")) + ", " + root.item.pieces
+        + (root.item.down != "" ? ", ↓ " + root.item.down : "") + (root.item.up != "" ? ", ↑ " + root.item.up : "");
+    accessible-item-index: root.index;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.item.selected;
+    accessible-action-default => { root.clicked(false, false); }
     Cell { column: root.columns[0]; text: root.item.addr; }
     Cell { column: root.columns[1]; text: root.item.client != "" ? root.item.client : @tr("Unknown client"); tint: root.item.client != "" ? Theme.on-surface : Theme.on-surface-variant; }
     Cell { column: root.columns[2]; text: root.item.kind; tint: Theme.on-surface-variant; }

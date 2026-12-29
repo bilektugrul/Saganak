@@ -59,6 +59,7 @@ component HeaderCell inherits Rectangle {
     property <length> room: root.width - 2 * Table.pad - (root.sorted ? 16px : 0px);
     accessible-role: button;
     accessible-label: root.column.title;
+    accessible-description: root.column.sorted == 1 ? @tr("Sorted ascending") : root.column.sorted == 2 ? @tr("Sorted descending") : "";
     accessible-action-default => { root.sort(); }
     background: touch.has-hover && root.column.sortable ? Theme.on-surface.with-alpha(0.08) : transparent;
     label := Text {
@@ -239,6 +240,7 @@ export component PlainHeader inherits Rectangle {
             if c.sortable: Rectangle {
                 accessible-role: button;
                 accessible-label: c.title;
+                accessible-description: c.sorted == 1 ? @tr("Sorted ascending") : c.sorted == 2 ? @tr("Sorted descending") : "";
                 accessible-action-default => { root.sort(i); }
                 background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                 touch := TouchArea { clicked => { root.sort(i); } }

@@ -7360,6 +7360,26 @@ msgctxt "desktop:StreamDialogs"
 msgid "{0} failed segments ({1}) will be skipped. They cannot be added after merging."
 msgstr ""
 
+#: crates/saganak-desktop/ui/table.slint
+msgctxt "desktop:HeaderCell"
+msgid "Sorted ascending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/table.slint
+msgctxt "desktop:HeaderCell"
+msgid "Sorted descending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/table.slint
+msgctxt "desktop:PlainHeader"
+msgid "Sorted ascending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/table.slint
+msgctxt "desktop:PlainHeader"
+msgid "Sorted descending"
+msgstr ""
+
 #: crates/saganak-desktop/ui/tabs.slint
 msgctxt "desktop:TabBar"
 msgid "More tabs"
@@ -7852,16 +7872,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileRow"
-msgid "Collapse"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileRow"
-msgid "Expand"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_files.slint
-msgctxt "desktop:FileRow"
 msgid "Don't download"
 msgstr ""
 
@@ -7883,6 +7893,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileRow"
 msgid "Mixed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Collapse"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileRow"
+msgid "Expand"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint

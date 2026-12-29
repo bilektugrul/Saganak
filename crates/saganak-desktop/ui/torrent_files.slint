@@ -108,8 +108,22 @@ export component FileRow inherits TableRow {
     callback rename-cancelled();
     property <length> indent: root.item.depth * (root.width < 600px ? 12px : 20px);
     property <color> tint: root.item.check == 0 ? Theme.on-surface-variant : Theme.on-surface;
+    property <string> priority-text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
+        : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
     height: Metrics.line;
     selected: root.item.selected;
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    accessible-description: root.item.size + ", " + root.priority-text;
+    accessible-item-index: root.index;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.item.selected;
+    accessible-checkable: true;
+    accessible-checked: root.item.check == 1;
+    accessible-expandable: root.item.folder;
+    accessible-expanded: root.item.expanded;
+    accessible-action-expand => { root.expand(!root.item.expanded); }
+    accessible-action-default => { root.toggle(root.item.check != 1); }
     context-menu(x, y) => { root.menu(x, y); }
     Rectangle {
         x: Locale.at(root.columns[0].x, self.width, parent.width);
@@ -172,8 +186,7 @@ export component FileRow inherits TableRow {
     if root.item.check != 0 && root.columns[2].width > 0px: ProgressCell { column: root.columns[2]; progress: root.item.progress; }
     Cell {
         column: root.columns[3];
-        text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
-            : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
+        text: root.priority-text;
         tint: root.item.priority == 1 || root.item.priority == 0 ? Theme.on-surface-variant : Theme.on-surface;
         Icon {
             x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
@@ -250,6 +263,7 @@ export component FileTree inherits VerticalLayout {
         keys := FocusScope {
             accessible-role: AccessibleRole.list;
             accessible-label: @tr("Files");
+            accessible-delegate-focus: root.focused;
             function key(k: int, e: KeyEvent) -> EventResult {
                 root.pressed(k, e.modifiers.control, e.modifiers.shift);
                 EventResult.accept
