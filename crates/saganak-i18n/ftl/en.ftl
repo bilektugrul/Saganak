@@ -596,3 +596,4 @@ fact_tip_seeds = Connected peers that have everything. The total comes from the 
 fact_tip_popularity = The share ratio for each active day.
 fact_tip_complete = The last time a peer with everything was connected.
 fact_tip_announce = When the trackers are asked for new peers. Not known for UDP trackers.
+fact_bar = { $a1 } of { $a2 } pieces are here, { $a3 } are arriving

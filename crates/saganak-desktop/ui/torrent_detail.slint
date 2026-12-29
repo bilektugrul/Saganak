@@ -6,6 +6,10 @@ import { TorrentFileRow, FileTree, FileSearch } from "torrent_files.slint";
 /// The torrent in the details pane: whether it is one, and the tab that is open.
 export global TorrentDetailState {
     in property <bool> torrent;
+    /// Which pieces are there, as one line; only known while it runs.
+    in property <bool> has-bar;
+    in property <image> bar;
+    in property <string> bar-text;
 
     // 0 general, 1 files, 2 trackers, 3 peers, 4 pieces, 5 sharing, 6 speed, 7 log.
     in-out property <int> tab;

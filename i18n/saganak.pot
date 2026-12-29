@@ -7921,6 +7921,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PiecesTab"
+msgid "Arriving"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PiecesTab"
 msgid "Missing"
 msgstr ""
 
@@ -10955,6 +10960,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:fact_tip_announce"
 msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_bar"
+msgid "{ $a1 } of { $a2 } pieces are here, { $a3 } are arriving"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

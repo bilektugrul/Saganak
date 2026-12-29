@@ -336,8 +336,12 @@ impl Presenter {
             Figures::Trackers(rows) => self.show_trackers(&st, id, rows.as_deref()),
             Figures::Peers(rows) => self.show_peers(&st, rows),
             Figures::Pieces(map) => self.show_pieces(&w, id, map.as_ref()),
-            Figures::General(_, None) => {}
-            Figures::General(_, origin) => self.tabs.borrow_mut().asking.origin.clone_from(origin),
+            Figures::General(general, origin) => {
+                show_piece_bar(&w, general.as_ref().and_then(|g| g.pieces.as_ref()));
+                if origin.is_some() {
+                    self.tabs.borrow_mut().asking.origin.clone_from(origin);
+                }
+            }
             Figures::Sharing(s) => self.show_sharing(&st, s.as_ref()),
         }
         self.tabs.borrow_mut().asking.last = Some(figures);
@@ -801,17 +805,31 @@ impl Presenter {
     }
 }
 
-pub fn show_piece_map(w: &AppWindow, map: &PieceMap) {
+fn piece_colors(w: &AppWindow) -> Colors {
     let theme = w.global::<Theme>();
     let rgb = |c: slint::Color| slint::Rgb8Pixel::new(c.red(), c.green(), c.blue());
-    let image = piece_image::draw(
-        map,
-        Colors {
-            have: rgb(theme.get_primary()),
-            none: rgb(theme.get_surface_container_highest()),
-            gap: rgb(theme.get_surface_container_low()),
-        },
-    );
+    Colors {
+        have: rgb(theme.get_primary()),
+        none: rgb(theme.get_surface_container_highest()),
+        arriving: rgb(theme.get_tertiary()),
+        gap: rgb(theme.get_surface_container_low()),
+    }
+}
+
+/// The bar over the General tab's table; without a map it is only filled as far as the torrent is.
+pub fn show_piece_bar(w: &AppWindow, map: Option<&PieceMap>) {
+    let t = w.global::<crate::TorrentDetailState>();
+    t.set_has_bar(map.is_some());
+    let Some(map) = map else { return };
+    let mirrored = w.global::<crate::Locale>().get_rtl();
+    let image = piece_image::bar(map, piece_colors(w), mirrored);
+    t.set_bar(slint::Image::from_rgb8(image));
+    let text = texts().get("fact_bar", &[&piece_image::count(map), &map.total, &map.arriving.len()]);
+    t.set_bar_text(text.into());
+}
+
+pub fn show_piece_map(w: &AppWindow, map: &PieceMap) {
+    let image = piece_image::draw(map, piece_colors(w));
     let st = w.global::<TorrentTabsState>();
     #[allow(clippy::cast_precision_loss)]
     st.set_pieces_aspect(image.height() as f32 / image.width().max(1) as f32);
@@ -820,6 +838,7 @@ pub fn show_piece_map(w: &AppWindow, map: &PieceMap) {
 
 /// The figures of the torrent shown before don't belong to this one.
 fn clear(w: &AppWindow) {
+    show_piece_bar(w, None);
     let st = w.global::<TorrentTabsState>();
     st.set_trackers(ModelRc::default());
     st.set_peers(ModelRc::default());

@@ -112,20 +112,12 @@ component Ends inherits HorizontalLayout {
     }
 }
 
-component ProgressMap inherits SegmentMap {
-    height: 12px;
-    border-radius: min(6px, Theme.radius-control);
-    segments: DetailState.segments;
-    done: DetailState.completed;
-    marks: false;
-    gap: Theme.surface;
-}
-
 /// How much is here, as a bar between its label and the amount, or under them where there is one column.
 component ProgressLine inherits Rectangle {
     in property <length> label-width;
     in property <bool> stacked;
     property <length> amount-width: max(150px, amount.preferred-width);
+    property <bool> pieces: TorrentDetailState.torrent && TorrentDetailState.has-bar;
     height: root.stacked ? 36px : 18px;
     vertical-stretch: 0;
     label := Text {
@@ -148,10 +140,32 @@ component ProgressLine inherits Rectangle {
         horizontal-alignment: root.stacked ? Locale.end : Locale.start;
         overflow: elide;
     }
-    ProgressMap {
+    Rectangle {
         x: Locale.at(root.stacked ? 0px : root.label-width + 12px, self.width, parent.width);
         y: root.stacked ? 24px : 3px;
         width: root.stacked ? parent.width : max(0px, parent.width - root.label-width - root.amount-width - 24px);
+        height: 12px;
+        if root.pieces: Rectangle {
+            border-radius: min(6px, Theme.radius-control);
+            clip: true;
+            Image {
+                width: 100%;
+                height: 100%;
+                source: TorrentDetailState.bar;
+                image-fit: fill;
+                image-rendering: pixelated;
+                accessible-role: image;
+                accessible-label: TorrentDetailState.bar-text;
+            }
+        }
+        if !root.pieces: SegmentMap {
+            height: 12px;
+            border-radius: min(6px, Theme.radius-control);
+            segments: DetailState.segments;
+            done: DetailState.completed;
+            marks: false;
+            gap: Theme.surface;
+        }
     }
 }
 

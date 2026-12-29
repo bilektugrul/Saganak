@@ -6,13 +6,23 @@ use slint::{Rgb8Pixel, SharedPixelBuffer};
 const MOST_CELLS: usize = 2048;
 const COLUMNS: usize = 64;
 const CELL: usize = 10;
+const BAR: usize = 512;
 
-/// The colours of a cell whose pieces are all there, and of one with none.
+/// The colours of a cell whose pieces are all there, of one with none, and of one with a piece on its way.
 #[derive(Clone, Copy)]
 pub struct Colors {
     pub have: Rgb8Pixel,
     pub none: Rgb8Pixel,
+    pub arriving: Rgb8Pixel,
     pub gap: Rgb8Pixel,
+}
+
+/// How many pieces a cell stands for, how many of them are there, and whether one is on its way.
+#[derive(Clone, Copy, Default)]
+struct Cell {
+    all: usize,
+    there: usize,
+    arriving: bool,
 }
 
 fn has(map: &PieceMap, piece: usize) -> bool {
@@ -23,20 +33,25 @@ pub fn count(map: &PieceMap) -> usize {
     (0..map.total as usize).filter(|p| has(map, *p)).count()
 }
 
-/// For each cell the pieces it stands for and how many of them are there.
-fn cells(map: &PieceMap) -> Vec<(usize, usize)> {
+fn cells(map: &PieceMap, most: usize) -> Vec<Cell> {
     let total = map.total as usize;
-    let count = total.clamp(1, MOST_CELLS);
-    let mut cells = vec![(0, 0); count];
+    let count = total.clamp(1, most);
+    let mut cells = vec![Cell::default(); count];
     for piece in 0..total {
         let cell = &mut cells[piece * count / total];
-        cell.0 += 1;
-        cell.1 += usize::from(has(map, piece));
+        cell.all += 1;
+        cell.there += usize::from(has(map, piece));
+    }
+    for piece in map.arriving.iter().map(|p| *p as usize).filter(|p| *p < total) {
+        cells[piece * count / total].arriving = true;
     }
     cells
 }
 
-fn blend(c: Colors, (all, there): (usize, usize)) -> Rgb8Pixel {
+fn color(c: Colors, Cell { all, there, arriving }: Cell) -> Rgb8Pixel {
+    if arriving && there < all {
+        return c.arriving;
+    }
     let mix = |a: u8, b: u8| {
         let sum = usize::from(a) * there + usize::from(b) * (all - there);
         u8::try_from(sum / all.max(1)).unwrap_or(u8::MAX)
@@ -52,7 +67,7 @@ fn blend(c: Colors, (all, there): (usize, usize)) -> Rgb8Pixel {
 }
 
 pub fn draw(map: &PieceMap, colors: Colors) -> SharedPixelBuffer<Rgb8Pixel> {
-    let cells = cells(map);
+    let cells = cells(map, MOST_CELLS);
     let columns = cells.len().min(COLUMNS);
     let width = columns * CELL;
     let height = cells.len().div_ceil(columns) * CELL;
@@ -61,13 +76,24 @@ pub fn draw(map: &PieceMap, colors: Colors) -> SharedPixelBuffer<Rgb8Pixel> {
     let pixels = buffer.make_mut_slice();
     pixels.fill(colors.gap);
     for (i, cell) in cells.into_iter().enumerate() {
-        let color = blend(colors, cell);
+        let color = color(colors, cell);
         let (x, y) = (i % columns * CELL, i / columns * CELL);
         for row in y..y + CELL - 1 {
             let start = row * width + x;
             pixels[start..start + CELL - 1].fill(color);
         }
     }
+    buffer
+}
+
+/// The same as one line, a pixel for one piece or for a few neighbours; from right to left when `mirrored`.
+pub fn bar(map: &PieceMap, colors: Colors, mirrored: bool) -> SharedPixelBuffer<Rgb8Pixel> {
+    let mut line: Vec<Rgb8Pixel> = cells(map, BAR).into_iter().map(|cell| color(colors, cell)).collect();
+    if mirrored {
+        line.reverse();
+    }
+    let mut buffer = SharedPixelBuffer::new(u32::try_from(line.len()).unwrap_or(1), 1);
+    buffer.make_mut_slice().copy_from_slice(&line);
     buffer
 }
 
@@ -78,6 +104,7 @@ mod tests {
     const COLORS: Colors = Colors {
         have: Rgb8Pixel { r: 200, g: 0, b: 0 },
         none: Rgb8Pixel { r: 0, g: 0, b: 0 },
+        arriving: Rgb8Pixel { r: 0, g: 200, b: 0 },
         gap: Rgb8Pixel { r: 9, g: 9, b: 9 },
     };
 
