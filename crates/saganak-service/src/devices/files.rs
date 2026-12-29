@@ -346,6 +346,11 @@ impl DownloadService {
         };
         let told = self.write(&device, note, true).await?;
         self.touch_offer(&row.uid);
+        // The person there may have answered before this answer came.
+        let now = self.inner.db.sent().offered(&device.id, &row.uid);
+        if !matches!(now, Ok(Some((_, SentState::Queued)))) {
+            return Ok(());
+        }
         let blocked = (told.reachable == Some(false)).then_some("blocked");
         self.settle_sent(&device, &row.uid, told_state(&told), blocked);
         Ok(())
