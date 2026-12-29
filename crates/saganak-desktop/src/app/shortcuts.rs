@@ -6,6 +6,7 @@ use saganak_service::Move;
 use slint::ComponentHandle;
 
 use super::{Presenter, StatusFilter, has_file, later, ui_id};
+use crate::os::tray;
 use crate::platform::show_in_folder;
 
 /// Where a "Move in the queue" entry or shortcut puts the waiting downloads.
@@ -115,7 +116,8 @@ impl Presenter {
                 };
                 self.service.update_settings(|s| s.ui_scale = zoom(s.ui_scale, step));
             }
-            "hide" => later(|p| p.hide_window()),
+            "hide" if tray::installed() => later(|p| p.hide_window()),
+            "hide" => later(|p| p.quit_from_close()),
             #[cfg(feature = "torrent")]
             "open-torrent" => self.open_torrent_files(),
             "quit" => self.quit_requested(),

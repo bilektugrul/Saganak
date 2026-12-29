@@ -2,6 +2,10 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+#[cfg(not(target_os = "macos"))]
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(target_os = "macos"))]
+use std::time::Duration;
 
 use slint::{ModelRc, VecModel};
 
@@ -25,6 +29,9 @@ struct Tray {
 thread_local! {
     static TRAY: RefCell<Option<Tray>> = const { RefCell::new(None) };
 }
+
+#[cfg(not(target_os = "macos"))]
+static NO_HOST: AtomicBool = AtomicBool::new(false);
 
 fn entries(items: &[Item]) -> ModelRc<TrayEntry> {
     let list: Vec<TrayEntry> = items
@@ -94,8 +101,58 @@ pub fn install(tooltip: &str, build: impl Fn() -> Vec<Item> + 'static, handler: 
 }
 
 /// Whether the app keeps running in the tray after its window is closed.
+#[cfg(target_os = "macos")]
 pub fn installed() -> bool {
     TRAY.with_borrow(Option::is_some)
+}
+
+/// Whether the app keeps running in the tray after its window is closed.
+#[cfg(not(target_os = "macos"))]
+pub fn installed() -> bool {
+    TRAY.with_borrow(Option::is_some) && !NO_HOST.load(Ordering::Relaxed)
+}
+
+#[cfg(target_os = "macos")]
+pub fn look_for_host(_tries: u32, _missing: impl FnOnce() + Send + 'static) {}
+
+/// Asks in the background whether the desktop shows tray icons, as GNOME does only with an extension. After a sign-in
+/// the panel may come later than the app, hence the tries.
+#[cfg(not(target_os = "macos"))]
+pub fn look_for_host(tries: u32, missing: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        let found = (0..tries).any(|i| {
+            if i > 0 {
+                std::thread::sleep(Duration::from_secs(3));
+            }
+            host_answers()
+        });
+        NO_HOST.store(!found, Ordering::Relaxed);
+        if !found {
+            missing();
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn host_answers() -> bool {
+    let asked = std::process::Command::new("dbus-send")
+        .args([
+            "--session",
+            "--print-reply",
+            "--reply-timeout=2000",
+            "--dest=org.kde.StatusNotifierWatcher",
+            "/StatusNotifierWatcher",
+            "org.freedesktop.DBus.Properties.Get",
+            "string:org.kde.StatusNotifierWatcher",
+            "string:IsStatusNotifierHostRegistered",
+        ])
+        .output();
+    asked.map_or(true, |out| shows_icons(&String::from_utf8_lossy(&out.stdout)))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn shows_icons(reply: &str) -> bool {
+    reply.contains("boolean true")
 }
 
 /// The hover text; the menu is refreshed with it, only when its entries changed.

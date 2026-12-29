@@ -217,7 +217,9 @@ fn run(
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
         incoming::answer(&pipe_service, &pipe_rt, message)
     }));
-    if !background {
+    if background {
+        os::tray::look_for_host(10, || app::later(|p| p.show_without_tray()));
+    } else {
         presenter.show_window();
     }
     if matches!(launch, Message::Open { .. }) {
@@ -239,10 +241,6 @@ fn hide_on_close(window: &AppWindow, placement: window_state::Placement) {
     window.window().on_close_requested(move || {
         if let Some(w) = weak.upgrade() {
             placement.remember(w.window());
-        }
-        if !os::tray::installed() {
-            let _ = slint::quit_event_loop();
-            return slint::CloseRequestResponse::HideWindow;
         }
         // Hidden here, a window that is destroyed would take the add window it owns with it.
         if app::close_to_tray() {

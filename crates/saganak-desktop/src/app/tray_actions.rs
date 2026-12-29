@@ -135,9 +135,16 @@ impl Presenter {
         }
     }
 
-    /// The close button with "close to tray" off: quits, asking first like the tray's Quit.
+    /// The close button with "close to tray" off or without a tray: quits, asking first like the tray's Quit.
     pub fn quit_from_close(&self) {
         self.quit_requested();
+    }
+
+    /// Without a tray a window that started hidden could never be reached.
+    pub fn show_without_tray(&self) {
+        if !super::desktop::visible() {
+            self.show_window();
+        }
     }
 
     /// The first time the window goes to the tray, says once that Sağanak keeps running there.
@@ -161,6 +168,9 @@ pub fn quit_now() {
 
 /// Whether the close button hides the window to the tray.
 pub fn close_to_tray() -> bool {
+    if !tray::installed() {
+        return false;
+    }
     let mut on = true;
     super::with_presenter(|p| on = p.settings.borrow().close_to_tray);
     on

@@ -239,6 +239,9 @@ pub fn installed() -> bool {
     WINDOW.load(Ordering::Relaxed) != 0
 }
 
+/// Windows always has a tray.
+pub fn look_for_host(_tries: u32, _missing: impl FnOnce() + Send + 'static) {}
+
 pub fn remove() {
     let hwnd = WINDOW.swap(0, Ordering::Relaxed);
     if hwnd != 0 {

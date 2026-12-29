@@ -134,6 +134,7 @@ impl Presenter {
             placement.maximize(w.window());
         }
         VISIBLE.set(true);
+        tray::look_for_host(1, || super::later(|p| p.show_without_tray()));
         when_ready(&w, |p, w| p.window_ready(w));
         self.extension_window_shown();
         self.check_clipboard();
