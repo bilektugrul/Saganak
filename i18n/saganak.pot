@@ -3907,6 +3907,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
+msgid "Reset window positions"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "All Sağanak windows go back to their first size and place"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
 msgid "List density"
 msgstr ""
 
@@ -4943,6 +4953,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
 msgid "AMOLED"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Reset"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6460,6 +6475,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
 msgid "Reset to defaults"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Return all Sağanak windows to their first size and place?"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

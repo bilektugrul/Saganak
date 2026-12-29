@@ -49,6 +49,20 @@ pub fn restore(window: &slint::Window, state: WindowState) -> bool {
     there
 }
 
+/// Gives an open window this size and place, also when it is minimized or maximized.
+pub fn put_back(window: &slint::Window, size: slint::PhysicalSize, place: Option<slint::PhysicalPosition>) {
+    if window.is_minimized() {
+        window.set_minimized(false);
+    }
+    if window.is_maximized() {
+        window.set_maximized(false);
+    }
+    if let Some(place) = place {
+        window.set_position(place);
+    }
+    window.set_size(size);
+}
+
 /// Reads the window's place now; while maximized, the size and place it goes back to stay the last ones seen.
 pub fn read(window: &slint::Window, last: Option<WindowState>) -> WindowState {
     let maximized = window.is_maximized();
@@ -94,6 +108,12 @@ impl Placement {
         if self.last.get().is_some_and(|s| s.maximized) {
             window.set_maximized(true);
         }
+    }
+
+    /// Forgets where the window was, so it opens as on the first run.
+    pub fn forget(&self) {
+        self.last.set(None);
+        let _ = self.db.values().remove(self.key);
     }
 
     pub fn remember(&self, window: &slint::Window) {

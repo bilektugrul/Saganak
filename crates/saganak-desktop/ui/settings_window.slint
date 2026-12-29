@@ -20,7 +20,7 @@ export component SettingsWindow inherits Window {
     property <bool> devices-shown: SettingsState.category == Cat.remote;
     callback devices-shown-changed(bool);
     changed devices-shown => { root.devices-shown-changed(root.devices-shown); }
-    out property <bool> boxed: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats
+    out property <bool> boxed: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats || SettingsState.confirm-places
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
         || DevicesState.stage != DeviceStage.none || LanguageState.open || ExtensionState.open || root.firewall-ask;
     out property <length> first-width: 1000px;

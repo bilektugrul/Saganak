@@ -41,10 +41,14 @@ export { AddWindow, SettingsWindow, Locale, MenuKeys, MenuEntry, SubMenu, Device
 export component AppWindow inherits Window {
     title: "Sağanak";
     icon: @image-url("../assets/saganak.svg");
-    preferred-width: 1180px;
-    preferred-height: 760px;
-    min-width: 720px;
-    min-height: 480px;
+    out property <length> first-width: 1180px;
+    out property <length> first-height: 760px;
+    out property <length> least-width: 720px;
+    out property <length> least-height: 480px;
+    preferred-width: root.first-width;
+    preferred-height: root.first-height;
+    min-width: root.least-width;
+    min-height: root.least-height;
     background: Theme.background;
     default-font-size: Type.body;
     default-font-family: Locale.font;

@@ -48,6 +48,7 @@ pub mod status_bar;
 pub mod table;
 mod totals;
 mod tray_actions;
+pub mod window_places;
 pub use tray_actions::close_to_tray;
 #[cfg(windows)]
 mod firewall_ask;
@@ -1613,6 +1614,7 @@ impl Presenter {
 
     fn connect_settings(se: &crate::SettingsState<'_>, on: &On) {
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
+        bind!(se, on, on_reset_places, |_p| later(|p| p.reset_window_places()));
         bind!(se, on, on_stats_clear, |p| p.stats_clear());
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));
         bind!(se, on, on_set_text, |p, k: SharedString, v: SharedString| p

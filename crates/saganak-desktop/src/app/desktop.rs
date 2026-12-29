@@ -253,6 +253,14 @@ impl Presenter {
         self.update_mini();
     }
 
+    /// Opens the mini window anew, where the system puts it.
+    pub(super) fn reopen_mini(&self) {
+        if let Some(mini) = DESKTOP.with_borrow_mut(|d| d.mini.take()) {
+            let _ = mini.hide();
+        }
+        self.apply_mini();
+    }
+
     /// The main screen's scale with the interface size setting on top of it.
     pub(super) fn ui_factor(&self) -> f32 {
         let ui = f32::from(self.settings.borrow().ui_scale) / 100.0;

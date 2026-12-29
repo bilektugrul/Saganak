@@ -6,6 +6,7 @@ use slint::{ComponentHandle, Global, LogicalSize, Model, ModelRc, PhysicalPositi
 
 use super::{Presenter, later, paint_theme};
 use crate::add_window::{Rect, Shape, Sizes, fit, grown};
+use crate::window_state::put_back;
 use crate::{AddWindow, CollectorState, DevicesState, Locale, Theme};
 
 #[derive(Default)]
@@ -32,6 +33,47 @@ thread_local! {
 pub fn keep_sizes(sizes: Sizes, save: impl Fn(Sizes) + 'static) {
     let save: Option<Box<dyn Fn(Sizes)>> = Some(Box::new(save));
     KEPT.set(Kept { sizes, save });
+}
+
+/// Forgets the sizes somebody gave the window, also for the next run.
+pub fn forget_sizes() {
+    KEPT.with_borrow_mut(|k| {
+        k.sizes = Sizes::default();
+        if let Some(save) = &k.save {
+            save(k.sizes);
+        }
+    });
+}
+
+/// The size of the window for `shape`, and its place over the middle of `over`.
+fn kept_place(shape: Shape, over: Option<Rect>, scale: f32) -> ((f32, f32), Option<PhysicalPosition>) {
+    let screen = work_area_of(over);
+    let size = KEPT.with_borrow(|k| k.sizes).of(shape, screen.map(|r| room(r, scale)));
+    let place = screen.map(|s| {
+        let (x, y) = s.place(over.unwrap_or(s), physical(size, scale));
+        PhysicalPosition::new(x, y)
+    });
+    (size, place)
+}
+
+pub fn note_given(shape: Shape, size: (f32, f32)) {
+    FRAME.with_borrow_mut(|f| {
+        *f = Frame {
+            shape: Some(shape),
+            given: size,
+            grown: false,
+        };
+    });
+}
+
+/// Puts the open window where its form opens it.
+pub fn put_back_add_window(w: &AddWindow, over: Option<Rect>, scale: f32) {
+    let Some(shape) = FRAME.with_borrow(|f| f.shape) else {
+        return;
+    };
+    let (size, place) = kept_place(shape, over, scale);
+    put_back(w.window(), LogicalSize::new(size.0, size.1).to_physical(scale), place);
+    note_given(shape, size);
 }
 
 fn size_now(w: &AddWindow) -> (f32, f32) {
@@ -170,25 +212,16 @@ impl Presenter {
 
     fn place_add_window(&self, w: &AddWindow, shape: Shape) {
         let over = self.main_rect();
-        let screen = work_area_of(over);
         let scale = self
             .window()
             .filter(|_| over.is_some())
             .map_or_else(|| self.ui_factor(), |m| m.window().scale_factor());
-        let room = screen.map(|r| room(r, scale));
-        let size = KEPT.with_borrow(|k| k.sizes).of(shape, room);
+        let (size, place) = kept_place(shape, over, scale);
         w.window().set_size(LogicalSize::new(size.0, size.1));
-        if let Some(screen) = screen {
-            let (x, y) = screen.place(over.unwrap_or(screen), physical(size, scale));
-            w.window().set_position(PhysicalPosition::new(x, y));
+        if let Some(place) = place {
+            w.window().set_position(place);
         }
-        FRAME.with_borrow_mut(|f| {
-            *f = Frame {
-                shape: Some(shape),
-                given: size,
-                grown: false,
-            };
-        });
+        note_given(shape, size);
     }
 
     /// The form knows now what it shows: the window grows to it once, unless somebody gave it a size.

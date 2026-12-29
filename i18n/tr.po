@@ -3935,6 +3935,16 @@ msgstr "Bütün pencereleri ekranın kendi ölçeğinden büyük ya da küçük 
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
+msgid "Reset window positions"
+msgstr "Pencere konumlarını sıfırla"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "All Sağanak windows go back to their first size and place"
+msgstr "Tüm Sağanak pencereleri ilk boyutuna ve yerine döner"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
 msgid "List density"
 msgstr "Liste yoğunluğu"
 
@@ -4972,6 +4982,11 @@ msgstr "Koyu"
 msgctxt "desktop:Appearance"
 msgid "AMOLED"
 msgstr "AMOLED"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Appearance"
+msgid "Reset"
+msgstr "Sıfırla"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
@@ -6496,6 +6511,11 @@ msgstr "{} ayarları varsayılana dönsün mü?"
 msgctxt "desktop:SettingsDialogs"
 msgid "Reset to defaults"
 msgstr "Varsayılanlara sıfırla"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Return all Sağanak windows to their first size and place?"
+msgstr "Tüm Sağanak pencereleri ilk boyutuna ve yerine dönsün mü?"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"

@@ -10,7 +10,8 @@ use slint::{ComponentHandle, Global};
 
 use super::settings_page::cat;
 use super::{Presenter, later};
-use crate::window_state::{Placement, SETTINGS};
+use crate::add_window::Rect;
+use crate::window_state::{Placement, SETTINGS, put_back};
 use crate::{DeviceStage, DevicesState, ExtensionState, LanguageState, SettingsJump, SettingsState, SettingsWindow};
 
 #[derive(Default)]
@@ -143,6 +144,25 @@ impl Presenter {
         self.apply_ui_scale();
         self.paint_title_bars();
         Self::raise_settings(w);
+    }
+
+    /// Forgets where the window was, open or not.
+    pub(super) fn forget_settings_place() {
+        OPEN.with_borrow(|o| {
+            if let Some(p) = &o.placement {
+                p.forget();
+            } else if let Some(db) = &o.db {
+                Placement::load(Arc::clone(db), SETTINGS).forget();
+            }
+        });
+    }
+
+    /// Gives the open window its first size and place, in front of the others.
+    pub(super) fn put_back_settings_window(&self, over: Option<Rect>) {
+        let Some(w) = self.settings_window() else { return };
+        let (size, place) = self.first_place(Self::settings_first(&w), Self::settings_least(&w), over);
+        put_back(w.window(), size, place);
+        Self::raise_settings(&w);
     }
 
     pub(super) fn settings_first(w: &SettingsWindow) -> (f32, f32) {

@@ -11,6 +11,7 @@ mod torrent;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
 use saganak_domain::format::DurationUnits;
@@ -30,6 +31,7 @@ use crate::app::settings_window::carry;
 use crate::app::ui_row;
 use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
+use crate::window_state::{self, Placement, WindowState};
 use crate::{
     AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, SettingsState, SettingsWindow,
     StreamState, TickRow,
@@ -356,6 +358,70 @@ fn the_settings_window_answers_keys() {
 }
 
 #[test]
+fn the_window_reset_asks_first() {
+    let _main = open_dark();
+    let (window, w) = open_settings(ThemeMode::Dark, fill_settings);
+    check_window_reset(&w, &window);
+}
+
+#[test]
+fn a_reset_place_is_not_written_back() {
+    let (_surface, app) = open_dark();
+    let db = Arc::new(saganak_store::Database::open_in_memory().unwrap());
+    let old = WindowState {
+        x: -1200,
+        y: 40,
+        width: 1400,
+        height: 900,
+        maximized: true,
+    };
+    window_state::save(&db, window_state::MAIN, old);
+    let placement = Placement::load(Arc::clone(&db), window_state::MAIN);
+    let on_close = placement.clone();
+    placement.maximize(app.window());
+    assert!(app.window().is_maximized());
+
+    placement.forget();
+    let forgotten = window_state::load(&db, window_state::MAIN);
+    window_state::put_back(app.window(), slint::PhysicalSize::new(1180, 760), None);
+    on_close.remember(app.window());
+    let kept = window_state::load(&db, window_state::MAIN).unwrap();
+    assert_eq!(
+        (forgotten, kept.width, kept.height, kept.maximized),
+        (None, 1180, 760, false),
+        "nothing is stored, then only the new place"
+    );
+}
+
+#[test]
+fn reset_sizes_of_the_add_window_are_not_written_back() {
+    use crate::add_window::{Shape, Sizes};
+    use crate::app::Presenter;
+    use crate::app::add_window::{forget_sizes, note_given, put_back_add_window};
+    let _main = open_dark();
+    let (_surface, add) = open_add(ThemeMode::Dark);
+    let db = Arc::new(saganak_store::Database::open_in_memory().unwrap());
+    window_state::install_add_sizes(Arc::clone(&db));
+    let stored = || {
+        let kept = db.values().with_prefix("desktop.add").unwrap();
+        serde_json::from_str::<Sizes>(&kept[0].1).unwrap()
+    };
+    note_given(Shape::File, (640.0, 500.0));
+    add.window().set_size(slint::PhysicalSize::new(900, 700));
+    Presenter::remember_add_window(&add);
+    let mut given = Sizes::default();
+    given.keep(Shape::File, (900.0, 700.0));
+    assert_eq!(stored(), given);
+
+    forget_sizes();
+    assert_eq!(stored(), Sizes::default());
+    put_back_add_window(&add, None, 1.0);
+    assert_eq!(add.window().size(), slint::PhysicalSize::new(640, 500));
+    Presenter::remember_add_window(&add);
+    assert_eq!(stored(), Sizes::default(), "closing it keeps no size");
+}
+
+#[test]
 fn settings_come_back_to_their_place() {
     let (_window, app) = open_dark();
     check_settings_place(&app);
@@ -678,7 +744,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            12, 33, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
+            12, 34, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -734,6 +800,40 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
         "Shift+Tab from the first category goes back into the page"
     );
     save(window, "settings-focus.png", 1132, 760);
+}
+
+/// Only the button of the question resets the windows; the focus comes back to the row's own button each time.
+fn check_window_reset(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let st = w.global::<SettingsState>();
+    let resets = Rc::new(std::cell::Cell::new(0));
+    let count = Rc::clone(&resets);
+    st.on_reset_places(move || count.set(count.get() + 1));
+    st.set_category(cat::APPEARANCE);
+    settle(window, 100);
+    st.set_confirm_places(true);
+    settle(window, 100);
+    save(window, "settings-reset-windows.png", 1000, 720);
+    let mut seen = Vec::new();
+    for keys in [
+        [Key::Escape].as_slice(),
+        &[Key::Tab, Key::Tab, Key::Space],
+        &[Key::Tab, Key::Space],
+    ] {
+        for key in keys {
+            press(window, *key);
+        }
+        settle(window, 100);
+        let shut = !st.get_confirm_places();
+        let done = resets.get();
+        press(window, Key::Space);
+        seen.push((shut, done, st.get_confirm_places()));
+    }
+    assert_eq!(
+        seen,
+        [(true, 0, true), (true, 0, true), (true, 1, true)],
+        "shut, resets, asked again from the button: after Escape, Cancel and Reset"
+    );
 }
 
 /// Escape and the window's shortcuts; none of them reaches the window while something is open over it.

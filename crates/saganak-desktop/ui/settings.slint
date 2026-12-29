@@ -242,6 +242,8 @@ export global SettingsState {
     in-out property <string> agent-value;
     in property <bool> agent-name-taken;
     in-out property <bool> confirm-reset;
+    in-out property <bool> confirm-places;
+    callback reset-places();
 
     in property <[RuleItem]> rules;
     in property <[QueueItem]> queues;
@@ -760,6 +762,7 @@ export global SettingsIndex {
         { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
         { category: Cat.appearance, anchor: "appearance-interface-size", reveal: "", title: @tr("Appearance" => "Interface size"), description: @tr("Appearance" => "Makes every window larger or smaller than the display's own scale"), keywords: "scale size zoom boyut ölçek büyüt" },
+        { category: Cat.appearance, anchor: "appearance-window-positions", reveal: "", title: @tr("Appearance" => "Reset window positions"), description: @tr("Appearance" => "All Sağanak windows go back to their first size and place"), keywords: "window position place size screen pencere konum yer boyut ekran sıfırla" },
         { category: Cat.appearance, anchor: "appearance-list-density", reveal: "", title: @tr("Appearance" => "List density"), description: "", keywords: "density compact yoğunluk sıkı liste" },
         { category: Cat.appearance, anchor: "appearance-columns-compact-list", reveal: "", title: @tr("Appearance" => "List columns"), description: "", keywords: "columns sütun liste" },
         { category: Cat.appearance, anchor: "appearance-segment-map", reveal: "", title: @tr("Appearance" => "Segment map"), description: @tr("Appearance" => "Show each connection's progress in the list"), keywords: "segment map parça harita" },
@@ -1019,6 +1022,17 @@ component General inherits VerticalLayout {
 }
 
 component Appearance inherits VerticalLayout {
+    property <bool> asking: SettingsState.confirm-places;
+    changed asking => { if (!root.asking) { back.running = true; } }
+    // The window takes the focus back from the closed question first.
+    back := Timer {
+        interval: 32ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            places.focus-button();
+        }
+    }
     spacing: 16px;
     Group {
         SettingRow {
@@ -1055,6 +1069,12 @@ component Appearance inherits VerticalLayout {
                 selected: SettingsState.ui-scale;
                 picked(i) => { SettingsState.set-int("ui-scale", i); }
             }
+        }
+        SettingRow {
+            anchor: "appearance-window-positions";
+            title: @tr("Reset window positions");
+            description: @tr("All Sağanak windows go back to their first size and place");
+            places := Button { kind: ButtonKind.outlined; text: @tr("Reset"); clicked => { SettingsState.confirm-places = true; } }
         }
         SettingRow {
             anchor: "appearance-list-density";
@@ -3605,6 +3625,16 @@ export component SettingsDialogs inherits Rectangle {
         accept => {
             SettingsState.confirm-reset = false;
             SettingsState.reset();
+        }
+    }
+
+    if SettingsState.confirm-places: DialogBox {
+        cancel => { SettingsState.confirm-places = false; }
+        title: @tr("Return all Sağanak windows to their first size and place?");
+        confirm-text: @tr("Appearance" => "Reset");
+        accept => {
+            SettingsState.confirm-places = false;
+            SettingsState.reset-places();
         }
     }
 

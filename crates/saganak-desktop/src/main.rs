@@ -193,6 +193,7 @@ fn run(
     let placement = window_state::Placement::load(Arc::clone(&db), window_state::MAIN);
     placement.restore(window.window());
     hide_on_close(&window, placement.clone());
+    app::window_places::use_placement(placement.clone());
     window_state::install_layout(&window, Arc::clone(&db));
     window_state::install_table(&window, &presenter, Arc::clone(&db));
     window_state::install_add_sizes(Arc::clone(&db));
