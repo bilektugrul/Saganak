@@ -228,6 +228,18 @@ pub fn only_progress(old: &Download, new: &Download) -> bool {
     same == *new
 }
 
+/// How many rows stay as they are at the start and at the end.
+pub fn kept_ends(old: &[DownloadId], new: &[DownloadId]) -> (usize, usize) {
+    let start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let end = old[start..]
+        .iter()
+        .rev()
+        .zip(new[start..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    (start, end)
+}
+
 /// Whether the order changes while downloads run.
 pub const fn is_live(order: SortOrder) -> bool {
     matches!(

@@ -345,6 +345,32 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     w.set_show_map(s.show_segment_map);
 }
 
+/// Shows the new rows, taking out and putting in only those between the ones that stay when their number changes.
+fn put_rows(model: &VecModel<DownloadRow>, old: &[DownloadId], rows: Vec<DownloadRow>) {
+    const MOST: usize = 50;
+    let mut fresh = 0..0;
+    if rows.len() != model.row_count() {
+        let new: Vec<DownloadId> = rows.iter().map(|r| id_of(r.id)).collect();
+        let (start, end) = list::kept_ends(old, &new);
+        let (gone, came) = (old.len() - start - end, new.len() - start - end);
+        if old.len() != model.row_count() || gone > MOST || came > MOST {
+            model.set_vec(rows);
+            return;
+        }
+        for _ in 0..gone {
+            model.remove(start);
+        }
+        fresh = start..start + came;
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        if fresh.contains(&i) {
+            model.insert(i, row);
+        } else if model.row_data(i).as_ref() != Some(&row) {
+            model.set_row_data(i, row);
+        }
+    }
+}
+
 /// Changes the rows in place, so the focus, a menu or a scroll isn't lost; a new model would build every row again.
 pub fn keep_rows<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
     let Some(kept) = model.as_any().downcast_ref::<VecModel<T>>() else {
@@ -752,7 +778,7 @@ impl Presenter {
         };
         #[cfg(feature = "torrent")]
         self.prepare_torrent_rows();
-        let (rows, selected, focused, deleted, detail) = {
+        let (rows, old, selected, focused, deleted, detail) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
             let order = s.sorted(sort);
@@ -763,7 +789,7 @@ impl Presenter {
                 .filter(|_| left)
                 .or_else(|| (!s.has_details(w.get_selected_id())).then(|| detail_of(&s.selection).unwrap_or(-1)));
             s.shown = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
-            s.order = order;
+            let old = std::mem::replace(&mut s.order, order);
             s.sorted_at = Some(Instant::now());
             let source = ById::new(s.source(), s.order.len());
             let rows: Vec<DownloadRow> = self.with_formats(|f| {
@@ -774,20 +800,12 @@ impl Presenter {
             });
             w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
             let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
-            (rows, s.selection.selected.len(), focused, s.deleted.len(), detail)
+            (rows, old, s.selection.selected.len(), focused, s.deleted.len(), detail)
         };
         if let Some(id) = detail {
             w.set_selected_id(id);
         }
-        if rows.len() == self.rows.row_count() {
-            for (i, row) in rows.into_iter().enumerate() {
-                if self.rows.row_data(i).as_ref() != Some(&row) {
-                    self.rows.set_row_data(i, row);
-                }
-            }
-        } else {
-            self.rows.set_vec(rows);
-        }
+        put_rows(&self.rows, &old, rows);
         w.set_focused_row(focused.and_then(|r| i32::try_from(r).ok()).unwrap_or(-1));
         w.set_keep_deleted(keep);
         w.set_deleted_count(i32::try_from(deleted).unwrap_or(i32::MAX));
