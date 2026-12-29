@@ -313,6 +313,10 @@ Between releases every build is a **development build**: its files are named `Sa
 the commit instead of a version. Only builds made with `SAGANAK_RELEASE=1` (the workflows' *release* option) carry the
 version, which changes when a release is made and not before.
 
+To release a version, start the package workflows with *release* and Checks for its commit, write the notes in a draft
+release tagged `v<version>`, and start the [Release](.github/workflows/release.yml) workflow with *publish*. It waits
+for the packages and the tests, checks the files, puts them into the draft and opens it; the macOS file follows when it is built.
+
 </details>
 
 <details>

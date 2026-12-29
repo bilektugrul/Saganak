@@ -1,0 +1,74 @@
+name: Release
+
+# Publishes a version from the draft release that holds its notes (tagged v<version>), once the packages of the commit
+# are built with their *release* option and the commit has passed Checks. It can be started while those still run.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit to release (40 digits) instead of the newest one
+        type: string
+        default: ''
+      publish:
+        description: Publish it; otherwise only look whether everything is there
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ inputs.sha || github.sha }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  look:
+    if: ${{ !inputs.publish }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look at the packages
+        run: node scripts/release.mjs "$SHA"
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/master'
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish the version
+        run: node scripts/release.mjs "$SHA" --publish
+
+  macos:
+    needs: publish
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Add the macOS file when it is built
+        run: node scripts/release.mjs "$SHA" --macos

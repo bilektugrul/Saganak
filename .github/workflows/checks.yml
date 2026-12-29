@@ -67,6 +67,8 @@ jobs:
           node scripts/i18n/language.test.mjs
       - name: Tests of publishing the Latest Build
         run: node scripts/latest-build/test.mjs
+      - name: Tests of publishing a release
+        run: node scripts/release/test.mjs
       - name: Check the translations
         run: node scripts/i18n.mjs check
 
