@@ -109,8 +109,9 @@ import dev.saganak.data.Settings
 import dev.saganak.data.StorageKind
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import dev.saganak.core.netTypeLabel
-import dev.saganak.data.NetType
+import dev.saganak.data.NetColumn
+import dev.saganak.data.NetworkRule
+import dev.saganak.data.TransferKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Dash
 import dev.saganak.engine.DownloadError
@@ -165,8 +166,7 @@ class AddForm(private val settings: Settings, initial: AddRequest) {
     var dirRef by mutableStateOf(settings.storageDir)
     var speedLimitKb by mutableStateOf("")
     var scheduleAt by mutableLongStateOf(0L)
-    var avoidMetered by mutableStateOf(settings.avoidMetered)
-    var networks by mutableStateOf(settings.allowedNetworks)
+    var networkRule by mutableStateOf(settings.networkRule(TransferKind.WEB))
     /** If the connection rule was changed, the download gets its own rule; otherwise it follows the rule in settings. */
     var networkEdited by mutableStateOf(false)
     var startPaused by mutableStateOf(false)
@@ -465,8 +465,9 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 fileName = FileNames.fromUrl(url)?.let { FileNames.sanitize(it) } ?: "download",
                 connections = form.connections.toInt(),
                 speedLimit = limit,
-                avoidMetered = form.networkEdited && form.avoidMetered,
-                allowedNetworks = form.networks.takeIf { form.networkEdited },
+                avoidMetered = form.networkEdited && form.networkRule.avoidMetered,
+                avoidPublic = form.networkEdited && form.networkRule.avoidPublic,
+                allowedNetworks = form.networkRule.types.takeIf { form.networkEdited },
                 storageKind = form.kind,
                 dirRef = dirRef,
                 categorySubfolder = settings.categorySubfolders && form.kind != StorageKind.VAULT,
@@ -1014,8 +1015,8 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column {
             Text(stringResource(Res.string.add_network_rule), style = MaterialTheme.typography.titleSmall)
-            CheckRow(stringResource(Res.string.settings_avoid_metered), form.avoidMetered) { form.avoidMetered = it; form.networkEdited = true }
-            NetTypeChecks(form.networks) { form.networks = it; form.networkEdited = true }
+            NetworkChecks(form.networkRule) { form.networkRule = it; form.networkEdited = true }
+            Text(stringResource(Res.string.add_network_rule_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OutlinedTextField(
             value = form.speedLimitKb,
@@ -1086,16 +1087,16 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
     }
 }
 
-/** Allowed connection types. Mobile data isn't shown on desktop (it stays allowed); at least one type stays checked. */
+/** The networks a download may use; at least one type stays checked. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NetTypeChecks(selected: Set<NetType>, onChange: (Set<NetType>) -> Unit) {
-    val shown = if (LocalPlatformUi.current.desktop) listOf(NetType.WIRED, NetType.WIFI) else listOf(NetType.WIFI, NetType.CELLULAR, NetType.WIRED)
+private fun NetworkChecks(rule: NetworkRule, onChange: (NetworkRule) -> Unit) {
+    val shown = listOf(NetColumn.WIFI, NetColumn.CELLULAR, NetColumn.WIRED, NetColumn.METERED)
     FlowRow {
-        for (type in shown) {
-            CheckRow(stringResource(netTypeLabel(type)), type in selected) { on ->
-                val next = if (on) selected + type else selected - type
-                if (next.any { it in shown }) onChange(next)
+        for (column in shown) {
+            CheckRow(stringResource(columnTitle(column)), rule.allows(column)) { on ->
+                val next = rule.with(column, on)
+                if (next.types.isNotEmpty()) onChange(next)
             }
         }
     }

@@ -26,10 +26,10 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use saganak_domain::download::DownloadId;
-use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::download::{DownloadId, NetworkChoice};
+use saganak_domain::network::{NetType, NetworkRule, NetworkState};
 use saganak_domain::settings::{DeleteMode, Settings};
-use saganak_service::{DownloadService, PathStorage, RefreshResult, ServiceConfig, ServiceEvent};
+use saganak_service::{DownloadService, Hold, PathStorage, RefreshResult, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
 use tokio::sync::watch;
 
@@ -124,6 +124,8 @@ pub trait Listener: Send + Sync {
     /// Running downloads' progress, about twice a second.
     fn live(&self, stats: Vec<FfiLive>);
     fn log_changed(&self);
+    /// The connection changed; what keeps downloads waiting may be another network now.
+    fn network_changed(&self);
     fn stats_changed(&self);
     /// Torrents whose live figures changed, and the ids that stopped being live; about twice a second while shown.
     fn torrent_live(&self, changed: Vec<torrent_records::FfiTorrentLive>, removed: Vec<i64>);
@@ -350,15 +352,38 @@ impl Core {
         });
     }
 
-    /// The settings as JSON, field names as stored.
+    /// What keeps a download, or the sharing of a finished torrent, waiting for the network: `OFFLINE`, or the
+    /// `NetColumn` names its rule stops; empty when nothing does.
+    pub fn network_hold(&self, id: i64) -> Vec<String> {
+        match self.service.network_hold(DownloadId(id)) {
+            Hold::None => Vec::new(),
+            Hold::Offline => vec!["OFFLINE".to_owned()],
+            Hold::Rule(columns) => columns.iter().map(|c| c.as_str().to_owned()).collect(),
+        }
+    }
+
+    /// Lets one download run on every network until it is finished.
+    pub fn run_on_any_network(&self, id: i64) {
+        self.service
+            .set_network(DownloadId(id), NetworkChoice::Own(NetworkRule::default()));
+    }
+
+    pub fn follow_network_rules(&self, id: i64) {
+        self.service.set_network(DownloadId(id), NetworkChoice::default());
+    }
+
+    /// The settings as JSON, field names as stored; every network rule is written out.
     pub fn settings_json(&self) -> String {
-        serde_json::to_string(&self.service.settings()).unwrap_or_default()
+        let mut settings = self.service.settings();
+        settings.fill_rules();
+        serde_json::to_string(&settings).unwrap_or_default()
     }
 
     pub fn update_settings_json(&self, json: String) -> Result<String, CoreError> {
         let _guard = self.rt.enter();
         let next: Settings = serde_json::from_str(&json).map_err(failed)?;
-        let saved = self.service.update_settings(|s| *s = next);
+        let mut saved = self.service.update_settings(|s| *s = next);
+        saved.fill_rules();
         Ok(serde_json::to_string(&saved).unwrap_or_default())
     }
 
@@ -705,7 +730,14 @@ fn forward(
             to.stats_changed();
         }
     });
-    vec![changes, figures, logs, totals]
+    let mut network = service.watch_network();
+    let to = Arc::clone(listener);
+    let connection = rt.spawn(async move {
+        while network.changed().await.is_ok() {
+            to.network_changed();
+        }
+    });
+    vec![changes, figures, logs, totals, connection]
 }
 
 /// Running the core's own tests needs no Android.

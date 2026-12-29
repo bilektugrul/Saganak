@@ -254,8 +254,9 @@ impl Presenter {
             _ => return,
         };
         for &id in ids {
-            let waits = self.download(id).is_some_and(|d| d.status == Status::WaitingNetwork);
-            if action == "follow-rule" || waits {
+            let held = matches!(self.service.network_hold(id), Hold::Rule(_))
+                && self.download(id).is_some_and(|d| d.status == Status::WaitingNetwork);
+            if action == "follow-rule" || held {
                 self.service.set_network(id, choice.clone());
             }
         }

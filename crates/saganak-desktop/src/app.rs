@@ -731,6 +731,11 @@ impl Presenter {
             let chosen: Vec<&Download> = source.iter().filter(|d| s.selection.selected.contains(&d.id)).collect();
             w.set_selection_can_resume(chosen.iter().any(|d| d.status.can_resume()));
             w.set_selection_can_pause(chosen.iter().any(|d| d.status.can_pause()));
+            w.set_selection_held(
+                chosen
+                    .iter()
+                    .any(|d| d.status == Status::WaitingNetwork && s.holds.get(&d.id).is_some_and(|h| !h.is_empty())),
+            );
             w.set_selection_can_show(chosen.len() == 1 && has_file(chosen[0]));
             w.set_selection_all_torrents(!chosen.is_empty() && chosen.iter().all(|d| d.torrent.is_some()));
             let whole = |d: &&Download| is_one_file(d) && !s.missing.contains(&d.id);

@@ -51,6 +51,7 @@ const T = tr ? {
   links: "Bağlantıları yapıştırın, her satıra bir tane", none: "İndirme yok.", added: "Eklendi.", sent: "Gönderildi. Sağanak'ta onaylanınca iner.", waiting: n => `${n} istek onay bekliyor`,
   full: "Sağanak'ta çok fazla istek bekliyor; önce onları yanıtlayın.", refused: "Sağanak bunu indiremez.", offline: "Sağanak'a ulaşılamıyor.",
   pause: "Duraklat", resume: "Sürdür", remove: "Kaldır", confirm: "Bu indirme listeden kaldırılsın mı? Dosya silinmez.",
+  ruleWaits: "Ağ kuralı bekletiyor",
   status: { DOWNLOADING: "İndiriliyor", CONNECTING: "Bağlanıyor", QUEUED: "Sırada", PAUSED: "Duraklatıldı", COMPLETED: "Tamamlandı", FAILED: "Başarısız", MERGING: "Birleştiriliyor", SCHEDULED: "Zamanlandı", WAITING_NETWORK: "Ağ bekleniyor", REVIEW: "Gözden geçirilecek" },
 } : {
   code: "Enter the pairing code from Sağanak's Settings → Remote control.", connect: "Connect", wrong: "Wrong code.",
@@ -58,6 +59,7 @@ const T = tr ? {
   links: "Paste links, one per line", none: "No downloads.", added: "Added.", sent: "Sent. It downloads once accepted in Sağanak.", waiting: n => n === 1 ? "1 request waits to be accepted" : `${n} requests wait to be accepted`,
   full: "Too many requests are waiting in Sağanak; answer them first.", refused: "Sağanak can't download this.", offline: "Can't reach Sağanak.",
   pause: "Pause", resume: "Resume", remove: "Remove", confirm: "Remove this download from the list? The file stays.",
+  ruleWaits: "Network rule waits",
   status: { DOWNLOADING: "Downloading", CONNECTING: "Connecting", QUEUED: "Queued", PAUSED: "Paused", COMPLETED: "Completed", FAILED: "Failed", MERGING: "Merging", SCHEDULED: "Scheduled", WAITING_NETWORK: "Waiting for network", REVIEW: "Needs review" },
 };
 document.documentElement.lang = tr ? "tr" : "en";
@@ -89,7 +91,7 @@ function render(downloads) {
     const info = document.createElement("div"); info.className = "grow";
     const name = document.createElement("div"); name.className = "name"; name.textContent = d.name; name.title = d.url;
     const meta = document.createElement("div"); meta.className = "muted";
-    const parts = [T.status[d.status] || d.status, d.total ? size(d.downloaded) + " / " + size(d.total) : size(d.downloaded)];
+    const parts = [d.ruleWaits ? T.ruleWaits : T.status[d.status] || d.status, d.total ? size(d.downloaded) + " / " + size(d.total) : size(d.downloaded)];
     if (d.speed) parts.push(size(d.speed) + "/s");
     meta.textContent = parts.join(" · ");
     info.append(name, meta);

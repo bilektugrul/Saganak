@@ -83,6 +83,7 @@ export component DownloadsPane inherits Rectangle {
     in property <int> selected-count;
     in property <bool> selection-can-resume;
     in property <bool> selection-can-pause;
+    in property <bool> selection-held;
     in property <bool> selection-all-torrents;
     /// Each chosen download is one whole file.
     in property <bool> selection-all-files;
@@ -509,7 +510,7 @@ export component DownloadsPane inherits Rectangle {
         root.menu-stream = row.stream;
         root.menu-failed = row.status == S.failed || row.error-kind >= 0;
         root.menu-waiting = row.status == 0;
-        root.menu-held = row.status == 4 && row.hold != "";
+        root.menu-held = root.menu-multi ? root.selection-held : row.status == 4 && row.hold != "";
         root.menu-by-keys = by-keys;
         root.menu-x = x;
         root.menu-y = y;

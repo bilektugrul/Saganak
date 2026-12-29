@@ -122,6 +122,9 @@ pub struct DownloadInfo {
     /// Bytes per second while it runs.
     #[serde(default)]
     pub speed: u64,
+    /// It waits for a network its rule allows, not for a connection.
+    #[serde(default)]
+    pub rule_waits: bool,
 }
 
 /// A page and its videos; `focus` says what to show first (`"clip"` for the part picker).

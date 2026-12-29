@@ -4,10 +4,12 @@ import dev.saganak.data.DownloadQueue
 import dev.saganak.data.DefaultUserAgents
 import dev.saganak.data.LimitAction
 import dev.saganak.data.NetType
+import dev.saganak.data.NetworkRule
 import dev.saganak.data.Settings
 import dev.saganak.data.ShareLimits
 import dev.saganak.data.SiteRule
 import dev.saganak.data.StorageKind
+import dev.saganak.data.TransferKind
 import dev.saganak.data.UserAgentPreset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -34,10 +36,28 @@ object SettingsJson {
     private fun JsonObject.long(key: String, fallback: Long) = this[key]?.jsonPrimitive?.longOrNull ?: fallback
     private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
+    private fun JsonObject.rule(kind: TransferKind, fallback: NetworkRule): NetworkRule {
+        val o = this[kind.key] as? JsonObject ?: return fallback
+        return NetworkRule(
+            avoidMetered = o.bool("avoid_metered", fallback.avoidMetered),
+            avoidPublic = o.bool("avoid_public", fallback.avoidPublic),
+            types = o["types"]?.jsonArray
+                ?.mapNotNullTo(mutableSetOf()) { e -> NetType.entries.firstOrNull { it.name == e.jsonPrimitive.contentOrNull } }
+                ?: fallback.types,
+        )
+    }
+
+    private fun NetworkRule.toJson() = JsonObject(
+        mapOf(
+            "avoid_metered" to JsonPrimitive(avoidMetered),
+            "avoid_public" to JsonPrimitive(avoidPublic),
+            "types" to JsonArray(types.sortedBy { it.ordinal }.map { JsonPrimitive(it.name) }),
+        ),
+    )
+
     fun parse(json: String): Settings {
         val o = Json.parseToJsonElement(json).jsonObject
         val d = Settings()
-        val network = o["network"] as? JsonObject
         return Settings(
             themeMode = o.enum("theme_mode", d.themeMode),
             dynamicColor = o.bool("dynamic_color", d.dynamicColor),
@@ -50,10 +70,7 @@ object SettingsJson {
             maxConcurrent = o.int("max_concurrent", d.maxConcurrent),
             defaultConnections = o.int("default_connections", d.defaultConnections),
             globalSpeedLimit = o.long("global_speed_limit", d.globalSpeedLimit),
-            avoidMetered = network?.bool("avoid_metered", d.avoidMetered) ?: d.avoidMetered,
-            allowedNetworks = network?.get("types")?.jsonArray
-                ?.mapNotNullTo(mutableSetOf()) { e -> NetType.entries.firstOrNull { it.name == e.jsonPrimitive.contentOrNull } }
-                ?: d.allowedNetworks,
+            networkRules = d.networkRules.mapValues { (kind, rule) -> o.rule(kind, rule) },
             autoRetries = o.int("auto_retries", d.autoRetries),
             restartNonResumable = o.bool("restart_non_resumable", d.restartNonResumable),
             useHttp2 = o.bool("use_http2", d.useHttp2),
@@ -163,7 +180,6 @@ object SettingsJson {
             torrentMaxPeersPerTorrent = o.int("torrent_max_peers_per_torrent", d.torrentMaxPeersPerTorrent),
             torrentShareAfter = o.enum("torrent_share_after", d.torrentShareAfter),
             torrentShareLimits = (o["torrent_share_limits"] as? JsonObject)?.let(::shareLimits) ?: d.torrentShareLimits,
-            torrentSeedMetered = o.bool("torrent_seed_metered", d.torrentSeedMetered),
             torrentSeedInBackground = o.bool("torrent_seed_in_background", d.torrentSeedInBackground),
             torrentMeteredUploadKib = o.int("torrent_metered_upload_kib", d.torrentMeteredUploadKib),
             torrentNotifyAdded = o.bool("torrent_notify_added", d.torrentNotifyAdded),
@@ -242,12 +258,7 @@ object SettingsJson {
         o["max_concurrent"] = JsonPrimitive(s.maxConcurrent)
         o["default_connections"] = JsonPrimitive(s.defaultConnections)
         o["global_speed_limit"] = JsonPrimitive(s.globalSpeedLimit)
-        o["network"] = JsonObject(
-            mapOf(
-                "avoid_metered" to JsonPrimitive(s.avoidMetered),
-                "types" to JsonArray(s.allowedNetworks.sortedBy { it.ordinal }.map { JsonPrimitive(it.name) }),
-            ),
-        )
+        for ((kind, rule) in s.networkRules) o[kind.key] = rule.toJson()
         o["auto_retries"] = JsonPrimitive(s.autoRetries)
         o["restart_non_resumable"] = JsonPrimitive(s.restartNonResumable)
         o["use_http2"] = JsonPrimitive(s.useHttp2)
@@ -343,7 +354,6 @@ object SettingsJson {
                 "match_all" to JsonPrimitive(s.torrentShareLimits.matchAll),
             ),
         )
-        o["torrent_seed_metered"] = JsonPrimitive(s.torrentSeedMetered)
         o["torrent_seed_in_background"] = JsonPrimitive(s.torrentSeedInBackground)
         o["torrent_metered_upload_kib"] = JsonPrimitive(s.torrentMeteredUploadKib)
         o["torrent_notify_added"] = JsonPrimitive(s.torrentNotifyAdded)

@@ -130,7 +130,7 @@ import java.util.Locale
 @Composable
 fun DetailScreen(
     vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onOpenSources: () -> Unit,
-    onBack: () -> Unit,
+    onOpenRules: (String) -> Unit, onBack: () -> Unit,
 ) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
@@ -151,7 +151,7 @@ fun DetailScreen(
     LaunchedEffect(id) { vm.checkMissing() }
 
     if (item?.isTorrent == true) {
-        TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onBack)
+        TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onOpenRules, onBack)
         return
     }
 
@@ -318,6 +318,7 @@ fun DetailScreen(
                 )
             }
 
+            HoldCard(vm, item, onOpenRules)
             ErrorCard(item, verified, onVerify)
 
             FileFigures(item, live)
@@ -356,6 +357,7 @@ private fun FileFigures(item: DownloadItem, live: LiveStats?) {
         FigureTable(fileInfo(item))
         row(stringResource(Res.string.figure_name), item.fileName)
         row(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
+        ownRuleText(item)?.let { row(stringResource(Res.string.info_network_rule), it) }
         row(stringResource(Res.string.info_url), item.url, mono = true)
         item.finalUrl?.takeIf { it != item.url }?.let { row(stringResource(Res.string.info_final_url), it, mono = true) }
         if (item.mirrors.isNotEmpty()) row(stringResource(Res.string.info_mirrors), item.mirrors.joinToString("\n"), mono = true)

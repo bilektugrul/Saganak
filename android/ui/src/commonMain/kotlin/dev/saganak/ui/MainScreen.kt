@@ -61,6 +61,8 @@ import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LinearScale
@@ -164,6 +166,7 @@ fun MainScreen(
     val deleted by vm.deleted.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val torrentLive by vm.torrentLive.collectAsStateWithLifecycle()
+    val holds by vm.controller.holds.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val missing by vm.missing.collectAsStateWithLifecycle()
@@ -554,6 +557,7 @@ fun MainScreen(
                             item = item,
                             live = live[item.id],
                             torrent = torrentLive[item.id],
+                            hold = holds[item.id],
                             selected = item.id in selection,
                             missing = item.id in missing && item.status == DownloadStatus.COMPLETED,
                             onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
@@ -563,6 +567,7 @@ fun MainScreen(
                                     vm = vm,
                                     item = item,
                                     missing = item.id in missing && item.status == DownloadStatus.COMPLETED,
+                                    held = heldColumns(holds[item.id]).isNotEmpty(),
                                     onLocate = { locate(item.id) },
                                     onOpenDetail = { onOpenDetail(item.id) },
                                     onSelect = { vm.toggleSelection(item.id) },
@@ -843,6 +848,7 @@ fun DownloadRow(
     modifier: Modifier = Modifier,
     missing: Boolean = false,
     torrent: FfiTorrentLive? = null,
+    hold: List<String>? = null,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
@@ -851,6 +857,7 @@ fun DownloadRow(
     val downloaded = downloadedOf(item, live)
     val total = totalOf(item, live)
     val gone = item.deletedAt != null
+    val held = heldText(hold)
     // On desktop a right click opens a context menu next to the pointer, as in Windows; on the phone a long press selects.
     val contextMenu = menu != null && LocalPlatformUi.current.desktop
     var menuAt by remember { mutableStateOf<Offset?>(null) }
@@ -891,6 +898,7 @@ fun DownloadRow(
                         when {
                             gone -> deletedSubtitle(item)
                             missing -> Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing)
+                            held != null -> heldSubtitle(item, held, downloaded, total)
                             else -> torrentSubtitle(item, torrent, downloaded, total) ?: subtitle(item, live, downloaded, total)
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -965,6 +973,7 @@ private fun ColumnScope.RowMenu(
     vm: MainViewModel,
     item: DownloadItem,
     missing: Boolean,
+    held: Boolean,
     onLocate: () -> Unit,
     onOpenDetail: () -> Unit,
     onSelect: () -> Unit,
@@ -993,6 +1002,10 @@ private fun ColumnScope.RowMenu(
     } else {
         entry(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
     }
+    if (held && item.status == DownloadStatus.WAITING_NETWORK) {
+        entry(Res.string.action_run_anyway, Icons.Outlined.Download) { vm.controller.runOnAnyNetwork(listOf(item.id)) }
+    }
+    if (item.followsOwnRule) entry(Res.string.action_follow_rule, Icons.Outlined.SettingsBackupRestore) { vm.controller.followNetworkRules(item.id) }
     val torrents = vm.controller.torrents
     if (item.isTorrent) {
         if (item.status == DownloadStatus.COMPLETED) entry(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
@@ -1046,6 +1059,13 @@ private fun deletedSubtitle(item: DownloadItem): String = buildString {
         if (item.status == DownloadStatus.COMPLETED) statusLabel(item.status) else stringResource(Res.string.deleted_unfinished)
     )
     if (item.fileRef != null) append(" · ").append(stringResource(Res.string.deleted_file_kept))
+}
+
+@Composable
+private fun heldSubtitle(item: DownloadItem, networks: String, downloaded: Long, total: Long): String {
+    if (item.status == DownloadStatus.COMPLETED) return stringResource(Res.string.rule_holds_sharing, networks)
+    val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
+    return "$size · ${stringResource(Res.string.rule_holds, networks)}"
 }
 
 @Composable

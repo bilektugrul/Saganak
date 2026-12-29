@@ -29,6 +29,8 @@ import dev.saganak.data.Prefs
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.storage.StorageManager
+import dev.saganak.ui.heldColumns
+import dev.saganak.ui.networkName
 import dev.saganak.ui.waiting
 import org.jetbrains.compose.resources.StringResource
 
@@ -174,7 +176,7 @@ class Notifier(
     }
 
     /** The foreground service's summary notification. */
-    fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>): Notification {
+    fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>, holds: Map<Long, List<String>>): Notification {
         val running = items.filter { it.status.isRunning }
         val speed = running.sumOf { live[it.id]?.speed ?: 0L }
         val sharing = items.count { it.status.isSeeding }
@@ -184,13 +186,14 @@ class Notifier(
         else plural(Res.plurals.notif_downloading_count, running.size, running.size)
         val totalBytes = running.sumOf { (live[it.id]?.total ?: it.totalBytes).coerceAtLeast(0) }
         val doneBytes = running.sumOf { live[it.id]?.downloaded ?: it.downloadedBytes }
-        val waiting = running.count { it.status == DownloadStatus.WAITING_NETWORK }
+        val waiting = running.filter { it.status == DownloadStatus.WAITING_NETWORK }
+        val ruled = waiting.any { heldColumns(holds[it.id]).isNotEmpty() }
         val text = buildString {
             if (onlySharing) return@buildString
             append(speedText(speed))
             if (sharing > 0) append(" · ").append(plural(Res.plurals.notif_sharing_count, sharing, sharing))
             if (totalBytes > 0) append(" · ").append(Format.bytes(doneBytes)).append(" / ").append(Format.bytes(totalBytes))
-            if (waiting > 0) append(" · ").append(str(Res.string.status_waiting_network))
+            if (waiting.isNotEmpty()) append(" · ").append(str(if (ruled) Res.string.notif_rule_waits else Res.string.status_waiting_network))
         }
         return NotificationCompat.Builder(context, CH_ACTIVE)
             .setSmallIcon(R.drawable.ic_stat_download)
@@ -212,7 +215,7 @@ class Notifier(
     }
 
     /** Per-download progress notifications. */
-    fun updateProgress(items: List<DownloadItem>, live: Map<Long, LiveStats>) {
+    fun updateProgress(items: List<DownloadItem>, live: Map<Long, LiveStats>, holds: Map<Long, List<String>>) {
         if (!canPost()) return
         val show = if (prefs.current.notifyPerDownload) items.filter { it.status.isRunning } else emptyList()
         val ids = show.map { it.id }.toSet()
@@ -225,8 +228,11 @@ class Notifier(
             val stats = live[item.id]
             val total = stats?.total ?: item.totalBytes
             val done = stats?.downloaded ?: item.downloadedBytes
+            val held = if (item.status == DownloadStatus.WAITING_NETWORK) heldColumns(holds[item.id]) else emptyList()
             val text = when (item.status) {
-                DownloadStatus.WAITING_NETWORK -> str(Res.string.status_waiting_network)
+                DownloadStatus.WAITING_NETWORK ->
+                    if (held.isEmpty()) str(Res.string.status_waiting_network)
+                    else str(Res.string.rule_holds, held.joinToString(", ") { str(networkName(it)) })
                 DownloadStatus.CONNECTING -> str(Res.string.status_connecting)
                 DownloadStatus.VERIFYING -> str(Res.string.status_verifying)
                 DownloadStatus.MERGING -> str(Res.string.status_merging)
@@ -251,6 +257,7 @@ class Notifier(
             if (item.resumeSupport != ResumeSupport.NOT_SUPPORTED) {
                 b.addAction(0, str(Res.string.action_pause), action(NotificationActionReceiver.ACTION_PAUSE, item.id))
             }
+            if (held.isNotEmpty()) b.addAction(0, str(Res.string.action_run_anyway), action(NotificationActionReceiver.ACTION_RUN_ANYWAY, item.id))
             b.addAction(0, str(Res.string.action_cancel), action(NotificationActionReceiver.ACTION_CANCEL, item.id))
             nm.notify(notifId(item.id), b.build())
         }

@@ -80,7 +80,8 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TorrentDetailScreen(
-    vm: MainViewModel, item: DownloadItem, missing: Boolean, onFindFile: () -> Unit, onOpenLog: () -> Unit, onBack: () -> Unit,
+    vm: MainViewModel, item: DownloadItem, missing: Boolean, onFindFile: () -> Unit, onOpenLog: () -> Unit,
+    onOpenRules: (String) -> Unit, onBack: () -> Unit,
 ) {
     val torrents = vm.controller.torrents
     val id = item.id
@@ -121,6 +122,7 @@ fun TorrentDetailScreen(
                         TorrentTab.STATUS -> StatusPage(
                             vm, item, missing, details, side,
                             onFind = onFindFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true },
+                            onOpenRules = onOpenRules,
                         )
                         TorrentTab.FILES -> FilesPage(vm, id, details, side, open = pager.settledPage == page)
                         TorrentTab.TRACKERS -> TrackersPage(torrents, id, item.status.canPause, details, side)
@@ -242,7 +244,7 @@ private fun waitLabel(wait: String): StringResource = when (wait) {
 @Composable
 private fun StatusPage(
     vm: MainViewModel, item: DownloadItem, missing: Boolean, details: TorrentDetails, side: Dp,
-    onFind: () -> Unit, onRestart: () -> Unit, onRemove: () -> Unit,
+    onFind: () -> Unit, onRestart: () -> Unit, onRemove: () -> Unit, onOpenRules: (String) -> Unit,
 ) {
     val id = item.id
     val live by remember(id) { vm.torrentLive.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
@@ -253,6 +255,7 @@ private fun StatusPage(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side)).padding(horizontal = 16.dp)) {
         Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (missing) MissingCard(onFind, onRestart, onRemove)
+            HoldCard(vm, item, onOpenRules)
             ErrorCard(item, verified = true, onVerify = {})
             SummaryCard(item, live, details.bar, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
         }
@@ -474,6 +477,7 @@ private fun InfoPage(
         FigureTable(infoFigures(item, details), inset)
         row(Res.string.figure_name, item.fileName)
         row(Res.string.info_location, platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
+        ownRuleText(item)?.let { row(Res.string.info_network_rule, it) }
         torrent?.hash?.let { row(Res.string.torrent_hash, it, mono = true) }
         torrent?.magnet?.let { row(Res.string.figure_magnet, it, mono = true) }
         torrent?.comment?.takeIf { it.isNotBlank() }?.let { row(Res.string.torrent_comment, it) }
