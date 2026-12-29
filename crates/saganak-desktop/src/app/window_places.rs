@@ -23,6 +23,13 @@ pub(super) fn placement() -> Option<Placement> {
     MAIN.with_borrow(Clone::clone)
 }
 
+/// Notes the main window's size and place while none are kept.
+pub(super) fn note_first(w: &crate::AppWindow) {
+    if let Some(p) = placement() {
+        p.note_first(w.window());
+    }
+}
+
 /// Brings an open window to the front.
 pub(super) fn raise(window: &slint::Window) {
     if window.is_minimized() {
@@ -58,7 +65,12 @@ impl Presenter {
         self.put_back_windows();
         // A window that came from a screen with another scale is resized by the system after its move.
         slint::Timer::single_shot(Duration::from_millis(100), || {
-            super::with_presenter(|p| p.put_back_windows());
+            super::with_presenter(|p| {
+                p.put_back_windows();
+                if let Some(w) = p.window() {
+                    note_first(&w);
+                }
+            });
         });
     }
 

@@ -13,6 +13,7 @@ export component MiniWindow inherits Window {
     callback open-main();
     callback turn-off();
     callback dragged(length, length);
+    callback dropped();
     title: "Sağanak";
     default-font-family: Locale.font;
     icon: @image-url("../assets/saganak.svg");
@@ -36,6 +37,7 @@ export component MiniWindow inherits Window {
             property <bool> was-dragged;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.down) { self.was-dragged = false; }
+                if (e.kind == PointerEventKind.up && self.was-dragged) { root.dropped(); }
             }
             moved => {
                 if (abs(self.mouse-x - self.pressed-x) > 2px || abs(self.mouse-y - self.pressed-y) > 2px) {

@@ -22,13 +22,14 @@ use crate::os::clipboard_seq;
 use crate::os::taskbar::{Progress, Taskbar};
 use crate::os::tray::{self, TrayEvent};
 use crate::tray_menu::Command;
-use crate::window_state;
+use crate::window_state::{self, Placement};
 use saganak_ipc::Message;
 
 #[derive(Default)]
 struct Desktop {
     taskbar: Option<Taskbar>,
     mini: Option<crate::MiniWindow>,
+    mini_place: Option<Placement>,
     clipboard_seq: u32,
     /// The link last offered or dismissed, so it isn't offered again.
     offered: Option<String>,
@@ -46,6 +47,15 @@ thread_local! {
 }
 
 const ENDING_SECONDS: i32 = 30;
+
+/// Takes what keeps the mini window's place; it may open together with the presenter.
+pub fn use_mini_placement(placement: Placement) {
+    DESKTOP.with_borrow_mut(|d| d.mini_place = Some(placement));
+}
+
+fn mini_placement() -> Option<Placement> {
+    DESKTOP.with_borrow(|d| d.mini_place.clone())
+}
 
 /// Whether the main window is open rather than hidden in the tray.
 pub fn shown() -> bool {
@@ -202,6 +212,7 @@ impl Presenter {
     /// Does what needs the system's own window, which `show` only asks for.
     fn window_ready(&self, w: &crate::AppWindow) {
         self.apply_ui_scale();
+        window_places::note_first(w);
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
             crate::os::raise(hwnd);
             let first = DESKTOP.with_borrow_mut(|d| {
@@ -352,7 +363,16 @@ impl Presenter {
                 at.y + (dy * scale).round() as i32,
             ));
         });
+        let handle = mini.as_weak();
+        mini.on_dropped(move || {
+            if let (Some(mini), Some(placement)) = (handle.upgrade(), mini_placement()) {
+                placement.remember(mini.window());
+            }
+        });
         window_state::watch(&mini, |_| false);
+        if let Some(placement) = mini_placement() {
+            placement.restore_place(mini.window());
+        }
         let _ = mini.show();
         when_ready(&mini, |p, mini| {
             rescale(mini.window(), p.factor_of(mini.window()), true)
@@ -364,6 +384,9 @@ impl Presenter {
 
     /// Opens the mini window anew, where the system puts it.
     pub(super) fn reopen_mini(&self) {
+        if let Some(placement) = mini_placement() {
+            placement.forget();
+        }
         if let Some(mini) = DESKTOP.with_borrow_mut(|d| d.mini.take()) {
             let _ = mini.hide();
         }

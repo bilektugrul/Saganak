@@ -199,6 +199,7 @@ fn run(
     let window = AppWindow::new()?;
     locale::select(&lang);
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
+    app::desktop::use_mini_placement(window_state::Placement::load(Arc::clone(&db), window_state::MINI));
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), default_dir);
     let placement = window_state::Placement::load(Arc::clone(&db), window_state::MAIN);
     placement.restore(window.window());

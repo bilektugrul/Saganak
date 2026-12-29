@@ -15,6 +15,7 @@ use crate::MenuKeys;
 /// The keys of the windows whose places are kept.
 pub const MAIN: &str = "desktop.window";
 pub const SETTINGS: &str = "desktop.settings";
+pub const MINI: &str = "desktop.mini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -27,8 +28,17 @@ pub struct WindowState {
 }
 
 impl WindowState {
-    fn usable(&self) -> bool {
-        self.width >= 400 && self.height >= 300
+    /// The small window is as large as what it shows, so only its place counts.
+    fn usable(&self, key: &str) -> bool {
+        key == MINI || (self.width >= 400 && self.height >= 300)
+    }
+
+    /// Whether its middle is on a screen.
+    fn on_a_screen(&self) -> bool {
+        crate::os::on_a_screen(
+            self.x.saturating_add(i32::try_from(self.width / 2).unwrap_or(0)),
+            self.y.saturating_add(i32::try_from(self.height / 2).unwrap_or(0)),
+        )
     }
 }
 
@@ -36,17 +46,13 @@ pub fn load(db: &Database, key: &str) -> Option<WindowState> {
     let text = db.values().get(key).ok()??;
     serde_json::from_str::<WindowState>(&text)
         .ok()
-        .filter(WindowState::usable)
+        .filter(|state| state.usable(key))
 }
 
 /// Puts the window where it was, before it's first shown; false for a place on no screen any more, which isn't set.
 pub fn restore(window: &slint::Window, state: WindowState) -> bool {
     window.set_size(slint::PhysicalSize::new(state.width, state.height));
-    let (cx, cy) = (
-        state.x.saturating_add(i32::try_from(state.width / 2).unwrap_or(0)),
-        state.y.saturating_add(i32::try_from(state.height / 2).unwrap_or(0)),
-    );
-    let there = crate::os::on_a_screen(cx, cy);
+    let there = state.on_a_screen();
     if there {
         window.set_position(slint::PhysicalPosition::new(state.x, state.y));
     }
@@ -107,6 +113,21 @@ impl Placement {
         self.last.get().is_some_and(|state| restore(window, state))
     }
 
+    /// Puts the window where it was without changing its size.
+    pub fn restore_place(&self, window: &slint::Window) {
+        if let Some(state) = self.last.get().filter(WindowState::on_a_screen) {
+            window.set_position(slint::PhysicalPosition::new(state.x, state.y));
+        }
+    }
+
+    /// Notes the size and place of the first run, for a window that is closed maximized without ever being kept.
+    pub fn note_first(&self, window: &slint::Window) {
+        if self.last.get().is_none() && window.is_visible() && !window.is_minimized() && !window.is_maximized() {
+            self.last
+                .set(Some(read(window, None)).filter(|state| state.usable(self.key)));
+        }
+    }
+
     /// Maximizes the window again if it was; only works once it's shown.
     pub fn maximize(&self, window: &slint::Window) {
         if self.last.get().is_some_and(|s| s.maximized) {
@@ -130,7 +151,7 @@ impl Placement {
 }
 
 pub fn save(db: &Database, key: &str, state: WindowState) {
-    if state.usable()
+    if state.usable(key)
         && let Ok(text) = serde_json::to_string(&state)
     {
         let _ = db.values().set(key, &text);
@@ -446,14 +467,14 @@ mod tests {
         assert_eq!(serde_json::from_str::<WindowState>(&text).unwrap(), state);
         let old: WindowState = serde_json::from_str(r#"{"width":1000,"height":700}"#).unwrap();
         assert_eq!((old.x, old.maximized), (0, false));
-        assert!(old.usable());
+        assert!(old.usable(MAIN));
         assert!(
             !WindowState {
                 width: 10,
                 height: 10,
                 ..old
             }
-            .usable()
+            .usable(MAIN)
         );
     }
 }
