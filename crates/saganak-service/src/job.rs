@@ -130,8 +130,8 @@ impl Inner {
         self.hold_of(d) == Hold::None
     }
 
-    fn log_waiting(&self, d: &Download) {
-        let Hold::Rule(columns) = self.hold_of(d) else {
+    fn log_waiting(&self, d: &Download, hold: &Hold) {
+        let Hold::Rule(columns) = hold else {
             self.log.say(
                 LogLevel::Warn,
                 LogCategory::Network,
@@ -157,11 +157,12 @@ impl Inner {
     pub(crate) async fn wait_network(&self, run: &Run) {
         let mut rules = self.watch_rules();
         let Some(mut d) = self.repo.get(run.id) else { return };
-        if self.network_allows(&d) {
+        let hold = self.hold_of(&d);
+        if hold == Hold::None {
             return;
         }
+        self.log_waiting(&d, &hold);
         self.set_status(&d, Status::WaitingNetwork);
-        self.log_waiting(&d);
         while !self.network_allows(&d) {
             rules.changed().await;
             let Some(now) = self.repo.get(run.id) else { return };
@@ -197,7 +198,8 @@ impl Inner {
             let mut rules = inner.watch_rules();
             loop {
                 if let Some(d) = inner.repo.get(run.id) {
-                    let allowed = inner.network_allows(&d);
+                    let hold = inner.hold_of(&d);
+                    let allowed = hold == Hold::None;
                     let was = *tx.borrow();
                     if allowed != was {
                         tx.send_replace(allowed);
@@ -217,8 +219,8 @@ impl Inner {
                                 }
                             });
                         } else {
+                            inner.log_waiting(&d, &hold);
                             inner.set_status(&d, Status::WaitingNetwork);
-                            inner.log_waiting(&d);
                         }
                     }
                 }
