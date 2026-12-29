@@ -29,6 +29,17 @@ function qualityLabel(v) {
   return parts.join(" · ") || i18n("defaultLabel");
 }
 
+/** Some sites list one file as several qualities: the one its address names (`…/720p.m3u8`) stays, else the best. */
+function realVariants(variants) {
+  const named = (v) => v.height > 0 && new RegExp(`(^|\\D)${v.height}p`).test(v.url);
+  const kept = new Map();
+  for (const v of variants) {
+    const other = kept.get(v.url);
+    if (!other || (named(v) && !named(other))) kept.set(v.url, v);
+  }
+  return variants.filter((v) => kept.get(v.url) === v);
+}
+
 function parseHls(text, base) {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const result = { type: "hls", master: false, variants: [], audio: [], subtitles: [], duration: 0, segments: 0, segmentUrls: [], encrypted: false, drm: false };
@@ -71,6 +82,7 @@ function parseHls(text, base) {
     }
   }
   result.variants.sort((a, b) => (b.height - a.height) || (b.bandwidth - a.bandwidth));
+  result.variants = realVariants(result.variants);
   result.duration = Math.round(result.duration);
   return result;
 }
@@ -131,3 +143,5 @@ function parseManifest(text, url) {
 function estimateSize(bandwidth, duration) {
   return bandwidth && duration ? Math.round((bandwidth * duration) / 8) : null;
 }
+
+if (typeof module !== "undefined") module.exports = { parseManifest };

@@ -60,6 +60,7 @@ jobs:
           node browser/shared/test/devices.test.js
           node browser/shared/test/menu.test.js
           node browser/shared/test/language.test.js
+          node browser/shared/test/manifest.test.js
       - name: Translation tool tests
         run: |
           node scripts/i18n/test.mjs
