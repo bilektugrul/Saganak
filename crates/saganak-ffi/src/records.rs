@@ -488,6 +488,8 @@ impl From<FfiDownload> for Download {
 
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiRelease {
+    /// Tells this offer from any other.
+    pub id: String,
     pub version: String,
     pub page: String,
     pub asset_name: String,
@@ -529,8 +531,88 @@ impl From<FfiInstalled> for saganak_service::Installed {
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiUpdateAnswer {
     pub offer: Option<FfiRelease>,
+    /// What is new in the offer, the newest version first.
+    pub notes: Vec<FfiVersionNotes>,
+    /// How many changes a Latest Build brings; null when that isn't known.
+    pub changes: Option<u32>,
+    /// The user doesn't want to hear of this offer.
+    pub ignored: bool,
     /// Why the Latest Build had nothing to say: `NO_BUILD` or `UNNUMBERED`.
     pub note: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiNoteKind {
+    Paragraph,
+    Heading,
+    Item,
+}
+
+impl From<saganak_service::NoteKind> for FfiNoteKind {
+    fn from(k: saganak_service::NoteKind) -> Self {
+        match k {
+            saganak_service::NoteKind::Paragraph => Self::Paragraph,
+            saganak_service::NoteKind::Heading => Self::Heading,
+            saganak_service::NoteKind::Item => Self::Item,
+        }
+    }
+}
+
+/// A piece of text with one look.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiNoteRun {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    pub code: bool,
+    /// A web address.
+    pub link: Option<String>,
+}
+
+impl From<saganak_service::NoteRun> for FfiNoteRun {
+    fn from(r: saganak_service::NoteRun) -> Self {
+        Self {
+            text: r.text,
+            bold: r.bold,
+            italic: r.italic,
+            code: r.code,
+            link: r.link,
+        }
+    }
+}
+
+/// A line of the notes; it holds no line breaks.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiNoteBlock {
+    pub kind: FfiNoteKind,
+    /// How many lists it is in.
+    pub depth: u8,
+    pub runs: Vec<FfiNoteRun>,
+}
+
+impl From<saganak_service::NoteBlock> for FfiNoteBlock {
+    fn from(b: saganak_service::NoteBlock) -> Self {
+        Self {
+            kind: b.kind.into(),
+            depth: b.depth,
+            runs: b.runs.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiVersionNotes {
+    pub version: String,
+    pub blocks: Vec<FfiNoteBlock>,
+}
+
+impl From<saganak_service::VersionNotes> for FfiVersionNotes {
+    fn from(n: saganak_service::VersionNotes) -> Self {
+        Self {
+            version: n.version,
+            blocks: n.blocks.into_iter().map(Into::into).collect(),
+        }
+    }
 }
 
 impl From<saganak_service::UpdateAnswer> for FfiUpdateAnswer {
@@ -541,6 +623,9 @@ impl From<saganak_service::UpdateAnswer> for FfiUpdateAnswer {
         });
         Self {
             offer: a.offer.map(Into::into),
+            notes: a.notes.into_iter().map(Into::into).collect(),
+            changes: a.changes,
+            ignored: a.ignored,
             note: note.map(str::to_owned),
         }
     }
@@ -549,6 +634,7 @@ impl From<saganak_service::UpdateAnswer> for FfiUpdateAnswer {
 impl From<saganak_service::Release> for FfiRelease {
     fn from(r: saganak_service::Release) -> Self {
         Self {
+            id: r.id(),
             version: r.version,
             page: r.page,
             asset_name: r.asset_name,

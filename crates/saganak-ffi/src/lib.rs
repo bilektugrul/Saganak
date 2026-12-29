@@ -537,11 +537,21 @@ impl Core {
             .map_err(Into::into)
     }
 
+    /// Marks the offer called `id` as ignored in later answers.
+    pub fn ignore_update(&self, id: String) {
+        self.service.ignore_update(&id);
+    }
+
     /// Saves the release's APK into `dir`; returns its path.
-    pub async fn download_update(&self, release: FfiRelease, dir: String) -> Result<String, CoreError> {
+    pub async fn download_update(
+        &self,
+        release: FfiRelease,
+        dir: String,
+        progress: Arc<dyn video::InstallProgress>,
+    ) -> Result<String, CoreError> {
         let release: saganak_service::Release = release.into();
         self.service
-            .download_update(&release, std::path::Path::new(&dir), |_, _| {})
+            .download_update(&release, std::path::Path::new(&dir), video::throttled(progress))
             .await
             .map(|p| p.to_string_lossy().into_owned())
             .map_err(Into::into)

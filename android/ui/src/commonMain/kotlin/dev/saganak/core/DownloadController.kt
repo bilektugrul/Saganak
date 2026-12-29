@@ -132,7 +132,12 @@ class DownloadController private constructor() : Listener, SettingsSource {
         _update.value = null
     }
 
-    suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> = runCatching { core.downloadUpdate(release, dir) }.readable()
+    suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> {
+        val progress = object : InstallProgress {
+            override fun progress(done: ULong, total: ULong) = Unit
+        }
+        return runCatching { core.downloadUpdate(release, dir, progress) }.readable()
+    }
 
     fun exportBackup(): String = core.exportBackup()
 

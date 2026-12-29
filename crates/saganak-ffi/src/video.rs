@@ -179,7 +179,7 @@ pub struct FfiHelperStatus {
     pub metered: bool,
 }
 
-/// Told how far a yt-dlp download is; implemented in Kotlin.
+/// Told how far a download the app makes for itself is; implemented in Kotlin.
 #[uniffi::export(with_foreign)]
 pub trait InstallProgress: Send + Sync {
     /// Bytes; `total` is 0 while unknown. Both are equal once the file is in and being checked.
@@ -187,6 +187,17 @@ pub trait InstallProgress: Send + Sync {
 }
 
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+/// Passes on the first report, the last one and those a while after the one before.
+pub(crate) fn throttled(progress: Arc<dyn InstallProgress>) -> impl Fn(u64, u64) + Send {
+    let told: Cell<Option<Instant>> = Cell::new(None);
+    move |done, total| {
+        if done == total || told.get().is_none_or(|at| at.elapsed() >= PROGRESS_EVERY) {
+            told.set(Some(Instant::now()));
+            progress.progress(done, total);
+        }
+    }
+}
 
 #[uniffi::export]
 pub fn is_video_site(url: String) -> bool {
@@ -239,14 +250,8 @@ impl Core {
     /// on devices yt-dlp has no build for.
     pub async fn install_ytdlp(&self, progress: Arc<dyn InstallProgress>) -> Result<Option<String>, CoreError> {
         let channel = self.service.settings().ytdlp_channel;
-        let told: Cell<Option<Instant>> = Cell::new(None);
         self.service
-            .install_ytdlp_from(channel, None, true, move |done, total| {
-                if done == total || told.get().is_none_or(|at| at.elapsed() >= PROGRESS_EVERY) {
-                    told.set(Some(Instant::now()));
-                    progress.progress(done, total);
-                }
-            })
+            .install_ytdlp_from(channel, None, true, throttled(progress))
             .await
             .map_err(|e| helper_error(&e))?;
         Ok(self.service.ytdlp_status().await.version)
