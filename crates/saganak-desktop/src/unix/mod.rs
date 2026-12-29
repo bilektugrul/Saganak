@@ -17,6 +17,9 @@ pub mod trash;
 pub mod tray;
 pub mod update;
 
+use slint::winit_030::WinitWindowAccessor;
+use slint::winit_030::winit::window::Window;
+
 /// The window's native handle; only Windows uses it.
 pub fn hwnd(_window: &slint::Window) -> Option<isize> {
     None
@@ -30,8 +33,9 @@ pub fn work_area(_at: Option<(i32, i32)>) -> Option<crate::add_window::Rect> {
     None
 }
 
-pub fn is_active(_hwnd: isize) -> bool {
-    false
+/// Whether the person works in this window now.
+pub fn is_active(window: &slint::Window) -> bool {
+    window.with_winit_window(Window::has_focus).unwrap_or(false)
 }
 
 pub fn busy_full_screen() -> bool {

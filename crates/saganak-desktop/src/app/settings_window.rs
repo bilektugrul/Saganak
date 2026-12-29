@@ -231,7 +231,7 @@ impl Presenter {
     /// Whether somebody is answering a question of the settings now.
     pub(super) fn settings_asking(&self) -> bool {
         self.settings_window()
-            .is_some_and(|w| w.get_boxed() && crate::os::hwnd(w.window()).is_some_and(crate::os::is_active))
+            .is_some_and(|w| w.get_boxed() && crate::os::is_active(w.window()))
     }
 
     fn connect_settings_window(self: &Rc<Self>, w: &SettingsWindow) {

@@ -112,10 +112,10 @@ pub fn work_area(at: Option<(i32, i32)>) -> Option<crate::add_window::Rect> {
 }
 
 /// Whether the person works in this window now.
-pub fn is_active(hwnd: isize) -> bool {
+pub fn is_active(window: &slint::Window) -> bool {
     // SAFETY: a plain call without arguments.
     let front = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
-    front as isize == hwnd
+    hwnd(window).is_some_and(|hwnd| front as isize == hwnd)
 }
 
 /// Whether a full-screen app, a game or a presentation is on screen.

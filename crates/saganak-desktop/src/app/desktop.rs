@@ -427,6 +427,11 @@ impl Presenter {
         if !VISIBLE.get() || !self.settings.borrow().clipboard_detection {
             return;
         }
+        // There every look reads the whole text, which can ask another program for it.
+        #[cfg(not(windows))]
+        if !self.window().is_some_and(|w| crate::os::is_active(w.window())) {
+            return;
+        }
         let seq = clipboard_seq();
         if DESKTOP.with_borrow(|d| d.clipboard_seq == seq) {
             return;

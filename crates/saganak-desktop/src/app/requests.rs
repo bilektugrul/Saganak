@@ -330,7 +330,7 @@ impl Presenter {
     /// Shows what the browser extension sent, unless that would get in the way.
     pub fn request_arrived(&self, ids: &[RequestId]) {
         let Some(w) = self.window() else { return };
-        let active = crate::os::hwnd(w.window()).is_some_and(crate::os::is_active);
+        let active = crate::os::is_active(w.window());
         if !active {
             if crate::os::busy_full_screen() || self.settings_asking() {
                 if let Some(r) = ids.last().and_then(|id| self.service.request(*id)) {
