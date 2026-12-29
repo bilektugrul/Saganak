@@ -13,6 +13,8 @@
 
   const seen = new Set();
   const WORKER_MEDIA = "worker-media:";
+  /** Tells this document apart from the next one: an address can change without a new page. */
+  const DOCUMENT = `${performance.timeOrigin}-${Math.random()}`;
   let pending = [];
   let flushTimer = 0;
   /** The page being read during a deep scan; addresses resolve against it and items are sent with its address. */
@@ -60,7 +62,7 @@
     if (!pending.length) return;
     const items = pending;
     pending = [];
-    browser.runtime.sendMessage({ type: "found", items, page: location.href, title: document.title }).catch(() => {});
+    browser.runtime.sendMessage({ type: "found", items, page: location.href, title: document.title, document: DOCUMENT }).catch(() => {});
   }
 
   function scanImage(img) {
@@ -310,7 +312,9 @@
   }
 
   browser.runtime.onMessage.addListener((msg) => {
-    if (msg.type === "rescan") {
+    if (msg.type === "document") {
+      return Promise.resolve(DOCUMENT);
+    } else if (msg.type === "rescan") {
       seen.clear();
       scanAll();
     } else if (msg.type === "autoscroll" && window === window.top) {
@@ -350,7 +354,7 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || e.data.__saganak_stream__ !== true) return;
     const { __saganak_stream__, ...event } = e.data;
-    browser.runtime.sendMessage({ type: "stream-event", event, page: location.href }).catch(() => {});
+    browser.runtime.sendMessage({ type: "stream-event", event, page: location.href, document: DOCUMENT }).catch(() => {});
   });
 
   // --- "Download with Sağanak" button over items ---

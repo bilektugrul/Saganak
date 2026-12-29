@@ -11,6 +11,9 @@ const SEGMENT = /\.(ts|m4s|m4v|m4a|aac|cmfv|cmfa|vtt)(\?|$)|\/seg(ment)?[-_]?\d+
 function newTab(page = "", title = "") {
   return {
     page, title, items: new Map(),
+    // The document in the top frame, and what was found before the address changed, until it is known whether it is
+    // still the same document.
+    document: null, held: null,
     // Stream resolution: manifests, master-child playlist relations, segment → playlist index, MediaSources.
     streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null, aliases: new Map() },
     // Frame address → subtitles of the player in that frame.
@@ -66,6 +69,7 @@ function serialize(t) {
   return {
     page: t.page,
     title: t.title,
+    document: t.document,
     items: [...t.items.values()],
     streams: {
       manifests: [...s.manifests.keys()],
@@ -94,7 +98,20 @@ function deserialize(data) {
   t.streams.aliases = new Map(s.aliases || []);
   t.subtitles = new Map(data.subtitles || []);
   t.failure = data.failure || null;
+  t.document = data.document || null;
   return t;
+}
+
+/** Adds what was found later in the same document to what was found before. */
+function joinTab(before, later) {
+  for (const [url, item] of later.items) if (!before.items.has(url)) before.items.set(url, item);
+  for (const [key, value] of Object.entries(later.streams)) {
+    if (value instanceof Map) for (const [k, v] of value) before.streams[key].set(k, v);
+    else if (value instanceof Set) for (const v of value) before.streams[key].add(v);
+    else if (value) before.streams[key] = value;
+  }
+  for (const [page, list] of later.subtitles) before.subtitles.set(page, list);
+  return Object.assign(before, { page: later.page, title: later.title, failure: later.failure });
 }
 
 async function saveDirty() {
@@ -295,12 +312,31 @@ function onResponse(details) {
 browser.tabs.onUpdated.addListener((tabId, change, tab) => ready.then(() => {
   if (change.status === "loading" && change.url) {
     const old = tabs.get(tabId);
-    tabs.set(tabId, Object.assign(newTab(change.url, tab.title || ""), { failure: old ? old.failure : null }));
+    const held = old && old.held ? joinTab(old.held, old) : old;
+    tabs.set(tabId, Object.assign(newTab(change.url, tab.title || ""), { failure: old ? old.failure : null, held }));
     markDirty(tabId);
     updateBadge(tabId);
+    if (held) keepSameDocument(tabId, held);
   }
   if (change.title) tabState(tabId).title = change.title;
 }));
+
+/** Chrome tells of a new address alike whether a new page loads or the page changed it itself, as X does. */
+async function keepSameDocument(tabId, held) {
+  const now = await browser.tabs.sendMessage(tabId, { type: "document" }, { frameId: 0 }).catch(() => null);
+  const t = tabs.get(tabId);
+  if (!t || t.held !== held) return;
+  t.held = null;
+  if (now && now === held.document) {
+    tabs.set(tabId, joinTab(held, t));
+    markDirty(tabId);
+    updateBadge(tabId);
+  } else if (now) {
+    // A page the browser had kept whole, as after Back, doesn't tell again what it found.
+    browser.tabs.sendMessage(tabId, { type: "rescan" }).catch(() => {});
+  }
+}
+
 browser.tabs.onRemoved.addListener((tabId) => ready.then(() => {
   tabs.delete(tabId);
   markDirty(tabId);
@@ -319,13 +355,16 @@ function onMessage(msg, sender) {
       if (sender.frameId === 0) {
         t.page = msg.page;
         t.title = msg.title;
+        t.document = msg.document;
       }
       for (const item of msg.items) upsert(tabId, Object.assign({ referer: msg.page }, item));
       return undefined;
     }
     case "stream-event": {
       const tabId = sender.tab && sender.tab.id;
-      if (tabId != null) handleStreamEvent(tabId, msg.event, msg.page);
+      if (tabId == null) return undefined;
+      if (sender.frameId === 0) tabState(tabId).document = msg.document;
+      handleStreamEvent(tabId, msg.event, msg.page);
       return undefined;
     }
     case "list": {
