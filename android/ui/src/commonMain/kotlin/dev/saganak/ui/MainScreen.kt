@@ -312,7 +312,7 @@ fun MainScreen(
                             Box {
                                 IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
                                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                                    DropdownMenuItem(
+                                    if (deleted.any { it.id in selection && it.fromDevice == null }) DropdownMenuItem(
                                         text = { Text(stringResource(Res.string.action_download_again)) },
                                         leadingIcon = { Icon(Icons.Default.Refresh, null) },
                                         onClick = { vm.downloadAgain(selection); vm.clearSelection(); more = false },
@@ -347,7 +347,7 @@ fun MainScreen(
                                         leadingIcon = { Icon(Icons.Default.SelectAll, null) },
                                         onClick = { vm.selectAll(); more = false },
                                     )
-                                    DropdownMenuItem(
+                                    if (all.any { it.id in selection && !it.givenOnce }) DropdownMenuItem(
                                         text = { Text(stringResource(Res.string.action_restart)) },
                                         leadingIcon = { Icon(Icons.Default.Refresh, null) },
                                         onClick = { confirmRestart = selection; more = false },
@@ -1013,7 +1013,7 @@ private fun ColumnScope.RowMenu(
         entry(Res.string.torrent_recheck, Icons.Default.Refresh) { vm.recheckConfirm.value = item.id }
         entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
     } else {
-        entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
+        if (!item.givenOnce) entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
         if (item.fromDevice == null) entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     }
     sendLabel(vm.controller)?.let {
@@ -1042,7 +1042,7 @@ private fun ColumnScope.DeletedRowMenu(vm: MainViewModel, item: DownloadItem, on
         onClick = { close(); action() },
     )
     entry(Res.string.action_restore, Icons.Outlined.RestoreFromTrash) { vm.restore(listOf(item.id)) }
-    entry(Res.string.action_download_again, Icons.Default.Refresh) { vm.downloadAgain(listOf(item.id)) }
+    if (item.fromDevice == null) entry(Res.string.action_download_again, Icons.Default.Refresh) { vm.downloadAgain(listOf(item.id)) }
     if (item.fromDevice == null) entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     item.options.referer?.let { page -> entry(Res.string.action_open_source_page, Icons.AutoMirrored.Filled.OpenInNew) { uri.openUri(page) } }
     HorizontalDivider()

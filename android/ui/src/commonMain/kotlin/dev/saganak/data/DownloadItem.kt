@@ -104,6 +104,8 @@ data class DownloadItem(
     /** Whole on the disk and not a folder of files. */
     val isOneFile: Boolean get() =
         (status == DownloadStatus.COMPLETED || status == DownloadStatus.SEEDING) && fileRef != null && (torrent == null || torrent.files == 1u)
+    /** A device gave it and wouldn't give it again. */
+    val givenOnce: Boolean get() = fromDevice != null && status == DownloadStatus.COMPLETED
     /** It waits for the network, or its sharing does; `DownloadController.holds` says for which. */
     val mayBeHeld: Boolean get() = status == DownloadStatus.WAITING_NETWORK || status == DownloadStatus.COMPLETED && torrent?.shareWaits == true
     /** It has its own network rule, which counts only until it is downloaded. */

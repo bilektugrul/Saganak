@@ -217,7 +217,7 @@ fun DetailScreen(
                     }
                 }
             }
-            if (missing) MissingCard(pickFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true })
+            if (missing) MissingCard(pickFile, onRestart = if (item.givenOnce) null else ({ confirmRestart = true }), onRemove = { confirmDelete = true })
 
             // Progress and segment map
             val merge = live?.merge
@@ -279,7 +279,7 @@ fun DetailScreen(
                         Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
                     }
                 }
-                if (!missing) FilledTonalButton(onClick = { confirmRestart = true }) {
+                if (!missing && !item.givenOnce) FilledTonalButton(onClick = { confirmRestart = true }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
                 if (item.status == DownloadStatus.FAILED && item.fromDevice == null) {
@@ -423,7 +423,7 @@ private fun serverDate(text: String): String = runCatching {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun MissingCard(onFind: () -> Unit, onRestart: () -> Unit, onRemove: () -> Unit) {
+internal fun MissingCard(onFind: () -> Unit, onRestart: (() -> Unit)?, onRemove: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -436,7 +436,7 @@ internal fun MissingCard(onFind: () -> Unit, onRestart: () -> Unit, onRemove: ()
                 Button(onClick = onFind) {
                     Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_find_file))
                 }
-                FilledTonalButton(onClick = onRestart) {
+                if (onRestart != null) FilledTonalButton(onClick = onRestart) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_download_again))
                 }
                 FilledTonalButton(onClick = onRemove) {
