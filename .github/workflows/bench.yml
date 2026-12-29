@@ -73,6 +73,28 @@ jobs:
           75 0.1 20
           EOF
 
+  devices:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: bench
+      - name: Measure
+        run: |
+          cargo test -q -p saganak-service --release --lib -- \
+            --ignored --exact --nocapture devices::tests::files::speed_between_devices | tee out.txt
+          {
+            echo "### Files between two devices"
+            echo ""
+            echo "| Connections | MB/s |"
+            echo "|---|---|"
+            grep BENCH out.txt | sed 's/BENCH //'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   splitting:
     runs-on: ubuntu-22.04
     timeout-minutes: 45

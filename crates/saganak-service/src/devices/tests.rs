@@ -16,6 +16,8 @@ use super::client::{Answered, ClientError};
 use super::*;
 use crate::{AcceptHow, NoNotifier, PathStorage, Platform, ServiceConfig};
 
+mod files;
+
 const WAIT: Duration = Duration::from_secs(20);
 
 struct TestPlatform(PathBuf);
