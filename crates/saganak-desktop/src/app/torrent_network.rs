@@ -11,7 +11,7 @@ use crate::{SettingsState, TorrentNetwork};
 
 /// The adapters to pick from after "any": the connected ones, and the chosen one when it is gone.
 fn adapter_names(chosen: Option<&str>) -> Vec<String> {
-    let mut names = crate::os::proxy::adapter_names();
+    let mut names = super::system_facts::known().adapter_names;
     if let Some(name) = chosen.filter(|n| !names.iter().any(|x| x == n)) {
         names.push(name.to_owned());
     }

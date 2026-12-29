@@ -313,8 +313,9 @@ impl Presenter {
         #[cfg(feature = "torrent")]
         {
             self.refresh_torrent_network();
-            st.set_torrent_links(crate::os::associations::enabled());
-            st.set_torrent_links_taken(st.get_torrent_links() && crate::os::associations::taken());
+            let (ours, taken) = super::system_facts::links();
+            st.set_torrent_links(ours);
+            st.set_torrent_links_taken(taken);
             st.set_torrent_system_proxy(self.service.torrent_system_proxy());
             let banned: Vec<slint::SharedString> = self
                 .service
@@ -361,8 +362,9 @@ impl Presenter {
         if let Some(w) = self.window() {
             w.set_links_ask(false);
         }
+        let (ours, _) = super::system_facts::read_links_again();
         self.with_settings(|st| {
-            st.set_torrent_links(associations::enabled());
+            st.set_torrent_links(ours);
             st.set_torrent_links_taken(taken);
         });
     }

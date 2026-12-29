@@ -58,6 +58,7 @@ mod piece_image;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
+mod system_facts;
 #[cfg(feature = "torrent")]
 mod torrent_asks;
 #[cfg(feature = "torrent")]

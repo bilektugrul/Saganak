@@ -2,6 +2,9 @@
 
 use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
 
+/// Windows answers `reduced` at once, so nothing has to be asked ahead.
+pub fn renew(_changed: impl FnOnce() + Send + 'static) {}
+
 /// True when "Animation effects" is off in the Windows settings.
 pub fn reduced() -> bool {
     let mut on: i32 = 1;

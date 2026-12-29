@@ -47,8 +47,13 @@ pub fn visible() -> bool {
     VISIBLE.get()
 }
 
+fn renew_motion() {
+    crate::os::motion::renew(|| super::later(|p| p.apply_settings()));
+}
+
 /// Adds the tray icon and starts the clipboard watch.
 pub fn install(_p: &std::rc::Rc<Presenter>) {
+    renew_motion();
     let build = || {
         let mut items = Vec::new();
         super::with_presenter(|p| items = p.tray_items());
@@ -135,6 +140,7 @@ impl Presenter {
         }
         VISIBLE.set(true);
         tray::look_for_host(1, || super::later(|p| p.show_without_tray()));
+        renew_motion();
         when_ready(&w, |p, w| p.window_ready(w));
         self.extension_window_shown();
         self.check_clipboard();

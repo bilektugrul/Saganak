@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_store::Database;
+use slint::winit_030::winit::event::WindowEvent;
 use slint::{ComponentHandle, Global};
 
 use super::desktop::{rescale, when_ready};
@@ -237,7 +238,12 @@ impl Presenter {
     fn connect_settings_window(self: &Rc<Self>, w: &SettingsWindow) {
         let on = &self.on();
         crate::menu_keys::install(&w.global());
-        window_state::watch(w, |_| false);
+        window_state::watch(w, |event| {
+            if matches!(event, WindowEvent::Focused(true)) {
+                later(|p| p.renew_system_facts());
+            }
+            false
+        });
         Self::connect_settings(&SettingsState::get(w), on);
         Self::connect_settings_tools(&SettingsState::get(w), on);
         Self::connect_devices(&DevicesState::get(w), on);

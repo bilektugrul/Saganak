@@ -47,9 +47,10 @@ const DNS_PROTOCOLS: [DnsProtocol; 3] = [DnsProtocol::Https, DnsProtocol::Tls, D
 fn adapter_addresses(saved: &str) -> Vec<(String, String)> {
     let mut list = vec![(String::new(), String::new())];
     list.extend(
-        crate::os::proxy::adapters()
+        super::system_facts::known()
+            .adapters
             .into_iter()
-            .map(|a| (a.address.to_string(), format!("{} ({})", a.name, a.address))),
+            .map(|(name, address)| (address.to_string(), format!("{name} ({address})"))),
     );
     let saved = saved.trim();
     if !saved.is_empty() && !list.iter().any(|(a, _)| a == saved) {
@@ -525,13 +526,15 @@ impl Presenter {
         );
         super::ytdlp_page::fill(&st, &s);
         super::torrent_settings::fill(&st, &s, self.decimal());
-        st.set_autostart(crate::os::autostart::enabled());
-        st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
+        let facts = super::system_facts::known();
+        st.set_autostart(facts.autostart);
+        st.set_firefox_linked(facts.firefox_linked);
     }
 
     pub(super) fn setting_bool(&self, key: &str, v: bool) {
         if key == "autostart" {
             let _ = crate::os::autostart::set(v);
+            super::system_facts::read_again();
             self.show_settings();
             return;
         }
@@ -663,16 +666,17 @@ impl Presenter {
 
     pub(super) fn repair_firefox(&self) {
         let _ = crate::os::firefox::register(&saganak_ipc::data_dir());
+        super::system_facts::read_again();
         self.show_settings();
         self.refresh_extension_rows();
     }
 
     pub(super) fn settings_category_opened(&self, category: i32) {
+        self.renew_system_facts();
         if category == cat::QUEUES {
             self.show_settings();
         }
         if category == cat::BROWSER {
-            self.show_settings();
             self.refresh_extension_rows();
         }
         if matches!(category, cat::CONNECTION | cat::TORRENTS | cat::BITTORRENT) {
