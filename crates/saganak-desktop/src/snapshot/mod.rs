@@ -966,7 +966,7 @@ fn focus_window(app: &AppWindow) {
     app.set_rows(rows);
 }
 
-/// Tab reaches every filter in the sidebar, the bar and every row of the list; Shift+Tab goes back the same way.
+/// Tab reaches every filter in the sidebar, the bar and the list; Shift+Tab goes back the same way.
 fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let tr = tr_units();
@@ -1040,33 +1040,20 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     }
     assert!(steps.borrow().is_empty());
 
-    for _ in 0..3 {
-        press(window, Key::Tab);
-    }
-    save(window, "focus-tab-row.png", 1500, 760);
-    assert_eq!(
-        *steps.borrow(),
-        [(4, true), (1, true), (1, true)],
-        "into the list and down its rows"
-    );
-    assert_eq!(app.get_focused_row(), 2);
     press(window, Key::Tab);
-    assert_eq!(steps.borrow().len(), 3, "Tab on the last row leaves the list");
+    assert_eq!(*steps.borrow(), [(4, true)], "into the list at its first row");
+    press(window, Key::DownArrow);
+    save(window, "focus-tab-row.png", 1500, 760);
+    press(window, Key::Tab);
     press(window, Key::Backtab);
-    assert_eq!(
-        steps.borrow().last(),
-        Some(&(5, true)),
-        "Shift+Tab comes back to the last row"
-    );
-    press(window, Key::Backtab);
-    press(window, Key::Backtab);
-    assert_eq!(app.get_focused_row(), 0);
+    assert_eq!(*steps.borrow(), [(4, true), (1, false)], "Tab leaves the list");
+    assert_eq!(app.get_focused_row(), 1, "Shift+Tab comes back to the same row");
     calls.borrow_mut().clear();
     for _ in 0..4 {
         press(window, Key::Backtab);
     }
     press(window, Key::Space);
-    assert_eq!(*calls.borrow(), ["add"], "Shift+Tab from the first row goes to the bar");
+    assert_eq!(*calls.borrow(), ["add"], "Shift+Tab from the list goes to the bar");
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
 }

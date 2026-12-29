@@ -132,8 +132,6 @@ export component DownloadsPane inherits Rectangle {
     /// Whether an empty list may only be hiding downloads.
     property <bool> hides-some: root.status-filter == 5 ? root.deleted-count > 0
         : root.status-filter != 0 || root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "" || root.query != "";
-    /// The last Tab went backwards, so the list starts from its last row when it gets the focus.
-    in property <bool> tab-back;
     callback open-detail(int);
     callback toggle-select(int);
     callback row-clicked(int, /* ctrl */ bool, /* shift */ bool);
@@ -311,20 +309,15 @@ export component DownloadsPane inherits Rectangle {
             focus-on-click: false;
             focus-gained(reason) => {
                 if (reason == FocusReason.tab-navigation) {
-                    root.list-step(root.tab-back ? 5 : 4, 1, false, true);
+                    if (root.focused-row < 0) {
+                        root.list-step(4, 1, false, true);
+                    } else {
+                        root.ensure-row-visible(root.focused-row);
+                    }
                 }
             }
             key-pressed(e) => {
                 let page = max(1, floor(list.visible-height / Metrics.row));
-                // Tab goes through the rows before it leaves the list.
-                if (e.text == Key.Tab && !e.modifiers.control && !e.modifiers.shift && root.focused-row < root.rows.length - 1) {
-                    root.list-step(1, 1, false, true);
-                    return accept;
-                }
-                if ((e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) && !e.modifiers.control && root.focused-row > 0) {
-                    root.list-step(0, 1, false, true);
-                    return accept;
-                }
                 if (e.modifiers.alt && !e.modifiers.control) {
                     if (e.text == Key.UpArrow) { root.list-key("order-up"); return accept; }
                     if (e.text == Key.DownArrow) { root.list-key("order-down"); return accept; }
