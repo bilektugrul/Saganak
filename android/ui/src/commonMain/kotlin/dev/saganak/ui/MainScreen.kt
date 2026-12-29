@@ -212,15 +212,26 @@ fun MainScreen(
     }
     val update by vm.update.collectAsStateWithLifecycle()
     val cantInstall = stringResource(Res.string.update_cant_open)
-    val install = { path: String ->
+    fun install(path: String) {
+        if (!platform.canInstallApks()) return vm.needInstallAccess(path)
         when (platform.installApk(path)) {
             InstallStart.OPENED -> {}
             InstallStart.GONE -> vm.resetUpdate()
             InstallStart.FAILED -> vm.failUpdate(cantInstall)
         }
     }
+    fun takeUpdate(offer: UpdateOffer) {
+        when (val stage = offer.stage) {
+            is UpdateStage.Ready -> install(stage.path)
+            is UpdateStage.Allow -> if (!platform.openInstallAccess()) vm.failUpdate(cantInstall)
+            else -> vm.startUpdate(platform.updateDir, platform.installed)
+        }
+    }
     LaunchedEffect(lifecycle, onTop, update?.stage?.let { it::class }) {
-        if (onTop) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.takeInstall()?.let(install) }
+        if (onTop) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (platform.canInstallApks()) vm.installAccessGiven()
+            vm.takeInstall()?.let { install(it) }
+        }
     }
     val shareAsks by vm.shareAsks.collectAsStateWithLifecycle()
     if (onTop && shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)
@@ -463,10 +474,7 @@ fun MainScreen(
                 val offer = update
                 if (offer != null) UpdateBanner(
                     offer = offer,
-                    onUpdate = {
-                        val stage = offer.stage
-                        if (stage is UpdateStage.Ready) install(stage.path) else vm.startUpdate(platform.updateDir, platform.installed)
-                    },
+                    onUpdate = { takeUpdate(offer) },
                     onLater = { vm.putOffUpdate() },
                     onChanges = { runCatching { uri.openUri(offer.release.page) } },
                 )
@@ -645,6 +653,7 @@ private fun UpdateBanner(offer: UpdateOffer, onUpdate: () -> Unit, onLater: () -
                         UpdateStage.Idle -> stringResource(Res.string.update_hint)
                         is UpdateStage.Downloading -> stringResource(Res.string.update_downloading_percent, stage.percent)
                         is UpdateStage.Failed -> stage.message
+                        is UpdateStage.Allow -> stringResource(Res.string.update_allow_card)
                         is UpdateStage.Ready -> stringResource(Res.string.update_ready)
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -672,8 +681,11 @@ internal fun updateTitle(offer: UpdateOffer): String {
 }
 
 /** What the main button of the offer does at [stage]. */
-internal fun updateAction(stage: UpdateStage): StringResource =
-    if (stage is UpdateStage.Ready) Res.string.update_install_now else Res.string.update_install
+internal fun updateAction(stage: UpdateStage): StringResource = when (stage) {
+    is UpdateStage.Allow -> Res.string.update_allow
+    is UpdateStage.Ready -> Res.string.update_install_now
+    else -> Res.string.update_install
+}
 
 @Composable
 private fun RequestsButton(waiting: Int, onClick: () -> Unit) {

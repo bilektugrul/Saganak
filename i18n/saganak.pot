@@ -13922,6 +13922,16 @@ msgid "Downloading… %1$d%"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_allow"
+msgid "Allow"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_allow_card"
+msgid "Downloaded. Android has to allow installing it."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_ready"
 msgid "Downloaded. The system installer opens when you tap Install."
 msgstr ""

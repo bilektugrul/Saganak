@@ -71,13 +71,19 @@ class AndroidPlatformUi(
     override val updateDir: String
         get() = java.io.File(activity.cacheDir, "updates").apply { mkdirs() }.path
 
+    override fun canInstallApks(): Boolean = activity.packageManager.canRequestPackageInstalls()
+
+    override fun openInstallAccess(): Boolean =
+        try {
+            activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+
     override fun installApk(path: String): InstallStart {
         val file = File(path)
         if (!file.exists()) return InstallStart.GONE
-        if (!activity.packageManager.canRequestPackageInstalls()) {
-            activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
-            return InstallStart.OPENED
-        }
         val uri = FileProvider.getUriForFile(activity, "${BuildConfig.APPLICATION_ID}.files", file)
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")

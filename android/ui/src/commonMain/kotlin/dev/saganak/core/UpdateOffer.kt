@@ -9,6 +9,9 @@ sealed interface UpdateStage {
     data class Downloading(val percent: Int) : UpdateStage
     data class Failed(val message: String) : UpdateStage
 
+    /** The file is there, but Android has to let Sağanak install it first. */
+    data class Allow(val path: String) : UpdateStage
+
     /** The file is there; [opens] while the installer still has to be shown by itself. */
     data class Ready(val path: String, val opens: Boolean) : UpdateStage
 }

@@ -704,6 +704,8 @@
     <string name="update_what_changed">Neler değişti</string>
     <string name="update_hint">İndirilir, ardından sistemin kurulum ekranı açılır.</string>
     <string name="update_downloading_percent">İndiriliyor… %%1$d</string>
+    <string name="update_allow">İzin ver</string>
+    <string name="update_allow_card">İndirildi. Kurmak için Android'in izni gerekiyor.</string>
     <string name="update_ready">İndirildi. Kur'a dokunduğunuzda sistemin kurulum ekranı açılır.</string>
     <string name="update_cant_open">Sistemin kurulum ekranı açılamıyor</string>
     <string name="update_later">Sonra</string>

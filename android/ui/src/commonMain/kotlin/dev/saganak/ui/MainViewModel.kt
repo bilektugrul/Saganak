@@ -227,6 +227,8 @@ class MainViewModel(
     fun lookForUpdate(installed: dev.saganak.core.ffi.FfiInstalled) = controller.lookForUpdate(installed)
     fun startUpdate(dir: String, installed: dev.saganak.core.ffi.FfiInstalled) = controller.startUpdate(dir, installed)
     fun takeInstall() = controller.takeInstall()
+    fun needInstallAccess(path: String) = controller.needInstallAccess(path)
+    fun installAccessGiven() = controller.installAccessGiven()
     fun failUpdate(message: String) = controller.failUpdate(message)
     fun resetUpdate() = controller.resetUpdate()
     fun putOffUpdate() = controller.putOffUpdate()

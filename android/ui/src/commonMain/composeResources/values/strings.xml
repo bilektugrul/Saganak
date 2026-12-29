@@ -715,6 +715,8 @@
     <string name="update_what_changed">What changed</string>
     <string name="update_hint">It downloads, then the system installer opens.</string>
     <string name="update_downloading_percent">Downloading… %1$d%</string>
+    <string name="update_allow">Allow</string>
+    <string name="update_allow_card">Downloaded. Android has to allow installing it.</string>
     <string name="update_ready">Downloaded. The system installer opens when you tap Install.</string>
     <string name="update_cant_open">The system installer can't be opened</string>
     <string name="update_later">Later</string>

@@ -112,7 +112,13 @@ interface PlatformUi {
     /** A folder for downloaded app updates. */
     val updateDir: String get() = ""
 
-    /** Hands a downloaded APK to the system installer, asking for the permission first when needed. */
+    /** Whether the system lets the app install APKs. */
+    fun canInstallApks(): Boolean = true
+
+    /** Opens the system page that gives that permission; false when there is none. */
+    fun openInstallAccess(): Boolean = false
+
+    /** Hands a downloaded APK to the system installer. */
     fun installApk(path: String): InstallStart = InstallStart.FAILED
 
     /** Closes the app for good, stopping its background work. */

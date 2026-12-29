@@ -215,6 +215,15 @@ class DownloadController private constructor() : Listener, SettingsSource {
         return ready.path
     }
 
+    /** Waits until Android lets the app install the APK at [path]. */
+    fun needInstallAccess(path: String) = _update.update { it?.copy(stage = UpdateStage.Allow(path)) }
+
+    /** Goes on with the installation that waited for Android's permission. */
+    fun installAccessGiven() = _update.update {
+        val stage = it?.stage
+        if (it != null && stage is UpdateStage.Allow) it.copy(stage = UpdateStage.Ready(stage.path, opens = true)) else it
+    }
+
     fun failUpdate(message: String) = _update.update { it?.copy(stage = UpdateStage.Failed(message)) }
 
     fun resetUpdate() = _update.update { it?.copy(stage = UpdateStage.Idle) }
