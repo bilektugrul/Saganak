@@ -19,6 +19,7 @@ use std::future::Future;
 use std::net::{IpAddr, SocketAddrV4};
 use std::path::PathBuf;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -53,6 +54,15 @@ struct Kept {
     me: Identity,
 }
 
+/// What a message of a device tells about it.
+#[derive(Clone, Copy, Default)]
+struct Seen<'a> {
+    name: Option<&'a str>,
+    kind: Option<DeviceKind>,
+    port: Option<u16>,
+    files: Option<bool>,
+}
+
 pub(crate) struct Hub {
     /// Where the key and the devices are kept; `None` when this app has no devices.
     file: Option<PathBuf>,
@@ -66,8 +76,10 @@ pub(crate) struct Hub {
     sending: Mutex<HashSet<i64>>,
     /// Answers got from each device, confirmed with the next message to it.
     acks: Mutex<HashMap<String, Vec<Outcome>>>,
-    /// Devices to ask for missing answers.
-    greet: Mutex<HashSet<String>>,
+    /// Devices to say hello to, and whether to look for the ones that aren't where they were.
+    greet: Mutex<HashMap<String, bool>>,
+    /// The port the devices were last told.
+    announced: AtomicU16,
     /// When a device was last looked for at a new address.
     looked: Mutex<HashMap<String, Instant>>,
     rt: tokio::runtime::Handle,
@@ -114,6 +126,7 @@ impl Hub {
             sending: Mutex::default(),
             acks: Mutex::default(),
             greet: Mutex::default(),
+            announced: AtomicU16::new(0),
             looked: Mutex::default(),
             rt: tokio::runtime::Handle::current(),
         }
@@ -268,10 +281,12 @@ impl DownloadService {
 
     /// Both sides confirmed it. What it sends has to be able to arrive, so receiving is turned on.
     fn keep_device(&self, device: Device) -> Result<(), PairError> {
+        let receives = self.settings().receive_links;
+        self.update_settings(|s| s.receive_links = true);
         if !self.change_book(|b| b.put(device)) {
+            self.update_settings(|s| s.receive_links = receives);
             return Err(PairError::Store);
         }
-        self.update_settings(|s| s.receive_links = true);
         Ok(())
     }
 
@@ -288,7 +303,7 @@ impl DownloadService {
     }
 
     /// Notes that a paired device was heard from. Saved when something changed, else once a day.
-    fn note_device(&self, id: &str, ip: IpAddr, hello: Option<(&str, DeviceKind, u16)>) {
+    fn note_device(&self, id: &str, ip: IpAddr, seen: Seen<'_>) {
         let now = now_ms();
         let mut kept = lock(&self.inner.devices.kept);
         let Some(k) = kept.as_mut() else { return };
@@ -296,17 +311,16 @@ impl DownloadService {
             return;
         };
         let mut new = old.clone();
-        let port = hello.map(|h| h.2).or(old.address.map(|a| a.port())).filter(|p| *p != 0);
+        let port = seen.port.filter(|p| *p != 0).or(old.address.map(|a| a.port()));
         if let (IpAddr::V4(ip), Some(port)) = (ip, port) {
             new.address = Some(SocketAddrV4::new(ip, port));
         }
-        if let Some((name, kind, _)) = hello {
-            let name = clean_text(name, MAX_NAME);
-            if !new.renamed && !name.is_empty() {
-                new.name = name;
-            }
-            new.kind = kind;
+        let name = seen.name.map(|n| clean_text(n, MAX_NAME)).unwrap_or_default();
+        if !new.renamed && !name.is_empty() {
+            new.name = name;
         }
+        new.kind = seen.kind.unwrap_or(new.kind);
+        new.files = seen.files.or(new.files);
         if new == old && now - old.seen_at < DAY_MS {
             return;
         }
@@ -321,6 +335,39 @@ impl DownloadService {
             self.devices_failed(&e);
         }
         self.devices_changed();
+    }
+
+    /// Notes whether a device can receive files, as it answered.
+    fn note_files(&self, id: &str, files: bool) {
+        let known = self.devices().iter().any(|d| d.id == id && d.files == Some(files));
+        if known {
+            return;
+        }
+        self.change_book(|b| {
+            if let Some(d) = b.devices.iter_mut().find(|d| d.id == id) {
+                d.files = Some(files);
+            }
+        });
+        self.devices_changed();
+    }
+
+    /// Tells the paired devices where this one is now and what it can do. Those that aren't where they were aren't
+    /// looked for.
+    pub(crate) fn announce(&self) {
+        let known = self.devices().into_iter().filter(|d| d.address.is_some());
+        let mut greet = lock(&self.inner.devices.greet);
+        for d in known {
+            greet.entry(d.id).or_insert(false);
+        }
+        drop(greet);
+        self.inner.devices.wake.notify_one();
+    }
+
+    /// Announces the port the receiver got, unless the devices know it.
+    pub(crate) fn announce_port(&self, port: u16) {
+        if self.inner.devices.announced.swap(port, Ordering::Relaxed) != port {
+            self.announce();
+        }
     }
 
     fn devices_failed(&self, e: &std::io::Error) {

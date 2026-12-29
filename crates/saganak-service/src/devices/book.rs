@@ -63,6 +63,9 @@ pub struct Device {
     /// The person named it here, so its own name no longer replaces it.
     #[serde(default)]
     pub renamed: bool,
+    /// Whether it can receive files; `None` until it said so.
+    #[serde(default)]
+    pub files: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -198,6 +201,7 @@ mod tests {
             address: Some("192.168.1.5:48733".parse().unwrap()),
             seen_at: 7,
             renamed: false,
+            files: None,
         }
     }
 

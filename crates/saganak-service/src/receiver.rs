@@ -76,6 +76,7 @@ impl DownloadService {
             port,
             task,
         });
+        self.announce_port(port);
         Ok(Some(port))
     }
 

@@ -62,6 +62,7 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         address: None,
         seen_at: 0,
         renamed: false,
+        files: None,
     };
     check_send_menu(device("a", "Pixel 9", DeviceKind::Phone));
     let targets = targets(&[

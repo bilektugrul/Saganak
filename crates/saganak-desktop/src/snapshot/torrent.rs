@@ -412,6 +412,7 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         address: None,
         seen_at: 0,
         renamed: false,
+        files: None,
     };
     let targets = crate::app::devices::targets(&[
         device("a", "Pixel 9", DeviceKind::Phone),

@@ -220,7 +220,7 @@ impl DownloadService {
             .map(|s| s.device_id)
             .collect();
         if !missing.is_empty() {
-            lock(&self.inner.devices.greet).extend(missing);
+            lock(&self.inner.devices.greet).extend(missing.into_iter().map(|id| (id, true)));
             self.inner.devices.wake.notify_one();
         }
     }
@@ -291,8 +291,9 @@ impl DownloadService {
         }
     }
 
-    /// Sends one message with the answers due to the device; looks for the device when it isn't where it was.
-    pub(super) async fn write(&self, device: &Device, note: Note) -> Result<Told, WriteError> {
+    /// Sends one message with the answers due to the device. `look` searches for the device when it isn't where it was.
+    pub(super) async fn write(&self, device: &Device, note: Note, look: bool) -> Result<Told, WriteError> {
+        let asks = matches!(note, Note::Hello { .. });
         let me = self.known_key().ok_or(WriteError::Unreachable)?;
         let seen = lock(&self.inner.devices.acks).remove(&device.id).unwrap_or_default();
         let letter = Letter {
@@ -301,7 +302,7 @@ impl DownloadService {
             answers: self.due_answers(&device.id),
             seen: seen.clone(),
         };
-        let result = self.post(&me, device, &letter).await;
+        let result = self.post(&me, device, &letter, look).await;
         if result.is_err() {
             lock(&self.inner.devices.acks)
                 .entry(device.id.clone())
@@ -311,10 +312,19 @@ impl DownloadService {
         let told = result?;
         self.answers_seen(&device.id, &letter.answers);
         self.take_answers(device, &told.answers);
+        if asks {
+            self.note_files(&device.id, told.takes_files());
+        }
         Ok(told)
     }
 
-    async fn post(&self, me: &super::tls::Identity, device: &Device, letter: &Letter) -> Result<Told, WriteError> {
+    async fn post(
+        &self,
+        me: &super::tls::Identity,
+        device: &Device,
+        letter: &Letter,
+        look: bool,
+    ) -> Result<Told, WriteError> {
         let body = serde_json::to_vec(letter).map_err(|_| WriteError::Refused("message".into()))?;
         let wait = if body.len() > LARGE { LARGE_ANSWER } else { ANSWER };
         let mut answer = None;
@@ -324,6 +334,7 @@ impl DownloadService {
                 .ok();
         }
         if answer.is_none()
+            && look
             && let Some(address) = self.find_again(me, &device.id).await
         {
             answer = client::send(me, address, Some(&device.id), MESSAGE, Some(&body), wait)
@@ -361,10 +372,11 @@ impl DownloadService {
         Some(address)
     }
 
-    async fn deliver(&self, device: Device) {
+    /// `look` is for a hello; a device that something waits for is always looked for.
+    async fn deliver(&self, device: Device, look: bool) {
         let rows = self.inner.db.sent().queued(&device.id).unwrap_or_default();
         if rows.is_empty() {
-            let _ = self.write(&device, self.hello()).await;
+            let _ = self.write(&device, self.hello(), look).await;
             return;
         }
         let mut left = rows.into_iter();
@@ -407,7 +419,7 @@ impl DownloadService {
             uid: row.uid.clone(),
             add: Box::new(add),
         };
-        let told = self.write(device, note).await?;
+        let told = self.write(device, note, true).await?;
         let state = told
             .state
             .and_then(|s| s.parse().ok())
@@ -442,9 +454,12 @@ impl DownloadService {
             let due = sent
                 .iter()
                 .any(|s| queued(s) && s.device_id == device.id && (all || s.next_try.is_none_or(|at| at <= now)));
-            if due || greet.contains(&device.id) || !self.due_answers(&device.id).is_empty() {
+            let greeted = greet.get(&device.id).copied();
+            let answers = !self.due_answers(&device.id).is_empty();
+            if due || greeted.is_some() || answers {
                 let service = self.clone();
-                asked.spawn(async move { service.deliver(device).await });
+                let look = answers || greeted == Some(true);
+                asked.spawn(async move { service.deliver(device, look).await });
             }
         }
         while asked.join_next().await.is_some() {}

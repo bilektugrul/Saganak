@@ -600,7 +600,7 @@ impl DownloadService {
     /// Tells a device where this one is now, as opening the list of sent requests does.
     async fn refresh_from(&self, id: &str) {
         let device = self.devices().into_iter().find(|d| d.id == id).unwrap();
-        assert!(self.write(&device, self.hello()).await.is_ok());
+        assert!(self.write(&device, self.hello(), true).await.is_ok());
     }
 }
 

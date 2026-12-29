@@ -398,6 +398,9 @@ impl DownloadService {
             connection_settings(&before) != connection_settings(&after) || identity(&before) != identity(&after),
         );
         inner.pump();
+        if after.receive_links && !before.receive_links && self.receiver_port().is_some() {
+            self.announce();
+        }
         after
     }
 

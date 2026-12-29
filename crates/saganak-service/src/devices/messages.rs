@@ -9,12 +9,14 @@ use serde::{Deserialize, Serialize};
 use super::book::{Device, DeviceKind};
 use super::client::Answered;
 use super::pair::{PairError, Step};
-use super::{HELLO, PAIR};
+use super::{HELLO, PAIR, Seen};
 use crate::requests::{RefusedRequest, RequestPayload};
 use crate::service::DownloadService;
 
 /// Raised when an older version could no longer understand the messages.
 pub(super) const VERSION: u32 = 1;
+/// The feature of taking files from paired devices.
+const FILES: &str = "files";
 
 /// Every answer; the fields that don't apply are left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +45,9 @@ pub(super) struct Told {
     /// What became of earlier ones.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Outcome>,
+    /// What the device can do, told in answer to a hello.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<String>,
 }
 
 /// What the person did with a request, by the number its sender gave it.
@@ -76,13 +81,27 @@ impl Told {
             Err(told.error.unwrap_or_else(|| "message".to_owned()))
         }
     }
+
+    pub fn takes_files(&self) -> bool {
+        takes_files(&self.features)
+    }
+}
+
+fn takes_files(features: &[String]) -> bool {
+    features.iter().any(|f| f == FILES)
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub(super) enum Note {
     /// Says where and what the sender is now.
-    Hello { name: String, kind: DeviceKind, port: u16 },
+    Hello {
+        name: String,
+        kind: DeviceKind,
+        port: u16,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        features: Vec<String>,
+    },
     /// The sender no longer knows this device.
     Forget,
     /// Links to download here, once the person accepts them.
@@ -161,11 +180,21 @@ impl DownloadService {
         let Ok(letter) = serde_json::from_slice::<Letter>(body) else {
             return (400, Told::failed("message"));
         };
-        if let Note::Hello { name, kind, port } = &letter.note {
-            self.note_device(from, ip, Some((name.as_str(), *kind, *port)));
-        } else {
-            self.note_device(from, ip, None);
-        }
+        let seen = match &letter.note {
+            Note::Hello {
+                name,
+                kind,
+                port,
+                features,
+            } => Seen {
+                name: Some(name),
+                kind: Some(*kind),
+                port: Some(*port),
+                files: Some(takes_files(features)),
+            },
+            _ => Seen::default(),
+        };
+        self.note_device(from, ip, seen);
         let Some(device) = self.devices().into_iter().find(|d| d.id == from) else {
             return (403, Told::failed("unpaired"));
         };
@@ -179,6 +208,7 @@ impl DownloadService {
                     name: Some(name),
                     kind: Some(kind),
                     port: self.receiver_port(),
+                    features: vec![FILES.to_owned()],
                     ..Told::ok()
                 };
                 (200, told)
@@ -240,6 +270,7 @@ impl DownloadService {
             name,
             kind,
             port: self.receiver_port().unwrap_or(0),
+            features: vec![FILES.to_owned()],
         }
     }
 

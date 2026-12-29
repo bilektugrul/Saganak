@@ -391,6 +391,7 @@ impl DownloadService {
                     address: address_of(ip, port),
                     seen_at: now_ms(),
                     renamed: false,
+                    files: None,
                 };
                 self.step_start(v, device, &commit)
             }
@@ -550,6 +551,7 @@ impl DownloadService {
                     address: Some(address),
                     seen_at: now_ms(),
                     renamed: false,
+                    files: None,
                 },
                 commit: None,
                 nonce,
