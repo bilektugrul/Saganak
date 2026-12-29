@@ -662,16 +662,31 @@ fn check_settings_place(app: &AppWindow) {
         (cat::CONNECTION, false, "0.9.0"),
         "the page is kept, and work that ended meanwhile has ended"
     );
-    wheel(&window, 652.0, 300.0, -60.0);
-    wheel(&window, 152.0, 300.0, 30.0);
-    let (page_now, list_now) = (st.get_page_scroll(), st.get_list_scroll());
+    let mut places = vec![(st.get_page_scroll(), st.get_list_scroll())];
+    for (x, by) in [
+        (652.0, -60.0),
+        (152.0, 30.0),
+        (652.0, -30.0),
+        (652.0, 60.0),
+        (652.0, -80.0),
+    ] {
+        wheel(&window, x, 300.0, by);
+        places.push((st.get_page_scroll(), st.get_list_scroll()));
+    }
+    let expected = [
+        (page, list),
+        (page - 60.0, list),
+        (page - 60.0, list + 30.0),
+        (page - 90.0, list + 30.0),
+        (page - 30.0, list + 30.0),
+        (page - 110.0, list + 30.0),
+    ];
     assert!(
-        (page_now - (page - 60.0)).abs() < 1.0,
-        "the page went from {page} to {page_now}"
-    );
-    assert!(
-        (list_now - (list + 30.0)).abs() < 1.0,
-        "the list went from {list} to {list_now}"
+        places
+            .iter()
+            .zip(expected)
+            .all(|(is, should)| (is.0 - should.0).abs() < 1.0 && (is.1 - should.1).abs() < 1.0),
+        "the page and the list went to {places:?} instead of {expected:?}"
     );
 
     st.set_category(cat::GENERAL);
