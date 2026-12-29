@@ -1,5 +1,6 @@
 //! The details pane: fills it from the selected download and runs its actions and dialogs.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -238,10 +239,7 @@ impl Presenter {
             (StorageKind::Path, Some(dir)) => dir.clone(),
             _ => self.adding.default_dir().display().to_string(),
         };
-        d.storage
-            .sub_dir
-            .as_ref()
-            .map_or(dir.clone(), |sub| format!("{dir}\\{sub}"))
+        folder_in(dir, d.storage.sub_dir.as_deref())
     }
 
     pub(super) fn detail_action(self: &Rc<Self>, action: &str) {
@@ -665,6 +663,14 @@ fn show_preview(state: &DetailState<'_>, d: &Download, missing: bool) {
         }
         None => clear_preview(state),
     }
+}
+
+/// A folder's own folder; its name may have been kept with the separators of another system.
+fn folder_in(dir: String, sub: Option<&str>) -> String {
+    let Some(sub) = sub else { return dir };
+    let mut folder = PathBuf::from(dir);
+    folder.extend(sub.split(['/', '\\']).filter(|part| !part.is_empty()));
+    folder.display().to_string()
 }
 
 #[cfg(test)]
