@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use saganak_domain::torrent::share::ratio_percent;
 use saganak_domain::torrent::{SeedCounters, WaitReason};
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 
@@ -24,17 +25,13 @@ pub struct TorrentLive {
 
 pub fn from_snapshot(snap: &TorrentSnapshot, counters: &SeedCounters) -> TorrentLive {
     let uploaded = counters.uploaded + snap.uploaded_session;
-    let ratio_percent = uploaded
-        .saturating_mul(100)
-        .checked_div(snap.have)
-        .map_or(0, |r| u32::try_from(r).unwrap_or(u32::MAX));
     let checking = (snap.state == EngineTorrentState::Initializing && snap.total > 0)
         .then(|| u16::try_from(snap.checked.min(snap.total) * 1000 / snap.total).unwrap_or(1000));
     TorrentLive {
         down: snap.down_bps,
         up: snap.up_bps,
         uploaded,
-        ratio_percent,
+        ratio_percent: ratio_percent(uploaded, snap.have, snap.selected),
         peers: snap.peers.connected,
         seeds: snap.peers.seeders,
         buckets: snap.buckets.clone(),
@@ -88,7 +85,7 @@ mod tests {
             },
         );
         assert_eq!(live.uploaded, 1000);
-        assert_eq!(live.ratio_percent, 100);
+        assert_eq!(live.ratio_percent, 50);
         assert_eq!((live.peers, live.seeds), (3, 1));
         assert!(!live.stalled);
         let checking = TorrentSnapshot {

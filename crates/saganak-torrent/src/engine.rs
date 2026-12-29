@@ -908,6 +908,7 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     } else if snap.state == EngineTorrentState::Paused {
         let totals = handle.stats();
         snap.have = totals.progress_bytes;
+        snap.selected = totals.total_bytes;
         snap.finished = totals.finished;
     }
     snap
