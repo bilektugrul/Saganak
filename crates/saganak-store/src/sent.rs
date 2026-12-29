@@ -223,13 +223,13 @@ impl<'a> Sent<'a> {
         Ok(())
     }
 
-    /// The offers whose files may still be fetched and weren't since `before`: the device and the number.
-    pub fn stale(&self, before: i64) -> Result<Vec<(String, String)>> {
+    /// The offers whose files may still be fetched and weren't since `before`.
+    pub fn stale(&self, before: i64) -> Result<Vec<String>> {
         let conn = self.db.conn();
         let mut statement = conn.prepare_cached(&format!(
-            "SELECT device_id, uid FROM sent_requests WHERE {OPEN_OFFER} AND touched_at < ?1"
+            "SELECT uid FROM sent_requests WHERE {OPEN_OFFER} AND touched_at < ?1"
         ))?;
-        let rows = statement.query_map([before], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let rows = statement.query_map([before], |row| row.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 

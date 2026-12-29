@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 use bytes::Bytes;
 use saganak_domain::network::TransferKind;
 use saganak_domain::requests::{FileState, SentFile, SentState, local_ip};
-use saganak_engine::now_ms;
 use saganak_ipc::device_server::{FileAnswer, FilePart};
 use tokio::sync::{mpsc, watch};
 
@@ -149,7 +148,7 @@ async fn produce(
             }
             Err(why) => {
                 if let Some(s) = service.upgrade() {
-                    s.lose_file(&asked.uid, asked.no, why);
+                    s.lose_file(asked, why);
                 }
                 return;
             }
@@ -272,7 +271,7 @@ impl DownloadService {
             Ok(Ok(_)) => "changed",
             Ok(Err(_)) | Err(_) => "gone",
         };
-        self.lose_file(&asked.uid, asked.no, why);
+        self.lose_file(asked, why);
         Err((410, why))
     }
 
@@ -283,14 +282,13 @@ impl DownloadService {
             self.settle_sent(&device, &asked.uid, SentState::Accepted, None);
         }
         self.note_file(&asked.uid, asked.no, FileState::Running, None);
-        if let Err(e) = self.inner.db.sent().touch(&asked.uid, now_ms()) {
-            self.sent_failed(&e);
-        }
+        self.touch_offer(&asked.uid);
     }
 
     /// Notes that a file can no longer be sent.
-    fn lose_file(&self, uid: &str, no: u32, why: &str) {
-        self.note_file(uid, no, FileState::Lost, Some(why));
+    fn lose_file(&self, asked: &Asked, why: &str) {
+        self.note_file(&asked.uid, asked.no, FileState::Lost, Some(why));
+        self.finish_offer(&asked.device, &asked.uid);
     }
 
     /// Notes how far a file that was offered is.

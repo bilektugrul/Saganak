@@ -304,6 +304,7 @@ impl DownloadService {
         let service = Self { inner };
         service.watch_outbox();
         service.watch_files();
+        service.watch_received();
         service.reschedule();
         service.inner.pump();
         Ok(service)

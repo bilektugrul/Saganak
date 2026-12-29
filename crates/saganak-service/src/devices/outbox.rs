@@ -12,12 +12,15 @@ use tokio::task::JoinSet;
 
 use super::book::Device;
 use super::messages::{Letter, Note, Outcome, Told, VERSION};
+use super::received::FileNews;
 use super::{DAY_MS, MESSAGE, client, find, to_hex};
 use crate::requests::{RefusedRequest, RequestPayload, sent_parts};
 use crate::service::{DownloadService, lock};
 
 /// How long something waits for its device.
 const GIVE_UP_MS: i64 = 7 * DAY_MS;
+/// How long an offer stays open while nobody asks for its files; a request waits a day less for its answer.
+const OFFER_MS: i64 = 8 * DAY_MS;
 /// A little longer than the other device remembers its answers.
 const HISTORY_MS: i64 = 9 * DAY_MS;
 const MAX_HISTORY: usize = 100;
@@ -319,12 +322,14 @@ impl DownloadService {
         let asks = matches!(note, Note::Hello { .. });
         let me = self.known_key().ok_or(WriteError::Unreachable)?;
         let seen = lock(&self.inner.devices.acks).remove(&device.id).unwrap_or_default();
+        let news = self.due_news(&device.id);
         let letter = Letter {
             v: VERSION,
             note,
             answers: self.due_answers(&device.id),
             seen: seen.clone(),
             ended: self.due_ends(&device.id),
+            news: news.iter().map(FileNews::from).collect(),
         };
         let result = self.post(&me, device, &letter, look).await;
         if result.is_err() {
@@ -336,6 +341,7 @@ impl DownloadService {
         let told = result?;
         self.answers_seen(&device.id, &letter.answers);
         self.ends_told(&device.id, &letter.ended);
+        self.news_told(&news);
         self.take_answers(device, &told.answers);
         if asks {
             self.note_files(&device.id, told.takes_files());
@@ -468,11 +474,26 @@ impl DownloadService {
         }
     }
 
+    /// Ends the offers nobody asked for in a long time.
+    fn end_stale(&self, now: i64) {
+        let stale = self.inner.db.sent().stale(now - OFFER_MS).unwrap_or_else(|e| {
+            self.sent_failed(&e);
+            Vec::new()
+        });
+        for uid in stale {
+            self.end_offer(&uid, SentState::Failed, Some("timeout"));
+        }
+    }
+
     /// Contacts every device something is due for, all of them when `all`; returns when it is next needed.
     async fn deliver_due(&self, all: bool) -> Option<i64> {
         let now = now_ms();
+        self.end_stale(now);
         if let Err(e) = self.inner.db.sent().prune(now - HISTORY_MS, MAX_HISTORY) {
             self.sent_failed(&e);
+        }
+        if let Err(e) = self.inner.db.received().prune(now - HISTORY_MS) {
+            self.inner.received_failed(&e);
         }
         let greet = std::mem::take(&mut *lock(&self.inner.devices.greet));
         let queued = |s: &SentRequest| s.state == SentState::Queued;
@@ -483,7 +504,7 @@ impl DownloadService {
                 .iter()
                 .any(|s| queued(s) && s.device_id == device.id && (all || s.next_try.is_none_or(|at| at <= now)));
             let greeted = greet.get(&device.id).copied();
-            let answers = !self.due_answers(&device.id).is_empty() || !self.due_ends(&device.id).is_empty();
+            let answers = !self.due_answers(&device.id).is_empty() || self.has_news(&device.id);
             if due || greeted.is_some() || answers {
                 let service = self.clone();
                 let look = answers || greeted == Some(true);
@@ -491,7 +512,7 @@ impl DownloadService {
             }
         }
         while asked.join_next().await.is_some() {}
-        let news_left = self.devices().iter().any(|d| !self.due_ends(&d.id).is_empty());
+        let news_left = self.devices().iter().any(|d| self.has_news(&d.id));
         self.sent()
             .iter()
             .filter(|s| queued(s))

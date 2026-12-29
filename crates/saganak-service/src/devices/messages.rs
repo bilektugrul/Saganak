@@ -10,6 +10,7 @@ use super::book::{Device, DeviceKind};
 use super::client::Answered;
 use super::files::checked_files;
 use super::pair::{PairError, Step};
+use super::received::FileNews;
 use super::{HELLO, PAIR, Seen, is_uid};
 use crate::requests::{Offer, OfferedFile, RefusedRequest, RequestPayload};
 use crate::service::DownloadService;
@@ -135,6 +136,9 @@ pub(super) struct Letter {
     /// The offers the sender ended, by their numbers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<String>,
+    /// How far the files are that the receiver offered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub news: Vec<FileNews>,
 }
 
 /// A sender's number without the part a split request got.
@@ -234,8 +238,12 @@ impl DownloadService {
         };
         self.answers_seen(from, &letter.seen);
         self.take_answers(&device, &letter.answers);
+        self.take_news(&device, &letter.news);
         self.take_ended(&device, &letter.ended);
         self.hurry_sent(from);
+        if self.has_news(from) {
+            self.inner.devices.wake.notify_one();
+        }
         let (status, mut told) = match letter.note {
             Note::Hello { .. } => {
                 let (name, kind) = self.introduce();

@@ -9,6 +9,7 @@ mod find;
 mod messages;
 mod outbox;
 mod pair;
+mod received;
 mod serve;
 mod shared;
 mod tls;
@@ -241,6 +242,7 @@ impl DownloadService {
             answers: Vec::new(),
             seen: Vec::new(),
             ended: Vec::new(),
+            news: Vec::new(),
         })
         .ok()?;
         client::send(&me, address, Some(id), MESSAGE, Some(&body), Duration::from_secs(10))
@@ -318,6 +320,7 @@ impl DownloadService {
                 self.settle_sent(&device, &row.uid, SentState::Failed, Some("unpaired"));
             }
             self.change_book(|b| b.devices.retain(|d| d.id != id));
+            self.part_from(&device);
             self.recheck_files();
             lock(&self.inner.devices.pairing).forget(id);
             self.devices_changed();

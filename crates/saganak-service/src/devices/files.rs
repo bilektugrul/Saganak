@@ -11,9 +11,9 @@ use saganak_domain::torrent::names::{NameRules, check_component};
 use saganak_engine::now_ms;
 
 use super::book::Device;
-use super::messages::{Note, sender_key};
+use super::messages::Note;
 use super::outbox::{MAX_QUEUED, WriteError, told_state};
-use super::{HELLO, client, is_uid, to_hex};
+use super::{HELLO, client, to_hex};
 use crate::requests::{OfferedFile, clean_text};
 use crate::service::{DownloadService, Inner};
 
@@ -273,13 +273,6 @@ impl DownloadService {
         }
     }
 
-    /// The device took back what it offered.
-    pub(super) fn take_ended(&self, device: &Device, uids: &[String]) {
-        for uid in uids.iter().filter(|u| is_uid(u)) {
-            self.withdraw_request(&sender_key(&device.id), uid);
-        }
-    }
-
     /// Whether this device can connect to the other one, which files are fetched through. Any answer will do.
     pub(super) async fn reaches(&self, id: &str) -> bool {
         let (Some(me), Some(address)) = (self.known_key(), self.device(id).and_then(|d| d.address)) else {
@@ -318,9 +311,7 @@ impl DownloadService {
             files: files.collect(),
         };
         let told = self.write(&device, note, true).await?;
-        if let Err(e) = sent.touch(&row.uid, now_ms()) {
-            self.sent_failed(&e);
-        }
+        self.touch_offer(&row.uid);
         let blocked = (told.reachable == Some(false)).then_some("blocked");
         self.settle_sent(&device, &row.uid, told_state(&told), blocked);
         Ok(())

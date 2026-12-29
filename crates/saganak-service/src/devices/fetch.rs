@@ -247,6 +247,9 @@ impl Inner {
         if let Err(e) = self.db.received().insert_all(&files, now_ms()) {
             self.received_failed(&e);
         }
+        for f in &files {
+            self.follow_download(f.download);
+        }
     }
 
     pub(super) fn received_failed(&self, e: &saganak_store::Error) {
