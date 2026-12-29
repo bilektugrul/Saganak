@@ -160,8 +160,8 @@ fn a_download_crosses_both_ways_unchanged() {
     d.total_bytes = Some(4096);
     d.network = saganak_domain::download::NetworkChoice::Own(saganak_domain::network::NetworkRule {
         avoid_metered: true,
+        avoid_public: true,
         types: [NetType::Wifi].into_iter().collect(),
-        ..saganak_domain::network::NetworkRule::default()
     });
     d.options.cookies = Some("k=v".into());
     let back: saganak_domain::download::Download = FfiDownload::from(&d).into();
@@ -194,6 +194,39 @@ fn the_core_starts_and_keeps_settings() {
     assert!(id > 0);
     core.delete_stats_file(id);
     assert!(core.stats("ALL".into(), None, None).largest.is_none());
+    core.rt.block_on(core.service.shutdown());
+}
+
+#[test]
+fn settings_always_come_with_every_network_rule() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let read = |json: &str| serde_json::from_str::<serde_json::Value>(json).unwrap_or_default();
+    let mut settings = read(&core.settings_json());
+    for row in [
+        "network",
+        "network_torrent",
+        "network_share",
+        "network_receive",
+        "network_send",
+    ] {
+        assert!(settings[row]["types"].is_array(), "{row}");
+    }
+    assert_eq!(settings["torrent_seed_metered"], false);
+    settings["network_share"]["avoid_metered"] = false.into();
+    let saved = read(&core.update_settings_json(settings.to_string()).unwrap_or_default());
+    assert_eq!(saved["network_share"]["avoid_metered"], false);
+    assert_eq!(saved["torrent_seed_metered"], true, "older versions read this one");
+    core.rt.block_on(core.service.shutdown());
+}
+
+#[test]
+fn a_held_download_names_the_network() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(core.network_hold(1), Vec::<String>::new(), "there is no such download");
     core.rt.block_on(core.service.shutdown());
 }
 
@@ -357,9 +390,9 @@ fn the_receiver_turns_links_into_requests() {
 
 #[test]
 fn a_torrent_summary_carries_its_fixed_facts() {
-    use saganak_domain::torrent::{InfoHash, TorrentSpec, WaitReason};
+    use saganak_domain::torrent::{InfoHash, SeedStop, TorrentSpec, WaitReason};
 
-    let spec = TorrentSpec {
+    let mut spec = TorrentSpec {
         hash: Some(InfoHash::v1([0xab; 20])),
         name: "Pack".into(),
         private: true,
@@ -378,7 +411,10 @@ fn a_torrent_summary_carries_its_fixed_facts() {
     );
     assert_eq!(s.wait.as_deref(), Some("DiskGone"));
     assert_eq!(s.comment.as_deref(), Some("Made for a test"));
+    assert!(!s.share_waits);
     assert!(s.magnet.is_some_and(|m| m.starts_with("magnet:?xt=urn:btih:abab")));
+    spec.seed_stop = Some(SeedStop::Metered);
+    assert!(crate::torrent_records::FfiTorrentSummary::from(&spec).share_waits);
 }
 
 #[cfg(feature = "torrent")]

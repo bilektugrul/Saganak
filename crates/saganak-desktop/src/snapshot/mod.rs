@@ -4,6 +4,7 @@
 
 mod devices;
 mod language;
+mod network_rules;
 mod requests;
 mod showcase;
 mod spoken;
@@ -803,7 +804,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            14, 34, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
+            14, 34, 3, 3, 6, 10, 5, 8, 8, 4, 25, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -3560,6 +3561,7 @@ pub(super) fn fill_settings(w: &SettingsWindow) {
     );
     crate::app::site_rules_page::fill(&st, &s, comma());
     crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
+    network_rules::fill(&st, &s, network_rules::HOME);
 }
 
 fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {

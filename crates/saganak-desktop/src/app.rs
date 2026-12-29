@@ -35,7 +35,7 @@ pub mod devices;
 mod diagnose;
 mod extension_offer;
 mod language;
-mod network_rules;
+pub mod network_rules;
 pub mod pick;
 pub use language::{load_translations, log_unread};
 pub mod logs;
@@ -1898,6 +1898,10 @@ mod tests {
         d.status = Status::Completed;
         d.total_bytes = Some(10);
         assert_eq!(ui_row(&d, None, false, false, &f), ui_row(&d, None, false, false, &f));
+        let mut list = ListState::default();
+        assert_eq!(list_row_with(&d, &list, None, &f).hold, "");
+        list.holds.insert(d.id, "public network".into());
+        assert_eq!(list_row_with(&d, &list, None, &f).hold, "public network");
     }
 
     fn ids(list: &[i32]) -> Vec<DownloadId> {

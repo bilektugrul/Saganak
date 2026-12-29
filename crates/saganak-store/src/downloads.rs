@@ -409,8 +409,8 @@ mod tests {
         d.resume_support = ResumeSupport::Supported;
         d.network = NetworkChoice::Own(NetworkRule {
             avoid_metered: true,
+            avoid_public: true,
             types: BTreeSet::from([NetType::Wifi]),
-            ..NetworkRule::default()
         });
         d.options = RequestOptions {
             user_agent: Some("UA".into()),
@@ -442,6 +442,19 @@ mod tests {
             ..Default::default()
         };
         d
+    }
+
+    #[test]
+    fn networks_of_a_newer_version_are_skipped() {
+        let rule = parse_rule("WIFI, SATELLITE,NOT_PUBLIC", false);
+        let expected = NetworkRule {
+            avoid_metered: false,
+            avoid_public: true,
+            types: BTreeSet::from([NetType::Wifi]),
+        };
+        assert_eq!(rule, expected);
+        assert_eq!(parse_rule(&net_names(&rule), false), expected);
+        assert!(!parse_rule("WIRED", false).avoid_public);
     }
 
     #[test]

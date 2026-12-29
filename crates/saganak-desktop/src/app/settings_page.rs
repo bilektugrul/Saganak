@@ -860,6 +860,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_network_rules_are_reset_on_their_own_page() {
+        use saganak_domain::network::{NetColumn, TransferKind};
+        let mut s = Settings {
+            torrent_metered_upload_kib: 64,
+            ..Settings::default()
+        };
+        s.set_cell(TransferKind::Share, NetColumn::Metered, true);
+        let torrents = reset(cat::TORRENTS, s.clone());
+        assert!(torrents.rule(TransferKind::Share).everywhere());
+        assert_eq!(torrents.torrent_metered_upload_kib, 64);
+        assert_eq!(reset(cat::SPEED, s), Settings::default());
+    }
+
+    #[test]
     fn keys_change_the_right_settings() {
         let mut s = Settings::default();
         set_int(&mut s, "theme", 2);

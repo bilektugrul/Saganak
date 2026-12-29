@@ -68,7 +68,7 @@ pub const OFFLINE: NetworkState = NetworkState {
 
 pub struct App {
     pub service: DownloadService,
-    network: watch::Sender<NetworkState>,
+    pub network: watch::Sender<NetworkState>,
 }
 
 pub fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Settings)) -> App {
@@ -105,7 +105,7 @@ pub fn start_telling(
     App { service, network }
 }
 
-fn item(url: &str, name: &str, out: &Path) -> Download {
+pub fn item(url: &str, name: &str, out: &Path) -> Download {
     let mut d = Download::new(url, name, now_ms());
     d.storage = StorageTarget {
         kind: StorageKind::Path,
@@ -137,11 +137,11 @@ pub async fn wait_for(app: &App, id: DownloadId, what: &str, done: impl Fn(&Down
     }
 }
 
-async fn wait_status(app: &App, id: DownloadId, status: Status) -> Download {
+pub async fn wait_status(app: &App, id: DownloadId, status: Status) -> Download {
     wait_for(app, id, &format!("{status:?}"), |d| d.status == status).await
 }
 
-async fn wait_live(app: &App, id: DownloadId, at_least: u64) {
+pub async fn wait_live(app: &App, id: DownloadId, at_least: u64) {
     let mut live = app.service.live();
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
@@ -157,7 +157,7 @@ async fn wait_live(app: &App, id: DownloadId, at_least: u64) {
     }
 }
 
-async fn log_text(app: &App) -> String {
+pub async fn log_text(app: &App) -> String {
     app.service.logger().flush().await;
     app.service
         .logger()
@@ -798,7 +798,7 @@ async fn finished_files_moved_away_are_noticed_and_can_be_found_again() {
     assert!(app.service.missing_files().await.is_empty());
 }
 
-fn slow_source() -> Config {
+pub fn slow_source() -> Config {
     Config {
         chunk_delay: std::time::Duration::from_millis(20),
         ..Config::default()
@@ -1934,7 +1934,7 @@ async fn downloads_an_ftp_link() {
 }
 
 /// A ZIP with each `(name, data, deflate)` entry.
-fn make_zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
+pub fn make_zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
     use std::io::Write;
     let mut out = Vec::new();
     let mut central = Vec::new();

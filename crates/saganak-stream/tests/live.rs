@@ -116,3 +116,48 @@ async fn stops_when_told_and_at_the_time_limit() {
         .unwrap();
     assert_eq!(end, LiveEnd::Stopped);
 }
+
+#[tokio::test]
+async fn a_held_recording_asks_for_nothing() {
+    let server = FileServer::start().await;
+    serve(&server, Arc::new(AtomicU64::new(0)), None);
+    let sink = Arc::new(MemorySink::with_bytes(Vec::new()));
+    let (mut recorder, _) = make(&server, &sink, None);
+    let (_gate, closed) = watch::channel(false);
+    recorder.network = Some(closed);
+    let (stop, rx) = watch::channel(false);
+    // The recorder is asked first, so without the gate it would be on its way to the playlist by now.
+    let (end, _) = tokio::join!(recorder.record(rx), async { stop.send_replace(true) });
+    assert_eq!(end.unwrap(), LiveEnd::Stopped);
+    assert_eq!(server.hits(), 0);
+}
+
+#[tokio::test]
+async fn a_recording_held_for_a_while_goes_on_at_the_edge() {
+    let server = FileServer::start().await;
+    let reads = Arc::new(AtomicU64::new(0));
+    let (gate, on) = watch::channel(true);
+    let gate = Arc::new(gate);
+    let closing = Arc::clone(&gate);
+    server.route("/live/seg12.ts", move |_, _| {
+        closing.send_replace(false);
+        Reply::ok(segment(12))
+    });
+    serve(&server, Arc::clone(&reads), None);
+    let sink = Arc::new(MemorySink::with_bytes(Vec::new()));
+    let (mut recorder, progress) = make(&server, &sink, Some(Duration::from_secs(2)));
+    recorder.network = Some(on);
+    let (_stop, rx) = watch::channel(false);
+    let reopening = async {
+        while progress.segments.load(Ordering::Relaxed) == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        reads.store(20, Ordering::SeqCst);
+        gate.send_replace(true);
+    };
+    let recording = async { tokio::join!(recorder.record(rx), reopening) };
+    let (end, ()) = tokio::time::timeout(Duration::from_secs(30), recording).await.unwrap();
+    assert_eq!(end.unwrap(), LiveEnd::Limit);
+    let expected: Vec<u8> = [12, 30].into_iter().flat_map(segment).collect();
+    assert_eq!(sink.bytes(), expected, "what was broadcast meanwhile is left out");
+}
