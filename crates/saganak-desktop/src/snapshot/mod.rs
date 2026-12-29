@@ -341,6 +341,12 @@ fn renders_the_log() {
 }
 
 #[test]
+fn the_menu_of_a_record_opens_by_keys() {
+    let (window, app) = open_dark();
+    check_log_menu(&app, &window);
+}
+
+#[test]
 fn renders_the_settings() {
     let _main = open_dark();
     let (window, w) = open_settings(ThemeMode::Light, fill_settings);
@@ -3125,6 +3131,55 @@ fn render_stats_days(
     assert_eq!(*calls.borrow(), ["move 1", "move -7", "month 1", "pick 12", "show"]);
     press(window, Key::Escape);
     assert!(!st.get_picking());
+}
+
+fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    app.set_section(2);
+    let s = app.global::<crate::LogState>();
+    let record = |id, message: &str| crate::LogRow {
+        id,
+        time: "14:02:11".into(),
+        level: 1,
+        message: message.into(),
+        of_download: true,
+        can_show: true,
+        ..crate::LogRow::default()
+    };
+    s.set_loaded(true);
+    s.set_rows(ModelRc::new(VecModel::from(vec![
+        crate::LogRow {
+            header: true,
+            ..crate::LogRow::default()
+        },
+        record(1, "Download finished"),
+        record(2, "Connection 3 failed"),
+    ])));
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let (weak, log) = (app.as_weak(), Rc::clone(&calls));
+    s.on_key(move |k| {
+        log.borrow_mut().push(k.to_string());
+        weak.unwrap().global::<crate::LogState>().set_menu_for(2);
+    });
+    let log = Rc::clone(&calls);
+    s.on_copy(move |id, detailed| log.borrow_mut().push(format!("copy {id} {detailed}")));
+    let log = Rc::clone(&calls);
+    s.on_show_download(move |id| log.borrow_mut().push(format!("show {id}")));
+    settle(window, 50);
+    app.invoke_restore_focus();
+    press(window, Key::Menu);
+    save(window, "logs-menu-keys.png", 1180, 760);
+    let waiting = s.get_menu_for();
+    press(window, Key::Return);
+    chord(window, &[Key::Shift], &SharedString::from(Key::F10));
+    settle(window, 100);
+    press(window, Key::DownArrow);
+    press(window, Key::Return);
+    assert_eq!(
+        (calls.borrow().join(", "), waiting),
+        ("menu, copy 2 false, menu, show 2".to_owned(), -1),
+        "the menu is about the record it was asked for"
+    );
 }
 
 fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {

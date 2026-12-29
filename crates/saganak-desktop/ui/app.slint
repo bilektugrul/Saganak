@@ -396,6 +396,11 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (root.section == 2) {
+                if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                    keys.focus();
+                    LogState.key("menu");
+                    return accept;
+                }
                 let key = root.log-key(e.text, e.modifiers.control);
                 if (key == "") { return reject; }
                 keys.focus();

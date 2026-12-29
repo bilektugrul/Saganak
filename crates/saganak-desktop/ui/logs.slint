@@ -41,6 +41,9 @@ export global LogState {
     in-out property <length> menu-x;
     in-out property <length> menu-y;
     in-out property <int> menu-asked;
+    in-out property <bool> menu-by-keys;
+    /// The record whose line opens its menu once it is in view, asked for by a key.
+    in-out property <int> menu-for: -1;
     in-out property <bool> confirm-clear;
     in property <bool> verbose;
     in property <string> download-name;
@@ -88,6 +91,13 @@ export component LogLine inherits Rectangle {
     in property <[TableColumn]> columns;
     in property <bool> selected;
     callback picked();
+    public function open-menu(x: length, y: length, by-keys: bool) {
+        LogState.menu-row = root.item;
+        LogState.menu-x = root.absolute-position.x + x;
+        LogState.menu-y = root.absolute-position.y + y;
+        LogState.menu-by-keys = by-keys;
+        LogState.menu-asked += 1;
+    }
     property <bool> open: root.item.expanded && root.item.detail != "";
     property <color> soft: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
     property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
@@ -108,10 +118,7 @@ export component LogLine inherits Rectangle {
         }
         context-menu(x, y) => {
             root.picked();
-            LogState.menu-row = root.item;
-            LogState.menu-x = self.absolute-position.x + x;
-            LogState.menu-y = self.absolute-position.y + y;
-            LogState.menu-asked += 1;
+            root.open-menu(x, y, false);
         }
         Icon {
             x: Locale.at(16px, self.width, parent.width);
@@ -179,6 +186,18 @@ component PageLine inherits Rectangle {
         columns: root.columns;
         selected: LogState.selected == root.item.id;
         picked => { LogState.selected = root.item.id; }
+    }
+    if !root.item.header && LogState.menu-for == root.item.id: Rectangle {
+        width: 0;
+        height: 0;
+        Timer {
+            interval: 16ms;
+            running: true;
+            triggered => {
+                LogState.menu-for = -1;
+                line.open-menu(24px, Metrics.line, true);
+            }
+        }
     }
 }
 
@@ -305,6 +324,7 @@ export component LogMenu inherits Rectangle {
         x: max(0px, min(LogState.menu-x, root.width - self.width));
         y: LogState.menu-y;
         width: 240px;
+        by-keys: LogState.menu-by-keys;
         entries: [
             { id: "copy", text: @tr("Copy message"), icon: Icons.content-copy-o, shortcut: "Ctrl+C" },
             { id: "detail", text: root.entry.detail != "" ? @tr("Copy with details") : "" },

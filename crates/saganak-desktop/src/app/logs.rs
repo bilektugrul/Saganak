@@ -246,14 +246,19 @@ impl Presenter {
             "down" => at.map_or(0, |i| (i + 1).min(last)),
             "home" => 0,
             "end" => last,
+            "menu" => at.unwrap_or(0),
             "toggle" if at.is_some() => return self.log_toggled(chosen),
             "copy" if at.is_some() => return self.log_copy(chosen, false),
             _ => return,
         };
+        s.set_menu_for(-1);
         if let Some((row, id)) = records.get(to) {
             s.set_selected(*id);
             s.set_reveal_row(i32::try_from(*row).unwrap_or(0));
             s.set_reveal(s.get_reveal().wrapping_add(1));
+            if key == "menu" {
+                s.set_menu_for(*id);
+            }
         }
     }
 
