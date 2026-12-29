@@ -1052,6 +1052,7 @@ export component AddForm inherits Rectangle {
             queues: AddState.queues;
             queue <=> AddState.queue;
             change-location => { AddState.change-location(); }
+            accepted => { AddState.ask-submit += 1; }
             y: form-scroll.height;
             width: root.width;
             height: parent.height - form-scroll.height - foot.height;

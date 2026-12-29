@@ -137,6 +137,7 @@ component TorrentOptions inherits Rectangle {
     in property <[string]> queues;
     in-out property <int> queue;
     callback change-location();
+    callback accepted();
     property <int> at: -1;
     vertical-stretch: 0;
     column := LabelColumn { labels: [@tr("Content layout"), root.queues.length > 1 ? @tr("Queue") : ""]; room: 100000px; }
@@ -164,7 +165,7 @@ component TorrentOptions inherits Rectangle {
             error: TorrentAddState.name-problem != "";
             supporting: TorrentAddState.name-problem != "" ? TorrentAddState.name-problem : @tr("Files go to {}", TorrentAddState.goes-to);
             edited => { TorrentAddState.root-edited(); }
-            accepted => { AddState.ask-submit += 1; }
+            accepted => { root.accepted(); }
         }
         Dropdown {
             label: @tr("Content layout");
@@ -259,6 +260,7 @@ export component TorrentForm inherits Rectangle {
     in property <[string]> queues;
     in-out property <int> queue;
     callback change-location();
+    callback accepted();
     property <bool> narrow: root.width < 760px;
     property <length> side: root.narrow ? root.width : 336px;
     property <length> top: root.narrow ? min(options.preferred-height + 24px, max(150px, root.height / 2)) : root.height;
@@ -295,6 +297,7 @@ export component TorrentForm inherits Rectangle {
                         queues: root.queues;
                         queue <=> root.queue;
                         change-location => { root.change-location(); }
+                        accepted => { root.accepted(); }
                     }
                     Rectangle { vertical-stretch: 1; min-height: 0px; }
                     Rectangle { height: 1px; vertical-stretch: 0; background: Theme.outline-variant; }
