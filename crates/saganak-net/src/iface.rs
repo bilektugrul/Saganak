@@ -173,6 +173,29 @@ fn default_gateway(route: &str) -> Option<Ipv4Addr> {
         .map(|(_, gateway)| gateway)
 }
 
+/// The device of the default route with the lowest metric; a tunnel's route has no gateway.
+fn default_device_in(route: &str) -> Option<String> {
+    route
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let metric: u32 = fields.get(6)?.parse().ok()?;
+            let device = fields.first().filter(|name| **name != "*")?;
+            (*fields.get(1)? == "00000000" && *fields.get(7)? == "00000000").then_some((metric, *device))
+        })
+        .min_by_key(|(metric, _)| *metric)
+        .map(|(_, device)| device.to_owned())
+}
+
+/// The device this computer reaches the internet with; known on Linux only.
+pub fn default_device() -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    default_device_in(&std::fs::read_to_string("/proc/net/route").ok()?)
+}
+
 /// This computer's router; known on Linux only.
 pub fn gateway() -> Option<Ipv4Addr> {
     if !cfg!(target_os = "linux") {
