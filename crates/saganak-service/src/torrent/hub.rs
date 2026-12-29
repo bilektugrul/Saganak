@@ -148,7 +148,10 @@ impl TorrentHub {
     pub fn bind(&self, id: DownloadId, key: HashKey, files: Arc<Mutex<TorrentFiles>>, counters: SeedCounters) {
         lock(&self.keys).insert(key, id);
         lock(&self.files).insert(id, files);
-        lock(&self.counters).insert(
+        let mut all = lock(&self.counters);
+        // What was last written may be a minute old.
+        let counters = all.get(&id).map_or(counters, |c| c.latest);
+        all.insert(
             id,
             Counters {
                 base: counters,
