@@ -52,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -138,6 +139,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -1101,7 +1103,7 @@ private fun DeletingSection(s: Settings, update: Update) {
 private fun ChoiceRow(title: String, description: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).heightIn(min = 48.dp).padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).selectable(selected = selected, role = Role.RadioButton, onClick = onSelect).heightIn(min = 48.dp).padding(vertical = 4.dp),
     ) {
         RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
         Column {
