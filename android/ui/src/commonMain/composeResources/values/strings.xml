@@ -491,7 +491,6 @@
     <string name="log_link_refreshed_restart">Link refreshed; file differs, restarting</string>
     <string name="log_link_refresh_failed">New link could not be probed</string>
     <string name="log_waiting_network">Waiting for network</string>
-    <string name="log_waiting_wifi">Waiting for an allowed connection (connection rule)</string>
     <string name="log_network_back">Network is back</string>
     <string name="log_system_timeout">Android foreground service time limit reached</string>
     <string name="log_fg_denied">Download service could not start (background restriction)</string>

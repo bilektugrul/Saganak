@@ -1772,6 +1772,9 @@ impl Inner {
                         },
                         &[],
                     ));
+                    if n.public {
+                        parts.push(inner.log.text("log_net_public", &[]));
+                    }
                     parts.join(" · ")
                 } else {
                     inner.log.text("log_net_none", &[])

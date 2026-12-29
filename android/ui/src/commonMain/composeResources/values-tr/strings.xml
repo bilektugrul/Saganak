@@ -480,7 +480,6 @@
     <string name="log_link_refreshed_restart">Bağlantı yenilendi; dosya farklı olduğu için baştan başlıyor</string>
     <string name="log_link_refresh_failed">Yeni bağlantı analiz edilemedi</string>
     <string name="log_waiting_network">Ağ bağlantısı bekleniyor</string>
-    <string name="log_waiting_wifi">Uygun bağlantı bekleniyor (bağlantı kuralı)</string>
     <string name="log_network_back">Ağ geri geldi</string>
     <string name="log_system_timeout">Android ön plan servis süresi doldu</string>
     <string name="log_fg_denied">İndirme servisi başlatılamadı (arka plan kısıtı)</string>

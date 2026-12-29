@@ -8446,6 +8446,31 @@ msgid "Mobile data"
 msgstr "Mobil veri (şebeke)"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_wired"
+msgid "wired connection"
+msgstr "kablolu bağlantı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_wifi"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_cellular"
+msgid "mobile data"
+msgstr "mobil veri"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_public"
+msgid "public network"
+msgstr "genel ağ"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_metered"
+msgid "metered connection"
+msgstr "tarifeli bağlantı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:unit_hour"
 msgid "h"
 msgstr "sa"
@@ -8494,6 +8519,11 @@ msgstr "sayaçsız"
 msgctxt "core:log_net_metered"
 msgid "metered"
 msgstr "sayaçlı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_net_public"
+msgid "public"
+msgstr "genel ağ"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_added"
@@ -8751,9 +8781,9 @@ msgid "Waiting for network"
 msgstr "Ağ bağlantısı bekleniyor"
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:log_waiting_wifi"
-msgid "Waiting for an allowed connection (connection rule)"
-msgstr "Uygun bağlantı bekleniyor (bağlantı kuralı)"
+msgctxt "core:log_waiting_rule"
+msgid "Waiting because of the network rule: { $a1 }"
+msgstr "Ağ kuralı yüzünden bekliyor: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_network_back"
@@ -13094,11 +13124,6 @@ msgstr "Yeni bağlantı analiz edilemedi"
 msgctxt "android:log_waiting_network"
 msgid "Waiting for network"
 msgstr "Ağ bağlantısı bekleniyor"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:log_waiting_wifi"
-msgid "Waiting for an allowed connection (connection rule)"
-msgstr "Uygun bağlantı bekleniyor (bağlantı kuralı)"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:log_network_back"
@@ -18841,6 +18866,14 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "core:log_waiting_wifi"
+#~ msgid "Waiting for an allowed connection (connection rule)"
+#~ msgstr "Uygun bağlantı bekleniyor (bağlantı kuralı)"
+
+#~ msgctxt "android:log_waiting_wifi"
+#~ msgid "Waiting for an allowed connection (connection rule)"
+#~ msgstr "Uygun bağlantı bekleniyor (bağlantı kuralı)"
 
 #~ msgctxt "android:update_downloading"
 #~ msgid "Downloading…"

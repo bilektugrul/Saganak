@@ -8407,6 +8407,31 @@ msgid "Mobile data"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_wired"
+msgid "wired connection"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_cellular"
+msgid "mobile data"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_public"
+msgid "public network"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:net_hold_metered"
+msgid "metered connection"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:unit_hour"
 msgid "h"
 msgstr ""
@@ -8454,6 +8479,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_net_metered"
 msgid "metered"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_net_public"
+msgid "public"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -8712,8 +8742,8 @@ msgid "Waiting for network"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:log_waiting_wifi"
-msgid "Waiting for an allowed connection (connection rule)"
+msgctxt "core:log_waiting_rule"
+msgid "Waiting because of the network rule: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -13036,11 +13066,6 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:log_waiting_network"
 msgid "Waiting for network"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:log_waiting_wifi"
-msgid "Waiting for an allowed connection (connection rule)"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
