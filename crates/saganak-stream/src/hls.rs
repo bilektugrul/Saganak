@@ -126,7 +126,32 @@ fn parse_master(lines: &[&str], base: &str) -> Master {
             });
         }
     }
+    drop_false_qualities(&mut variants);
     Master { variants, renditions }
+}
+
+fn height(v: &Variant) -> Option<u32> {
+    v.resolution.as_deref()?.split(['x', 'X']).nth(1)?.trim().parse().ok()
+}
+
+/// Whether the address names the height: `…/720p.m3u8`.
+fn names_height(url: &str, height: u32) -> bool {
+    let name = format!("{height}p");
+    url.match_indices(&name)
+        .any(|(at, _)| !url[..at].ends_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Some sites list one file as several qualities; the one its address names is the true one.
+fn drop_false_qualities(variants: &mut Vec<Variant>) {
+    let named: Vec<(String, u32)> = variants
+        .iter()
+        .filter_map(|v| Some((v.url.clone(), height(v)?)))
+        .filter(|(url, h)| names_height(url, *h))
+        .collect();
+    variants.retain(|v| {
+        let truth = named.iter().find(|(url, _)| *url == v.url);
+        truth.is_none_or(|(_, h)| height(v) == Some(*h))
+    });
 }
 
 /// `length@offset`; without an offset the range follows the previous one.
@@ -298,6 +323,37 @@ mod tests {
         );
         assert!((media.duration() - 12.0).abs() < 0.001);
         assert!(media.end_list);
+    }
+
+    #[test]
+    fn one_file_listed_as_several_qualities_is_one() {
+        let heights = |entries: &[(&str, &str)]| {
+            let text = entries.iter().fold("#EXTM3U\n".to_owned(), |text, (size, url)| {
+                format!("{text}#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION={size}\n{url}\n")
+            });
+            let Playlist::Master(master) = parse(&text, "https://cdn.example/play.m3u8") else {
+                panic!("a master playlist")
+            };
+            master.variants.iter().filter_map(height).collect::<Vec<_>>()
+        };
+        let all = |url| [("854x480", url), ("1280x720", url), ("1920x1080", url)];
+        let own = [("854x480", "480p.m3u8"), ("1280x720", "720p.m3u8")];
+        assert_eq!(
+            [
+                heights(&all("720p.m3u8")),
+                heights(&all("v/1080p/index.m3u8")),
+                heights(&all("index.m3u8")),
+                heights(&all("1720p.m3u8")),
+                heights(&own),
+            ],
+            [
+                vec![720],
+                vec![1080],
+                vec![480, 720, 1080],
+                vec![480, 720, 1080],
+                vec![480, 720]
+            ]
+        );
     }
 
     #[test]
