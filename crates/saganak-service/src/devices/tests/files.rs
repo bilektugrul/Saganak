@@ -677,10 +677,10 @@ const WIFI: NetworkState = NetworkState {
     public: false,
 };
 
-fn no_wifi() -> Option<NetworkRule> {
+fn no_wifi() -> NetworkRule {
     let mut rule = NetworkRule::default();
     rule.set(NetColumn::Wifi, false);
-    Some(rule)
+    rule
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -701,7 +701,7 @@ async fn the_rule_for_sending_holds_files_back() {
             a.sending().borrow().get(&sent).filter(|s| s.done > 0).copied()
         })
         .await;
-        a.update_settings(|s| s.network_send = no_wifi());
+        a.update_settings(|s| s.network_send = Some(no_wifi()));
     };
     let ((status, bytes), ()) = tokio::join!(whole, ruled);
     assert_eq!(status, 206);
@@ -725,7 +725,7 @@ async fn the_rule_for_receiving_holds_files_back() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let (a, (b, _network)) = (app(dir.path(), "Desk"), app_on(dir.path(), "Pixel", WIFI));
     pair(&a, &b).await;
-    b.update_settings(|s| s.network_receive = no_wifi());
+    b.update_settings(|s| s.network_receive = Some(no_wifi()));
     let (sent, request) = offer(&a, &b, vec![file(dir.path(), "a.txt", b"text")]).await;
     assert_eq!(b.accept_requests(&[request], &AcceptHow::default()).accepted, 1);
     let id = b.downloads()[0].id;
