@@ -30,6 +30,7 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 ring.workspace = true
 regex.workspace = true
+pulldown-cmark.workspace = true
 url.workspace = true
 jiff.workspace = true
 md-5.workspace = true

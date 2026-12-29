@@ -1764,6 +1764,12 @@
   "url": "https://github.com/dtolnay/proc-macro2"
  },
  {
+  "name": "pulldown-cmark",
+  "version": "0.13.6",
+  "license": "MIT",
+  "url": "https://github.com/raphlinus/pulldown-cmark"
+ },
+ {
   "name": "Python",
   "version": "3.15.3",
   "license": "PSF-2.0",

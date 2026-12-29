@@ -21,6 +21,7 @@ mod pages;
 mod ports;
 mod queue_order;
 mod receiver;
+mod release_notes;
 pub mod remote;
 mod repo;
 pub mod requests;
@@ -52,6 +53,7 @@ pub use ports::{
     HelperKind, NoNotifier, Notifier, PathStorage, Platform, Prepared, Router, ScriptRunner, Storage, TorrentProblem,
 };
 pub use queue_order::Move;
+pub use release_notes::{NoteBlock, NoteKind, NoteRun, VersionNotes, read_notes};
 pub use requests::{AcceptHow, AcceptQueue, Accepted, RefusedRequest, RequestPayload};
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
