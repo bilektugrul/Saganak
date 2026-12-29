@@ -1,6 +1,6 @@
 //! Answers for the command line and the local network: the download list, commands on downloads and links to download.
 
-use crate::{DownloadService, RequestPayload};
+use crate::{DownloadService, Hold, RequestPayload};
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::requests::{RequestState, Sender, SenderKind};
 use saganak_domain::settings::DeleteMode;
@@ -65,6 +65,7 @@ fn list(service: &DownloadService) -> Vec<DownloadInfo> {
                 downloaded: l.map_or(d.downloaded_bytes, |l| l.downloaded),
                 total: l.and_then(|l| l.total).or(d.total_bytes),
                 speed: l.filter(|_| d.status == Status::Downloading).map_or(0, |l| l.speed),
+                rule_waits: d.status == Status::WaitingNetwork && matches!(service.network_hold(d.id), Hold::Rule(_)),
             }
         })
         .collect()
