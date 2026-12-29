@@ -10,6 +10,7 @@ import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.core.ffi.FfiRefusedFiles
 import dev.saganak.core.ffi.FfiSending
 import dev.saganak.core.ffi.FfiSent
+import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
@@ -432,6 +433,17 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** Null when the files of these downloads were taken. */
     suspend fun sendFilesOf(device: String, ids: Collection<Long>): FfiRefusedFiles? =
         withContext(Dispatchers.IO) { core.sendFilesOf(device, ids.toList()) }
+
+    /** Keeps the file behind [fd] open to be sent and takes the descriptor over; null when it isn't a plain file. */
+    fun holdShared(fd: Int, name: String): FfiShareFile? = core.holdShared(fd, name)
+
+    /** Closes files kept open, but for those a device still fetches. */
+    fun releaseShared(files: List<FfiShareFile>) {
+        scope.launch { core.releaseShared(files.map { it.place }) }
+    }
+
+    suspend fun sendFiles(device: String, files: List<FfiShareFile>): FfiRefusedFiles? =
+        withContext(Dispatchers.IO) { core.sendFiles(device, files) }
 
     fun retrySent(id: Long) = core.retrySent(id)
 

@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name" translatable="false">Sağanak</string>
     <string name="action_download">Download</string>
+    <string name="share_to_device">Send to device</string>
 </resources>

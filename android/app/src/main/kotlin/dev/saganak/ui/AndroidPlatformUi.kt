@@ -41,6 +41,7 @@ import dev.saganak.core.AlarmScheduler
 import dev.saganak.app
 import dev.saganak.core.Logger
 import dev.saganak.core.ffi.FfiInstalled
+import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.core.localAddress
 import dev.saganak.core.str
 import dev.saganak.data.DownloadItem
@@ -277,6 +278,18 @@ class AndroidPlatformUi(
                     runCatching { activity.contentResolver.openInputStream(uri)!!.use { readUpTo(it, most) } }.getOrNull()
                 }
                 onPicked(bytes)
+            }
+        }
+        return { launcher.launch(arrayOf("*/*")) }
+    }
+
+    @Composable
+    override fun rememberSendPicker(onPicked: (List<FfiShareFile>) -> Unit): () -> Unit {
+        val scope = rememberCoroutineScope()
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) scope.launch {
+                val files = activity.app.sharedFiles.hold(uris) { toast(str(it)) }
+                if (files.isNotEmpty()) onPicked(files)
             }
         }
         return { launcher.launch(arrayOf("*/*")) }

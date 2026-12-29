@@ -21,8 +21,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.saganak.core.str
 import dev.saganak.engine.UrlPatterns
 import dev.saganak.service.LinkReceiverService
 import dev.saganak.ui.TorrentText
@@ -45,12 +47,14 @@ import dev.saganak.ui.Pages
 import dev.saganak.ui.PauseConfirmDialog
 import dev.saganak.ui.RecheckConfirmDialog
 import dev.saganak.ui.RequestsScreen
+import dev.saganak.ui.SendFilesSheet
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.SettingsHomeScreen
 import dev.saganak.ui.theme.SaganakTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -146,6 +150,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                vm.filesToSend.collectAsState().value?.let { request -> key(request) { SendFilesSheet(vm, request) } }
                 PauseConfirmDialog(vm)
                 RecheckConfirmDialog(vm)
             }
@@ -193,6 +198,7 @@ class MainActivity : ComponentActivity() {
             openScreen.value = Screen.SettingsPage(SettingsCategory.REMOTE)
             return
         }
+        if (shareToDevice(intent)) return
         val torrents = torrentFiles(intent)
         if (torrents.isNotEmpty()) {
             vm.torrentQueue.open(torrents.map { AddRequest(torrentBytes = it) })
@@ -211,15 +217,30 @@ class MainActivity : ComponentActivity() {
         if (urls.isNotEmpty()) vm.addRequest.value = AddRequest(urls.joinToString("\n"))
     }
 
-    /** The bytes of the .torrent files another app opened or shared with Sağanak; empty for anything else. */
-    private fun torrentFiles(intent: Intent): List<ByteArray> {
+    /** Files shared through "Send to device"; false for anything else. */
+    private fun shareToDevice(intent: Intent): Boolean {
+        if (intent.component?.className != SHARE_TO_DEVICE) return false
+        val uris = sharedUris(intent)
+        if (uris.isEmpty()) return false
+        vm.viewModelScope.launch {
+            val files = app.sharedFiles.hold(uris) { platformUi.toast(str(it)) }
+            if (files.isNotEmpty()) vm.askWhereTo(files, null)
+        }
+        return true
+    }
+
+    private fun sharedUris(intent: Intent): List<Uri> {
         val stream = Intent.EXTRA_STREAM
-        val uris = when (intent.action) {
-            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+        return when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, stream, Uri::class.java))
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, stream, Uri::class.java).orEmpty()
             else -> emptyList()
         }
+    }
+
+    /** The bytes of the .torrent files another app opened or shared with Sağanak; empty for anything else. */
+    private fun torrentFiles(intent: Intent): List<ByteArray> {
+        val uris = if (intent.action == Intent.ACTION_VIEW) listOfNotNull(intent.data) else sharedUris(intent)
         return uris.mapNotNull { torrentFile(intent, it) }
     }
 
@@ -257,6 +278,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The share target for paired devices, an alias of this activity. */
+        const val SHARE_TO_DEVICE = "dev.saganak.ShareToDevice"
         const val EXTRA_OPEN_ID = "open_id"
         /** The request to show, 0 for just the list. */
         const val EXTRA_OPEN_REQUEST = "open_request"

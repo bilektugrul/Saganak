@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.saganak.core.ffi.FfiInstalled
+import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.StorageKind
 import org.jetbrains.compose.resources.StringResource
@@ -72,6 +73,10 @@ interface PlatformUi {
     /** A launcher for the system file picker that hands over what the picked file holds, or null when it is larger than [most] bytes or can't be read. */
     @Composable
     fun rememberBytesPicker(most: Int, onPicked: (ByteArray?) -> Unit): () -> Unit
+
+    /** A launcher for the system file picker that keeps the picked files open to be sent to a device. */
+    @Composable
+    fun rememberSendPicker(onPicked: (List<FfiShareFile>) -> Unit): () -> Unit = {}
 
     /** Launchers that save `text()` to a file the user names, and read back a file the user picks. */
     @Composable

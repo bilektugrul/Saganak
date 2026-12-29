@@ -1601,4 +1601,15 @@
         <item quantity="one">and %1$d more file</item>
         <item quantity="other">and %1$d more files</item>
     </plurals>
+    <string name="send_files_title">Send to device</string>
+    <string name="send_files_send">Send</string>
+    <string name="send_files_note">Files go encrypted over your local network. Keep this phone on Wi-Fi until the transfer ends.</string>
+    <string name="send_files_most">At most 100 files can be sent at once</string>
+    <string name="send_not_direct">This app doesn't hand the file over directly; save it first</string>
+    <string name="device_seen_later">Seen %1$s; sent once it can be reached</string>
+    <string name="device_cannot_receive">Sağanak there can't receive files; update it</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
 </resources>

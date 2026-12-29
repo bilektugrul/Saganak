@@ -78,6 +78,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Turned on while there is a paired device. -->
+        <activity-alias
+            android:name=".ShareToDevice"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_to_device"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".service.DownloadService"
             android:exported="false"

@@ -3,7 +3,9 @@ package dev.saganak
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import dev.saganak.core.Logger
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import dev.saganak.storage.SharedFiles
 import dev.saganak.storage.StorageManager
 import dev.saganak.ui.waiting
 import java.io.File
@@ -64,6 +67,7 @@ class SaganakApp : Application() {
             combine(prefs.settings.map { it.receiveLinks }, controller.offersOpen) { links, files -> links to files }.distinctUntilChanged()
                 .collect { LinkReceiverService.sync(this@SaganakApp) }
         }
+        MainScope().launch { controller.devices.map { it.isNotEmpty() }.distinctUntilChanged().collect { offerSharing(it) } }
         // Pairing turns receiving on in the core.
         MainScope().launch { controller.pairing.collect { if (it is FfiPairView.Done) prefs.reload() } }
         MainScope().launch {
@@ -74,6 +78,15 @@ class SaganakApp : Application() {
         }
     }
 
+    /** Shows "Send to device" in other apps' share menus while there is a paired device. */
+    private fun offerSharing(on: Boolean) {
+        val target = ComponentName(this, MainActivity.SHARE_TO_DEVICE)
+        val wanted = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val now = packageManager.getComponentEnabledSetting(target)
+        if (now == wanted || !on && now == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) return
+        packageManager.setComponentEnabledSetting(target, wanted, PackageManager.DONT_KILL_APP)
+    }
+
     /** Whether the app is in front. */
     @Volatile
     var uiVisible = false
@@ -82,6 +95,7 @@ class SaganakApp : Application() {
     val python by lazy { PythonFiles(this) }
     val prefs by lazy { Prefs(SharedPrefsStore(getSharedPreferences("settings", MODE_PRIVATE)), controller) }
     val storage by lazy { StorageManager(this) }
+    val sharedFiles by lazy { SharedFiles(this, controller) }
     val network by lazy { AndroidNetworkMonitor(this) }
     val scheduler by lazy { AlarmScheduler(this) }
     val notifier by lazy { Notifier(this, storage, prefs) }

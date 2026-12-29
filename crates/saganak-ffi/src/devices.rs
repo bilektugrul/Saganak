@@ -6,7 +6,7 @@ use saganak_domain::download::DownloadId;
 use saganak_domain::requests::SentRequest;
 use saganak_ipc::{AddMessage, Item};
 use saganak_service::{
-    Device, DeviceKind, Found, PairView, RefusedFiles, SendingStats, sendable_item, sendable_torrent,
+    Device, DeviceKind, Found, PairView, RefusedFiles, SendingStats, ShareFile, sendable_item, sendable_torrent,
 };
 
 use crate::records::FfiDownload;
@@ -39,6 +39,8 @@ pub struct FfiDevice {
     pub name: String,
     pub kind: FfiDeviceKind,
     pub seen_at: i64,
+    /// Whether it can receive files; `None` while that isn't known.
+    pub files: Option<bool>,
 }
 
 impl From<&Device> for FfiDevice {
@@ -48,6 +50,7 @@ impl From<&Device> for FfiDevice {
             name: d.name.clone(),
             kind: d.kind.into(),
             seen_at: d.seen_at,
+            files: d.files,
         }
     }
 }
@@ -134,6 +137,14 @@ pub struct FfiSentOffer {
     pub done: u64,
     pub paused: bool,
     pub failed: bool,
+}
+
+/// A file to send that is kept open.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiShareFile {
+    pub place: String,
+    pub name: String,
+    pub size: u64,
 }
 
 /// Files on their way to a device.
@@ -291,6 +302,33 @@ impl Core {
         let files = self.service.shareable(&ids);
         let sent = files.and_then(|files| self.service.send_files(&device, files));
         sent.err().map(Into::into)
+    }
+
+    /// Keeps a file another app handed over open to be sent, and takes its descriptor over; `None` when it isn't a
+    /// plain file.
+    pub fn hold_shared(&self, fd: i32, name: String) -> Option<FfiShareFile> {
+        let file = crate::host::file_of(fd);
+        let meta = file.metadata().ok().filter(std::fs::Metadata::is_file)?;
+        Some(FfiShareFile {
+            place: self.service.hold_file(file),
+            name,
+            size: meta.len(),
+        })
+    }
+
+    /// Closes files kept open, but for those a device still fetches.
+    pub fn release_shared(&self, places: Vec<String>) {
+        self.service.release_files(places.iter().map(String::as_str));
+    }
+
+    /// Sends files kept open to a paired device.
+    pub fn send_files(&self, device: String, files: Vec<FfiShareFile>) -> Option<FfiRefusedFiles> {
+        let _guard = self.rt.enter();
+        let files = files.into_iter().map(|f| ShareFile {
+            place: f.place,
+            name: f.name,
+        });
+        self.service.send_files(&device, files.collect()).err().map(Into::into)
     }
 
     /// Whether files are offered to a device that hasn't fetched them all.

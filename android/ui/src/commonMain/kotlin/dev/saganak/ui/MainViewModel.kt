@@ -1,6 +1,9 @@
 package dev.saganak.ui
 
+import dev.saganak.core.ffi.FfiDevice
+import dev.saganak.core.ffi.FfiRefusedFiles
 import dev.saganak.core.ffi.FfiRequest
+import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,9 +39,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -115,6 +120,49 @@ class MainViewModel(
     /** Text from sharing/clipboard/browser to open in the add sheet. */
     val addRequest = MutableStateFlow<AddRequest?>(null)
     val torrentQueue = TorrentQueue(controller, addRequest, viewModelScope)
+
+    private val _filesToSend = MutableStateFlow<FilesToSend?>(null)
+    /** Files a device is being chosen for. */
+    val filesToSend: StateFlow<FilesToSend?> = _filesToSend.asStateFlow()
+
+    fun askWhereTo(request: FilesToSend) {
+        _filesToSend.getAndUpdate { request }?.close?.invoke()
+    }
+
+    /** The files of finished downloads. */
+    fun askWhereTo(items: List<DownloadItem>, onSent: () -> Unit = {}) {
+        val ids = items.map { it.id }
+        askWhereTo(FilesToSend(items.map { FileToSend(it.fileName, it.totalBytes.coerceAtLeast(0)) }, onSent = onSent) { controller.sendFilesOf(it, ids) })
+    }
+
+    /** Files kept open. */
+    fun askWhereTo(files: List<FfiShareFile>, device: String?) = askWhereTo(
+        FilesToSend(files.map { FileToSend(it.name, it.size.toLong()) }, device, close = { controller.releaseShared(files) }) { controller.sendFiles(it, files) },
+    )
+
+    fun closeSend(request: FilesToSend) {
+        if (_filesToSend.compareAndSet(request, null)) request.close()
+    }
+
+    /** Offers the files to each device by itself; [done] gets those that took them and the first that didn't. */
+    fun sendFiles(
+        request: FilesToSend, devices: List<FfiDevice>,
+        done: suspend (List<FfiDevice>, Pair<FfiDevice, FfiRefusedFiles>?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val answers = devices.map { it to request.send(it.id) }
+            val refused = answers.firstNotNullOfOrNull { (device, why) -> why?.let { device to it } }
+            if (refused == null) {
+                request.onSent()
+                closeSend(request)
+            }
+            done(answers.filter { it.second == null }.map { it.first }, refused)
+        }
+    }
+
+    override fun onCleared() {
+        _filesToSend.value?.let(::closeSend)
+    }
 
     val visible: StateFlow<List<DownloadItem>> = combine(all, deleted, filter, settings) { live, gone, f, s ->
         val q = f.query.trim()

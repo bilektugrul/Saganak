@@ -2,4 +2,5 @@
 <!-- Written by scripts/i18n.mjs from i18n/tr.po; change that file instead. -->
 <resources>
     <string name="action_download">İndir</string>
+    <string name="share_to_device">Cihaza gönder</string>
 </resources>

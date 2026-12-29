@@ -194,7 +194,6 @@ fun MainScreen(
     var confirmPurge by remember { mutableStateOf<Set<Long>?>(null) }
     val sendTo = rememberDeviceSender(vm.controller, vm::clearSelection)
     val sendLabel = sendLabel(vm.controller)
-    val sendFiles = rememberFileSender(vm.controller, vm::clearSelection)
     var confirmEmpty by remember { mutableStateOf(false) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
 
@@ -359,7 +358,7 @@ fun MainScreen(
                                         onClick = {
                                             val ids = selection
                                             more = false
-                                            sendFiles { device -> vm.controller.sendFilesOf(device, ids) }
+                                            vm.askWhereTo(all.filter { it.id in ids }, vm::clearSelection)
                                         },
                                     )
                                     if (sendLabel != null && all.none { it.id in selection && it.fromDevice != null }) DropdownMenuItem(
@@ -574,7 +573,7 @@ fun MainScreen(
                                     onRestart = { confirmRestart = setOf(item.id) },
                                     onDelete = { confirmDelete = setOf(item.id) },
                                     onSend = { sendTo { device -> vm.controller.sendDownloads(device, listOf(item.id)) } },
-                                    onSendFile = { sendFiles { device -> vm.controller.sendFilesOf(device, listOf(item.id)) } },
+                                    onSendFile = { vm.askWhereTo(listOf(item)) },
                                     close = close,
                                 )
                             },

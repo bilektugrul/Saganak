@@ -161,7 +161,9 @@ fun DetailScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
                     if (item != null) {
-                        if (sendLabel != null && item.fromDevice == null) IconButton(onClick = { sendTo { device -> vm.controller.sendDownloads(device, listOf(id)) } }) {
+                        if (sendLabel != null && item.isOneFile && !missing) IconButton(onClick = { vm.askWhereTo(listOf(item)) }) {
+                            Icon(Icons.Outlined.Devices, stringResource(Res.string.device_send_file))
+                        } else if (sendLabel != null && item.fromDevice == null) IconButton(onClick = { sendTo { device -> vm.controller.sendDownloads(device, listOf(id)) } }) {
                             Icon(Icons.Outlined.Devices, sendLabel)
                         }
                         if (item.fromDevice == null || item.isOneFile) IconButton(onClick = { platform.share(item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }

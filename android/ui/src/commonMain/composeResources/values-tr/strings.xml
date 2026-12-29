@@ -1590,4 +1590,15 @@
         <item quantity="one">ve %1$d dosya daha</item>
         <item quantity="other">ve %1$d dosya daha</item>
     </plurals>
+    <string name="send_files_title">Cihaza gönder</string>
+    <string name="send_files_send">Gönder</string>
+    <string name="send_files_note">Dosyalar yerel ağınızdan şifreli gider. Aktarım bitene kadar bu telefon Wi-Fi'da kalmalı.</string>
+    <string name="send_files_most">Bir kerede en çok 100 dosya gönderilebilir</string>
+    <string name="send_not_direct">Bu uygulama dosyayı doğrudan vermiyor; önce kaydedin</string>
+    <string name="device_seen_later">%1$s görüldü; ulaşılınca gönderilir</string>
+    <string name="device_cannot_receive">Oradaki Sağanak dosya alamıyor; güncelleyin</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d dosya</item>
+        <item quantity="other">%1$d dosya</item>
+    </plurals>
 </resources>

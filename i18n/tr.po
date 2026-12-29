@@ -19065,10 +19065,57 @@ msgid_plural "and %1$d more files"
 msgstr[0] "ve %1$d dosya daha"
 msgstr[1] "ve %1$d dosya daha"
 
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_files_title"
+msgid "Send to device"
+msgstr "Cihaza gönder"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_files_send"
+msgid "Send"
+msgstr "Gönder"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_files_note"
+msgid "Files go encrypted over your local network. Keep this phone on Wi-Fi until the transfer ends."
+msgstr "Dosyalar yerel ağınızdan şifreli gider. Aktarım bitene kadar bu telefon Wi-Fi'da kalmalı."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_files_most"
+msgid "At most 100 files can be sent at once"
+msgstr "Bir kerede en çok 100 dosya gönderilebilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_not_direct"
+msgid "This app doesn't hand the file over directly; save it first"
+msgstr "Bu uygulama dosyayı doğrudan vermiyor; önce kaydedin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_seen_later"
+msgid "Seen %1$s; sent once it can be reached"
+msgstr "%1$s görüldü; ulaşılınca gönderilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_cannot_receive"
+msgid "Sağanak there can't receive files; update it"
+msgstr "Oradaki Sağanak dosya alamıyor; güncelleyin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:files_count"
+msgid "%1$d file"
+msgid_plural "%1$d files"
+msgstr[0] "%1$d dosya"
+msgstr[1] "%1$d dosya"
+
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
 msgid "Download"
 msgstr "İndir"
+
+#: android/app/src/main/res/values/strings.xml
+msgctxt "android:app/share_to_device"
+msgid "Send to device"
+msgstr "Cihaza gönder"
 
 #: browser/shared/_locales/en/messages.json
 msgctxt "ext:extDescription"
