@@ -3621,7 +3621,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/mini.slint
 msgctxt "desktop:MiniWindow"
+msgid "Open Sağanak"
+msgstr ""
+
+#: crates/saganak-desktop/ui/mini.slint
+msgctxt "desktop:MiniWindow"
 msgid "Nothing downloading"
+msgstr ""
+
+#: crates/saganak-desktop/ui/mini.slint
+msgctxt "desktop:MiniWindow"
+msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -5074,6 +5084,46 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
 msgid "Import backup…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Blue"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Teal"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Purple"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Pink"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Orange"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Green"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Yellow"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Light blue"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

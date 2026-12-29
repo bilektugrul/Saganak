@@ -96,7 +96,13 @@ export component IconButton inherits Rectangle {
     opacity: root.enabled ? 1 : 0.42;
     accessible-role: button;
     accessible-label: root.tooltip;
-    accessible-action-default => { root.clicked(); }
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.keyed = true;
+            root.clicked();
+        }
+    }
     KeyFocus {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
@@ -205,6 +211,13 @@ export component Button inherits Rectangle {
     opacity: root.enabled ? 1 : 0.42;
     accessible-role: button;
     accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.keyed = true;
+            root.clicked();
+        }
+    }
     StateLayer {
         border-radius: root.border-radius;
         hovered: touch.has-hover && root.enabled;
@@ -362,8 +375,10 @@ export component FilterChip inherits Rectangle {
     border-width: root.selected ? 0 : 1px;
     border-color: Theme.outline-variant;
     accessible-role: checkbox;
+    accessible-checkable: true;
     accessible-checked: root.selected;
     accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
     StateLayer {
         border-radius: root.border-radius;
         hovered: touch.has-hover;
@@ -1327,8 +1342,16 @@ export component CheckRow inherits Rectangle {
     min-width: row.preferred-width;
     preferred-width: row.preferred-width;
     accessible-role: checkbox;
+    accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.shift = false;
+            root.toggle();
+        }
+    }
     row := HorizontalLayout {
         spacing: root.text == "" ? 0px : 8px;
         padding-left: 4px;
@@ -1640,7 +1663,13 @@ export component Segmented inherits HorizontalLayout {
     in property <int> selected;
     callback picked(int);
     height: Metrics.control;
+    accessible-role: radio-group;
     for o[i] in root.options: Rectangle {
+        accessible-role: radio-button;
+        accessible-label: o;
+        accessible-checkable: true;
+        accessible-checked: i == root.selected;
+        accessible-action-default => { root.picked(i); }
         horizontal-stretch: 1;
         border-width: 1px;
         border-color: Theme.outline-variant;

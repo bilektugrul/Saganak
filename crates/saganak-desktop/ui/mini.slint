@@ -28,6 +28,10 @@ export component MiniWindow inherits Window {
         border-color: Theme.outline-variant;
         clip: true;
         drag := TouchArea {
+            accessible-role: button;
+            accessible-label: @tr("Open Sağanak");
+            accessible-description: root.active ? root.speed + ", " + root.summary : @tr("Nothing downloading");
+            accessible-action-default => { root.open-main(); }
             mouse-cursor: move;
             property <bool> was-dragged;
             pointer-event(e) => {
@@ -73,6 +77,9 @@ export component MiniWindow inherits Window {
                 if root.active: LinearProgress { progress: root.progress; }
             }
             close-button := Rectangle {
+                accessible-role: button;
+                accessible-label: @tr("Close");
+                accessible-action-default => { root.turn-off(); }
                 width: 28px;
                 height: 28px;
                 y: 0;

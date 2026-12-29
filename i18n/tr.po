@@ -3648,8 +3648,18 @@ msgstr "Bu kayıtlar kalıcı olarak silinecek."
 
 #: crates/saganak-desktop/ui/mini.slint
 msgctxt "desktop:MiniWindow"
+msgid "Open Sağanak"
+msgstr "Sağanak'ı aç"
+
+#: crates/saganak-desktop/ui/mini.slint
+msgctxt "desktop:MiniWindow"
 msgid "Nothing downloading"
 msgstr "İndirme yok"
+
+#: crates/saganak-desktop/ui/mini.slint
+msgctxt "desktop:MiniWindow"
+msgid "Close"
+msgstr "Kapat"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestFacts"
@@ -5104,6 +5114,46 @@ msgstr "Yedeği dışa aktar…"
 msgctxt "desktop:General"
 msgid "Import backup…"
 msgstr "Yedeği içe aktar…"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Blue"
+msgstr "Mavi"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Teal"
+msgstr "Camgöbeği"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Purple"
+msgstr "Mor"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Pink"
+msgstr "Pembe"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Orange"
+msgstr "Turuncu"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Green"
+msgstr "Yeşil"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Yellow"
+msgstr "Sarı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Color"
+msgid "Light blue"
+msgstr "Açık mavi"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"

@@ -97,6 +97,7 @@ export component TickTable inherits Rectangle {
                     show-focus: keys.has-focus && i == root.focused;
                     accessible-role: checkbox;
                     accessible-label: r.label;
+                    accessible-checkable: true;
                     accessible-checked: r.checked;
                     accessible-enabled: r.available;
                     accessible-action-default => { if (r.available) { root.toggled(r.index, !r.checked, false); } }

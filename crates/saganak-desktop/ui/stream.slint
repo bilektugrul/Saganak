@@ -164,6 +164,7 @@ component TrackSwitch inherits HorizontalLayout {
         background: i == StreamState.track ? Theme.secondary-container : transparent;
         accessible-role: radio-button;
         accessible-label: self.name;
+        accessible-checkable: true;
         accessible-checked: i == StreamState.track;
         accessible-action-default => { StreamState.track-picked(i); }
         label := Text {

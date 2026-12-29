@@ -568,6 +568,16 @@ component SettingRow inherits Rectangle {
     }
 }
 
+/// A row that opens something, with its own controls at the end.
+component PressRow inherits SettingRow {
+    clickable: true;
+    lead: 28px;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-description: root.description;
+    accessible-action-default => { root.pressed(); }
+}
+
 /// A row that isn't a single setting: a note, buttons, a list.
 component PlainRow inherits Rectangle {
     in property <string> anchor;
@@ -602,6 +612,7 @@ component ToggleRow inherits SettingRow {
     accessible-role: switch;
     accessible-label: root.title;
     accessible-description: root.description;
+    accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
@@ -643,6 +654,7 @@ component RadioRow inherits SettingRow {
     accessible-role: radio-button;
     accessible-label: root.title;
     accessible-description: root.description;
+    accessible-checkable: true;
     accessible-checked: root.selected;
     accessible-action-default => { root.picked(); }
     @children
@@ -658,6 +670,7 @@ component CheckLine inherits SettingRow {
     pressed => { root.toggled(!root.checked); }
     accessible-role: checkbox;
     accessible-label: root.title;
+    accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-action-default => { root.toggled(!root.checked); }
 }
@@ -699,6 +712,11 @@ component CategoryItem inherits Rectangle {
     height: Metrics.line;
     border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
+    accessible-role: list-item;
+    accessible-label: root.text;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
     touch := TouchArea { clicked => { root.clicked(); } }
@@ -1051,6 +1069,9 @@ component General inherits VerticalLayout {
 }
 
 component Appearance inherits VerticalLayout {
+    /// As theme.rs lists them.
+    property <[string]> accent-names: [@tr("Color" => "Blue"), @tr("Color" => "Teal"), @tr("Color" => "Purple"), @tr("Color" => "Pink"),
+        @tr("Color" => "Orange"), @tr("Color" => "Green"), @tr("Color" => "Yellow"), @tr("Color" => "Light blue")];
     property <bool> asking: SettingsState.confirm-places;
     changed asking => { if (!root.asking) { back.running = true; } }
     // The window takes the focus back from the closed question first.
@@ -1077,6 +1098,11 @@ component Appearance inherits VerticalLayout {
             anchor: "appearance-accent-color";
             title: @tr("Accent color");
             for c[i] in SettingsState.accents: Rectangle {
+                accessible-role: radio-button;
+                accessible-label: root.accent-names[i];
+                accessible-checkable: true;
+                accessible-checked: SettingsState.accent == i;
+                accessible-action-default => { SettingsState.set-int("accent", i); }
                 width: 40px;
                 height: 40px;
                 y: 4px;
@@ -1220,21 +1246,26 @@ component Queues inherits VerticalLayout {
                 wrap: word-wrap;
             }
         }
-        for q[i] in SettingsState.queues: SettingRow {
-            clickable: true;
-            lead: 28px;
+        for q[i] in SettingsState.queues: PressRow {
             mark: Icons.list;
             mark-tint: q.running ? Theme.primary : Theme.on-surface-variant;
             title: q.name;
             description: root.summary(q);
             pressed => { SettingsState.queue-edit(i); }
-            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+            Switch {
+                accessible-role: switch;
+                accessible-label: q.name;
+                accessible-checkable: true;
+                accessible-checked: q.running;
+                accessible-action-default => { SettingsState.queue-toggle(i, !q.running); }
+                y: (parent.height - self.height) / 2;
+                checked: q.running;
+                toggled(v) => { SettingsState.queue-toggle(i, v); }
+            }
             IconButton { icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
         }
-        SettingRow {
+        PressRow {
             anchor: "queues-add-queue";
-            clickable: true;
-            lead: 28px;
             mark: Icons.add;
             title: @tr("Add queue");
             pressed => { SettingsState.queue-edit(-1); }
@@ -3107,21 +3138,26 @@ component SiteRules inherits VerticalLayout {
         if SettingsState.rules.length == 0: PlainRow {
             Text { text: @tr("No site rules yet."); color: Theme.on-surface-variant; font-size: Type.body; }
         }
-        for r[i] in SettingsState.rules: SettingRow {
-            clickable: true;
-            lead: 28px;
+        for r[i] in SettingsState.rules: PressRow {
             mark: Icons.public-o;
             mark-tint: r.enabled ? Theme.primary : Theme.on-surface-variant;
             title: r.site;
             description: root.summary(r);
             pressed => { SettingsState.rule-edit(i); }
-            Switch { y: (parent.height - self.height) / 2; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
+            Switch {
+                accessible-role: switch;
+                accessible-label: r.site;
+                accessible-checkable: true;
+                accessible-checked: r.enabled;
+                accessible-action-default => { SettingsState.rule-toggle(i, !r.enabled); }
+                y: (parent.height - self.height) / 2;
+                checked: r.enabled;
+                toggled(v) => { SettingsState.rule-toggle(i, v); }
+            }
             IconButton { icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
         }
-        SettingRow {
+        PressRow {
             anchor: "sites-add-site-rule";
-            clickable: true;
-            lead: 28px;
             mark: Icons.add;
             title: @tr("Add site rule");
             pressed => { SettingsState.rule-edit(-1); }
@@ -3250,6 +3286,12 @@ component SearchResultItem inherits Rectangle {
     height: max(52px, row.preferred-height);
     border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
+    accessible-role: list-item;
+    accessible-label: root.before + root.hit + root.after;
+    accessible-description: root.snippet == "" ? root.place : root.place + ", " + root.snippet;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
     StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { clicked => { root.clicked(); } }
     row := HorizontalLayout {

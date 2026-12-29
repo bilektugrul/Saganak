@@ -346,6 +346,7 @@ export component RadioList inherits Rectangle {
         accessible-role: radio-button;
         accessible-label: o.title;
         accessible-description: o.description;
+        accessible-checkable: true;
         accessible-checked: i == root.selected;
         accessible-action-default => { root.picked(i); }
         Icon {
