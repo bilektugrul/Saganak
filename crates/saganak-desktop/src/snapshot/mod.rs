@@ -1494,11 +1494,32 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_update_error(failed.into());
     let error = save(window, "list-update-error.png", 1500, 760);
     app.set_update_error(SharedString::new());
+    app.set_update_by_hand(true);
+    let by_hand = save(window, "list-update-by-hand.png", 1500, 760);
+    assert_eq!(offer_buttons(app, window), ["accept", "later"], "from right to left");
+    app.set_update_by_hand(false);
     app.set_update_version(SharedString::new());
     let bar = app.global::<crate::Theme>().get_surface_container();
-    for pixels in [link, requests, update, error] {
+    for pixels in [link, requests, update, error, by_hand] {
         check_offer_bar(&pixels, bar);
     }
+}
+
+/// What the buttons of the update's bar do, from right to left, in a window 1500 px wide.
+fn offer_buttons(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<&'static str> {
+    let calls = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = Rc::clone(&calls);
+    app.on_update_install(move || log.borrow_mut().push("accept"));
+    let log = Rc::clone(&calls);
+    app.on_update_later(move || log.borrow_mut().push("later"));
+    for step in 0..32_u8 {
+        click(window, 1480.0 - 12.0 * f32::from(step), BAR + 18.0, 2);
+    }
+    app.on_update_install(|| {});
+    app.on_update_later(|| {});
+    let mut seen = calls.take();
+    seen.dedup();
+    seen
 }
 
 fn check_offer_bar(pixels: &[Rgb8Pixel], bar: slint::Color) {

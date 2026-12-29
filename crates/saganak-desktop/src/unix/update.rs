@@ -8,6 +8,18 @@ pub const EXTENSION: &str = ".dmg";
 #[cfg(not(target_os = "macos"))]
 pub const EXTENSION: &str = ".appimage";
 
+/// Whether this copy can put a newer one in its own place.
+#[cfg(target_os = "macos")]
+pub const fn can_install() -> bool {
+    true
+}
+
+/// Whether this copy can put a newer one in its own place; one from the archive or built by hand can't.
+#[cfg(not(target_os = "macos"))]
+pub fn can_install() -> bool {
+    std::env::var_os("APPIMAGE").is_some()
+}
+
 /// Starts installing `installer`; true when the app should quit now.
 #[cfg(target_os = "macos")]
 pub fn install(installer: &Path) -> bool {

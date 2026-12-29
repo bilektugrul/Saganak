@@ -35,6 +35,7 @@ impl Presenter {
                 }
                 if let (Ok(Some(r)), Some(w)) = (&found, p.window()) {
                     w.set_update_version(r.version.as_str().into());
+                    w.set_update_by_hand(!crate::os::update::can_install());
                 }
                 if let Ok(Some(r)) = found {
                     OFFER.with(|o| *o.borrow_mut() = Some(r));
@@ -50,11 +51,16 @@ impl Presenter {
         }
     }
 
-    /// Fetches the installer, starts it and quits so it can replace the running files.
+    /// Fetches the installer, starts it and quits so it can replace the running files; opens the release's page where
+    /// that can't work.
     pub(super) fn update_install(self: &Rc<Self>) {
         let Some(release) = OFFER.with(|o| o.borrow().clone()) else {
             return;
         };
+        if !crate::os::update::can_install() {
+            crate::platform::open_url(&release.page);
+            return;
+        }
         if let Some(w) = self.window() {
             w.set_update_error(SharedString::new());
             w.set_update_progress(0.0);

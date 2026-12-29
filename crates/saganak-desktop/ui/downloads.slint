@@ -121,6 +121,8 @@ export component DownloadsPane inherits Rectangle {
     in property <float> update-progress: -1;
     /// Why the last try to update failed.
     in property <string> update-error;
+    /// This copy can't install it; accepting opens its page.
+    in property <bool> update-by-hand;
     callback update-install();
     callback update-later();
     in property <string> query;
@@ -206,11 +208,12 @@ export component DownloadsPane inherits Rectangle {
             title: @tr("Sağanak {} is available", root.update-version);
             text: root.update-progress >= 0 ? @tr("Downloading… {}%", Math.round(root.update-progress * 100))
                 : root.update-error != "" ? root.update-error
+                : root.update-by-hand ? @tr("This copy can't update itself; get the new one from its page.")
                 : @tr("It downloads and installs; Sağanak closes while it does.");
             wrong: root.update-progress < 0 && root.update-error != "";
             busy: root.update-progress >= 0;
             dismiss-text: @tr("Later");
-            accept-text: @tr("Update");
+            accept-text: root.update-by-hand ? @tr("Open page") : @tr("Update");
             dismiss => { root.update-later(); }
             accept => { root.update-install(); }
         }

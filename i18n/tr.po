@@ -2846,8 +2846,18 @@ msgstr "İndiriliyor… %{}"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "This copy can't update itself; get the new one from its page."
+msgstr "Bu kopya kendini güncelleyemiyor; yenisini sayfasından indirin."
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "It downloads and installs; Sağanak closes while it does."
 msgstr "İndirilip kurulur; kurulum sırasında Sağanak kapanır."
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Open page"
+msgstr "Sayfayı aç"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
