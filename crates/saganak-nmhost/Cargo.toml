@@ -18,6 +18,9 @@ tokio.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 
+[build-dependencies]
+embed-resource.workspace = true
+
 [dev-dependencies]
 saganak-tempdir.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
