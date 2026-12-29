@@ -203,21 +203,57 @@ export component NumberField inherits Rectangle {
             }
             reject
         }
-        input := TextInput {
-            x: Locale.at(10px, self.width, parent.width);
-            width: parent.width - 36px;
-            height: self.preferred-height;
-            accessible-role: none;
+        ContextMenuArea {
             enabled: root.enabled;
-            single-line: true;
-            color: Theme.on-surface;
-            font-size: Type.body;
-            edited => {
-                root.typing = true;
-                if (root.right) { root.edited(self.text == "" ? -1 : root.typed); }
+            Menu {
+                MenuItem {
+                    title: @tr("Undo");
+                    activated => { input.undo(); }
+                }
+                MenuItem {
+                    title: @tr("Redo");
+                    activated => { input.redo(); }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: @tr("Cut");
+                    enabled: input.has-selection;
+                    activated => { input.cut(); }
+                }
+                MenuItem {
+                    title: @tr("Copy");
+                    enabled: input.has-selection;
+                    activated => { input.copy(); }
+                }
+                MenuItem {
+                    title: @tr("Paste");
+                    activated => { input.paste(); }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: @tr("Select all");
+                    enabled: input.text != "";
+                    activated => { input.select-all(); }
+                }
             }
-            changed has-focus => {
-                if (self.has-focus) { self.select-all(); } else { root.commit(); }
+            input := TextInput {
+                x: Locale.at(10px, self.width, parent.width);
+                width: parent.width - 36px;
+                height: self.preferred-height;
+                accessible-role: none;
+                enabled: root.enabled;
+                single-line: true;
+                selection-background-color: Theme.primary.with-alpha(0.3);
+                selection-foreground-color: Theme.on-surface;
+                color: Theme.on-surface;
+                font-size: Type.body;
+                edited => {
+                    root.typing = true;
+                    if (root.right) { root.edited(self.text == "" ? -1 : root.typed); }
+                }
+                changed has-focus => {
+                    if (self.has-focus) { self.select-all(); } else { root.commit(); }
+                }
             }
         }
     }

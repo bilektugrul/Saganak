@@ -1298,6 +1298,36 @@ msgid "Clear"
 msgstr "Temizle"
 
 #: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:SearchField"
+msgid "Undo"
+msgstr "Geri al"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:SearchField"
+msgid "Redo"
+msgstr "Yinele"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:SearchField"
+msgid "Cut"
+msgstr "Kes"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:SearchField"
+msgid "Copy"
+msgstr "Kopyala"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:SearchField"
+msgid "Paste"
+msgstr "Yapıştır"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:SearchField"
+msgid "Select all"
+msgstr "Tümünü seç"
+
+#: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:TextBase"
 msgid "Undo"
 msgstr "Geri al"
@@ -3360,6 +3390,36 @@ msgstr "Windows, Sağanak için bir güvenlik duvarı kuralı eklemek üzere bir
 msgctxt "desktop:FirewallDialog"
 msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
 msgstr "Diğer eşler bu bilgisayara ulaşabildiğinde torrentler daha hızlı iner. Sağanak için bir güvenlik duvarı kuralı eklemek üzere Windows bir kez izin ister."
+
+#: crates/saganak-desktop/ui/form.slint
+msgctxt "desktop:NumberField"
+msgid "Undo"
+msgstr "Geri al"
+
+#: crates/saganak-desktop/ui/form.slint
+msgctxt "desktop:NumberField"
+msgid "Redo"
+msgstr "Yinele"
+
+#: crates/saganak-desktop/ui/form.slint
+msgctxt "desktop:NumberField"
+msgid "Cut"
+msgstr "Kes"
+
+#: crates/saganak-desktop/ui/form.slint
+msgctxt "desktop:NumberField"
+msgid "Copy"
+msgstr "Kopyala"
+
+#: crates/saganak-desktop/ui/form.slint
+msgctxt "desktop:NumberField"
+msgid "Paste"
+msgstr "Yapıştır"
+
+#: crates/saganak-desktop/ui/form.slint
+msgctxt "desktop:NumberField"
+msgid "Select all"
+msgstr "Tümünü seç"
 
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"

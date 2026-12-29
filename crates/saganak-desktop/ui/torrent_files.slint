@@ -265,7 +265,7 @@ export component FileTree inherits VerticalLayout {
                 if (e.text == Key.LeftArrow) { return self.key(7, e); }
                 if (e.text == Key.RightArrow) { return self.key(8, e); }
                 if (e.text == Key.Return && !e.modifiers.control) { return self.key(9, e); }
-                if (e.modifiers.control && e.text == "a") { return self.key(10, e); }
+                if (e.modifiers.control && e.text.to-lowercase() == "a") { return self.key(10, e); }
                 if (e.text == Key.F2) { return self.key(11, e); }
                 if (e.text == Key.Delete) { return EventResult.accept; }
                 if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {

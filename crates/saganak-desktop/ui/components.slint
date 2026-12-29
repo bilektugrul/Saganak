@@ -1035,17 +1035,52 @@ export component SearchField inherits Rectangle {
             }
             Rectangle {
                 horizontal-stretch: 1;
-                input := TextInput {
-                    width: 100%;
-                    height: self.preferred-height;
-                    y: (parent.height - self.height) / 2;
-                    text <=> root.text;
-                    accessible-label: root.placeholder;
-                    color: Theme.on-surface;
-                    font-size: Type.body;
-                    single-line: true;
-                    edited => { root.edited(self.text); }
-                    accepted => { root.chosen(); }
+                ContextMenuArea {
+                    Menu {
+                        MenuItem {
+                            title: @tr("Undo");
+                            activated => { input.undo(); }
+                        }
+                        MenuItem {
+                            title: @tr("Redo");
+                            activated => { input.redo(); }
+                        }
+                        MenuSeparator { }
+                        MenuItem {
+                            title: @tr("Cut");
+                            enabled: input.has-selection;
+                            activated => { input.cut(); }
+                        }
+                        MenuItem {
+                            title: @tr("Copy");
+                            enabled: input.has-selection;
+                            activated => { input.copy(); }
+                        }
+                        MenuItem {
+                            title: @tr("Paste");
+                            activated => { input.paste(); }
+                        }
+                        MenuSeparator { }
+                        MenuItem {
+                            title: @tr("Select all");
+                            enabled: root.text != "";
+                            activated => { input.select-all(); }
+                        }
+                    }
+                    input := TextInput {
+                        width: 100%;
+                        height: self.preferred-height;
+                        y: (parent.height - self.height) / 2;
+                        text <=> root.text;
+                        accessible-label: root.placeholder;
+                        color: Theme.on-surface;
+                        font-size: Type.body;
+                        selection-background-color: Theme.primary.with-alpha(0.3);
+                        selection-foreground-color: Theme.on-surface;
+                        single-line: true;
+                        edited => { root.edited(self.text); }
+                        accepted => { root.chosen(); }
+                    }
                 }
                 if root.text == "": Text {
                     width: 100%;
