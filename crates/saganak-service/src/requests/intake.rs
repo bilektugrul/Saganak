@@ -245,7 +245,7 @@ pub(super) fn summary(payload: &RequestPayload, rules: Rules) -> Summary {
     if let Some(offer) = &payload.offer {
         return Summary {
             kind: RequestKind::Files,
-            title: offer.files.first().map(|f| f.name.clone()).unwrap_or_default(),
+            title: offer.files.first().map_or_default(|f| f.name.clone()),
             hosts: String::new(),
             items: u32::try_from(offer.files.len()).unwrap_or(u32::MAX),
             cookies: false,

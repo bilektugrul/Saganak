@@ -198,7 +198,7 @@ impl DownloadService {
     /// The files of something sent, in the order they were chosen.
     pub fn sent_files(&self, id: i64) -> Vec<SentFile> {
         let sent = self.sent().into_iter().find(|s| s.id == id);
-        sent.map(|s| self.files_of(&s.uid)).unwrap_or_default()
+        sent.map_or_default(|s| self.files_of(&s.uid))
     }
 
     pub(super) fn files_of(&self, uid: &str) -> Vec<SentFile> {

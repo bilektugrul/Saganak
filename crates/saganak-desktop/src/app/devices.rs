@@ -220,7 +220,7 @@ impl Presenter {
 
     pub(super) fn device_named(&self, id: &str) -> String {
         let device = self.service.devices().into_iter().find(|d| d.id == id);
-        device.map(|d| d.name).unwrap_or_default()
+        device.map_or_default(|d| d.name)
     }
 
     /// Sends what the add window shows; `target` is a menu entry's id.

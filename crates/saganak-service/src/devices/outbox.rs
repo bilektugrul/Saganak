@@ -220,7 +220,7 @@ impl DownloadService {
         if sending.contains(&id) {
             return false;
         }
-        let places = offer.map(|o| self.places(&o.uid)).unwrap_or_default();
+        let places = offer.map_or_default(|o| self.places(&o.uid));
         let cancelled = self.inner.db.sent().cancel(id).unwrap_or_else(|e| {
             self.sent_failed(&e);
             false

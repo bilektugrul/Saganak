@@ -356,7 +356,7 @@ impl DownloadService {
         if let (IpAddr::V4(ip), Some(port)) = (ip, port) {
             new.address = Some(SocketAddrV4::new(ip, port));
         }
-        let name = seen.name.map(|n| clean_text(n, MAX_NAME)).unwrap_or_default();
+        let name = seen.name.map_or_default(|n| clean_text(n, MAX_NAME));
         if !new.renamed && !name.is_empty() {
             new.name = name;
         }
