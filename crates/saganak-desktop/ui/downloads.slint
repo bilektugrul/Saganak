@@ -403,6 +403,13 @@ export component DownloadsPane inherits Rectangle {
                         show-map: root.show-map;
                         show-focus: row.focused && list-keys.has-focus;
                         held(down) => { root.row-held = down; }
+                        // A drag moves the chosen downloads, so the row it starts on has to be one of them.
+                        pressed(ctrl, shift) => {
+                            if (!ctrl && !shift && !row.selected) {
+                                list-keys.focus();
+                                root.row-clicked(row.id, false, false);
+                            }
+                        }
                         clicked(ctrl, shift) => {
                             list-keys.focus();
                             root.row-clicked(row.id, ctrl, shift);

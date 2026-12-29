@@ -184,6 +184,8 @@ export component TableRow inherits Rectangle {
         : touch.has-hover ? Theme.surface-container-high
         : mod(root.index, 2) == 0 ? Theme.surface-container-low.with-alpha(0.6) : Theme.background.with-alpha(0);
     callback clicked(/* ctrl */ bool, /* shift */ bool);
+    /// The left button went down on it, before it is clear whether that is a click or a drag.
+    callback pressed(/* ctrl */ bool, /* shift */ bool);
     callback activated();
     callback context-menu(length, length);
     /// The mouse holds it down or let it go.
@@ -200,6 +202,7 @@ export component TableRow inherits Rectangle {
                 root.ctrl-down = e.modifiers.control;
                 root.shift-down = e.modifiers.shift;
                 root.held(true);
+                root.pressed(e.modifiers.control, e.modifiers.shift);
             }
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                 root.context-menu(self.mouse-x, self.mouse-y);

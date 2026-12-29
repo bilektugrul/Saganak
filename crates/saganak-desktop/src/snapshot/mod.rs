@@ -1145,15 +1145,12 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 300.0, row_at(0), 2);
     settle(window, 600);
     click(window, 300.0, 470.0, 1);
+    let chosen = ["click false false"; 2];
+    let expected = [&chosen[..], &chosen, &chosen, &["open", "clear"]].concat();
     assert_eq!(
         *clicks.borrow(),
-        [
-            "click false false",
-            "click false false",
-            "click false false",
-            "open",
-            "clear"
-        ]
+        expected,
+        "a row that isn't chosen is, already by the press"
     );
     let right = Rc::new(std::cell::Cell::new(0));
     let log = Rc::clone(&right);
