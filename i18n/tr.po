@@ -5062,8 +5062,8 @@ msgstr "Boyut"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Speed"
-msgstr "Hız"
+msgid "Download speed"
+msgstr "İndirme Hızı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
@@ -10153,8 +10153,8 @@ msgstr "Durum"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_speed"
-msgid "Speed"
-msgstr "Hız"
+msgid "Download speed"
+msgstr "İndirme Hızı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_left"
@@ -10218,8 +10218,8 @@ msgstr "İlerlemeye göre"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_upload"
-msgid "Upload"
-msgstr "Yükleme"
+msgid "Upload speed"
+msgstr "Yükleme Hızı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_peers"

@@ -62,7 +62,7 @@ const MAIN: [(Option<ListColumn>, Column); 8] = [
     (None, column(3, "STATUS", "column_status", 160.0, SortOrder::Status)),
     (
         Some(ListColumn::Speed),
-        column(4, "SPEED", "column_speed", 84.0, SortOrder::Speed),
+        column(4, "SPEED", "column_speed", 128.0, SortOrder::Speed),
     ),
     (
         Some(ListColumn::TimeLeft),

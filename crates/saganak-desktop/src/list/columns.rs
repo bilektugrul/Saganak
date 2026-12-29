@@ -12,7 +12,7 @@ use super::Formats;
 
 /// The columns that can be added, in the order they appear, with the name of their title and their width.
 pub const EXTRAS: [(ListColumn, &str, u16); 20] = [
-    (ListColumn::Upload, "column_upload", 84),
+    (ListColumn::Upload, "column_upload", 112),
     (ListColumn::Peers, "column_peers", 60),
     (ListColumn::Seeds, "column_seeds", 60),
     (ListColumn::Ratio, "column_ratio", 60),

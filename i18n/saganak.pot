@@ -5033,7 +5033,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
-msgid "Speed"
+msgid "Download speed"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -10109,7 +10109,7 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_speed"
-msgid "Speed"
+msgid "Download speed"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -10174,7 +10174,7 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_upload"
-msgid "Upload"
+msgid "Upload speed"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

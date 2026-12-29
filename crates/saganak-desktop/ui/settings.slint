@@ -1118,7 +1118,7 @@ component Appearance inherits VerticalLayout {
             anchor: "appearance-columns-compact-list";
             title: @tr("List columns");
             CheckRow { text: @tr("Size"); checked: SettingsState.col-size; toggled(v) => { SettingsState.set-bool("col-size", v); } }
-            CheckRow { text: @tr("Speed"); checked: SettingsState.col-speed; toggled(v) => { SettingsState.set-bool("col-speed", v); } }
+            CheckRow { text: @tr("Download speed"); checked: SettingsState.col-speed; toggled(v) => { SettingsState.set-bool("col-speed", v); } }
             CheckRow { text: @tr("Time left"); checked: SettingsState.col-eta; toggled(v) => { SettingsState.set-bool("col-eta", v); } }
             CheckRow { text: @tr("Added"); checked: SettingsState.col-added; toggled(v) => { SettingsState.set-bool("col-added", v); } }
             CheckRow { text: @tr("Site"); checked: SettingsState.col-site; toggled(v) => { SettingsState.set-bool("col-site", v); } }
