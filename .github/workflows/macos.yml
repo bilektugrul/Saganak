@@ -22,7 +22,7 @@ env:
 
 jobs:
   macos:
-    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ext-')
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: macos-latest
     timeout-minutes: 150
     steps:
