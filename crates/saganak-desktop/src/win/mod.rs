@@ -37,11 +37,13 @@ pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// Copies `text` into a fixed Win32 text field, cutting it to fit.
-pub(crate) fn fill(field: &mut [u16], text: &str) {
-    let mut units: Vec<u16> = text.encode_utf16().take(field.len() - 1).collect();
-    units.push(0);
-    field[..units.len()].copy_from_slice(&units);
+/// `text` as a fixed Win32 text field, cut to fit.
+pub(crate) fn fixed<const N: usize>(text: &str) -> [u16; N] {
+    let mut field = [0; N];
+    for (to, unit) in field[..N - 1].iter_mut().zip(text.encode_utf16()) {
+        *to = unit;
+    }
+    field
 }
 
 /// The window's Win32 handle, once it has been shown.

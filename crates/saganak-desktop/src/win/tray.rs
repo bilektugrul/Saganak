@@ -17,7 +17,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WM_COMMAND, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPED,
 };
 
-use super::{fill, wide};
+use super::{fixed, wide};
 use crate::tray_menu::Item;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,7 +76,7 @@ fn add_icon(hwnd: HWND) {
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = WM_TRAY;
     nid.hIcon = SMALL_ICON.load(Ordering::Relaxed) as _;
-    MENU.with_borrow(|m| fill(&mut nid.szTip, m.as_ref().map_or("Sağanak", |m| m.tooltip.as_str())));
+    nid.szTip = MENU.with_borrow(|m| fixed(m.as_ref().map_or("Sağanak", |m| m.tooltip.as_str())));
     unsafe { Shell_NotifyIconW(NIM_ADD, &raw const nid) };
 }
 
@@ -215,7 +215,7 @@ pub fn set_tooltip(text: &str) {
     }
     let mut nid = data(hwnd as HWND);
     nid.uFlags = NIF_TIP;
-    fill(&mut nid.szTip, text);
+    nid.szTip = fixed(text);
     unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const nid) };
 }
 
@@ -227,8 +227,8 @@ pub fn notify(title: &str, text: &str) {
     }
     let mut nid = data(hwnd as HWND);
     nid.uFlags = NIF_INFO;
-    fill(&mut nid.szInfoTitle, title);
-    fill(&mut nid.szInfo, text);
+    nid.szInfoTitle = fixed(title);
+    nid.szInfo = fixed(text);
     nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
     nid.hBalloonIcon = LARGE_ICON.load(Ordering::Relaxed) as _;
     unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const nid) };
