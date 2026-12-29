@@ -72,7 +72,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DateRangePickerDefaults
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDateRangePickerState
 import java.time.LocalDate
@@ -274,6 +277,7 @@ private fun DatesDialog(from: LocalDate?, to: LocalDate?, onDismiss: () -> Unit,
             override fun isSelectableYear(year: Int) = year <= today.year
         },
     )
+    val formatter = remember { DatePickerDefaults.dateFormatter() }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -291,7 +295,20 @@ private fun DatesDialog(from: LocalDate?, to: LocalDate?, onDismiss: () -> Unit,
         DateRangePicker(
             state,
             Modifier.weight(1f),
+            dateFormatter = formatter,
             title = { Text(stringResource(Res.string.period_pick_dates), Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+            // The default headline is too wide for two dates on one line of a phone.
+            headline = {
+                ProvideTextStyle(MaterialTheme.typography.titleMedium) {
+                    DateRangePickerDefaults.DateRangePickerHeadline(
+                        selectedStartDateMillis = state.selectedStartDateMillis,
+                        selectedEndDateMillis = state.selectedEndDateMillis,
+                        displayMode = state.displayMode,
+                        dateFormatter = formatter,
+                        modifier = Modifier.padding(start = 24.dp, bottom = 12.dp),
+                    )
+                }
+            },
         )
     }
 }
