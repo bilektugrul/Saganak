@@ -3211,7 +3211,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Send to device"
+msgid "Send file to device"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Send link to device"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -9721,6 +9726,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:req_send_failed"
 msgid "Couldn't be sent to { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_unreadable"
+msgid "{ $a1 } can't be read"
 msgstr ""
 
 #. The number is { $a1 }.
@@ -17826,7 +17836,17 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_send"
-msgid "Send to device"
+msgid "Send link to device"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_send_file"
+msgid "Send file to device"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_unreadable"
+msgid "%1$s can't be read"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

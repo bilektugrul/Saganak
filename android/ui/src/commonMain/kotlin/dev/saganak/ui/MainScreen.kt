@@ -192,6 +192,7 @@ fun MainScreen(
     var confirmPurge by remember { mutableStateOf<Set<Long>?>(null) }
     val sendTo = rememberDeviceSender(vm.controller, vm::clearSelection)
     val sendLabel = sendLabel(vm.controller)
+    val sendFiles = rememberFileSender(vm.controller, vm::clearSelection)
     var confirmEmpty by remember { mutableStateOf(false) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
 
@@ -350,9 +351,18 @@ fun MainScreen(
                                         leadingIcon = { Icon(Icons.Default.Refresh, null) },
                                         onClick = { confirmRestart = selection; more = false },
                                     )
+                                    if (sendLabel != null && all.filter { it.id in selection }.all { it.isOneFile && it.id !in missing }) DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.device_send_file)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Devices, null) },
+                                        onClick = {
+                                            val ids = selection
+                                            more = false
+                                            sendFiles { device -> vm.controller.sendFilesOf(device, ids) }
+                                        },
+                                    )
                                     if (sendLabel != null) DropdownMenuItem(
                                         text = { Text(sendLabel) },
-                                        leadingIcon = { Icon(Icons.Outlined.Devices, null) },
+                                        leadingIcon = { Icon(Icons.Outlined.Link, null) },
                                         onClick = {
                                             val ids = selection
                                             more = false
@@ -559,6 +569,7 @@ fun MainScreen(
                                     onRestart = { confirmRestart = setOf(item.id) },
                                     onDelete = { confirmDelete = setOf(item.id) },
                                     onSend = { sendTo { device -> vm.controller.sendDownloads(device, listOf(item.id)) } },
+                                    onSendFile = { sendFiles { device -> vm.controller.sendFilesOf(device, listOf(item.id)) } },
                                     close = close,
                                 )
                             },
@@ -960,6 +971,7 @@ private fun ColumnScope.RowMenu(
     onRestart: () -> Unit,
     onDelete: () -> Unit,
     onSend: () -> Unit,
+    onSendFile: () -> Unit,
     close: () -> Unit,
 ) {
     val platform = LocalPlatformUi.current
@@ -991,7 +1003,10 @@ private fun ColumnScope.RowMenu(
         entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
         entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     }
-    sendLabel(vm.controller)?.let { entry(it, Icons.Outlined.Devices, onSend) }
+    sendLabel(vm.controller)?.let {
+        if (item.isOneFile && !missing) entry(Res.string.device_send_file, Icons.Outlined.Devices, onSendFile)
+        entry(it, Icons.Outlined.Link, onSend)
+    }
     if (item.status == DownloadStatus.QUEUED) {
         entry(Res.string.queue_move_top, Icons.Default.KeyboardArrowUp) { torrents.moveInQueue(listOf(item.id), "TOP") }
         entry(Res.string.queue_move_bottom, Icons.Default.KeyboardArrowDown) { torrents.moveInQueue(listOf(item.id), "BOTTOM") }

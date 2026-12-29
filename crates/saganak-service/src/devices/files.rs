@@ -187,20 +187,21 @@ impl DownloadService {
         Ok(id)
     }
 
-    /// The files of the finished downloads that can be sent as they are; a torrent with a folder can't.
-    pub fn shareable(&self, ids: &[DownloadId]) -> Vec<ShareFile> {
-        let finished = ids.iter().filter_map(|id| self.download(*id));
-        finished
-            .filter(|d| matches!(d.status, Status::Completed | Status::Seeding))
-            .filter_map(|d| {
-                let place = d.file_ref?;
-                self.inner.open_to_send(&place).ok()?;
-                let path = std::path::Path::new(&place);
-                let own = path.is_absolute().then(|| path.file_name()).flatten();
-                let name = own.map_or(d.file_name, |n| n.to_string_lossy().into_owned());
-                Some(ShareFile { place, name })
-            })
-            .collect()
+    /// The files of finished downloads; one that isn't whole, or is a torrent with a folder, can't be read.
+    pub fn shareable(&self, ids: &[DownloadId]) -> Result<Vec<ShareFile>, RefusedFiles> {
+        let downloads = ids.iter().filter_map(|id| self.download(*id));
+        let files = downloads.map(|d| {
+            let whole = matches!(d.status, Status::Completed | Status::Seeding);
+            let place = d.file_ref.filter(|p| whole && self.inner.open_to_send(p).is_ok());
+            let Some(place) = place else {
+                return Err(RefusedFiles::Unreadable(d.file_name));
+            };
+            let path = std::path::Path::new(&place);
+            let own = path.is_absolute().then(|| path.file_name()).flatten();
+            let name = own.map_or(d.file_name, |n| n.to_string_lossy().into_owned());
+            Ok(ShareFile { place, name })
+        });
+        files.collect()
     }
 
     /// The files of something sent, in the order they were chosen.
@@ -255,7 +256,8 @@ impl DownloadService {
         self.send_files(&device, files.collect())
     }
 
-    pub(crate) fn offers_open(&self) -> bool {
+    /// Whether files are offered to a device that hasn't fetched them all.
+    pub fn offers_open(&self) -> bool {
         self.inner.db.sent().offers_open().unwrap_or_else(|e| {
             self.sent_failed(&e);
             false

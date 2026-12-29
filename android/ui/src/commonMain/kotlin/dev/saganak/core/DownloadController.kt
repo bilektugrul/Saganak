@@ -7,6 +7,7 @@ import dev.saganak.core.ffi.FfiDevice
 import dev.saganak.core.ffi.FfiFound
 import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.core.ffi.FfiPairView
+import dev.saganak.core.ffi.FfiRefusedFiles
 import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRequest
@@ -93,6 +94,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _sent = MutableStateFlow<List<FfiSent>>(emptyList())
     /** What was sent to paired devices, newest first. */
     val sent: StateFlow<List<FfiSent>> = _sent.asStateFlow()
+    private val _offersOpen = MutableStateFlow(false)
+    /** Whether files are offered to a device that hasn't fetched them all. */
+    val offersOpen: StateFlow<Boolean> = _offersOpen.asStateFlow()
 
     private val _live = MutableStateFlow<Map<Long, LiveStats>>(emptyMap())
     val live: StateFlow<Map<Long, LiveStats>> = _live.asStateFlow()
@@ -354,6 +358,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
         _pairing.value = core.pairView()
         _findable.value = core.findable()
         _sent.value = core.sent()
+        _offersOpen.value = core.offersOpen()
     }
 
     /** What this device is called on the others. */
@@ -393,6 +398,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     suspend fun sendDownloads(device: String, ids: Collection<Long>): String? =
         withContext(Dispatchers.IO) { core.sendDownloads(device, ids.toList()) }
+
+    /** Null when the files of these downloads were taken. */
+    suspend fun sendFilesOf(device: String, ids: Collection<Long>): FfiRefusedFiles? =
+        withContext(Dispatchers.IO) { core.sendFilesOf(device, ids.toList()) }
 
     fun retrySent(id: Long) = core.retrySent(id)
 

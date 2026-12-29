@@ -84,6 +84,8 @@ export component DownloadsPane inherits Rectangle {
     in property <bool> selection-can-resume;
     in property <bool> selection-can-pause;
     in property <bool> selection-all-torrents;
+    /// Each chosen download is one whole file.
+    in property <bool> selection-all-files;
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
     in property <bool> keep-deleted;
@@ -175,6 +177,8 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-waiting;
     // The menu acts on all chosen downloads, not one row.
     property <bool> menu-multi;
+    // Files can be sent to a paired device.
+    property <bool> menu-files;
     property <bool> menu-blocked;
     property <bool> menu-by-keys;
     callback row-right-clicked(int);
@@ -501,6 +505,7 @@ export component DownloadsPane inherits Rectangle {
         root.menu-file-kept = row.file-kept;
         root.menu-has-page = row.has-page;
         root.menu-torrent = root.menu-multi ? root.selection-all-torrents : row.torrent;
+        root.menu-files = root.selection-all-files && DevicesState.file-targets.length > 0;
         root.menu-stream = row.stream;
         root.menu-failed = row.status == S.failed || row.error-kind >= 0;
         root.menu-waiting = row.status == 0;
@@ -543,6 +548,7 @@ export component DownloadsPane inherits Rectangle {
             { of: "download-menu", width: 260px, entries: root.download-entries },
             { of: "t-copy-menu", width: 300px, entries: root.copy-entries },
             { of: "t-menu", width: 260px, entries: root.torrent-entries },
+            { of: "file-menu", width: 220px, entries: DevicesState.file-targets },
             { of: "send-menu", width: 220px, entries: DevicesState.targets },
             { of: "order-menu", width: 220px, entries: root.order-entries },
             { of: "queue", width: 220px, entries: root.queue-entries },
@@ -559,7 +565,8 @@ export component DownloadsPane inherits Rectangle {
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
+            { id: root.menu-files ? "file-menu" : "", text: root.menu-files ? @tr("Send file to device") : "", icon: Icons.devices-o, sub: true },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
@@ -587,7 +594,9 @@ export component DownloadsPane inherits Rectangle {
             { id: root.menu-torrent ? "" : "download-menu", text: root.menu-torrent ? "" : @tr("Download…"), icon: Icons.download-o, sub: true },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
+            { separator: DevicesState.targets.length > 0 },
+            { id: root.menu-files ? "file-menu" : "", text: root.menu-files ? @tr("Send file to device") : "", icon: Icons.devices-o, sub: true },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
             { separator: true },
@@ -602,7 +611,8 @@ export component DownloadsPane inherits Rectangle {
             { id: root.menu-torrent ? "" : "download-menu", text: root.menu-torrent ? "" : @tr("Download…"), icon: Icons.download-o, sub: true },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
+            { id: root.menu-files ? "file-menu" : "", text: root.menu-files ? @tr("Send file to device") : "", icon: Icons.devices-o, sub: true },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },

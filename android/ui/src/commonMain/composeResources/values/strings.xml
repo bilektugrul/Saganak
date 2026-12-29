@@ -1481,7 +1481,9 @@
     <string name="device_full">One of the devices has no room for another device. Remove one first.</string>
     <string name="device_store">The device couldn't be saved.</string>
     <string name="device_refused">The pairing was cancelled. Nothing was saved.</string>
-    <string name="device_send">Send to device</string>
+    <string name="device_send">Send link to device</string>
+    <string name="device_send_file">Send file to device</string>
+    <string name="send_unreadable">%1$s can't be read</string>
     <string name="device_sent">Sent to %1$s; if it's off, it gets this later</string>
     <string name="device_send_full">Too much already waits for %1$s</string>
     <string name="device_send_failed">Couldn't be sent to %1$s</string>

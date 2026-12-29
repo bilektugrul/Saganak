@@ -36,8 +36,10 @@ export enum DeviceStage { none, find, waiting, number, done, failed, rename, rem
 export global DevicesState {
     in-out property <string> name;
     in property <[DeviceRow]> devices;
-    /// The same as entries of a "Send to device" menu.
+    /// The same as entries of a menu that sends links.
     in property <[MenuEntry]> targets;
+    /// The same for files.
+    in property <[MenuEntry]> file-targets;
     /// Whether other devices can find this one now.
     in property <bool> findable;
     in property <bool> receiving;

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::SentRequest;
 use saganak_ipc::{AddMessage, Item};
-use saganak_service::{Device, DeviceKind, Found, PairView, sendable_item, sendable_torrent};
+use saganak_service::{Device, DeviceKind, Found, PairView, RefusedFiles, sendable_item, sendable_torrent};
 
 use crate::records::FfiDownload;
 use crate::{Core, CoreError, failed};
@@ -114,12 +114,45 @@ pub struct FfiSent {
     pub device: String,
     pub created_at: i64,
     pub title: String,
-    /// `QUEUED`, `DELIVERED`, `ACCEPTED`, `REJECTED`, `EXPIRED` or `FAILED`.
+    /// `QUEUED`, `DELIVERED`, `ACCEPTED`, `REJECTED`, `EXPIRED`, `FAILED`, or `DONE` and `STOPPED` for files.
     pub state: String,
     /// How many times it couldn't be sent yet.
     pub tries: u32,
     /// Why it failed: `unpaired`, `version`, `timeout` or what the device answered.
     pub error: Option<String>,
+    /// Only for files.
+    pub offer: Option<FfiSentOffer>,
+}
+
+/// What files sent to a device add up to.
+#[derive(uniffi::Record, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiSentOffer {
+    pub files: u32,
+    pub size: u64,
+    pub done: u64,
+    pub paused: bool,
+    pub failed: bool,
+}
+
+/// Why no files were sent.
+#[derive(uniffi::Record, Debug, PartialEq, Eq)]
+pub struct FfiRefusedFiles {
+    /// `device`, `old`, `many`, `full`, `unreadable` or `store`.
+    pub reason: String,
+    /// The one that can't be read.
+    pub file: Option<String>,
+}
+
+impl From<RefusedFiles> for FfiRefusedFiles {
+    fn from(r: RefusedFiles) -> Self {
+        Self {
+            reason: r.to_string(),
+            file: match r {
+                RefusedFiles::Unreadable(name) => Some(name),
+                _ => None,
+            },
+        }
+    }
 }
 
 impl From<&SentRequest> for FfiSent {
@@ -132,6 +165,13 @@ impl From<&SentRequest> for FfiSent {
             state: s.state.as_str().to_owned(),
             tries: s.tries,
             error: s.error.clone(),
+            offer: s.offer.map(|o| FfiSentOffer {
+                files: o.files,
+                size: o.size,
+                done: o.done,
+                paused: o.paused,
+                failed: o.failed,
+            }),
         }
     }
 }
@@ -215,6 +255,20 @@ impl Core {
         let ids: Vec<DownloadId> = ids.into_iter().map(DownloadId).collect();
         let sent = self.service.send_to_device(&device, self.service.sendable(&ids));
         sent.err().map(|e| e.to_string())
+    }
+
+    /// Sends the files of finished downloads to a paired device.
+    pub fn send_files_of(&self, device: String, ids: Vec<i64>) -> Option<FfiRefusedFiles> {
+        let _guard = self.rt.enter();
+        let ids: Vec<DownloadId> = ids.into_iter().map(DownloadId).collect();
+        let files = self.service.shareable(&ids);
+        let sent = files.and_then(|files| self.service.send_files(&device, files));
+        sent.err().map(Into::into)
+    }
+
+    /// Whether files are offered to a device that hasn't fetched them all.
+    pub fn offers_open(&self) -> bool {
+        self.service.offers_open()
     }
 
     /// What was sent lately and what still waits, newest first.

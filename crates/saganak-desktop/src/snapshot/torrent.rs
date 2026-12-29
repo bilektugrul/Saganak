@@ -414,10 +414,13 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         renamed: false,
         files: None,
     };
-    let targets = crate::app::devices::targets(&[
-        device("a", "Pixel 9", DeviceKind::Phone),
-        device("b", "Salon", DeviceKind::Windows),
-    ]);
+    let targets = crate::app::devices::targets(
+        &[
+            device("a", "Pixel 9", DeviceKind::Phone),
+            device("b", "Salon", DeviceKind::Windows),
+        ],
+        "send:",
+    );
     devices.set_targets(ModelRc::new(VecModel::from(targets)));
     super::right_click(window, 300.0, y);
     super::hover(window, 340.0, entry(5.0));

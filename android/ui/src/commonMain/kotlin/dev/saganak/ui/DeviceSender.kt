@@ -27,33 +27,50 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.saganak.core.DownloadController
 import dev.saganak.core.ffi.FfiDevice
+import dev.saganak.core.ffi.FfiRefusedFiles
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** Sends to a paired device and says how that went; gets its id and gives the reason when it wasn't taken. */
 typealias DeviceSend = suspend (device: String) -> String?
 
+/** The same for files. */
+typealias FileSend = suspend (device: String) -> FfiRefusedFiles?
+
 /** Asks which paired device to send to, also when there is only one. */
 @Composable
 fun rememberDeviceSender(controller: DownloadController, onSent: () -> Unit): (DeviceSend) -> Unit {
+    val ask = rememberSender(controller, Res.string.device_send, onSent)
+    return { action -> ask { device -> action(device)?.let { FfiRefusedFiles(it, null) } } }
+}
+
+/** The same for files. */
+@Composable
+fun rememberFileSender(controller: DownloadController, onSent: () -> Unit): (FileSend) -> Unit =
+    rememberSender(controller, Res.string.device_send_file, onSent)
+
+@Composable
+private fun rememberSender(controller: DownloadController, title: StringResource, onSent: () -> Unit): (FileSend) -> Unit {
     val devices by controller.devices.collectAsState()
     val platform = LocalPlatformUi.current
     val scope = rememberCoroutineScope()
-    var asking by remember { mutableStateOf<DeviceSend?>(null) }
+    var asking by remember { mutableStateOf<FileSend?>(null) }
 
-    fun send(device: FfiDevice, action: DeviceSend) {
+    fun send(device: FfiDevice, action: FileSend) {
         asking = null
         scope.launch {
             val refused = action(device.id)
-            val text = when (refused) {
+            val text = when (refused?.reason) {
                 null -> Res.string.device_sent
                 "full" -> Res.string.device_send_full
+                "unreadable" -> Res.string.send_unreadable
                 else -> Res.string.device_send_failed
             }
-            platform.toast(getString(text, device.name))
+            platform.toast(getString(text, refused?.file ?: device.name))
             if (refused == null) onSent()
         }
     }
@@ -61,7 +78,7 @@ fun rememberDeviceSender(controller: DownloadController, onSent: () -> Unit): (D
     asking?.let { action ->
         AlertDialog(
             onDismissRequest = { asking = null },
-            title = { Text(stringResource(Res.string.device_send)) },
+            title = { Text(stringResource(title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     devices.forEach { device ->

@@ -1470,7 +1470,9 @@
     <string name="device_full">Cihazlardan birinde yeni cihaz için yer yok. Önce birini kaldırın.</string>
     <string name="device_store">Cihaz kaydedilemedi.</string>
     <string name="device_refused">Eşleştirme iptal edildi. Hiçbir şey kaydedilmedi.</string>
-    <string name="device_send">Cihaza gönder</string>
+    <string name="device_send">Bağlantıyı cihaza gönder</string>
+    <string name="device_send_file">Dosyayı cihaza gönder</string>
+    <string name="send_unreadable">%1$s okunamıyor</string>
     <string name="device_sent">%1$s cihazına gönderildi; kapalıysa daha sonra alır</string>
     <string name="device_send_full">%1$s cihazını bekleyen çok fazla gönderim var</string>
     <string name="device_send_failed">%1$s cihazına gönderilemedi</string>

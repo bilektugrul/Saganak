@@ -274,6 +274,11 @@ fn has_file(d: &Download) -> bool {
     matches!(d.status, Status::Completed | Status::Seeding) && d.file_ref.is_some()
 }
 
+/// Whether it is whole on the disk and not a folder of files.
+fn is_one_file(d: &Download) -> bool {
+    has_file(d) && d.torrent.as_ref().is_none_or(|t| t.files == 1)
+}
+
 pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: bool, f: &Formats<'_>) -> DownloadRow {
     let r = list::row(d, live, f);
     let scheduled = d
@@ -726,6 +731,8 @@ impl Presenter {
             w.set_selection_can_pause(chosen.iter().any(|d| d.status.can_pause()));
             w.set_selection_can_show(chosen.len() == 1 && has_file(chosen[0]));
             w.set_selection_all_torrents(!chosen.is_empty() && chosen.iter().all(|d| d.torrent.is_some()));
+            let whole = |d: &&Download| is_one_file(d) && !s.missing.contains(&d.id);
+            w.set_selection_all_files(!deleted && !chosen.is_empty() && chosen.iter().all(whole));
             let size: u64 = chosen.iter().map(|d| d.total_bytes.unwrap_or(d.downloaded_bytes)).sum();
             w.set_selected_size(self.bytes(size).into());
             if chosen.len() < 2 {
@@ -1221,6 +1228,8 @@ impl Presenter {
             self.move_to_queue(ids, q);
         } else if let Some(device) = action.strip_prefix("send:") {
             self.send_downloads(ids, device);
+        } else if let Some(device) = action.strip_prefix("file:") {
+            self.send_files_of(ids, device);
         } else if let Some(to) = shortcuts::move_of(action) {
             self.service.move_in_queue(ids, to);
         } else {

@@ -3238,8 +3238,13 @@ msgstr "Torrent…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Send to device"
-msgstr "Cihaza gönder"
+msgid "Send file to device"
+msgstr "Dosyayı cihaza gönder"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Send link to device"
+msgstr "Bağlantıyı cihaza gönder"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -9764,6 +9769,11 @@ msgstr "{ $a1 } cihazını bekleyen çok fazla gönderim var"
 msgctxt "core:req_send_failed"
 msgid "Couldn't be sent to { $a1 }"
 msgstr "{ $a1 } cihazına gönderilemedi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_unreadable"
+msgid "{ $a1 } can't be read"
+msgstr "{ $a1 } okunamıyor"
 
 #. The number is { $a1 }.
 #: crates/saganak-i18n/ftl/en.ftl
@@ -17909,8 +17919,18 @@ msgstr "Eşleştirme iptal edildi. Hiçbir şey kaydedilmedi."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_send"
-msgid "Send to device"
-msgstr "Cihaza gönder"
+msgid "Send link to device"
+msgstr "Bağlantıyı cihaza gönder"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_send_file"
+msgid "Send file to device"
+msgstr "Dosyayı cihaza gönder"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_unreadable"
+msgid "%1$s can't be read"
+msgstr "%1$s okunamıyor"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_sent"

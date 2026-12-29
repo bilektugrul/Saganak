@@ -23,6 +23,7 @@ import dev.saganak.data.SharedPrefsStore
 import dev.saganak.service.LinkReceiverService
 import dev.saganak.service.Notifier
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -60,7 +61,8 @@ class SaganakApp : Application() {
         )
         prefs.handOverLinkCode(controller::adoptReceiverCode)
         MainScope().launch {
-            prefs.settings.map { it.receiveLinks }.distinctUntilChanged().collect { LinkReceiverService.sync(this@SaganakApp) }
+            combine(prefs.settings.map { it.receiveLinks }, controller.offersOpen) { links, files -> links to files }.distinctUntilChanged()
+                .collect { LinkReceiverService.sync(this@SaganakApp) }
         }
         // Pairing turns receiving on in the core.
         MainScope().launch { controller.pairing.collect { if (it is FfiPairView.Done) prefs.reload() } }

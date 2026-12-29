@@ -13,7 +13,7 @@ import dev.saganak.app
 
 /**
  * Keeps the core's receiver for the browser extension and other devices running. Runs as a `connectedDevice` foreground
- * service so the process stays alive while the setting is on.
+ * service so the process stays alive while the setting is on or a device fetches files from here.
  */
 class LinkReceiverService : Service() {
 
@@ -50,10 +50,10 @@ class LinkReceiverService : Service() {
     }
 
     companion object {
-        /** Starts or stops the service per the setting. If it can't start in the background, it's retried on the next launch. */
+        /** Starts or stops the service per the setting and the files being sent. If it can't start in the background, it's retried on the next launch. */
         fun sync(context: Context) {
             val intent = Intent(context, LinkReceiverService::class.java)
-            if (context.app.prefs.current.receiveLinks) {
+            if (context.app.prefs.current.receiveLinks || context.app.controller.offersOpen.value) {
                 runCatching { ContextCompat.startForegroundService(context, intent) }
             } else {
                 context.stopService(intent)

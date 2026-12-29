@@ -39,7 +39,7 @@ fn check_send_menu(phone: Device) {
     let window = &window;
     let add = w.global::<crate::AddState>();
     w.global::<DevicesState>()
-        .set_targets(ModelRc::new(VecModel::from(targets(&[phone]))));
+        .set_targets(ModelRc::new(VecModel::from(targets(&[phone], "send:"))));
     let sent = Rc::new(RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&sent);
     add.on_send(move |id| log.borrow_mut().push(id.into()));
@@ -65,12 +65,15 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         files: None,
     };
     check_send_menu(device("a", "Pixel 9", DeviceKind::Phone));
-    let targets = targets(&[
-        device("a", "Pixel 9", DeviceKind::Phone),
-        device("b", pick("Dizüstü", "Laptop"), DeviceKind::Windows),
-        device("c", pick("Sunucu", "Server"), DeviceKind::Linux),
-        device("d", "MacBook", DeviceKind::Mac),
-    ]);
+    let targets = targets(
+        &[
+            device("a", "Pixel 9", DeviceKind::Phone),
+            device("b", pick("Dizüstü", "Laptop"), DeviceKind::Windows),
+            device("c", pick("Sunucu", "Server"), DeviceKind::Linux),
+            device("d", "MacBook", DeviceKind::Mac),
+        ],
+        "send:",
+    );
     let (surface, add) = open_add(ThemeMode::Dark);
     add.global::<DevicesState>()
         .set_targets(ModelRc::new(VecModel::from(targets)));

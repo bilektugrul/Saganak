@@ -96,6 +96,9 @@ data class DownloadItem(
     val torrent: FfiTorrentSummary? = null,
 ) {
     val isTorrent: Boolean get() = torrent != null
+    /** Whole on the disk and not a folder of files. */
+    val isOneFile: Boolean get() =
+        (status == DownloadStatus.COMPLETED || status == DownloadStatus.SEEDING) && fileRef != null && (torrent == null || torrent.files == 1u)
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)
     val progress: Float get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f

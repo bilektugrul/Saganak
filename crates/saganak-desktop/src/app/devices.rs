@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::{SentRequest, SentState};
 use saganak_i18n::texts;
-use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedRequest};
+use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedFiles, RefusedRequest};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::requests::{RowTexts, when};
@@ -48,8 +48,8 @@ pub fn found_row(f: &Found) -> FoundRow {
     }
 }
 
-/// The devices as entries of a "Send to device" menu.
-pub fn targets(devices: &[Device]) -> Vec<MenuEntry> {
+/// The devices as entries of a menu that sends something to them; `prefix` begins their ids.
+pub fn targets(devices: &[Device], prefix: &str) -> Vec<MenuEntry> {
     let icon = |kind| {
         let svg: &[u8] = match kind {
             DeviceKind::Computer => include_bytes!("../../ui/icons/devices-o.svg"),
@@ -63,7 +63,7 @@ pub fn targets(devices: &[Device]) -> Vec<MenuEntry> {
     devices
         .iter()
         .map(|d| MenuEntry {
-            id: format!("send:{}", d.id).into(),
+            id: format!("{prefix}{}", d.id).into(),
             text: d.name.as_str().into(),
             icon: icon(d.kind),
             ..MenuEntry::default()
@@ -164,8 +164,11 @@ impl Presenter {
         let Some(main) = self.window() else { return };
         let names = Names::new(&texts());
         let now = now_ms();
-        main.global::<DevicesState>()
-            .set_targets(ModelRc::new(VecModel::from(targets(&self.service.devices()))));
+        let devices = self.service.devices();
+        let menu = |prefix| ModelRc::new(VecModel::from(targets(&devices, prefix)));
+        let st = main.global::<DevicesState>();
+        st.set_targets(menu("send:"));
+        st.set_file_targets(menu("file:"));
         self.repaint_add_window();
         self.paint_sent(&main, &names, now);
         let Some(w) = self.settings_window() else { return };
@@ -176,7 +179,7 @@ impl Presenter {
             system: system(d.kind),
             seen: when(d.seen_at, now, &names, &texts()).into(),
         };
-        let rows: Vec<DeviceRow> = self.service.devices().iter().map(row).collect();
+        let rows: Vec<DeviceRow> = devices.iter().map(row).collect();
         st.set_devices(ModelRc::new(VecModel::from(rows)));
         st.set_findable(self.service.findable());
         let settings = self.service.settings();
@@ -210,6 +213,33 @@ impl Presenter {
         self.told_sent(target, sent);
     }
 
+    /// Sends the files of finished downloads.
+    pub(super) fn send_files_of(&self, ids: &[DownloadId], device: &str) {
+        let (service, ids, device) = (self.service.clone(), ids.to_vec(), device.to_owned());
+        self.rt.spawn_blocking(move || {
+            let sent = service
+                .shareable(&ids)
+                .and_then(|files| service.send_files(&device, files));
+            later(move |p| p.told_files_sent(&device, sent.map(|_| ())));
+        });
+    }
+
+    fn told_files_sent(&self, device: &str, sent: Result<(), RefusedFiles>) {
+        let name = self.device_named(device);
+        let text = match sent {
+            Ok(()) => texts().get("req_sending", &[&name]),
+            Err(RefusedFiles::Full) => texts().get("req_send_full", &[&name]),
+            Err(RefusedFiles::Unreadable(file)) => texts().get("send_unreadable", &[&file]),
+            Err(_) => texts().get("req_send_failed", &[&name]),
+        };
+        self.snack(&text, SnackAction::None);
+    }
+
+    fn device_named(&self, id: &str) -> String {
+        let device = self.service.devices().into_iter().find(|d| d.id == id);
+        device.map(|d| d.name).unwrap_or_default()
+    }
+
     /// Sends what the add window shows; `target` is a menu entry's id.
     pub(super) fn send_form(&self, target: &str) {
         let device = target.strip_prefix("send:").unwrap_or(target);
@@ -219,18 +249,12 @@ impl Presenter {
     }
 
     fn told_sent(&self, device: &str, sent: Result<(), RefusedRequest>) {
-        let name = self
-            .service
-            .devices()
-            .into_iter()
-            .find(|d| d.id == device)
-            .map(|d| d.name);
         let key = match sent {
             Ok(()) => "req_sending",
             Err(RefusedRequest::Full) => "req_send_full",
             Err(_) => "req_send_failed",
         };
-        let text = texts().get(key, &[&name.unwrap_or_default()]);
+        let text = texts().get(key, &[&self.device_named(device)]);
         self.snack(&text, SnackAction::None);
     }
 
