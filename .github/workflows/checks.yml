@@ -116,8 +116,10 @@ jobs:
           SNAPSHOTS: ${{ inputs.snapshots }}
         run: |
           if [ "$SNAPSHOTS" = true ]; then unset CI; fi
-          cargo nextest run $TESTS
+          result=0
+          cargo nextest run $TESTS || result=$?
           if [ "$SNAPSHOTS" = true ]; then SAGANAK_SNAPSHOT_LANG=en cargo nextest run --no-fail-fast $TESTS || true; fi
+          exit $result
       - uses: actions/upload-artifact@v4
         if: always() && inputs.snapshots && runner.os == 'Windows'
         with:
