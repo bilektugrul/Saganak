@@ -33,6 +33,7 @@ impl Hold {
 pub(crate) struct RuleWatch {
     network: Option<watch::Receiver<NetworkState>>,
     settings: Option<watch::Receiver<Settings>>,
+    edits: Option<watch::Receiver<u64>>,
 }
 
 impl RuleWatch {
@@ -40,6 +41,7 @@ impl RuleWatch {
         tokio::select! {
             () = changed(&mut self.network) => {}
             () = changed(&mut self.settings) => {}
+            () = changed(&mut self.edits) => {}
         }
     }
 }
@@ -78,6 +80,7 @@ impl Inner {
         RuleWatch {
             network: Some(self.network.clone()),
             settings: Some(self.settings.subscribe()),
+            edits: Some(self.rule_edits.subscribe()),
         }
     }
 
