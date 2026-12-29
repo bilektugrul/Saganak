@@ -3915,6 +3915,11 @@ msgstr "Ne kadar, hangi sitelerden indirildiğini ve biten dosyaların adların�
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
+msgid "Release channel"
+msgstr "Sürüm kanalı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
 msgid "Backup"
 msgstr "Yedek"
 
@@ -4957,6 +4962,26 @@ msgstr "GitHub'da kayıt açın"
 msgctxt "desktop:About"
 msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Release"
+msgstr "Yayınlanan sürüm"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Finished versions with release notes. Recommended."
+msgstr "Sürüm notlarıyla yayınlanan, tamamlanmış sürümler. Önerilir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Latest Build"
+msgstr "Son derleme"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
+msgstr "Testlerden geçen en yeni derleme. Yarım özellikler ve yeni hatalar içerebilir; önce yedek alın."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
@@ -8781,6 +8806,31 @@ msgstr "Sağanak { $a1 } çıktı"
 msgctxt "core:update_none"
 msgid "You have the newest version ({ $a1 })"
 msgstr "En yeni sürüm sizde ({ $a1 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_build_found"
+msgid "Latest Build { $a1 } is available"
+msgstr "{ $a1 } son derlemesi çıktı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_build_none"
+msgid "You have the newest build ({ $a1 })"
+msgstr "En yeni derleme sizde ({ $a1 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_no_build"
+msgid "There is no Latest Build for this device yet"
+msgstr "Bu cihaz için henüz son derleme yok"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_unnumbered"
+msgid "This build has no number, so it can't be compared with the Latest Build"
+msgstr "Bu derlemenin numarası yok, son derlemeyle karşılaştırılamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_stay"
+msgid "You stay on this build until the next release"
+msgstr "Sonraki sürüme kadar bu derlemede kalırsınız"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:ext_version"

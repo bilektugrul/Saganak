@@ -750,7 +750,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            12, 34, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
+            14, 34, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -766,7 +766,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert!(!st.get_confirm_reset());
     focus_search();
     press(window, Key::Tab);
-    for _ in 0..11 {
+    for _ in 0..13 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
@@ -777,10 +777,16 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
         "prevent-sleep",
         "clipboard",
         "check-updates",
+        "stats-record",
+        "update-channel=0",
+        "update-channel=1",
+        "update-check",
+        "export",
+        "import",
+        "category 0",
     ] {
         expected.push(k.into());
     }
-    expected.extend(["update-check", "stats-record", "export", "import", "category 0"].map(String::from));
     assert_eq!(
         *calls.borrow(),
         expected,
@@ -3436,8 +3442,10 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
         server("files.example.org", 4, "", "", true),
     ])));
     set_offer_rows(w);
+    let status = pick("1a2b3c4 son derlemesi çıktı", "Latest Build 1a2b3c4 is available");
     for (category, name) in [
         (cat::GENERAL, "settings.png"),
+        (cat::GENERAL, "settings-channel.png"),
         (cat::APPEARANCE, "settings-appearance.png"),
         (cat::DOWNLOADS, "settings-downloads.png"),
         (cat::QUEUES, "settings-queues.png"),
@@ -3455,7 +3463,10 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
         (cat::ABOUT, "settings-about.png"),
     ] {
         st.set_category(category);
-        save(window, name, 1000, 720);
+        let channel = name == "settings-channel.png";
+        st.set_update_channel(i32::from(channel));
+        st.set_update_status(if channel { status } else { "" }.into());
+        save(window, name, 1000, if channel { 1100 } else { 720 });
     }
     render_ytdlp_settings(&st, window);
     st.set_category(cat::PROXY);

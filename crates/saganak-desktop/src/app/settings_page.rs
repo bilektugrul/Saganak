@@ -462,6 +462,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_category_dirs(s.category_subfolders);
     st.set_own_dirs(s.own_folders);
     st.set_check_updates(s.check_updates);
+    st.set_update_channel(index_of(&UPDATE_CHANNELS, &s.update_channel));
     st.set_stats_record(s.stats_record);
     st.set_extension_offer(s.extension_offer_at_start);
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));

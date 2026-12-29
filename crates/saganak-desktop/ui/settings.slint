@@ -360,6 +360,8 @@ export global SettingsState {
     in property <bool> extension-offer;
     callback show-libraries();
     in property <bool> check-updates;
+    /// 0 releases, 1 the Latest Build.
+    in property <int> update-channel;
     in property <bool> stats-record: true;
     /// Asks whether to delete what was recorded, after recording is turned off.
     in-out property <bool> confirm-stats;
@@ -758,6 +760,7 @@ export global SettingsIndex {
         { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
         { category: Cat.general, anchor: "general-check-updates-at-start", reveal: "", title: @tr("General" => "Check for updates at start"), description: @tr("General" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
         { category: Cat.general, anchor: "general-keep-statistics", reveal: "", title: @tr("General" => "Keep statistics"), description: @tr("General" => "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."), keywords: "statistics record privacy history istatistik kayıt gizlilik geçmiş" },
+        { category: Cat.general, anchor: "general-release-channel", reveal: "", title: @tr("General" => "Release channel"), description: "", keywords: "release channel update latest build beta kanal sürüm derleme güncelleme" },
         { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
         { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
@@ -980,15 +983,9 @@ component General inherits VerticalLayout {
         ToggleRow {
             anchor: "general-check-updates-at-start";
             title: @tr("Check for updates at start");
-            description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
+            description: @tr("Looks for a newer Sağanak on GitHub");
             checked: SettingsState.check-updates;
             toggled(v) => { SettingsState.set-bool("check-updates", v); }
-        }
-        PlainRow {
-            HorizontalLayout {
-                alignment: start;
-                Button { kind: ButtonKind.outlined; text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
-            }
         }
         ToggleRow {
             anchor: "general-keep-statistics";
@@ -996,6 +993,38 @@ component General inherits VerticalLayout {
             description: @tr("Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.");
             checked: SettingsState.stats-record;
             toggled(v) => { SettingsState.set-bool("stats-record", v); }
+        }
+    }
+    Group {
+        anchor: "general-release-channel";
+        title: @tr("Release channel");
+        RadioRow {
+            title: @tr("Release");
+            description: @tr("Finished versions with release notes. Recommended.");
+            selected: SettingsState.update-channel == 0;
+            picked => { SettingsState.set-int("update-channel", 0); }
+        }
+        RadioRow {
+            title: @tr("Latest Build");
+            description: @tr("The newest build that passed its tests. It can have unfinished features and new faults; make a backup first.");
+            selected: SettingsState.update-channel == 1;
+            picked => { SettingsState.set-int("update-channel", 1); }
+        }
+        PlainRow {
+            HorizontalLayout {
+                spacing: 12px;
+                Button { kind: ButtonKind.outlined; text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: SettingsState.update-status;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    accessible-live-region: AccessibleLiveness.polite;
+                }
+            }
         }
     }
     Group {

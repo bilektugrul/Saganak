@@ -750,12 +750,16 @@ impl Presenter {
         self.paint_status_line();
     }
 
-    fn settings_changed(&self, s: Settings) {
+    fn settings_changed(self: &Rc<Self>, s: Settings) {
+        let moved = self.settings.borrow().update_channel != s.update_channel;
         *self.settings.borrow_mut() = s;
         self.follow_language();
         self.apply_settings();
         self.show_settings();
         self.refresh();
+        if moved {
+            self.channel_changed();
+        }
     }
 
     fn apply_settings(&self) {
