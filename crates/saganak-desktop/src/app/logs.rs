@@ -418,3 +418,26 @@ fn os_name() -> &'static str {
         other => other,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_filter_holds_what_the_page_shows() {
+        assert!(!hides_some(&shown_filter(0)));
+        assert!(hides_some(&shown_filter(2)));
+        assert_eq!(shown_filter(2).min_level, LogLevel::Warn);
+        PAGE.with_borrow_mut(|p| p.search = "  ".into());
+        assert!(!hides_some(&shown_filter(0)), "spaces look for nothing");
+        PAGE.with_borrow_mut(|p| p.search = "refused".into());
+        assert!(hides_some(&shown_filter(0)));
+        PAGE.with_borrow_mut(|p| {
+            p.search.clear();
+            p.download = Some(7);
+        });
+        let filter = shown_filter(0);
+        assert_eq!(filter.download_id, Some(DownloadId(7)));
+        assert!(hides_some(&filter));
+    }
+}
