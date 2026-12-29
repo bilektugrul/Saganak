@@ -223,11 +223,17 @@ class MainViewModel(
     fun serverRecords() = controller.serverRecords()
     fun forgetServer(host: String?) = controller.forgetServer(host)
     val update get() = controller.update
+    /** Whether the notes of the offered update are shown. */
+    val updateOpen = MutableStateFlow(false)
     suspend fun checkUpdate(installed: dev.saganak.core.ffi.FfiInstalled) = controller.checkUpdate(installed)
     fun lookForUpdate(installed: dev.saganak.core.ffi.FfiInstalled) = controller.lookForUpdate(installed)
     fun startUpdate(dir: String, installed: dev.saganak.core.ffi.FfiInstalled) = controller.startUpdate(dir, installed)
     fun takeInstall() = controller.takeInstall()
-    fun needInstallAccess(path: String) = controller.needInstallAccess(path)
+    /** Opens the notes too: they say why Android asks. */
+    fun needInstallAccess(path: String) {
+        controller.needInstallAccess(path)
+        updateOpen.value = true
+    }
     fun installAccessGiven() = controller.installAccessGiven()
     fun failUpdate(message: String) = controller.failUpdate(message)
     fun resetUpdate() = controller.resetUpdate()

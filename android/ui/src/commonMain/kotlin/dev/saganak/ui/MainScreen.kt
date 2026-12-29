@@ -2,7 +2,9 @@ package dev.saganak.ui
 
 import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import dev.saganak.core.errorText
@@ -232,6 +234,11 @@ fun MainScreen(
             if (platform.canInstallApks()) vm.installAccessGiven()
             vm.takeInstall()?.let { install(it) }
         }
+    }
+    val updateOpen by vm.updateOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(update == null) { if (update == null) vm.updateOpen.value = false }
+    update?.let { offer ->
+        if (onTop && updateOpen) UpdateDialog(offer, onUpdate = { takeUpdate(offer) }, onClose = { vm.updateOpen.value = false })
     }
     val shareAsks by vm.shareAsks.collectAsStateWithLifecycle()
     if (onTop && shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)
@@ -476,7 +483,7 @@ fun MainScreen(
                     offer = offer,
                     onUpdate = { takeUpdate(offer) },
                     onLater = { vm.putOffUpdate() },
-                    onChanges = { runCatching { uri.openUri(offer.release.page) } },
+                    onOpen = { vm.updateOpen.value = true },
                 )
             }
             AnimatedVisibility(waiting > putOff) {
@@ -635,11 +642,12 @@ fun sortLabel(order: SortOrder) = stringResource(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UpdateBanner(offer: UpdateOffer, onUpdate: () -> Unit, onLater: () -> Unit, onChanges: () -> Unit) {
+private fun UpdateBanner(offer: UpdateOffer, onUpdate: () -> Unit, onLater: () -> Unit, onOpen: () -> Unit) {
     val stage = offer.stage
     val busy = stage is UpdateStage.Downloading
     val changes = offer.changes ?: 0
     Card(
+        onClick = onOpen,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
@@ -665,10 +673,11 @@ private fun UpdateBanner(offer: UpdateOffer, onUpdate: () -> Unit, onLater: () -
             }
         }
         if (!busy) {
+            val colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
             FlowRow(Modifier.padding(start = 40.dp, end = 8.dp, bottom = 4.dp)) {
-                TextButton(onClick = onChanges) { Text(stringResource(Res.string.update_what_changed)) }
-                TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
-                TextButton(onClick = onUpdate) { Text(stringResource(updateAction(stage))) }
+                TextButton(onClick = onOpen, colors = colors) { Text(stringResource(Res.string.update_what_changed)) }
+                TextButton(onClick = onLater, colors = colors) { Text(stringResource(Res.string.update_later)) }
+                TextButton(onClick = onUpdate, colors = colors) { Text(stringResource(updateAction(stage))) }
             }
         }
     }

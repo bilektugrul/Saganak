@@ -706,8 +706,14 @@
     <string name="update_downloading_percent">İndiriliyor… %%1$d</string>
     <string name="update_allow">İzin ver</string>
     <string name="update_allow_card">İndirildi. Kurmak için Android'in izni gerekiyor.</string>
+    <string name="update_allow_why">İndirildi. Android, Sağanak'ın uygulama kurmasına izin vermenizi istiyor. İzni açılan sayfada verin ve buraya dönün; kurulum kendiliğinden sürer.</string>
     <string name="update_ready">İndirildi. Kur'a dokunduğunuzda sistemin kurulum ekranı açılır.</string>
     <string name="update_cant_open">Sistemin kurulum ekranı açılamıyor</string>
+    <string name="update_have">Sizdeki sürüm: %1$s</string>
+    <string name="update_have_build">Sizdeki derleme: %1$s</string>
+    <string name="update_on_github">GitHub'da aç</string>
+    <string name="update_no_changes">Bu derlemede listelenecek bir değişiklik yok. Bütün commit'ler GitHub'da.</string>
+    <string name="update_cant_show">Değişiklikler burada gösterilemiyor. GitHub'da okuyabilirsiniz.</string>
     <string name="update_later">Sonra</string>
     <string name="update_install">Güncelle</string>
     <string name="update_install_now">Kur</string>

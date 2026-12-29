@@ -13993,6 +13993,11 @@ msgid "Downloaded. Android has to allow installing it."
 msgstr "İndirildi. Kurmak için Android'in izni gerekiyor."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_allow_why"
+msgid "Downloaded. Android asks you to let Sağanak install apps. Allow it on the page that opens and come back here; the installation goes on by itself."
+msgstr "İndirildi. Android, Sağanak'ın uygulama kurmasına izin vermenizi istiyor. İzni açılan sayfada verin ve buraya dönün; kurulum kendiliğinden sürer."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_ready"
 msgid "Downloaded. The system installer opens when you tap Install."
 msgstr "İndirildi. Kur'a dokunduğunuzda sistemin kurulum ekranı açılır."
@@ -14001,6 +14006,31 @@ msgstr "İndirildi. Kur'a dokunduğunuzda sistemin kurulum ekranı açılır."
 msgctxt "android:update_cant_open"
 msgid "The system installer can't be opened"
 msgstr "Sistemin kurulum ekranı açılamıyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_have"
+msgid "You have %1$s"
+msgstr "Sizdeki sürüm: %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_have_build"
+msgid "Your build: %1$s"
+msgstr "Sizdeki derleme: %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_on_github"
+msgid "Open on GitHub"
+msgstr "GitHub'da aç"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_no_changes"
+msgid "This build has no changes to list. All its commits are on GitHub."
+msgstr "Bu derlemede listelenecek bir değişiklik yok. Bütün commit'ler GitHub'da."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_cant_show"
+msgid "The changes can't be shown here. You can read them on GitHub."
+msgstr "Değişiklikler burada gösterilemiyor. GitHub'da okuyabilirsiniz."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_later"

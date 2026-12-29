@@ -13932,6 +13932,11 @@ msgid "Downloaded. Android has to allow installing it."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_allow_why"
+msgid "Downloaded. Android asks you to let Sağanak install apps. Allow it on the page that opens and come back here; the installation goes on by itself."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_ready"
 msgid "Downloaded. The system installer opens when you tap Install."
 msgstr ""
@@ -13939,6 +13944,31 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_cant_open"
 msgid "The system installer can't be opened"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_have"
+msgid "You have %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_have_build"
+msgid "Your build: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_on_github"
+msgid "Open on GitHub"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_no_changes"
+msgid "This build has no changes to list. All its commits are on GitHub."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_cant_show"
+msgid "The changes can't be shown here. You can read them on GitHub."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

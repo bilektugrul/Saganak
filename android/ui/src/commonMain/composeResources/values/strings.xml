@@ -717,8 +717,14 @@
     <string name="update_downloading_percent">Downloading… %1$d%</string>
     <string name="update_allow">Allow</string>
     <string name="update_allow_card">Downloaded. Android has to allow installing it.</string>
+    <string name="update_allow_why">Downloaded. Android asks you to let Sağanak install apps. Allow it on the page that opens and come back here; the installation goes on by itself.</string>
     <string name="update_ready">Downloaded. The system installer opens when you tap Install.</string>
     <string name="update_cant_open">The system installer can't be opened</string>
+    <string name="update_have">You have %1$s</string>
+    <string name="update_have_build">Your build: %1$s</string>
+    <string name="update_on_github">Open on GitHub</string>
+    <string name="update_no_changes">This build has no changes to list. All its commits are on GitHub.</string>
+    <string name="update_cant_show">The changes can't be shown here. You can read them on GitHub.</string>
     <string name="update_later">Later</string>
     <string name="update_install">Update</string>
     <string name="update_install_now">Install</string>
