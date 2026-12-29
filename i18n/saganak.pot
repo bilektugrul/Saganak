@@ -1068,6 +1068,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
+msgid "Keep sending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
+msgid "Files are still being sent; they continue the next time Sağanak runs."
+msgstr ""
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
 msgid "{n} torrent is being shared and stops when Sağanak closes."
 msgid_plural "{n} torrents are being shared and stop when Sağanak closes."
 msgstr[0] ""
@@ -3688,6 +3698,56 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
+msgid "The device went away; continues when it is back"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Paused there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Sending files isn't allowed on this network; continues on one where it is"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Stopped"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Couldn't send: it couldn't be saved there, there may be no room"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Couldn't send: the file changed while it was sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Couldn't send: the file can no longer be read"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Cancelled there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Not sent: Sağanak there can't receive files; update it"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
 msgid "Not sent: the devices are no longer paired"
 msgstr ""
 
@@ -3708,12 +3768,33 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
+msgid "{} left"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "and {n} more file"
+msgid_plural "and {n} more files"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
 msgid "Try now"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
 msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Stop"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:SentItem"
+msgid "Send again"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3824,6 +3905,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestBar"
+msgid "Send files…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
 msgid "Waiting requests"
 msgstr ""
 
@@ -3860,6 +3946,41 @@ msgstr ""
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:OfferOptions"
 msgid "Add paused"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "{} can't reach this computer"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Windows Firewall may be blocking it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Later"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Allow…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "{} can't be reached"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestsPane"
+msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -7236,6 +7357,12 @@ msgstr ""
 msgctxt "desktop:StatsDialogs"
 msgid "Delete all statistics? Your downloads are not affected."
 msgstr ""
+
+#: crates/saganak-desktop/ui/status_bar.slint
+msgctxt "desktop:StatusBar"
+msgid "{n} transfer to a device is running"
+msgid_plural "{n} transfers to devices are running"
+msgstr[0] ""
 
 #: crates/saganak-desktop/ui/status_bar.slint
 msgctxt "desktop:StatusBar"

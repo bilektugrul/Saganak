@@ -310,7 +310,8 @@ impl Presenter {
                 *done += live.map_or(d.downloaded_bytes, |l| l.downloaded);
                 *total += live.and_then(|l| l.total).or(d.total_bytes).unwrap_or(0);
             }
-            let wanted = keeps_awake(&s.items, &self.settings.borrow());
+            let settings = self.settings.borrow();
+            let wanted = keeps_awake(&s.items, &settings) || settings.prevent_sleep && !s.sending.is_empty();
             if let Some(on) = awake_change(AWAKE.get(), wanted) {
                 AWAKE.set(on);
                 crate::os::power::stay_awake(on);

@@ -4,19 +4,16 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use saganak_domain::download::DownloadId;
-use saganak_domain::requests::{SentRequest, SentState};
 use saganak_i18n::texts;
 use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedRequest};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::requests::{RowTexts, when};
+use super::requests::when;
 use super::undo::SnackAction;
-use super::{Presenter, keep_rows, later};
+use super::{Presenter, later};
 use crate::adding::now_ms;
 use crate::calendar::Names;
-use crate::{
-    AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, MenuEntry, RequestsState, SentRow,
-};
+use crate::{DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, MenuEntry};
 
 /// Whether the person has the page open, for the change under way below.
 static FINDABLE: AtomicBool = AtomicBool::new(false);
@@ -89,27 +86,6 @@ pub fn file_targets(devices: &[Device]) -> Vec<MenuEntry> {
         });
     }
     entries
-}
-
-pub fn sent_row(s: &SentRequest, t: &RowTexts<'_>) -> SentRow {
-    SentRow {
-        id: i32::try_from(s.id).unwrap_or(-1),
-        title: s.title.as_str().into(),
-        device: s.device_name.as_str().into(),
-        when: when(s.created_at, t.now, t.names, t.texts).into(),
-        state: match s.state {
-            SentState::Queued if s.tries == 0 => 0,
-            SentState::Queued => 1,
-            SentState::Delivered => 2,
-            SentState::Accepted => 3,
-            SentState::Rejected => 4,
-            SentState::Expired => 5,
-            SentState::Failed => 6,
-            SentState::Done => 11,
-            SentState::Stopped => 12,
-        },
-        error: s.error.as_deref().unwrap_or_default().into(),
-    }
 }
 
 /// Shows how far a pairing is.
@@ -211,17 +187,6 @@ impl Presenter {
         show_pairing(&st, self.service.pair_view());
     }
 
-    fn paint_sent(&self, w: &AppWindow, names: &Names, now: i64) {
-        let t = RowTexts {
-            texts: &texts(),
-            names,
-            now,
-        };
-        let rows: Vec<SentRow> = self.service.sent().iter().map(|s| sent_row(s, &t)).collect();
-        let st = w.global::<RequestsState>();
-        keep_rows(&st.get_sent(), rows, |m| st.set_sent(m));
-    }
-
     /// Devices that were off while this one asked may have answered meanwhile.
     pub(super) fn ask_for_answers(&self) {
         if self.window().is_some_and(|w| w.get_section() == 4) {
@@ -274,14 +239,6 @@ impl Presenter {
         };
         let text = texts().get(key, &[&self.device_named(device)]);
         self.snack(&text, SnackAction::None);
-    }
-
-    pub(super) fn retry_sent(&self, id: i32) {
-        self.service.retry_sent(i64::from(id));
-    }
-
-    pub(super) fn cancel_sent(&self, id: i32) {
-        self.service.cancel_sent(i64::from(id));
     }
 
     pub(super) fn find_devices(&self) {

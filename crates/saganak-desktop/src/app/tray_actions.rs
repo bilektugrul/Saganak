@@ -100,17 +100,19 @@ impl Presenter {
         s.items.iter().filter(|d| d.status.is_seeding()).count()
     }
 
-    /// Quits, first asking when running downloads can't resume or torrents are being shared.
+    /// Quits, first asking when running downloads can't resume, torrents are being shared or files are being sent.
     pub(super) fn quit_requested(&self) {
         let count = self.unresumable_running();
         let sharing = self.sharing_count();
-        if count == 0 && sharing == 0 {
+        let sending = self.state.borrow().sending.len();
+        if count == 0 && sharing == 0 && sending == 0 {
             quit_now();
             return;
         }
         self.show_window();
         if let Some(w) = self.window() {
             w.set_quit_confirm(i32::try_from(count).unwrap_or(i32::MAX));
+            w.set_quit_sending(i32::try_from(sending).unwrap_or(i32::MAX));
             w.set_quit_sharing(i32::try_from(sharing).unwrap_or(i32::MAX));
         }
     }

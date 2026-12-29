@@ -9,7 +9,7 @@ import { Table, TableHeader } from "table.slint";
 import { DownloadRow, DownloadLine, Labels, S } from "download_row.slint";
 
 /// An offer above the list: what it is about and what to do with it.
-component OfferBar inherits Rectangle {
+export component OfferBar inherits Rectangle {
     in property <image> icon;
     in property <string> title;
     in property <string> text;
@@ -66,7 +66,7 @@ component OfferBar inherits Rectangle {
         }
         if !root.busy && root.more-text != "": Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.text; text: root.more-text; clicked => { root.more(); } }
         if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.text; text: root.dismiss-text; clicked => { root.dismiss(); } }
-        if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.outlined; text: root.accept-text; clicked => { root.accept(); } }
+        if !root.busy && root.accept-text != "": Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.outlined; text: root.accept-text; clicked => { root.accept(); } }
     }
     Rectangle {
         y: parent.height - 1px;

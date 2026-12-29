@@ -53,6 +53,9 @@ export component StatusBar inherits Rectangle {
     in property <string> count;
     in property <string> running;
     in property <string> sharing;
+    /// How many devices are being sent files.
+    in property <int> sending;
+    callback open-sending();
     in property <string> down;
     in property <string> up;
     in property <string> engine-line;
@@ -87,6 +90,12 @@ export component StatusBar inherits Rectangle {
         if !root.narrow && root.running != "": BarText { text: root.running; }
         if !root.narrow && root.sharing != "": BarLine { }
         if !root.narrow && root.sharing != "": BarText { text: root.sharing; }
+        if root.sending > 0: BarLine { }
+        if root.sending > 0: BarButton {
+            text: @tr("{n} transfer to a device is running" | "{n} transfers to devices are running" % root.sending);
+            icon: Icons.devices-o;
+            clicked => { root.open-sending(); }
+        }
     }
     ends := FlexboxLayout {
         x: Locale.at(parent.width - self.width - 13px, self.width, parent.width);

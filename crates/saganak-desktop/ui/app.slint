@@ -180,6 +180,8 @@ export component AppWindow inherits Window {
     in property <string> status-count;
     in property <string> status-active;
     in property <string> status-sharing;
+    in property <int> status-sending;
+    callback open-sending();
     in property <string> status-down;
     in property <string> status-up;
     in property <string> limit-text;
@@ -259,6 +261,7 @@ export component AppWindow inherits Window {
     in-out property <int> quit-confirm;
     /// Torrents being shared, which stop when the app quits.
     in-out property <int> quit-sharing;
+    in-out property <int> quit-sending;
     callback quit-confirmed();
     /// Asks once before torrents let others connect.
     in-out property <bool> firewall-ask;
@@ -316,7 +319,7 @@ export component AppWindow inherits Window {
         || root.limiting || root.checking || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm
         || DiagnoseState.open || ExtensionState.open || ShareAskState.open || SendFilesState.open
-        || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
+        || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.quit-sending > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
         || RequestsState.confirm-reject-all || RequestsState.options-open;
 
@@ -654,6 +657,8 @@ export component AppWindow inherits Window {
                     : root.status-count;
                 running: root.status-active;
                 sharing: root.status-sharing;
+                sending: root.status-sending;
+                open-sending => { root.open-sending(); }
                 down: root.status-down;
                 up: root.status-up;
                 engine-line: root.engine-line;
@@ -883,18 +888,26 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.quit-confirm > 0 || root.quit-sharing > 0: DialogBox {
+    if root.quit-confirm > 0 || root.quit-sharing > 0 || root.quit-sending > 0: DialogBox {
         title: @tr("Quit Sağanak?");
         confirm-text: @tr("Quit anyway");
-        dismiss-text: root.quit-confirm > 0 ? @tr("Keep downloading") : @tr("Keep sharing");
+        dismiss-text: root.quit-confirm > 0 ? @tr("Keep downloading") : root.quit-sharing > 0 ? @tr("Keep sharing") : @tr("Keep sending");
         accept => {
             root.quit-confirm = 0;
             root.quit-sharing = 0;
+            root.quit-sending = 0;
             root.quit-confirmed();
         }
         cancel => {
             root.quit-confirm = 0;
             root.quit-sharing = 0;
+            root.quit-sending = 0;
+        }
+        if root.quit-sending > 0: Text {
+            text: @tr("Files are still being sent; they continue the next time Sağanak runs.");
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
         }
         if root.quit-sharing > 0: Text {
             text: @tr("{n} torrent is being shared and stops when Sağanak closes." | "{n} torrents are being shared and stop when Sağanak closes." % root.quit-sharing);

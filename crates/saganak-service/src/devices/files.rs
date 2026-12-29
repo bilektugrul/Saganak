@@ -244,8 +244,15 @@ impl DownloadService {
         ended
     }
 
-    /// Offers the files of an offer that is over once more, without those that arrived.
+    /// Whether the rule of this network keeps files from going to a device.
+    pub fn sending_held(&self, device: &str) -> bool {
+        let ip = self.device(device).and_then(|d| Some(*d.address?.ip()));
+        self.inner.device_files_hold(TransferKind::Send, ip) != Hold::None
+    }
+
+    /// Offers the files of something sent once more, without those that arrived; the earlier offer ends.
     pub fn send_again(&self, id: i64) -> Result<i64, RefusedFiles> {
+        self.stop_sent(id);
         let sent = self.sent().into_iter().find(|s| s.id == id);
         let device = sent.ok_or(RefusedFiles::Device)?.device_id;
         let files = self.sent_files(id).into_iter();

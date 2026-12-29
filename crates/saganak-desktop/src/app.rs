@@ -14,7 +14,7 @@ use saganak_domain::queues::WhenDone;
 use saganak_domain::requests::RequestId;
 use saganak_domain::settings::{DeleteMode, Settings, SortOrder, ThemeMode};
 use saganak_i18n::texts;
-use saganak_service::{DownloadService, LiveStats, ServiceEvent};
+use saganak_service::{DownloadService, LiveStats, SendingStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::adding::{AddView, Request};
@@ -46,6 +46,7 @@ mod remote_server;
 pub mod requests;
 mod schedule;
 pub mod send_files;
+pub mod sent;
 pub mod settings_page;
 pub mod settings_search;
 pub mod settings_window;
@@ -119,6 +120,8 @@ struct ListState {
     /// The records in Deleted, shown instead of `items` while that filter is on.
     deleted: Vec<Download>,
     live: BTreeMap<DownloadId, LiveStats>,
+    /// The files going to paired devices now.
+    sending: BTreeMap<i64, SendingStats>,
     #[cfg(feature = "torrent")]
     torrents: saganak_service::torrent::LiveMap,
     #[cfg(feature = "torrent")]
@@ -533,6 +536,7 @@ impl Presenter {
         let mut events = self.service.subscribe();
         let mut live = self.service.live();
         let mut settings = self.service.watch_settings();
+        let mut sending = self.service.sending();
         self.rt.spawn(async move {
             loop {
                 tokio::select! {
@@ -556,6 +560,11 @@ impl Presenter {
                         if r.is_err() { return; }
                         let map = live.borrow_and_update().clone();
                         later(move |p| p.live(map));
+                    }
+                    r = sending.changed() => {
+                        if r.is_err() { return; }
+                        let now = sending.borrow_and_update().clone();
+                        later(move |p| p.sending_changed(now));
                     }
                     r = settings.changed() => {
                         if r.is_err() { return; }
@@ -1506,6 +1515,10 @@ impl Presenter {
         bind!(st, on, on_act, |p, what: SharedString| p.request_act(&what));
         bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
+        bind!(st, on, on_stop_sent, |p, id: i32| p.stop_sent(id));
+        bind!(st, on, on_send_again, |p, id: i32| p.send_again(id));
+        bind!(st, on, on_blocked_later, |p| p.put_off_blocked());
+        bind!(st, on, on_blocked_allow, |p| p.allow_blocked());
         bind!(st, on, on_restore, |p, id: i32| p
             .service
             .restore_request(requests::id_of(id)));
@@ -1519,7 +1532,12 @@ impl Presenter {
     }
 
     fn connect_send_files(w: &AppWindow, on: &On) {
+        bind!(w, on, on_open_sending, |p| p.open_sending());
         let st = w.global::<crate::SendFilesState>();
+        bind!(st, on, on_choose, |p| {
+            p.send_paths(Vec::new());
+            p.add_files_to_send();
+        });
         bind!(st, on, on_add_files, |p| p.add_files_to_send());
         bind!(st, on, on_remove, |p, index: i32| p.remove_file_to_send(index));
         bind!(st, on, on_toggle, |p, id: SharedString| p.toggle_send_device(&id));

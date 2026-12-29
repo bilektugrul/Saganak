@@ -35,6 +35,8 @@ export global SendFilesState {
     /// Files are being read or offered.
     in property <bool> busy;
     in property <string> error;
+    /// Opens the box and asks which files.
+    callback choose();
     callback add-files();
     callback remove(int);
     callback toggle(string);
