@@ -1,5 +1,6 @@
 // Tests of the rules for the Latest Build, run with Node alone: node scripts/latest-build/test.mjs
 import assert from "node:assert/strict";
+import { changesOf, isListed, numbered, readLog } from "./changes.mjs";
 import { SYSTEMS, certificates, checksPassed, decide, filesOf, finishedChecks, swapState, toDelete, usableRun, usableRuns, versionIn } from "./decide.mjs";
 import { publish, published, sha256 } from "./publish.mjs";
 
@@ -72,6 +73,52 @@ assert.equal(decide(build(6, other), build(5), []), "skip", "an old run that end
 assert.equal(decide(build(5, other), build(5), []), "skip", "the same number of another commit");
 assert.equal(decide(build(5), build(5), ["Saganak-dev-d55df5d.msi"]), "skip");
 assert.equal(decide(build(5), build(5), []), "publish", "its file is gone");
+
+// The changes in the description
+const history = numbered(
+  [
+    ["c", ["m"]],
+    ["m", ["b", "y"]],
+    ["y", ["x"]],
+    ["x", ["a"]],
+    ["b", ["a"]],
+    ["a", []],
+  ].map(([id, parents]) => ({ sha: id, parents, title: id, files: [] })),
+);
+assert.deepEqual(history.map((c) => [c.sha, c.number]), [["c", 6], ["m", 5], ["y", 5], ["x", 5], ["b", 2], ["a", 1]], "a merge brings its commits with it");
+assert.deepEqual(readLog("\x1eaa\x1fbb cc\x1fMerge it\n\x1ebb\x1f\x1fFix: a, b\n\ni18n/tr.po\nsrc/ş.rs"), [
+  { sha: "aa", parents: ["bb", "cc"], title: "Merge it", files: [] },
+  { sha: "bb", parents: [], title: "Fix: a, b", files: ["i18n/tr.po", "src/ş.rs"] },
+]);
+const everywhere = "windows linux macos android";
+const desktops = "windows linux macos";
+for (const [files, listed, title = "Fix it"] of [
+  [["crates/saganak-service/src/update.rs"], everywhere],
+  [["crates/saganak-service/src/update.rs", "scripts/x.mjs", "README.md"], everywhere],
+  [["crates/saganak-desktop/ui/app.slint"], desktops],
+  [["crates/saganak-nmhost/src/main.rs"], desktops],
+  [["crates/saganak-desktop/src/win/tray.rs"], "windows"],
+  [["crates/saganak-desktop/src/unix/tray.rs"], "linux macos"],
+  [["crates/saganak-ffi/src/lib.rs"], "android"],
+  [["android/app/src/main/kotlin/x.kt"], "android"],
+  [["android/ui/src/commonMain/composeResources/values/strings.xml"], "android"],
+  [["i18n/tr.po"], everywhere],
+  [["Cargo.toml", "Cargo.lock"], everywhere],
+  [["browser/x.js", "i18n/tr.po"], ""],
+  [["scripts/x.mjs", "Cargo.toml"], ""],
+  [[".github/workflows/linux.yml", ".gitignore", "crates/saganak-net/.gitattributes"], ""],
+  [["docs/x.txt", "crates/saganak-net/README.md", "LICENSE", "clippy.toml"], ""],
+  [["crates/saganak-net/tests/it/a.rs", "crates/saganak-net/src/tests.rs", "crates/saganak-net/src/a_test.rs"], ""],
+  [["crates/saganak-desktop/src/snapshot/mod.rs", "crates/saganak-testkit/src/lib.rs", "crates/saganak-tempdir/src/lib.rs"], ""],
+  [["crates/saganak-service/src/update.rs"], "", "Bump version to 0.9.0"],
+  [[], ""],
+]) assert.equal(Object.keys(SYSTEMS).filter((s) => isListed({ title, files }, s)).join(" "), listed, `${title}: ${files}`);
+const listable = [9, 7, 6, 6, 2].map((number) => ({ number, title: `Change ${number}`, files: [number === 7 ? "README.md" : "crates/a/src/lib.rs"] }));
+assert.deepEqual(changesOf(listable, "linux", 4, 2), { since: 6, released: 4, list: [{ number: 9, title: "Change 9" }, { number: 6, title: "Change 6" }] });
+assert.equal(changesOf(listable, "linux", 4, 3).since, 2);
+assert.equal(changesOf(listable, "linux", 4, 4).since, 0, "all of them fit");
+const listing = { since: 0, released: 4, list: [{ number: 5, title: "Fix it" }] };
+assert.equal(decide(build(5), { ...build(5), changes: listing }, ["Saganak-dev-d55df5d.msi"]), "skip", "the list alone publishes nothing");
 
 // What is deleted, and an interrupted change of the description
 const assets = ["Saganak-dev-1111111.msi", "Saganak-dev-0123456.msi", "Saganak-dev-d55df5d.msi", "Saganak-dev-1111111.dmg", "Saganak-0.8.0.msi", "windows.json", "readme.txt"].map((name) => ({ name }));
@@ -146,6 +193,11 @@ assert.equal(put(store, 1), "publish");
 assert.equal(put(store, 2), "publish");
 assert.equal(put(store, 1), "skip");
 assert.deepEqual(store.names(), [...namesOf(1, 2), "Saganak-dev-1111111.msi"].sort(), "the build before stays, and other systems' files");
+
+const listedStore = memory();
+const [described, contents] = packaged(0);
+assert.equal(publish(listedStore, "linux", { ...described, changes: listing }, contents), "publish");
+assert.deepEqual(published(listedStore, "linux").changes, listing);
 
 // Stopped at every change in turn: what is described is there, and the next try completes it.
 const steps = (() => {

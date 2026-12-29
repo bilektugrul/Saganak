@@ -5,6 +5,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BRANCH, api, checkSigner, gh, git, inFolder, release, repo, root, runsOf, say, testsPassed } from "./github.mjs";
+import { FORMAT, changesOf, numbered, readLog } from "./latest-build/changes.mjs";
 import { NEEDS_CHECKS, SYSTEMS, decide, filesOf, usableRuns, versionIn } from "./latest-build/decide.mjs";
 import { publish, published, sha256 } from "./latest-build/publish.mjs";
 
@@ -49,7 +50,21 @@ function openRelease() {
   return api(`releases/tags/${TAG}`).id;
 }
 
-function handle(system, build, where, finished) {
+/** What each system's description lists; nothing when it can't be worked out, which holds no build back. */
+function changesUntil(build) {
+  try {
+    const log = git("-c", "core.quotepath=false", "log", "--topo-order", "--name-only", "--no-renames", `--format=${FORMAT}`, build.commit);
+    const commits = numbered(readLog(log));
+    if (commits[0].number !== build.number) throw new Error(`the history ends at ${commits[0].number}, not at ${build.number}`);
+    const released = Number(git("rev-list", "--count", `v${build.version}`));
+    return Object.fromEntries(Object.keys(SYSTEMS).map((system) => [system, changesOf(commits, system, released)]));
+  } catch (e) {
+    say(`The changes can't be listed: ${e.stderr || e.message}`);
+    return {};
+  }
+}
+
+function handle(system, build, changes, where, finished) {
   const store = storeOf(release(TAG)?.id);
   const now = published(store, system);
   if (decide(now, build, store.assets().map((a) => a.name)) === "skip") return say(`**${system}**: skipped, build ${now.number} is published`);
@@ -63,8 +78,9 @@ function handle(system, build, where, finished) {
     });
   }
   const files = found.files.map(({ name, arch, data }) => ({ name, arch, size: data.length, sha256: sha256(data) }));
-  const manifest = { format: 1, ...build, files };
-  say(`**${system}**: from run ${found.id}\n\n\`\`\`json\n${JSON.stringify(manifest, null, 2)}\n\`\`\``);
+  const manifest = { format: 1, ...build, ...(changes && { changes }), files };
+  const shown = { ...manifest, changes: changes?.list.length };
+  say(`**${system}**: from run ${found.id}\n\n\`\`\`json\n${JSON.stringify(shown, null, 2)}\n\`\`\``);
   if (!publishing) return say(`**${system}**: would be published`);
   const done = publish(storeOf(openRelease()), system, manifest, new Map(found.files.map((f) => [f.name, f.data])));
   return say(`**${system}**: ${done === "publish" ? "published" : "skipped, a newer one came first"}`);
@@ -86,9 +102,10 @@ function main() {
   const where = { sha, repo, branch: BRANCH };
   if (NEEDS_CHECKS && !testsPassed(where)) return say("No full Checks run of this commit has passed.");
 
+  const changes = changesUntil(build);
   for (const system of Object.keys(SYSTEMS)) {
     try {
-      handle(system, build, where, finished);
+      handle(system, build, changes[system], where, finished);
     } catch (e) {
       say(`**${system}**: failed: ${e.stderr || e.message}`);
       process.exitCode = 1;
