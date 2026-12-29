@@ -44,6 +44,16 @@ fn public_adapters() -> windows::core::Result<Vec<String>> {
 
 /// The router with the best route. Any adapter with a router on a public network makes the whole answer public, since
 /// `UPnP` searches on all of them.
+/// Whether this system tells public networks apart.
+pub const fn tells_public() -> bool {
+    true
+}
+
+/// Whether it says that a connection is metered.
+pub const fn tells_metered() -> bool {
+    true
+}
+
 pub fn router() -> Router {
     let mut adapters = super::proxy::adapters_with_router();
     adapters.sort_by_key(|a| a.metric);

@@ -1754,6 +1754,8 @@ impl Presenter {
 
     fn connect_settings(se: &crate::SettingsState<'_>, on: &On) {
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
+        bind!(se, on, on_set_cell, |p, kind: i32, column: i32, v: bool| p
+            .set_rule_cell(kind, column, v));
         bind!(se, on, on_reset_places, |_p| later(|p| p.reset_window_places()));
         bind!(se, on, on_stats_clear, |p| p.stats_clear());
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));

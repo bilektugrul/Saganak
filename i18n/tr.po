@@ -3716,6 +3716,51 @@ msgctxt "desktop:MiniWindow"
 msgid "Close"
 msgstr "Kapat"
 
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Right now:"
+msgstr "Şu an:"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "not connected"
+msgstr "bağlantı yok"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Transfer"
+msgstr "Aktarım"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Connection"
+msgstr "Bağlantı"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "If the network is"
+msgstr "Ağ şöyleyse"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Now"
+msgstr "Şu an"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Runs"
+msgstr "Çalışır"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "Waits"
+msgstr "Bekler"
+
+#: crates/saganak-desktop/ui/network_rules.slint
+msgctxt "desktop:NetworkTable"
+msgid "the current network"
+msgstr "şu anki ağ"
+
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestFacts"
 msgid "{n} request chosen"
@@ -4252,23 +4297,23 @@ msgstr "Toplam hız sınırı (KB/s)"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Don't download on metered connections"
-msgstr "Sayaçlı bağlantıda indirme yapma"
+msgid "Network rules"
+msgstr "Ağ kuralları"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
-msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
+msgid "A transfer runs when it is ticked in every column that fits your network. Where it isn't, it waits and goes on by itself on an allowed network."
+msgstr "Bir aktarım, bulunduğunuz ağa uyan sütunların hepsinde işaretliyse çalışır. İşareti kaldırılan ağda bekler, izin verilen ağa geçince kendiliğinden sürer."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Allowed connections"
-msgstr "İzin verilen bağlantılar"
+msgid "Upload on metered connections (KB/s)"
+msgstr "Tarifeli bağlantıda yükleme (KB/s)"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Downloads wait on unchecked connection types."
-msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
+msgid "Torrents upload at most this fast on a metered connection, and while they download where sharing isn't allowed. At least 16."
+msgstr "Torrentler tarifeli bağlantıda ve paylaşmaya izin verilmeyen ağda inerken en çok bu hızda yükler. En az 16."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Files"
@@ -4449,16 +4494,6 @@ msgstr "Yalnızca bütün sınırlara ulaşılınca"
 msgctxt "desktop:Torrents"
 msgid "At the limit"
 msgstr "Sınıra ulaşınca"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Torrents"
-msgid "Share on metered connections"
-msgstr "Kotalı bağlantıda paylaş"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Torrents"
-msgid "Upload on metered connections"
-msgstr "Kotalı bağlantıda yükleme"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
@@ -5356,13 +5391,8 @@ msgstr "Bütün indirmeler birlikte bu hızın altında kalır. Boş ya da 0 = s
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Speed"
-msgid "Wired"
-msgstr "Kablolu"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Speed"
-msgid "Wi-Fi"
-msgstr "Wi-Fi"
+msgid "Metered connections"
+msgstr "Tarifeli bağlantılar"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Files"
@@ -5875,11 +5905,6 @@ msgstr "Listeden kaldır"
 msgctxt "desktop:Torrents"
 msgid "Remove with its files"
 msgstr "Dosyalarıyla birlikte kaldır"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Torrents"
-msgid "Other torrents need a little upload to download well"
-msgstr "Torrentin düzgün inmesi için biraz yükleme gerekir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
@@ -8551,16 +8576,6 @@ msgid "Sending files to devices"
 msgstr "Cihaza dosya gönderme"
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:rule_column_wired"
-msgid "Wired"
-msgstr "Kablolu"
-
-#: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:rule_column_wifi"
-msgid "Wi-Fi"
-msgstr "Wi-Fi"
-
-#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:rule_column_cellular"
 msgid "Mobile data"
 msgstr "Mobil veri"
@@ -8579,6 +8594,26 @@ msgstr "Tarifeli"
 msgctxt "core:rule_everywhere"
 msgid "Downloads on any network"
 msgstr "Her ağda iner"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_cell"
+msgid "{ $a1 }, { $a2 }"
+msgstr "{ $a1 }, { $a2 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_now_unknown"
+msgid "connected"
+msgstr "bağlı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_note_mobile"
+msgid "Mobile data is usually metered. Rows that should run there need Metered ticked too: { $a1 }"
+msgstr "Mobil veri çoğunlukla tarifelidir. Orada da çalışsın istediğiniz satırda Tarifeli de işaretli olmalı: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:rule_note_nowhere"
+msgid "These run on no network: { $a1 }"
+msgstr "Bu satırlar hiçbir ağda çalışmaz: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:unit_hour"
@@ -18976,6 +19011,50 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Speed"
+#~ msgid "Don't download on metered connections"
+#~ msgstr "Sayaçlı bağlantıda indirme yapma"
+
+#~ msgctxt "desktop:Speed"
+#~ msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
+#~ msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
+
+#~ msgctxt "desktop:Speed"
+#~ msgid "Allowed connections"
+#~ msgstr "İzin verilen bağlantılar"
+
+#~ msgctxt "desktop:Speed"
+#~ msgid "Downloads wait on unchecked connection types."
+#~ msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
+
+#~ msgctxt "desktop:Torrents"
+#~ msgid "Share on metered connections"
+#~ msgstr "Kotalı bağlantıda paylaş"
+
+#~ msgctxt "desktop:Torrents"
+#~ msgid "Upload on metered connections"
+#~ msgstr "Kotalı bağlantıda yükleme"
+
+#~ msgctxt "desktop:Speed"
+#~ msgid "Wired"
+#~ msgstr "Kablolu"
+
+#~ msgctxt "desktop:Speed"
+#~ msgid "Wi-Fi"
+#~ msgstr "Wi-Fi"
+
+#~ msgctxt "desktop:Torrents"
+#~ msgid "Other torrents need a little upload to download well"
+#~ msgstr "Torrentin düzgün inmesi için biraz yükleme gerekir"
+
+#~ msgctxt "core:rule_column_wired"
+#~ msgid "Wired"
+#~ msgstr "Kablolu"
+
+#~ msgctxt "core:rule_column_wifi"
+#~ msgid "Wi-Fi"
+#~ msgstr "Wi-Fi"
 
 #~ msgctxt "desktop:Labels"
 #~ msgid "Sharing paused (metered)"

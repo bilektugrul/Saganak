@@ -3,6 +3,7 @@
 //! connected" would hold every download.
 
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -10,6 +11,7 @@ use saganak_domain::network::{NetType, NetworkState};
 use tokio::sync::watch;
 
 const POLL: Duration = Duration::from_secs(if cfg!(target_os = "macos") { 10 } else { 5 });
+static TELLS_METERED: AtomicBool = AtomicBool::new(false);
 /// How long starting waits for the first answer.
 const FIRST: Duration = Duration::from_millis(500);
 
@@ -31,6 +33,16 @@ pub fn watch(tx: watch::Sender<NetworkState>) -> Option<i64> {
     });
     let _ = first.recv_timeout(FIRST);
     None
+}
+
+/// Whether this system tells public networks apart.
+pub const fn tells_public() -> bool {
+    false
+}
+
+/// Whether it says that a connection is metered.
+pub fn tells_metered() -> bool {
+    TELLS_METERED.load(Ordering::Relaxed)
 }
 
 pub fn router() -> saganak_service::Router {
@@ -94,7 +106,10 @@ mod system {
                 return false;
             }
             match output("nmcli", &["-g", "GENERAL.METERED", "device", "show", device]) {
-                Ok(answer) => answer.is_some_and(|text| super::metered(&text)),
+                Ok(answer) => {
+                    super::TELLS_METERED.store(answer.is_some(), super::Ordering::Relaxed);
+                    answer.is_some_and(|text| super::metered(&text))
+                }
                 Err(e) => {
                     self.missing = e.kind() == std::io::ErrorKind::NotFound;
                     false

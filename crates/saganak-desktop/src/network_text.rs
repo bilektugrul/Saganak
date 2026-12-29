@@ -25,8 +25,8 @@ pub fn row_name(kind: TransferKind) -> String {
 
 pub fn column_title(column: NetColumn) -> String {
     let key = match column {
-        NetColumn::Wired => "rule_column_wired",
-        NetColumn::Wifi => "rule_column_wifi",
+        NetColumn::Wired => "net_wired",
+        NetColumn::Wifi => "net_wifi",
         NetColumn::Cellular => "rule_column_cellular",
         NetColumn::Public => "rule_column_public",
         NetColumn::Metered => "rule_column_metered",
