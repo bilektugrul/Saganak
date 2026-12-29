@@ -701,25 +701,36 @@ impl DownloadService {
         let latest = self.inner.settings().update_channel == UpdateChannel::Latest;
         let releases = self.newest_release(sources, &installed.version, extension);
         let Some(number) = installed.build.filter(|_| latest) else {
-            return Ok(crate::UpdateAnswer {
-                offer: releases.await?,
+            let (offer, notes) = releases.await?;
+            let answer = crate::UpdateAnswer {
+                offer,
                 note: latest.then_some(crate::UpdateNote::Unnumbered),
-            });
+                ..crate::UpdateAnswer::default()
+            };
+            return Ok(crate::update::with_notes(answer, notes));
         };
         let build = self.latest_build(&sources.latest_build, number, &installed.reference, extension);
-        let (release, build) = tokio::join!(releases, build);
-        crate::update::merge(release, build)
+        let (releases, build) = tokio::join!(releases, build);
+        let (release, notes) = match releases {
+            Ok((release, notes)) => (Ok(release), notes),
+            Err(e) => (Err(e), Vec::new()),
+        };
+        Ok(crate::update::with_notes(crate::update::merge(release, build)?, notes))
     }
 
-    /// The newest release later than `current`; when GitHub's API takes no more questions, by the address of its page.
+    /// The newest release later than `current`, and the notes of all later ones; when GitHub's API takes no more
+    /// questions, by the address of its page and without notes.
     async fn newest_release(
         &self,
         sources: &crate::UpdateSources,
         current: &str,
         extension: &str,
-    ) -> Result<Option<crate::Release>, DownloadError> {
+    ) -> Result<(Option<crate::Release>, Vec<crate::VersionNotes>), DownloadError> {
         let limited = match self.update_text(&sources.releases, "application/vnd.github+json").await {
-            Ok(text) => return Ok(crate::update::newest(&text, current, extension)),
+            Ok(text) => {
+                let newest = crate::update::newest(&text, current, extension);
+                return Ok((newest, crate::update::newer_notes(&text, current)));
+            }
             Err(e @ DownloadError::Http { code: 403 | 429, .. }) => e,
             Err(e) => return Err(e),
         };
@@ -727,8 +738,8 @@ impl DownloadService {
         let request = client.get(&sources.newest_page, &RequestOptions::default(), None);
         let page = client.send(request).await.ok().filter(|r| r.status().is_success());
         match page.and_then(|r| crate::update::from_page(r.url(), current, extension)) {
-            Some(crate::update::Latest::Offer(release)) => Ok(Some(release)),
-            Some(_) => Ok(None),
+            Some(crate::update::Latest::Offer(release)) => Ok((Some(release), Vec::new())),
+            Some(_) => Ok((None, Vec::new())),
             None => Err(limited),
         }
     }

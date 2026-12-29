@@ -1234,7 +1234,6 @@ async fn an_update_installer_is_saved_whole() {
     let app = start(dir.path(), ONLINE, |_| {});
     let release = saganak_service::Release {
         version: "9.9.9".into(),
-        notes: String::new(),
         page: String::new(),
         asset_name: "Saganak 9.9.9.msi".into(),
         asset_url: server.url(),
@@ -1259,7 +1258,6 @@ async fn an_update_installer_is_saved_whole() {
 fn installer_release(server: &FileServer, size: usize, sha256: String) -> saganak_service::Release {
     saganak_service::Release {
         version: "9.9.9".into(),
-        notes: String::new(),
         page: String::new(),
         asset_name: "Saganak-9.9.9.msi".into(),
         asset_url: format!("{}/app.msi", server.base()),
@@ -1431,6 +1429,7 @@ async fn a_used_up_limit_leaves_the_releases_page() {
         server.put(page, "page");
         sources.newest_page = format!("{}{page}", server.base());
         let found = app.service.check_update_at(&sources, &installed(None), ".dmg").await;
+        assert!(found.iter().all(|a| a.notes.is_empty()));
         seen.push(found.map(|a| a.offer.map(|r| r.asset_url)).map_err(|e| e.to_string()));
     }
     assert_eq!(
@@ -1444,6 +1443,31 @@ async fn a_used_up_limit_leaves_the_releases_page() {
             Err(saganak_i18n::texts().get("update_rate_limited", &[]))
         ]
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_notes_of_missed_releases_come_with_the_offer() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    server.put(
+        "/releases",
+        r#"[
+        {"tag_name":"v0.10.0","body":"Ten","assets":[{"name":"Saganak-0.10.0.apk","browser_download_url":"a"}]},
+        {"tag_name":"v0.9.0","body":"Nine","assets":[{"name":"Saganak-0.9.0.msi","browser_download_url":"m"}]},
+        {"tag_name":"v0.8.1","body":"Fixes","assets":[{"name":"Saganak-0.8.1.msi","browser_download_url":"m"}]},
+        {"tag_name":"v0.8.0","body":"Installed"}]"#,
+    );
+    let app = start(dir.path(), ONLINE, |_| {});
+    let sources = update_sources(&server);
+    let found = app
+        .service
+        .check_update_at(&sources, &installed(None), ".msi")
+        .await
+        .unwrap();
+    assert_eq!(found.offer.map(|r| r.version).as_deref(), Some("0.9.0"));
+    let versions: Vec<&str> = found.notes.iter().map(|n| n.version.as_str()).collect();
+    assert_eq!(versions, ["0.9.0", "0.8.1"]);
+    assert_eq!(found.notes[1].blocks, saganak_service::read_notes("Fixes"));
 }
 
 fn names_in(dir: &Path) -> BTreeSet<String> {

@@ -204,7 +204,6 @@ mod tests {
     fn release(build: Option<UpdateBuild>) -> Release {
         Release {
             version: "0.9.0".into(),
-            notes: String::new(),
             page: String::new(),
             asset_name: String::new(),
             asset_url: String::new(),
@@ -240,9 +239,12 @@ mod tests {
         };
         let offer = |release| UpdateAnswer {
             offer: Some(release),
-            note: None,
+            ..UpdateAnswer::default()
         };
-        let nothing = |note| UpdateAnswer { offer: None, note };
+        let nothing = |note| UpdateAnswer {
+            note,
+            ..UpdateAnswer::default()
+        };
         let told = |answer: UpdateAnswer, channel, development| status_text(&Ok(answer), channel, "own", development);
         let failed = status_text(&Err(DownloadError::Unknown("no net".into())), Latest, "own", true);
         let got = [

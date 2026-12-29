@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::release_notes::{MAX_BLOCKS, NoteBlock, VersionNotes, read_notes};
+
 pub const RELEASES_URL: &str = "https://api.github.com/repos/bilektugrul/Saganak/releases?per_page=30";
 
 /// Where the description and the files of the Latest Build are.
@@ -12,6 +14,8 @@ pub const LATEST_BUILD_PAGE: &str = "https://github.com/bilektugrul/Saganak/rele
 /// Goes to the newest release's page; GitHub doesn't limit how often it is asked, unlike its API.
 const NEWEST_PAGE: &str = "https://github.com/bilektugrul/Saganak/releases/latest";
 const COMPARE_URL: &str = "https://github.com/bilektugrul/Saganak/compare";
+/// How many releases' notes are read at most.
+const MAX_VERSIONS: usize = 10;
 
 /// Where updates are looked for.
 pub struct UpdateSources {
@@ -64,13 +68,14 @@ pub enum UpdateNote {
 pub struct UpdateAnswer {
     pub offer: Option<Release>,
     pub note: Option<UpdateNote>,
+    /// The notes of every release after the running one, up to the offer; the newest first.
+    pub notes: Vec<VersionNotes>,
 }
 
 /// A newer release and its installer for this platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: String,
-    pub notes: String,
     pub page: String,
     pub asset_name: String,
     pub asset_url: String,
@@ -81,19 +86,38 @@ pub struct Release {
     pub build: Option<UpdateBuild>,
 }
 
+impl Release {
+    /// What makes it the same offer again, wherever it was read.
+    pub fn id(&self) -> String {
+        let build = self.build.as_ref();
+        build.map_or_else(|| format!("v{}", self.version), |b| format!("build:{}", b.commit))
+    }
+}
+
 #[derive(Deserialize)]
 struct GhRelease {
     tag_name: String,
     #[serde(default)]
-    body: String,
+    body: Option<String>,
     #[serde(default)]
-    html_url: String,
+    html_url: Option<String>,
     #[serde(default)]
     draft: bool,
     #[serde(default)]
     prerelease: bool,
     #[serde(default)]
     assets: Vec<GhAsset>,
+}
+
+impl GhRelease {
+    /// Whether it is an app release (`v…` tags; extension releases are `ext-v…`) later than `current`.
+    fn is_after(&self, current: &str) -> bool {
+        !self.draft && !self.prerelease && self.tag_name.starts_with('v') && is_newer(&self.tag_name, current)
+    }
+
+    fn version(&self) -> String {
+        self.tag_name.trim_start_matches('v').to_owned()
+    }
 }
 
 #[derive(Deserialize)]
@@ -126,19 +150,18 @@ fn sha256_of(digest: &str) -> Option<String> {
     (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
 }
 
-/// The newest app release (`v…` tags; extension releases are `ext-v…`) later than `current` that has an installer
-/// ending in `extension`.
+/// The newest app release later than `current` that has an installer ending in `extension`.
 pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
     let releases: Vec<GhRelease> = serde_json::from_str(json).ok()?;
     releases
         .into_iter()
-        .filter(|r| !r.draft && !r.prerelease && r.tag_name.starts_with('v') && is_newer(&r.tag_name, current))
+        .filter(|r| r.is_after(current))
         .filter_map(|r| {
+            let version = r.version();
             let asset = pick_asset(r.assets, extension)?;
             Some(Release {
-                version: r.tag_name.trim_start_matches('v').to_owned(),
-                notes: r.body,
-                page: r.html_url,
+                version,
+                page: r.html_url.unwrap_or_default(),
                 asset_name: asset.name,
                 asset_url: asset.browser_download_url,
                 size: asset.size,
@@ -147,6 +170,34 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
             })
         })
         .max_by_key(|r| parts(&r.version))
+}
+
+/// The notes of the app releases later than `current`, whichever system they are for; the newest first.
+pub fn newer_notes(json: &str, current: &str) -> Vec<VersionNotes> {
+    let mut releases: Vec<GhRelease> = serde_json::from_str(json).unwrap_or_default();
+    releases.retain(|r| r.is_after(current));
+    releases.sort_by_key(|r| std::cmp::Reverse(parts(&r.tag_name)));
+    let mut notes = Vec::new();
+    let mut room = MAX_BLOCKS;
+    for r in releases {
+        if room == 0 || notes.len() == MAX_VERSIONS {
+            break;
+        }
+        let mut blocks = read_notes(r.body.as_deref().unwrap_or_default());
+        if blocks.is_empty() {
+            continue;
+        }
+        if blocks.len() > room {
+            blocks.truncate(room);
+            blocks.push(NoteBlock::cut());
+        }
+        room = room.saturating_sub(blocks.len());
+        notes.push(VersionNotes {
+            version: r.version(),
+            blocks,
+        });
+    }
+    notes
 }
 
 /// What the page of the newest release says by its address alone (`…/releases/tag/v0.9.0`); `None` when it is no page
@@ -167,7 +218,6 @@ fn from_page_for(page: &str, current: &str, extension: &str, abi: Option<&str>) 
     let name = format!("Saganak-{version}{ending}");
     Some(Latest::Offer(Release {
         version: version.to_owned(),
-        notes: String::new(),
         page: page.to_owned(),
         asset_url: format!("{site}/releases/download/v{version}/{name}"),
         asset_name: name,
@@ -287,7 +337,6 @@ fn read_latest_for(
     }
     Some(Latest::Offer(Release {
         version: build.version,
-        notes: String::new(),
         page: format!("{COMPARE_URL}/{reference}...{}", build.commit),
         asset_url: format!("{folder}/{}", file.name),
         asset_name: file.name,
@@ -326,7 +375,17 @@ pub fn merge<E>(release: Result<Option<Release>, E>, latest: Result<Latest, E>) 
     Ok(UpdateAnswer {
         offer: choose(release, latest),
         note,
+        ..UpdateAnswer::default()
     })
+}
+
+/// Adds the notes of the releases up to the offer.
+pub(crate) fn with_notes(mut answer: UpdateAnswer, mut notes: Vec<VersionNotes>) -> UpdateAnswer {
+    if let Some(offer) = &answer.offer {
+        notes.retain(|n| !is_newer(&n.version, &offer.version));
+        answer.notes = notes;
+    }
+    answer
 }
 
 /// The newest browser extension release (`ext-v…` tags) and its files.
@@ -367,7 +426,7 @@ pub fn newest_extension(json: &str) -> Option<ExtensionRelease> {
                                 .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
                     })
                     .map(|a| a.browser_download_url.clone()),
-                page: r.html_url,
+                page: r.html_url.unwrap_or_default(),
                 version,
             })
         })
@@ -467,6 +526,63 @@ mod tests {
         assert_eq!(newest(SAMPLE, "0.5.0", ".apk").unwrap().asset_url, "https://dl/apk");
         assert!(newest(SAMPLE, "0.5.1", ".msi").is_none());
         assert!(newest("not json", "0.5.0", ".msi").is_none());
+    }
+
+    fn versions(notes: &[VersionNotes]) -> Vec<&str> {
+        notes.iter().map(|n| n.version.as_str()).collect()
+    }
+
+    const NOTES: &str = r#"[
+        {"tag_name":"v0.8.1","body":"Fixes"},
+        {"tag_name":"ext-v0.9.9","body":"Extension"},
+        {"tag_name":"v0.10.0","body":"**New**\n- Ten"},
+        {"tag_name":"v0.11.0-beta","prerelease":true,"body":"Beta"},
+        {"tag_name":"v0.9.1","body":" "},
+        {"tag_name":"v0.9.2","body":null,"html_url":null,"assets":[
+            {"name":"Saganak-0.9.2.msi","browser_download_url":"m"}]},
+        {"tag_name":"v0.9.0","body":"Nine"},
+        {"tag_name":"v0.8.0","body":"Installed"}
+    ]"#;
+
+    #[test]
+    fn reads_the_notes_of_every_newer_release() {
+        let notes = newer_notes(NOTES, "0.8.0");
+        assert_eq!(versions(&notes), ["0.10.0", "0.9.0", "0.8.1"]);
+        assert_eq!(notes[0].blocks, read_notes("**New**\n- Ten"));
+        assert_eq!(versions(&newer_notes(NOTES, "0.9.0")), ["0.10.0"]);
+        assert!(newer_notes("not json", "0.8.0").is_empty());
+    }
+
+    #[test]
+    fn a_release_without_notes_or_a_page_is_offered() {
+        let r = newest(NOTES, "0.8.0", ".msi").unwrap();
+        assert_eq!((r.version.as_str(), r.page.as_str()), ("0.9.2", ""));
+    }
+
+    #[test]
+    fn long_notes_leave_out_the_oldest() {
+        let body = "- x\\n".repeat(300);
+        let json: Vec<String> = (1..=12)
+            .map(|n| format!(r#"{{"tag_name":"v0.{n}.0","body":"{body}"}}"#))
+            .collect();
+        let notes = newer_notes(&format!("[{}]", json.join(",")), "0.0.1");
+        assert_eq!(versions(&notes), ["0.12.0", "0.11.0"]);
+        assert_eq!([notes[0].blocks.len(), notes[1].blocks.len()], [300, 101]);
+        let short = newer_notes(&format!("[{}]", json.join(",")).replace(&body, "x"), "0.0.1");
+        assert_eq!(short.len(), 10);
+        assert_eq!(short[9].version, "0.3.0");
+    }
+
+    #[test]
+    fn the_notes_stop_at_the_offer() {
+        let answer = |offer: Option<Release>| UpdateAnswer {
+            offer,
+            ..UpdateAnswer::default()
+        };
+        let notes = newer_notes(NOTES, "0.8.0");
+        let offered = with_notes(answer(Some(release("0.9.2"))), notes.clone());
+        assert_eq!(versions(&offered.notes), ["0.9.0", "0.8.1"]);
+        assert_eq!(with_notes(answer(None), notes), UpdateAnswer::default());
     }
 
     #[test]
@@ -675,7 +791,6 @@ mod tests {
             r,
             Release {
                 version: "0.8.0".into(),
-                notes: String::new(),
                 page: format!("https://github.com/bilektugrul/Saganak/compare/v0.8.0...{}", commit()),
                 asset_name: "Saganak-dev-0123456.msi".into(),
                 asset_url: "https://dl/latest-build/Saganak-dev-0123456.msi".into(),
@@ -717,10 +832,15 @@ mod tests {
         let offer = |version: &str| {
             Ok(UpdateAnswer {
                 offer: Some(release(version)),
-                note: None,
+                ..UpdateAnswer::default()
             })
         };
-        let nothing = |note| Ok(UpdateAnswer { offer: None, note });
+        let nothing = |note| {
+            Ok(UpdateAnswer {
+                note,
+                ..UpdateAnswer::default()
+            })
+        };
         let got = [
             merge(Err("releases"), Ok(build())),
             merge(Err("releases"), Ok(Latest::Missing)),
