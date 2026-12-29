@@ -8,7 +8,7 @@ use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, Status}
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
-use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
+use saganak_domain::torrent::{LimitAction, SeedCounters, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
 use saganak_torrent::command::Command;
 use saganak_torrent::snapshot::EngineTorrentState;
 use saganak_torrent::status::HashKey;
@@ -85,11 +85,15 @@ fn broken(e: impl std::fmt::Display) -> NotSharing {
 }
 
 impl Inner {
-    pub(super) fn share_facts(&self, d: &Download, spec: &TorrentSpec) -> ShareFacts {
-        let counters = self.torrent.seed_counters(d.id).unwrap_or_else(|| {
-            let kept = self.db.torrents().state(d.id).ok().flatten();
+    /// The torrent's sharing totals, also while it isn't in the engine.
+    pub(super) fn seed_counters_of(&self, id: DownloadId) -> SeedCounters {
+        self.torrent.seed_counters(id).unwrap_or_else(|| {
+            let kept = self.db.torrents().state(id).ok().flatten();
             kept.map_or_default(|(_, counters)| counters)
-        });
+        })
+    }
+
+    pub(super) fn share_facts(&self, d: &Download, spec: &TorrentSpec, counters: &SeedCounters) -> ShareFacts {
         ShareFacts {
             uploaded: counters.uploaded,
             downloaded: d.downloaded_bytes,
@@ -106,7 +110,7 @@ impl Inner {
     pub(super) fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
         let settings = self.settings();
         let spec = d.torrent.as_ref()?;
-        let facts = self.share_facts(d, spec);
+        let facts = self.share_facts(d, spec, &self.seed_counters_of(d.id));
         let policy = SharePolicy {
             after: if agreed {
                 ShareAfter::Always

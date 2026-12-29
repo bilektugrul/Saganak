@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::download::DownloadId;
 use saganak_domain::torrent::{SeedCounters, TorrentFiles};
+use saganak_engine::now_ms;
 use saganak_torrent::EngineHandle;
 use saganak_torrent::config::EngineConfig;
 use saganak_torrent::snapshot::Snapshots;
@@ -61,6 +62,11 @@ impl Counters {
             uploaded: self.base.uploaded + session,
             ..self.base
         };
+    }
+
+    const fn seen_complete(&mut self, at: i64) {
+        self.base.complete_at = at;
+        self.latest.complete_at = at;
     }
 }
 
@@ -195,10 +201,14 @@ impl TorrentHub {
         let mut counters = lock(&self.counters);
         let mut built = Vec::with_capacity(snaps.len());
         let mut progress = Vec::new();
+        let now = now_ms();
         for (key, snap) in snaps {
             let Some(&id) = keys.get(key) else { continue };
             let entry = counters.entry(id).or_default();
             entry.uploaded(snap.uploaded_session);
+            if snap.peers.seeders > 0 {
+                entry.seen_complete(now);
+            }
             built.push((id, from_snapshot(snap, &entry.base)));
             progress.push((id, snap.have, snap.finished));
         }

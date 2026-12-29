@@ -41,4 +41,6 @@ pub struct SeedCounters {
     pub uploaded: u64,
     pub seeding_ms: u64,
     pub idle_ms: u64,
+    /// When a peer with every piece was last connected; Unix milliseconds, 0 for never.
+    pub complete_at: i64,
 }
