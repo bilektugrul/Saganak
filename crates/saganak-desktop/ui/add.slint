@@ -32,7 +32,8 @@ export global AddState {
     in property <bool> video-link;
     /// The link is a torrent: the form shows its files instead of the download options.
     in property <bool> torrent-mode;
-    // 0 the message as is, 1 bot check, 2 expired link, 3 another error status.
+    // 0 the message as is, 1 bot check, 2 expired link, 3 another error status, 4 used-up quota, 5 no connection,
+    // 6 no answer in time, 7 another network error.
     in property <int> probe-error-kind;
     in property <string> probe-error;
     in property <int> probe-code;
@@ -277,7 +278,11 @@ component ErrorPart inherits VerticalLayout {
             : AddState.probe-error-kind == 2 ? @tr("The link may have expired; refresh the link") + " (HTTP " + AddState.probe-code + ")"
             : AddState.probe-error-kind == 3 ? @tr("The server returned an error") + " (HTTP " + AddState.probe-code + ")"
             : AddState.probe-error-kind == 4 ? @tr("The file's download quota on the server is used up; try again later")
+            : AddState.probe-error-kind == 5 ? @tr("Couldn't connect to the server")
+            : AddState.probe-error-kind == 6 ? @tr("The server didn't answer in time")
+            : AddState.probe-error-kind == 7 ? @tr("The connection failed")
             : AddState.probe-error;
+        note: AddState.probe-error-kind >= 5 ? AddState.probe-error : "";
     }
     FormRow {
         Rectangle { horizontal-stretch: 1; }

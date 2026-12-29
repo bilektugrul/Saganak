@@ -146,6 +146,21 @@ msgstr "Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:ErrorPart"
+msgid "Couldn't connect to the server"
+msgstr "Sunucuya bağlanılamadı"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ErrorPart"
+msgid "The server didn't answer in time"
+msgstr "Sunucu süresinde yanıt vermedi"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ErrorPart"
+msgid "The connection failed"
+msgstr "Bağlantı kurulamadı ya da kesildi"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:ErrorPart"
 msgid "Check connection"
 msgstr "Bağlantıyı denetle"
 

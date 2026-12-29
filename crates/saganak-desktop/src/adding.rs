@@ -15,7 +15,7 @@ use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::requests::RequestId;
 use saganak_domain::settings::Settings;
 use saganak_ipc::AddMessage;
-use saganak_net::{DownloadError, ProbeResult};
+use saganak_net::{DownloadError, NetCause, ProbeResult};
 use saganak_service::{DownloadService, RefusedRequest};
 use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -40,6 +40,26 @@ use crate::add::{self, Form, SingleReason};
 use crate::add_window::Shape;
 use crate::app::{Presenter, keep_rows, later};
 use crate::{AddState, AddWindow, CollectorState, Pick};
+
+/// What `AddState.probe-error-kind` says about an error, and the status the server sent.
+fn error_kind(e: &DownloadError) -> (i32, u16) {
+    let kind = match e {
+        DownloadError::Challenge { .. } => 1,
+        DownloadError::Http {
+            code: 401 | 403 | 404 | 410,
+            ..
+        } => 2,
+        DownloadError::Http { .. } | DownloadError::Network { http_code: 1.., .. } => 3,
+        DownloadError::Quota { .. } => 4,
+        DownloadError::Network { cause, .. } => match cause {
+            NetCause::Connect => 5,
+            NetCause::Timeout => 6,
+            _ => 7,
+        },
+        _ => 0,
+    };
+    (kind, e.http_code())
+}
 
 /// What a link check found.
 enum Found {
@@ -602,16 +622,7 @@ impl AddView {
         a.set_video_link(found.needs_video(a.get_video_link()));
         match found {
             Found::Failed(e) => {
-                let (kind, code) = match &e {
-                    DownloadError::Challenge { code, .. } => (1, *code),
-                    DownloadError::Http {
-                        code: code @ (401 | 403 | 404 | 410),
-                        ..
-                    } => (2, *code),
-                    DownloadError::Http { code, .. } => (3, *code),
-                    DownloadError::Quota { code, .. } => (4, *code),
-                    _ => (0, 0),
-                };
+                let (kind, code) = error_kind(&e);
                 a.set_probe_error_kind(kind);
                 a.set_probe_code(i32::from(code));
                 a.set_probe_error(saganak_service::mask(&e.to_string()).into());

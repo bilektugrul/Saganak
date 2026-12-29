@@ -2491,7 +2491,7 @@ fn render_add(app: &AppWindow) {
     a.set_advanced(false);
     a.set_text(long.as_str().into());
     a.set_probe_state(2);
-    a.set_probe_error_kind(0);
+    a.set_probe_error_kind(5);
     a.set_probe_error(
         saganak_service::mask(&format!(
             "error sending request for url ({long}): client error (Connect): dns error: Bilinen böyle bir ana bilgisayar yok. (os error 11001)"
