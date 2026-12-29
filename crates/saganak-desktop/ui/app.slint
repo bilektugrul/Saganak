@@ -29,6 +29,7 @@ export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { AddWindow } from "add_window.slint";
 import { SettingsWindow } from "settings_window.slint";
+import { UpdateState } from "update_window.slint";
 import { FirewallDialog } from "firewall.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 import { LanguageState, LanguageRow } from "language_picker.slint";
@@ -36,7 +37,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { AddWindow, SettingsWindow, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
+export { AddWindow, SettingsWindow, UpdateState, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";
@@ -212,14 +213,6 @@ export component AppWindow inherits Window {
     in property <string> clipboard-url;
     /// Links from another app are being dragged over the window.
     in property <bool> drop-hover;
-    in property <string> update-version;
-    in property <int> update-changes;
-    in property <float> update-progress: -1;
-    in property <string> update-error;
-    in property <bool> update-by-hand;
-    callback update-install();
-    callback update-later();
-    callback update-page();
     callback toggle-select(int);
     callback row-clicked(int, bool, bool);
     callback list-step(int, int, bool, bool);
@@ -557,14 +550,6 @@ export component AppWindow inherits Window {
                     clipboard-url: root.clipboard-url;
                     requests-waiting: RequestsState.count;
                     open-requests => { root.section = 4; }
-                    update-version: root.update-version;
-                    update-changes: root.update-changes;
-                    update-progress: root.update-progress;
-                    update-error: root.update-error;
-                    update-by-hand: root.update-by-hand;
-                    update-install => { root.update-install(); }
-                    update-later => { root.update-later(); }
-                    update-page => { root.update-page(); }
                     open-detail(id) => { root.selected-id = id; }
                     toggle-select(id) => { root.toggle-select(id); }
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }

@@ -1506,27 +1506,30 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(app.get_section(), 4, "a click on the bar opens the requests");
     app.set_section(0);
     app.global::<crate::RequestsState>().set_count(0);
-    app.set_update_version("0.5.1".into());
-    let update = save(window, "list-update.png", 1500, 760);
+    let update = app.global::<crate::UpdateState>();
+    update.set_version("0.5.1".into());
+    let offered = save(window, "list-update.png", 1500, 760);
     let failed = pick(
         "Güncelleme indirilemedi: İndirilen dosya bozuk; yeniden deneyin",
         "Could not download the update: The downloaded file is damaged; try again",
     );
-    app.set_update_error(failed.into());
+    update.set_error(failed.into());
     let error = save(window, "list-update-error.png", 1500, 760);
-    app.set_update_error(SharedString::new());
-    app.set_update_by_hand(true);
+    update.set_error(SharedString::new());
+    update.set_by_hand(true);
     let by_hand = save(window, "list-update-by-hand.png", 1500, 760);
     let two = offer_buttons(app, window, 1500.0);
-    app.set_update_by_hand(false);
-    app.set_update_version("1a2b3c4".into());
-    app.set_update_changes(14);
+    update.set_by_hand(false);
+    update.set_version("1a2b3c4".into());
+    update.set_is_build(true);
+    update.set_changes(14);
     save(window, "list-build-narrow.png", 720, 760);
     let narrow = offer_buttons(app, window, 720.0);
     let build = save(window, "list-build.png", 1500, 760);
     let three = offer_buttons(app, window, 1500.0);
-    app.set_update_changes(0);
-    app.set_update_version(SharedString::new());
+    update.set_is_build(false);
+    update.set_changes(-1);
+    update.set_version(SharedString::new());
     let all: &[&str] = &["accept", "later", "page"];
     assert_eq!(
         [two.as_slice(), &narrow, &three],
@@ -1534,26 +1537,27 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
         "the buttons from right to left"
     );
     let bar = app.global::<crate::Theme>().get_surface_container();
-    for pixels in [link, requests, update, error, by_hand, build] {
+    for pixels in [link, requests, offered, error, by_hand, build] {
         check_offer_bar(&pixels, bar);
     }
 }
 
 /// What the buttons of the update's bar do, from right to left, in a window this wide.
 fn offer_buttons(app: &AppWindow, window: &MinimalSoftwareWindow, width: f32) -> Vec<&'static str> {
+    let update = app.global::<crate::UpdateState>();
     let calls = Rc::new(std::cell::RefCell::new(Vec::new()));
     let log = Rc::clone(&calls);
-    app.on_update_install(move || log.borrow_mut().push("accept"));
+    update.on_install(move || log.borrow_mut().push("accept"));
     let log = Rc::clone(&calls);
-    app.on_update_later(move || log.borrow_mut().push("later"));
+    update.on_later(move || log.borrow_mut().push("later"));
     let log = Rc::clone(&calls);
-    app.on_update_page(move || log.borrow_mut().push("page"));
+    update.on_page(move || log.borrow_mut().push("page"));
     for step in 0..32_u8 {
         click(window, width - 20.0 - 12.0 * f32::from(step), BAR + 18.0, 2);
     }
-    app.on_update_install(|| {});
-    app.on_update_later(|| {});
-    app.on_update_page(|| {});
+    update.on_install(|| {});
+    update.on_later(|| {});
+    update.on_page(|| {});
     let mut seen = calls.take();
     seen.dedup();
     seen
@@ -2871,9 +2875,10 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\User\Downloads\Sağanak",
     );
     save(window, "details.png", 1180, 760);
-    app.set_update_version("0.5.1".into());
+    let update = app.global::<crate::UpdateState>();
+    update.set_version("0.5.1".into());
     save(window, "details-update.png", 1180, 760);
-    app.set_update_version(slint::SharedString::new());
+    update.set_version(slint::SharedString::new());
     app.set_rows(ModelRc::new(VecModel::from(vec![ui_row(&done, None, false, true, &f)])));
     app.global::<DetailState>().set_file_missing(true);
     save(window, "details-missing.png", 1180, 760);

@@ -1,0 +1,17 @@
+/// The offer of a newer Sağanak and how far it has come; every window has its own copy, all painted together from Rust.
+export global UpdateState {
+    /// Empty when nothing is offered.
+    in property <string> version;
+    in property <bool> is-build;
+    /// How many changes a Latest Build lists; -1 when that isn't known.
+    in property <int> changes: -1;
+    /// From 0 to 1 while the installer downloads, otherwise negative.
+    in property <float> progress: -1;
+    /// Why the last try failed.
+    in property <string> error;
+    /// This copy can't install it; accepting opens its page.
+    in property <bool> by-hand;
+    callback install();
+    callback later();
+    callback page();
+}

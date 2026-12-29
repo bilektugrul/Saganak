@@ -4,6 +4,7 @@ import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, ListBar, ContextMenu, MenuEntry, Button, ButtonKind, StateLayer } from "components.slint";
 import { DevicesState } from "devices.slint";
+import { UpdateState } from "update_window.slint";
 import { Table, TableHeader } from "table.slint";
 import { DownloadRow, DownloadLine, Labels, S } from "download_row.slint";
 
@@ -120,18 +121,6 @@ export component DownloadsPane inherits Rectangle {
     changed requests-waiting => {
         root.requests-put-off = min(root.requests-put-off, root.requests-waiting);
     }
-    // A newer version to offer, and how far its installer has come (negative before it starts).
-    in property <string> update-version;
-    /// How many changes a Latest Build brings; 0 for a release.
-    in property <int> update-changes;
-    in property <float> update-progress: -1;
-    /// Why the last try to update failed.
-    in property <string> update-error;
-    /// This copy can't install it; accepting opens its page.
-    in property <bool> update-by-hand;
-    callback update-install();
-    callback update-later();
-    callback update-page();
     in property <string> query;
     callback clear-query();
     /// Rows can be dragged to the queues of the sidebar.
@@ -210,22 +199,22 @@ export component DownloadsPane inherits Rectangle {
             dismiss => { root.requests-put-off = root.requests-waiting; }
             accept => { root.open-requests(); }
         }
-        if root.update-version != "": OfferBar {
+        if UpdateState.version != "": OfferBar {
             icon: Icons.cloud-download-o;
-            title: root.update-changes > 0 ? @tr("Latest Build {} is available", root.update-version) : @tr("Sağanak {} is available", root.update-version);
-            text: root.update-progress >= 0 ? @tr("Downloading… {}%", Math.round(root.update-progress * 100))
-                : root.update-error != "" ? root.update-error
-                : root.update-by-hand ? @tr("This copy can't update itself; get the new one from its page.")
-                : root.update-changes > 0 ? @tr("{n} change. It downloads and installs; Sağanak closes while it does." | "{n} changes. It downloads and installs; Sağanak closes while it does." % root.update-changes)
+            title: UpdateState.is-build ? @tr("Latest Build {} is available", UpdateState.version) : @tr("Sağanak {} is available", UpdateState.version);
+            text: UpdateState.progress >= 0 ? @tr("Downloading… {}%", Math.round(UpdateState.progress * 100))
+                : UpdateState.error != "" ? UpdateState.error
+                : UpdateState.by-hand ? @tr("This copy can't update itself; get the new one from its page.")
+                : UpdateState.changes > 0 ? @tr("{n} change. It downloads and installs; Sağanak closes while it does." | "{n} changes. It downloads and installs; Sağanak closes while it does." % UpdateState.changes)
                 : @tr("It downloads and installs; Sağanak closes while it does.");
-            wrong: root.update-progress < 0 && root.update-error != "";
-            busy: root.update-progress >= 0;
+            wrong: UpdateState.progress < 0 && UpdateState.error != "";
+            busy: UpdateState.progress >= 0;
             dismiss-text: @tr("Later");
-            more-text: root.update-by-hand && root.update-changes == 0 ? "" : @tr("What changed");
-            more => { root.update-page(); }
-            accept-text: root.update-by-hand ? @tr("Open page") : @tr("Update");
-            dismiss => { root.update-later(); }
-            accept => { root.update-install(); }
+            more-text: UpdateState.by-hand && !UpdateState.is-build ? "" : @tr("What changed");
+            more => { UpdateState.page(); }
+            accept-text: UpdateState.by-hand ? @tr("Open page") : @tr("Update");
+            dismiss => { UpdateState.later(); }
+            accept => { UpdateState.install(); }
         }
         if root.clipboard-url != "": OfferBar {
             icon: Icons.content-paste;

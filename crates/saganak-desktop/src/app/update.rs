@@ -8,13 +8,24 @@ use saganak_domain::settings::UpdateChannel;
 use saganak_i18n::texts;
 use saganak_net::DownloadError;
 use saganak_service::{Installed, LATEST_BUILD_PAGE, Release, UpdateAnswer, UpdateNote};
-use slint::SharedString;
+use slint::{ComponentHandle, SharedString};
 
 use super::{Presenter, later};
-use crate::version;
+use crate::{UpdateState, version};
+
+/// What is offered and how far it has come.
+struct Offered {
+    release: Release,
+    changes: Option<u32>,
+    /// "Later" hides it until it is found again.
+    put_off: bool,
+    error: String,
+    percent: Option<u8>,
+    fetching: Option<tokio::task::AbortHandle>,
+}
 
 thread_local! {
-    static OFFER: RefCell<Option<Release>> = const { RefCell::new(None) };
+    static OFFER: RefCell<Option<Offered>> = const { RefCell::new(None) };
     /// Counts the looks for updates, so that only the answer of the last one counts.
     static ROUND: Cell<u64> = const { Cell::new(0) };
 }
@@ -33,14 +44,24 @@ fn offer_name(release: &Release) -> &str {
     build.map_or(release.version.as_str(), |b| b.commit.get(..7).unwrap_or(&b.commit))
 }
 
-/// How many commits a Latest Build is ahead of the running one; 0 for a release.
-fn changes(release: &Release, own: Option<u32>) -> i32 {
-    let ahead = release
-        .build
-        .as_ref()
-        .zip(own)
-        .map(|(b, own)| b.number.saturating_sub(own));
-    ahead.map_or(0, |n| i32::try_from(n).unwrap_or(i32::MAX))
+/// Shows the offer in the window of `to`.
+fn paint(offered: Option<&Offered>, to: &UpdateState<'_>) {
+    let shown = offered.filter(|o| !o.put_off);
+    to.set_version(shown.map_or("", |o| offer_name(&o.release)).into());
+    to.set_is_build(shown.is_some_and(|o| o.release.build.is_some()));
+    let changes = shown.and_then(|o| o.changes);
+    to.set_changes(changes.map_or(-1, |n| i32::try_from(n).unwrap_or(i32::MAX)));
+    let percent = shown.and_then(|o| o.percent);
+    to.set_progress(percent.map_or(-1.0, |p| f32::from(p) / 100.0));
+    to.set_error(shown.map_or("", |o| o.error.as_str()).into());
+    to.set_by_hand(!crate::os::update::can_install());
+}
+
+fn percent_of(done: u64, total: u64) -> u8 {
+    if total == 0 {
+        return 0;
+    }
+    u8::try_from((done.saturating_mul(100) / total).min(100)).unwrap_or(100)
 }
 
 /// What the settings say about a finished look; `own` is this build's name and `development` whether it is no release.
@@ -89,52 +110,79 @@ impl Presenter {
                     p.with_settings(|st| st.set_update_status(status.into()));
                 }
                 if let Ok(answer) = found {
-                    p.show_offer(answer.offer);
+                    p.show_offer(answer);
                 }
             });
         });
     }
 
-    fn show_offer(&self, offer: Option<Release>) {
-        let same = OFFER.with_borrow(|o| *o == offer);
-        if let Some(w) = self.window() {
-            w.set_update_version(offer.as_ref().map_or("", offer_name).into());
-            w.set_update_changes(offer.as_ref().map_or(0, |r| changes(r, version::build())));
-            w.set_update_by_hand(!crate::os::update::can_install());
-            if !same {
-                w.set_update_error(SharedString::new());
+    /// Offers what a look found. The same offer found again stays as far as it is; anything else ends its download.
+    fn show_offer(&self, answer: UpdateAnswer) {
+        let id = answer.offer.as_ref().map(Release::id);
+        OFFER.with_borrow_mut(|offered| {
+            let same = offered.as_ref().map(|o| o.release.id()) == id;
+            if let (true, Some(o), Some(release)) = (same, offered.as_mut(), &answer.offer) {
+                o.put_off = false;
+                o.release = release.clone();
+                o.changes = answer.changes;
+                return;
             }
+            if let Some(task) = offered.take().and_then(|o| o.fetching) {
+                task.abort();
+            }
+            *offered = answer.offer.map(|release| Offered {
+                release,
+                changes: answer.changes,
+                put_off: false,
+                error: String::new(),
+                percent: None,
+                fetching: None,
+            });
+        });
+        self.paint_update();
+    }
+
+    fn paint_update(&self) {
+        if let Some(w) = self.window() {
+            OFFER.with_borrow(|o| paint(o.as_ref(), &w.global()));
         }
-        OFFER.set(offer);
+    }
+
+    fn change_offer(&self, change: impl FnOnce(&mut Offered)) {
+        OFFER.with_borrow_mut(|o| {
+            if let Some(o) = o {
+                change(o);
+            }
+        });
+        self.paint_update();
     }
 
     /// Forgets what the other channel offered and looks at the chosen one.
     pub(super) fn channel_changed(self: &Rc<Self>) {
-        self.show_offer(None);
+        self.show_offer(UpdateAnswer::default());
         self.with_settings(|st| st.set_update_status(SharedString::new()));
         self.check_update(false);
     }
 
     pub(super) fn update_later(&self) {
-        if let Some(w) = self.window() {
-            w.set_update_version(SharedString::new());
-            w.set_update_error(SharedString::new());
-        }
+        self.change_offer(|o| o.put_off = true);
     }
 
     /// Opens the page that lists what is new in the offer.
     pub(super) fn update_page() {
-        if let Some(release) = OFFER.with_borrow(Clone::clone) {
-            crate::platform::open_url(&release.page);
+        if let Some(page) = OFFER.with_borrow(|o| o.as_ref().map(|o| o.release.page.clone())) {
+            crate::platform::open_url(&page);
         }
     }
 
     /// Fetches the installer, starts it and quits so it can replace the running files; opens the release's page where
     /// that can't work.
     pub(super) fn update_install(self: &Rc<Self>) {
-        let Some(release) = OFFER.with_borrow(Clone::clone) else {
-            return;
-        };
+        let idle = OFFER.with_borrow(|o| {
+            let o = o.as_ref().filter(|o| o.fetching.is_none())?;
+            Some(o.release.clone())
+        });
+        let Some(release) = idle else { return };
         if !crate::os::update::can_install() {
             let page = if release.build.is_some() {
                 LATEST_BUILD_PAGE
@@ -144,34 +192,38 @@ impl Presenter {
             crate::platform::open_url(page);
             return;
         }
-        if let Some(w) = self.window() {
-            w.set_update_error(SharedString::new());
-            w.set_update_progress(0.0);
-        }
         let service = self.service.clone();
         let dir = crate::platform::data_dir().join("cache").join("updates");
-        self.rt.spawn(async move {
-            let result = service
-                .download_update(&release, &dir, |done, total| {
-                    #[allow(clippy::cast_precision_loss)]
-                    let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-                    later(move |p| {
-                        if let Some(w) = p.window() {
-                            w.set_update_progress(f.min(1.0));
-                        }
-                    });
-                })
-                .await;
-            later(move |p| p.update_fetched(&release, result));
+        let told = Cell::new(0);
+        let progress = move |done, total| {
+            let percent = percent_of(done, total);
+            if told.replace(percent) != percent {
+                later(move |p| p.update_progress(percent));
+            }
+        };
+        let task = self.rt.spawn(async move {
+            let result = service.download_update(&release, &dir, progress).await;
+            later(move |p| p.update_fetched(&release.id(), result));
+        });
+        self.change_offer(|o| {
+            o.error.clear();
+            o.percent = Some(0);
+            o.fetching = Some(task.abort_handle());
         });
     }
 
-    /// Installs what was fetched for `release`, unless something else is offered by now.
-    fn update_fetched(self: &Rc<Self>, release: &Release, result: Result<PathBuf, DownloadError>) {
-        if OFFER.with_borrow(|o| o.as_ref() != Some(release)) {
-            if let Some(w) = self.window() {
-                w.set_update_progress(-1.0);
+    fn update_progress(&self, percent: u8) {
+        self.change_offer(|o| {
+            if o.fetching.is_some() {
+                o.percent = Some(percent);
             }
+        });
+    }
+
+    /// Installs what was fetched for the offer called `id`, unless something else is offered by now.
+    fn update_fetched(self: &Rc<Self>, id: &str, result: Result<PathBuf, DownloadError>) {
+        let awaited = OFFER.with_borrow(|o| o.as_ref().is_some_and(|o| o.fetching.is_some() && o.release.id() == id));
+        if !awaited {
             return;
         }
         let gone = matches!(result, Err(DownloadError::Http { code: 404, .. }));
@@ -184,13 +236,14 @@ impl Presenter {
             Ok(_) => texts().get("update_install_failed", &[]),
             Err(e) => texts().get("update_download_failed", &[&e]),
         };
-        if let Some(w) = self.window() {
-            w.set_update_progress(-1.0);
-            w.set_update_error(error.as_str().into());
-        }
-        self.with_settings(|st| st.set_update_status(error.into()));
+        self.with_settings(|st| st.set_update_status(error.as_str().into()));
+        self.change_offer(|o| {
+            o.fetching = None;
+            o.percent = None;
+            o.error = error;
+        });
         if gone {
-            self.check_update(true);
+            self.check_update(false);
         }
     }
 }
@@ -211,23 +264,6 @@ mod tests {
             sha256: None,
             build,
         }
-    }
-
-    #[test]
-    fn counts_the_changes_of_a_build() {
-        let build = |number| {
-            release(Some(UpdateBuild {
-                number,
-                commit: String::new(),
-            }))
-        };
-        let counted = [
-            changes(&build(114), Some(100)),
-            changes(&build(u32::MAX), Some(1)),
-            changes(&build(114), None),
-            changes(&release(None), Some(100)),
-        ];
-        assert_eq!(counted, [14, i32::MAX, 0, 0]);
     }
 
     #[test]
