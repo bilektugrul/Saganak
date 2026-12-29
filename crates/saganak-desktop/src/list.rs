@@ -580,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    fn sharing_torrents_are_active_and_completed() {
+    fn each_state_shows_under_its_filters() {
         let table = [
             (Status::Seeding, [true, true, true, false, false]),
             (Status::Metadata, [true, true, false, false, false]),
@@ -588,6 +588,8 @@ mod tests {
             (Status::Moving, [true, true, false, false, false]),
             (Status::Completed, [true, false, true, false, false]),
             (Status::Paused, [true, false, false, true, false]),
+            (Status::Review, [true, false, false, false, true]),
+            (Status::Failed, [true, false, false, false, true]),
         ];
         let filters = [
             StatusFilter::All,
@@ -905,5 +907,36 @@ mod tests {
         let r = row(&paused, None, &units());
         assert!(r.single && r.no_resume && !r.indeterminate);
         assert_eq!(r.error_kind, -1);
+    }
+
+    #[test]
+    fn a_saved_record_of_a_running_download_changes_only_its_row() {
+        let old = item(1, "a.zip", Status::Downloading, 1, 100);
+        let mut new = old.clone();
+        new.downloaded_bytes = 50;
+        new.progress_state = Some("0-99:50".into());
+        new.active_ms = 900;
+        assert!(only_progress(&old, &new));
+        let mut done = new.clone();
+        done.status = Status::Completed;
+        assert!(!only_progress(&old, &done));
+        new.total_bytes = Some(200);
+        assert!(!only_progress(&old, &new));
+        assert!(is_live(SortOrder::Progress), "its place is looked at apart");
+    }
+
+    #[test]
+    fn rows_stay_at_both_ends_of_a_change() {
+        let ends = |old: &[i64], new: &[i64]| {
+            let ids = |list: &[i64]| list.iter().copied().map(DownloadId).collect::<Vec<_>>();
+            kept_ends(&ids(old), &ids(new))
+        };
+        assert_eq!(ends(&[1, 2, 3], &[9, 1, 2, 3]), (0, 3));
+        assert_eq!(ends(&[1, 2, 3], &[1, 9, 2, 3]), (1, 2));
+        assert_eq!(ends(&[1, 2, 3], &[1, 2, 3, 9]), (3, 0));
+        assert_eq!(ends(&[1, 2, 3], &[1, 3]), (1, 1));
+        assert_eq!(ends(&[1, 1], &[1]), (1, 0), "no row counts twice");
+        assert_eq!(ends(&[], &[1]), (0, 0));
+        assert_eq!(ends(&[1], &[]), (0, 0));
     }
 }

@@ -662,4 +662,19 @@ mod tests {
         assert_eq!(focus(&[], &[5, 4], -1), Some(RequestId(5)));
         assert_eq!(focus(&[5], &[], 5), None);
     }
+
+    #[test]
+    fn an_unchanged_request_keeps_its_row() {
+        let links = Links {
+            names: vec!["a.jpg".into(), "b.jpg".into()],
+            ..Links::default()
+        };
+        let r = request(1, "Photos", "example.com", 2);
+        let mut kept = row(&r, &links, false);
+        kept.selected = true;
+        assert!(row(&r, &links, false) != kept);
+        assert!(like_kept(row(&r, &links, false), Some(kept.clone())) == kept);
+        let other = request(2, "Photos", "example.com", 2);
+        assert!(!like_kept(row(&other, &links, false), Some(kept)).selected);
+    }
 }

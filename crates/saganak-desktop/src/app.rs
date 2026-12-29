@@ -1878,4 +1878,81 @@ mod tests {
         d.total_bytes = Some(10);
         assert_eq!(ui_row(&d, None, false, false, &f), ui_row(&d, None, false, false, &f));
     }
+
+    fn ids(list: &[i32]) -> Vec<DownloadId> {
+        list.iter().copied().map(id_of).collect()
+    }
+
+    fn rows(list: &[i32]) -> Vec<DownloadRow> {
+        let row = |&id: &i32| DownloadRow {
+            id,
+            ..DownloadRow::default()
+        };
+        list.iter().map(row).collect()
+    }
+
+    #[test]
+    fn the_details_follow_a_single_choice() {
+        let order = ids(&[1, 2]);
+        let mut s = Selection::default();
+        assert_eq!(detail_of(&s), Some(-1));
+        s.pick(&order, DownloadId(2), Pick::Only);
+        assert_eq!(detail_of(&s), Some(2));
+        s.pick(&order, DownloadId(1), Pick::Toggle);
+        assert_eq!(detail_of(&s), None, "several leave the details as they are");
+    }
+
+    #[test]
+    fn only_downloads_that_are_still_there_have_details() {
+        let named = |id| {
+            let mut d = Download::new("https://example.com/a.zip", "a.zip", 1);
+            d.id = DownloadId(id);
+            d
+        };
+        let mut s = ListState {
+            items: vec![named(1), named(2)],
+            deleted: vec![named(3)],
+            ..ListState::default()
+        };
+        s.undo.hidden.insert(DownloadId(2));
+        assert_eq!([1, 2, 3, 4].map(|id| s.has_details(id)), [true, false, true, false]);
+    }
+
+    #[test]
+    fn a_shared_torrent_has_its_file_too() {
+        let mut d = Download::new("https://example.com/a.zip", "a.zip", 1);
+        for (status, expected) in [
+            (Status::Completed, true),
+            (Status::Seeding, true),
+            (Status::Paused, false),
+        ] {
+            d.status = status;
+            d.file_ref = Some("a.zip".into());
+            assert_eq!(has_file(&d), expected, "{status:?}");
+            d.file_ref = None;
+            assert!(!has_file(&d), "{status:?} without a file");
+        }
+    }
+
+    #[test]
+    fn the_shown_rows_become_the_new_ones() {
+        let model = VecModel::from(rows(&[1, 2, 3]));
+        let mut before = vec![1, 2, 3];
+        let lists = [
+            vec![1, 2, 3, 4],
+            vec![0, 1, 2, 3, 4],
+            vec![0, 1, 9, 3, 4],
+            vec![0, 3, 4],
+            vec![0, 5, 6, 7, 4],
+            vec![],
+            vec![5],
+            (0..200).collect(),
+            vec![199],
+        ];
+        for after in lists {
+            put_rows(&model, &ids(&before), rows(&after));
+            assert_eq!(model.iter().map(|r| r.id).collect::<Vec<_>>(), after);
+            before = after;
+        }
+    }
 }
