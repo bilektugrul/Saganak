@@ -63,9 +63,11 @@ pub fn rows(s: &Settings, now: NetworkState, columns: &[NetColumn]) -> Vec<Row> 
     shown()
         .map(|kind| {
             let rule = s.rule(kind);
+            // Files between devices need no internet.
+            let local = matches!(kind, TransferKind::Receive | TransferKind::Send) && !now.connected;
             Row {
                 kind,
-                runs: now.allows(&rule),
+                runs: local || now.allows(&rule),
                 ticks: columns.iter().map(|c| rule.allows(*c)).collect(),
             }
         })

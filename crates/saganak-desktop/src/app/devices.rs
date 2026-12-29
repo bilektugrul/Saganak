@@ -202,9 +202,7 @@ impl Presenter {
         let rows: Vec<DeviceRow> = devices.iter().map(row).collect();
         st.set_devices(ModelRc::new(VecModel::from(rows)));
         st.set_findable(self.service.findable());
-        let settings = self.service.settings();
-        st.set_receiving(settings.receive_links);
-        st.set_starts(settings.accept_requests);
+        st.set_receiving(self.service.settings().receive_links);
         show_pairing(&st, self.service.pair_view());
     }
 

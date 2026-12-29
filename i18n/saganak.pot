@@ -2443,12 +2443,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "What it sends starts right away, as chosen in these settings."
-msgstr ""
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "What it sends waits in Requests until you accept it."
+msgid "What it sends follows the settings on this page."
 msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
@@ -2458,7 +2453,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "You can send downloads to each other now."
+msgid "You can send downloads and files to each other now."
 msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
@@ -5189,12 +5184,42 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Start incoming requests right away"
+msgid "Start incoming download requests right away"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."
+msgid "Links sent by the browser extension and paired devices download without asking. Those that need a choice, or lead to a local address, still wait in Requests. Doesn't cover files."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Accept files from your devices right away"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files sent by your paired devices are saved without asking when there is room. While this is off, they wait in Requests."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Sending limit (KB/s)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files sent to your devices together stay under this speed. Empty or 0 = unlimited"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Receiving limit (KB/s)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files received from your devices together stay under this speed. The total speed limit doesn't cover them."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6372,7 +6397,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Pair your computers and phones to send downloads from one to another."
+msgid "Pair your computers and phones to send downloads and files from one to another."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6398,6 +6423,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
 msgid "Let others find this device"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files between your devices"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -17847,7 +17877,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_paired_desc"
-msgid "You can send downloads to each other now."
+msgid "You can send downloads and files to each other now."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

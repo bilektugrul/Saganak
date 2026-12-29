@@ -283,6 +283,9 @@ export global SettingsState {
     in property <bool> receive-links;
     in property <bool> remote-control;
     in property <bool> accept-requests;
+    in property <bool> accept-files;
+    in property <string> local-send-limit;
+    in property <string> local-receive-limit;
     in property <string> remote-address;
     in property <string> remote-code;
     callback remote-new-code();
@@ -933,7 +936,10 @@ export global SettingsIndex {
         { category: Cat.remote, anchor: "remote-receive-requests", reveal: "", title: @tr("Remote" => "Receive requests"), description: @tr("Remote" => "Paired devices, and browser extensions that know the pairing code, can send downloads here. They arrive in Requests."), keywords: "receive requests devices istek al cihaz eklenti" },
         { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "Remote Control"), description: @tr("Remote" => "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."), keywords: "remote api phone uzaktan telefon kontrol" },
         { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "New code"), description: "", keywords: "pairing code new eşleştirme kod yeni" },
-        { category: Cat.remote, anchor: "remote-accept-requests", reveal: "", title: @tr("Remote" => "Start incoming requests right away"), description: @tr("Remote" => "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."), keywords: "accept requests approve automatic istek onay kabul otomatik" },
+        { category: Cat.remote, anchor: "remote-accept-requests", reveal: "", title: @tr("Remote" => "Start incoming download requests right away"), description: @tr("Remote" => "Links sent by the browser extension and paired devices download without asking. Those that need a choice, or lead to a local address, still wait in Requests. Doesn't cover files."), keywords: "accept requests approve automatic istek onay kabul otomatik" },
+        { category: Cat.remote, anchor: "remote-accept-files", reveal: "", title: @tr("Remote" => "Accept files from your devices right away"), description: @tr("Remote" => "Files sent by your paired devices are saved without asking when there is room. While this is off, they wait in Requests."), keywords: "accept files devices automatic dosya cihaz kabul al otomatik" },
+        { category: Cat.remote, anchor: "remote-local-send-limit", reveal: "", title: @tr("Remote" => "Sending limit (KB/s)"), description: @tr("Remote" => "Files sent to your devices together stay under this speed. Empty or 0 = unlimited"), keywords: "speed limit files device hız sınır dosya cihaz gönder" },
+        { category: Cat.remote, anchor: "remote-local-receive-limit", reveal: "", title: @tr("Remote" => "Receiving limit (KB/s)"), description: @tr("Remote" => "Files received from your devices together stay under this speed. The total speed limit doesn't cover them."), keywords: "speed limit files device hız sınır dosya cihaz al" },
         { category: Cat.about, anchor: "about-source-code", reveal: "", title: @tr("About" => "Source code"), description: "", keywords: "about github version hakkında sürüm kaynak" },
         { category: Cat.about, anchor: "about-report-problem", reveal: "", title: @tr("About" => "Report a problem"), description: @tr("About" => "Open an issue on GitHub"), keywords: "bug issue report hata sorun bildir" },
         { category: Cat.about, anchor: "about-open-source-libraries", reveal: "", title: @tr("About" => "Open-source libraries"), description: "", keywords: "license libraries lisans kütüphane" },
@@ -2978,7 +2984,7 @@ component Dns inherits VerticalLayout {
 component Remote inherits VerticalLayout {
     spacing: 16px;
     Text {
-        text: @tr("Pair your computers and phones to send downloads from one to another.");
+        text: @tr("Pair your computers and phones to send downloads and files from one to another.");
         color: Theme.on-surface-variant;
         font-size: Type.small;
         wrap: word-wrap;
@@ -3006,10 +3012,17 @@ component Remote inherits VerticalLayout {
         }
         ToggleRow {
             anchor: "remote-accept-requests";
-            title: @tr("Start incoming requests right away");
-            description: @tr("Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.");
+            title: @tr("Start incoming download requests right away");
+            description: @tr("Links sent by the browser extension and paired devices download without asking. Those that need a choice, or lead to a local address, still wait in Requests. Doesn't cover files.");
             checked: SettingsState.accept-requests;
             toggled(v) => { SettingsState.set-bool("accept-requests", v); }
+        }
+        ToggleRow {
+            anchor: "remote-accept-files";
+            title: @tr("Accept files from your devices right away");
+            description: @tr("Files sent by your paired devices are saved without asking when there is room. While this is off, they wait in Requests.");
+            checked: SettingsState.accept-files;
+            toggled(v) => { SettingsState.set-bool("accept-files", v); }
         }
     }
     Anchored {
@@ -3023,6 +3036,31 @@ component Remote inherits VerticalLayout {
             SettingRow {
                 title: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
                 if !DevicesState.findable: Button { kind: ButtonKind.outlined; text: @tr("Let others find this device"); clicked => { DevicesState.be-findable(); } }
+            }
+        }
+    }
+    Group {
+        title: @tr("Files between your devices");
+        SettingRow {
+            anchor: "remote-local-send-limit";
+            title: @tr("Sending limit (KB/s)");
+            description: @tr("Files sent to your devices together stay under this speed. Empty or 0 = unlimited");
+            LineField {
+                width: 220px;
+                name: @tr("Sending limit (KB/s)");
+                text: SettingsState.local-send-limit;
+                edited(t) => { SettingsState.set-text("local-send-limit", t); }
+            }
+        }
+        SettingRow {
+            anchor: "remote-local-receive-limit";
+            title: @tr("Receiving limit (KB/s)");
+            description: @tr("Files received from your devices together stay under this speed. The total speed limit doesn't cover them.");
+            LineField {
+                width: 220px;
+                name: @tr("Receiving limit (KB/s)");
+                text: SettingsState.local-receive-limit;
+                edited(t) => { SettingsState.set-text("local-receive-limit", t); }
             }
         }
     }

@@ -2467,13 +2467,8 @@ msgstr "{} cihazının ekranındaki numarayla karşılaştırın. Farklıysa ara
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "What it sends starts right away, as chosen in these settings."
-msgstr "Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar."
-
-#: crates/saganak-desktop/ui/devices.slint
-msgctxt "desktop:DeviceDialog"
-msgid "What it sends waits in Requests until you accept it."
-msgstr "Gönderdikleri, siz kabul edene kadar İstekler'de bekler."
+msgid "What it sends follows the settings on this page."
+msgstr "Gönderdikleri bu sayfadaki ayarlara göre karşılanır."
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
@@ -2482,8 +2477,8 @@ msgstr "Eşleştirme, \"İstek al\" ayarını açar ve açık bırakır. Böylec
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "You can send downloads to each other now."
-msgstr "Artık birbirlerine indirme gönderebilirler."
+msgid "You can send downloads and files to each other now."
+msgstr "Artık birbirinize indirme ve dosya gönderebilirsiniz."
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
@@ -5219,13 +5214,43 @@ msgstr "Yeni kod"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Start incoming requests right away"
-msgstr "Gelen istekleri doğrudan başlat"
+msgid "Start incoming download requests right away"
+msgstr "Gelen indirme isteklerini doğrudan başlat"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."
-msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler."
+msgid "Links sent by the browser extension and paired devices download without asking. Those that need a choice, or lead to a local address, still wait in Requests. Doesn't cover files."
+msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen bağlantılar sorulmadan indirilir. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler. Dosyaları kapsamaz."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Accept files from your devices right away"
+msgstr "Cihazlardan gelen dosyaları doğrudan al"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files sent by your paired devices are saved without asking when there is room. While this is off, they wait in Requests."
+msgstr "Eşleştirilmiş cihazlarınızın gönderdiği dosyalar, yer varsa sorulmadan kaydedilir. Kapalıyken İstekler'de bekler."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Sending limit (KB/s)"
+msgstr "Gönderme sınırı (KB/s)"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files sent to your devices together stay under this speed. Empty or 0 = unlimited"
+msgstr "Cihazlarınıza gönderilen dosyalar birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Receiving limit (KB/s)"
+msgstr "Alma sınırı (KB/s)"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files received from your devices together stay under this speed. The total speed limit doesn't cover them."
+msgstr "Cihazlarınızdan alınan dosyalar birlikte bu hızın altında kalır. Toplam hız sınırı bunları kapsamaz."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
@@ -6405,8 +6430,8 @@ msgstr "Sunucunun alan adı; sertifikasını doğrulamak için kullanılır"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Pair your computers and phones to send downloads from one to another."
-msgstr "Bilgisayarlarınızı ve telefonlarınızı eşleştirip birinden diğerine indirme gönderin."
+msgid "Pair your computers and phones to send downloads and files from one to another."
+msgstr "Bilgisayarlarınızı ve telefonlarınızı eşleştirip birinden diğerine indirme ve dosya gönderin."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
@@ -6432,6 +6457,11 @@ msgstr "Diğer cihazlarınız bu cihazı şu anda bulamaz."
 msgctxt "desktop:Remote"
 msgid "Let others find this device"
 msgstr "Bu cihazı bulunabilir yap"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Files between your devices"
+msgstr "Cihazlar arası dosya aktarımı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
@@ -17931,8 +17961,8 @@ msgstr "%1$s ile eşleştirildi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_paired_desc"
-msgid "You can send downloads to each other now."
-msgstr "Artık birbirlerine indirme gönderebilirler."
+msgid "You can send downloads and files to each other now."
+msgstr "Artık birbirinize indirme ve dosya gönderebilirsiniz."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_not_paired"
@@ -19123,6 +19153,14 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:DeviceDialog"
+#~ msgid "What it sends starts right away, as chosen in these settings."
+#~ msgstr "Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar."
+
+#~ msgctxt "desktop:DeviceDialog"
+#~ msgid "What it sends waits in Requests until you accept it."
+#~ msgstr "Gönderdikleri, siz kabul edene kadar İstekler'de bekler."
 
 #~ msgctxt "desktop:Advanced"
 #~ msgid "Don't download on metered connections"

@@ -23,8 +23,8 @@ text_enum! {
 }
 
 impl TransferKind {
-    /// The rows of the rules table; the others have nothing to rule over yet.
-    pub const SHOWN: &'static [Self] = &[Self::Web, Self::Torrent, Self::Share];
+    /// The rows of the rules table.
+    pub const SHOWN: &'static [Self] = Self::ALL;
 }
 
 text_enum! {

@@ -1471,7 +1471,7 @@
     <string name="device_not_same">Not the same</string>
     <string name="device_waiting_there">Now confirm on %1$s too</string>
     <string name="device_paired">Paired with %1$s</string>
-    <string name="device_paired_desc">You can send downloads to each other now.</string>
+    <string name="device_paired_desc">You can send downloads and files to each other now.</string>
     <string name="device_not_paired">Not paired</string>
     <string name="device_closed">The other device can't be found now. Open Settings, Remote Control on it and try again.</string>
     <string name="device_busy">The other device is already being paired. Try again in a moment.</string>

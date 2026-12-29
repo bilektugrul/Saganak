@@ -43,8 +43,6 @@ export global DevicesState {
     /// Whether other devices can find this one now.
     in property <bool> findable;
     in property <bool> receiving;
-    /// Whether what arrives starts without asking.
-    in property <bool> starts;
     in-out property <DeviceStage> stage;
     in property <[FoundRow]> found;
     in property <bool> searching;
@@ -259,7 +257,7 @@ export component DeviceDialog inherits DialogBox {
             letter-spacing: 4px;
         }
         Text {
-            text: DevicesState.starts ? @tr("What it sends starts right away, as chosen in these settings.") : @tr("What it sends waits in Requests until you accept it.");
+            text: @tr("What it sends follows the settings on this page.");
             color: Theme.on-surface-variant;
             font-size: Type.small;
             wrap: word-wrap;
@@ -272,7 +270,7 @@ export component DeviceDialog inherits DialogBox {
         }
     }
     if root.stage == DeviceStage.done: Text {
-        text: @tr("You can send downloads to each other now.");
+        text: @tr("You can send downloads and files to each other now.");
         color: Theme.on-surface-variant;
         font-size: Type.body;
         wrap: word-wrap;

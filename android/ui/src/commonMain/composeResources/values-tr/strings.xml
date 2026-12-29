@@ -1460,7 +1460,7 @@
     <string name="device_not_same">Farklı</string>
     <string name="device_waiting_there">Şimdi %1$s cihazında da onaylayın</string>
     <string name="device_paired">%1$s ile eşleştirildi</string>
-    <string name="device_paired_desc">Artık birbirlerine indirme gönderebilirler.</string>
+    <string name="device_paired_desc">Artık birbirinize indirme ve dosya gönderebilirsiniz.</string>
     <string name="device_not_paired">Eşleştirilmedi</string>
     <string name="device_closed">Diğer cihaz şu anda bulunamıyor. O cihazda Ayarlar, Uzaktan Kontrol sayfasını açıp yeniden deneyin.</string>
     <string name="device_busy">Diğer cihaz şu anda başka bir cihazla eşleştiriliyor. Birazdan yeniden deneyin.</string>

@@ -222,6 +222,21 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
     s
 }
 
+/// The bytes of what is typed in KB; 0 without a number.
+fn typed_kb(typed: &str) -> u64 {
+    let digits: String = typed.chars().filter(char::is_ascii_digit).take(8).collect();
+    digits.parse::<u64>().map_or(0, |kb| kb * 1024)
+}
+
+/// Empty without a limit.
+fn kb_text(limit: u64) -> String {
+    if limit > 0 {
+        (limit / 1024).to_string()
+    } else {
+        String::new()
+    }
+}
+
 fn set_bool(s: &mut Settings, key: &str, v: bool) {
     if super::ytdlp_page::set_bool(s, key, v) || super::torrent_settings::set_bool(s, key, v) {
         return;
@@ -252,6 +267,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "receive-links" => s.receive_links = v,
         "remote-control" => s.remote_control = v,
         "accept-requests" => s.accept_requests = v,
+        "accept-files" => s.accept_files = v,
         "http2" => s.use_http2 = v,
         "proxy-remote-dns" => s.proxy_remote_dns = v,
         "proxy-http" => s.proxy_http = v,
@@ -399,16 +415,12 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_receive_links(s.receive_links);
     st.set_remote_control(s.remote_control);
     st.set_accept_requests(s.accept_requests);
+    st.set_accept_files(s.accept_files);
+    st.set_local_send_limit(kb_text(s.local_send_limit).into());
+    st.set_local_receive_limit(kb_text(s.local_receive_limit).into());
     st.set_remote_code(s.remote_code.clone().into());
     fill_deleting(st, s);
-    st.set_speed_limit(
-        if s.global_speed_limit > 0 {
-            (s.global_speed_limit / 1024).to_string()
-        } else {
-            String::new()
-        }
-        .into(),
-    );
+    st.set_speed_limit(kb_text(s.global_speed_limit).into());
     st.set_http2(s.use_http2);
     st.set_proxy_mode(index_of(&PROXY_MODES, &s.proxy_mode));
     fill_proxy(st, s);
@@ -566,15 +578,14 @@ impl Presenter {
             });
             return;
         }
-        if key == "speed-limit" {
-            let kb: u64 = v
-                .chars()
-                .filter(char::is_ascii_digit)
-                .take(8)
-                .collect::<String>()
-                .parse()
-                .unwrap_or(0);
-            self.service.update_settings(|s| s.global_speed_limit = kb * 1024);
+        if key.ends_with("-limit") {
+            let limit = typed_kb(v);
+            self.service.update_settings(|s| match key {
+                "speed-limit" => s.global_speed_limit = limit,
+                "local-send-limit" => s.local_send_limit = limit,
+                "local-receive-limit" => s.local_receive_limit = limit,
+                _ => {}
+            });
         }
         if let Some(field) = key.strip_prefix("proxy-") {
             self.service.update_settings(|s| {
