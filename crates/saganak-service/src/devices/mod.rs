@@ -6,6 +6,7 @@ mod client;
 mod fetch;
 mod files;
 mod find;
+mod flow;
 mod messages;
 mod outbox;
 mod pair;
@@ -18,6 +19,7 @@ pub use book::{Device, DeviceKind};
 pub(crate) use fetch::{DeviceSource, DeviceWait};
 pub use files::{RefusedFiles, ShareFile};
 pub use find::Found;
+pub use flow::SendingStats;
 pub(crate) use messages::device_of;
 pub use outbox::{sendable_item, sendable_torrent};
 pub use pair::{PairError, PairView};
@@ -91,6 +93,9 @@ pub(crate) struct Hub {
     /// Files kept open to be sent, as they can't be opened again by a name.
     held: Mutex<HashMap<u64, std::fs::File>>,
     serving: serve::Serving,
+    flows: Mutex<flow::Flows>,
+    /// The offers being fetched now, by their rows.
+    flowing: watch::Sender<BTreeMap<i64, SendingStats>>,
     /// Goes up when the files under way may no longer be allowed.
     recheck: watch::Sender<u64>,
     /// Goes up whenever a paired device is heard from.
@@ -144,11 +149,18 @@ impl Hub {
             announced: AtomicU16::new(0),
             held: Mutex::default(),
             serving: serve::Serving::default(),
+            flows: Mutex::default(),
+            flowing: watch::Sender::new(BTreeMap::new()),
             recheck: watch::Sender::new(0),
             heard: watch::Sender::new(0),
             looked: Mutex::default(),
             rt: tokio::runtime::Handle::current(),
         }
+    }
+
+    /// Whether files are being fetched from here.
+    pub fn sends(&self) -> bool {
+        !lock(&self.flows).is_empty()
     }
 
     /// A request of a device may have been answered.

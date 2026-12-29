@@ -170,13 +170,13 @@ async fn refused(service: &WeakService, asked: &Asked, mut recheck: watch::Recei
 impl DownloadService {
     /// Whether the device may have the file now. The checks go from who asks to what is asked, so that a stranger
     /// gets the same answer to everything.
-    fn may_have(&self, asked: &Asked) -> Result<SentFile, (u16, &'static str)> {
+    fn may_have(&self, asked: &Asked) -> Result<(i64, SentFile), (u16, &'static str)> {
         if !self.knows_device(&asked.device) || !local_ip(asked.ip) {
             return Err((403, "unpaired"));
         }
         let sent = self.inner.db.sent();
-        let state = match sent.offered(&asked.device, &asked.uid) {
-            Ok(Some((_, state))) => state,
+        let (id, state) = match sent.offered(&asked.device, &asked.uid) {
+            Ok(Some(found)) => found,
             Ok(None) => return Err((404, "ended")),
             Err(e) => {
                 self.sent_failed(&e);
@@ -212,7 +212,7 @@ impl DownloadService {
         if self.inner.device_files_hold(TransferKind::Send, ip) != Hold::None {
             return Err((503, "network"));
         }
-        Ok(file)
+        Ok((id, file))
     }
 
     pub(super) async fn give_file(
@@ -234,7 +234,7 @@ impl DownloadService {
             no,
         };
         let recheck = self.inner.devices.recheck.subscribe();
-        let file = self.may_have(&asked)?;
+        let (id, file) = self.may_have(&asked)?;
         let range = headers.get("range").and_then(|r| parse_range(r, file.size));
         let range = range.ok_or((416, "range"))?;
         if headers.get("if-range") != Some(&file.tag) {
@@ -243,6 +243,8 @@ impl DownloadService {
         let room = self.inner.devices.serving.take(from).ok_or((503, "busy"))?;
         let shared = self.open_offered(&asked, &file).await?;
         self.note_asked(&asked);
+        let had = headers.get("x-saganak-have").and_then(|h| h.parse().ok());
+        let carrying = self.carry(id, uid, &file, had.unwrap_or(0));
         let (to, chunks) = mpsc::channel(AHEAD);
         let (stop, stopped) = watch::channel(false);
         let service = self.downgrade();
@@ -258,9 +260,9 @@ impl DownloadService {
             total: file.size,
             tag: file.tag,
             chunks,
-            sent: Box::new(|_| {}),
+            sent: carrying.counter(),
             stopped,
-            place: Box::new(room),
+            place: Box::new((room, carrying)),
         })
     }
 

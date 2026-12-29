@@ -1690,6 +1690,7 @@ impl DownloadService {
         self.recheck_files();
         self.stop_receiver().await;
         self.close_outbox();
+        self.save_flows();
         let runs: Vec<Arc<Run>> = lock(&inner.running).values().cloned().collect();
         for run in &runs {
             run.stop(StopReason::Shutdown);
@@ -1962,7 +1963,14 @@ impl Inner {
             }
             changed
         });
-        if emptied && !self.work_left() {
+        if emptied {
+            self.check_done();
+        }
+    }
+
+    /// Does what was asked for once every download has finished and no file is on its way to a device.
+    pub(crate) fn check_done(&self) {
+        if self.active_ids.borrow().is_empty() && !self.work_left() && !self.devices.sends() {
             let action = std::mem::replace(&mut *lock(&self.when_done), WhenDone::Nothing);
             if action != WhenDone::Nothing {
                 self.log.say(
