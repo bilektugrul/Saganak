@@ -187,6 +187,7 @@ impl DownloadService {
                 self.remove_device(from);
                 return (200, Told::ok());
             }
+            Note::Request { .. } if !self.settings().receive_links => (503, Told::failed("off")),
             Note::Request { uid, add } => self.receive_from_device(&device, &uid, *add),
         };
         // It has just been told what became of this one; the rest goes along.
