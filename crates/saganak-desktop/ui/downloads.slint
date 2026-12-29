@@ -445,7 +445,9 @@ export component DownloadsPane inherits Rectangle {
     // The room a submenu may take beside the row's menu.
     property <length> submenu-room: 380px;
     property <length> menu-width: 250px;
-    property <bool> menu-leftwards: root.menu-x + root.menu-width + root.submenu-room > root.menu-span;
+    // Right to left they open on the left where that fits.
+    property <bool> menu-leftwards: root.menu-x + root.menu-width + root.submenu-room > root.menu-span
+        || (Locale.rtl && root.menu-x >= root.submenu-room);
     property <[MenuEntry]> torrent-entries: [
         { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
         { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
@@ -605,7 +607,7 @@ export component DownloadsPane inherits Rectangle {
         ];
         pick(id) => { root.menu-picked(id); }
     }
-    property <bool> column-menu-leftwards: root.menu-x + 200px + 240px > root.menu-span;
+    property <bool> column-menu-leftwards: root.menu-x + 200px + 240px > root.menu-span || (Locale.rtl && root.menu-x >= 240px);
     column-menu := ContextMenu {
         x: root.column-menu-leftwards ? min(root.menu-x, root.menu-span - 200px) - self.sub-width : root.menu-x;
         y: root.menu-y;

@@ -482,14 +482,14 @@ export component LinearProgress inherits Rectangle {
     background: root.track;
     clip: true;
     if !root.indeterminate: Rectangle {
-        x: 0;
+        x: Locale.at(0px, self.width, root.width);
         width: root.width * clamp(root.progress, 0, 1);
         border-radius: root.height / 2;
         background: root.tint;
     }
     if root.indeterminate: Rectangle {
         property <float> phase: mod(animation-tick() / 1500ms, 1);
-        x: (root.width * 1.4) * self.phase - root.width * 0.4;
+        x: Locale.at((root.width * 1.4) * self.phase - root.width * 0.4, self.width, root.width);
         width: root.width * 0.4;
         border-radius: root.height / 2;
         background: root.tint;
@@ -516,19 +516,19 @@ export component SegmentMap inherits Rectangle {
     background: root.done ? Theme.primary : root.track;
     clip: true;
     for s in root.segments: Rectangle {
-        x: root.width * s.start;
+        x: Locale.at(root.width * s.start, self.width, root.width);
         width: max(0, root.width * (s.end - s.start));
         background: Theme.primary;
     }
     for s in root.segments: Rectangle {
         visible: s.open && root.marks;
-        x: root.width * s.end - 1px;
+        x: Locale.at(root.width * s.end - 1px, self.width, root.width);
         width: 2px;
         background: Theme.tertiary;
     }
     for s in root.segments: Rectangle {
         visible: s.start > 0 && root.gap != transparent;
-        x: root.width * s.start - 2px;
+        x: Locale.at(root.width * s.start - 2px, self.width, root.width);
         width: 2px;
         background: root.gap;
     }
@@ -648,7 +648,7 @@ component MenuPanel inherits Rectangle {
                         }
                         if Locale.rtl && e.sub: Icon {
                             y: (parent.height - self.height) / 2;
-                            source: Icons.chevron-right;
+                            source: Icons.chevron-left;
                             colorize: row.soft;
                         }
                         if Locale.rtl && e.shortcut != "": Text {
