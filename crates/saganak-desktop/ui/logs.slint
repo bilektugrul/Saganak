@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, FilterChip, Choices, SearchField, ContextMenu, DialogBox } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, FilterChip, Choices, SearchField, ContextMenu, DialogBox } from "components.slint";
 import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
 
 export struct LogRow {
@@ -30,6 +30,8 @@ export global LogState {
     in property <bool> loaded;
     in-out property <int> level;
     in property <[LogRow]> rows;
+    /// The level, the search or the download leaves records out.
+    in property <bool> filtered;
     in-out property <string> query;
     in-out property <int> search-focus;
     in-out property <int> selected: -1;
@@ -59,6 +61,7 @@ export global LogState {
     callback clear();
     callback verbose-toggled();
     callback clear-download();
+    callback clear-filters();
 }
 
 export global LogColors {
@@ -277,7 +280,19 @@ export component LogPane inherits Rectangle {
             }
         }
         PlainHeader { columns: root.columns; }
-        if LogState.loaded && LogState.rows.length == 0: VerticalLayout {
+        if LogState.loaded && LogState.rows.length == 0 && LogState.filtered: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            Text { text: @tr("No matching entries"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
+            Text { text: @tr("Change the search or the level."); horizontal-alignment: center; wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.small; }
+            Rectangle { height: 4px; }
+            HorizontalLayout {
+                alignment: center;
+                Button { text: @tr("Clear filters"); kind: ButtonKind.outlined; clicked => { LogState.clear-filters(); } }
+            }
+        }
+        if LogState.loaded && LogState.rows.length == 0 && !LogState.filtered: VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
             spacing: 8px;

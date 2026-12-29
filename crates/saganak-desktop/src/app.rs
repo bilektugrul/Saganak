@@ -1753,6 +1753,7 @@ impl Presenter {
         bind!(ls, on, on_export, |p| p.log_export());
         bind!(ls, on, on_clear, |p| p.log_clear());
         bind!(ls, on, on_clear_download, |p| p.log_clear_download());
+        bind!(ls, on, on_clear_filters, |p| p.log_clear_filters());
         bind!(w.global::<crate::DetailState>(), on, on_show_all_logs, |p| p
             .show_all_logs());
         bind!(ls, on, on_verbose_toggled, |p| {

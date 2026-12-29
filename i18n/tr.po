@@ -3523,6 +3523,21 @@ msgstr "İleti"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
+msgid "No matching entries"
+msgstr "Eşleşen kayıt yok"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogPane"
+msgid "Change the search or the level."
+msgstr "Aramayı ya da düzeyi değiştirin."
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogPane"
+msgid "Clear filters"
+msgstr "Süzgeçleri temizle"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogPane"
 msgid "No entries yet"
 msgstr "Henüz kayıt yok"
 

@@ -3496,6 +3496,21 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
+msgid "No matching entries"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogPane"
+msgid "Change the search or the level."
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogPane"
+msgid "Clear filters"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogPane"
 msgid "No entries yet"
 msgstr ""
 

@@ -68,6 +68,10 @@ fn shown_filter(level: i32) -> LogFilter {
     })
 }
 
+fn hides_some(filter: &LogFilter) -> bool {
+    filter.min_level != LogLevel::Debug || !filter.search.trim().is_empty() || filter.download_id.is_some()
+}
+
 /// Day headers and records, newest first; `day` is 0 today, 1 yesterday, 2 an older date in `date`.
 pub fn rows(entries: &[LogEntry], expanded: &BTreeSet<i64>, names: &Names) -> Vec<LogRow> {
     let today = calendar::today();
@@ -119,10 +123,11 @@ impl Presenter {
             return;
         }
         let filter = shown_filter(w.global::<LogState>().get_level());
+        let filtered = hides_some(&filter);
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
             let entries = service.logger().query(&filter);
-            later(move |p| p.logs_loaded(entries));
+            later(move |p| p.logs_loaded(entries, filtered));
         });
     }
 
@@ -197,9 +202,25 @@ impl Presenter {
         self.refresh_logs();
     }
 
-    fn logs_loaded(&self, entries: Vec<LogEntry>) {
+    fn logs_loaded(&self, entries: Vec<LogEntry>, filtered: bool) {
         PAGE.with_borrow_mut(|p| p.entries = entries);
+        if let Some(w) = self.window() {
+            w.global::<LogState>().set_filtered(filtered);
+        }
         self.show_logs();
+    }
+
+    pub(super) fn log_clear_filters(&self) {
+        PAGE.with_borrow_mut(|p| {
+            p.search.clear();
+            p.debounce = None;
+        });
+        if let Some(w) = self.window() {
+            let s = w.global::<LogState>();
+            s.set_query(slint::SharedString::new());
+            s.set_level(0);
+        }
+        self.log_clear_download();
     }
 
     fn show_logs(&self) {
