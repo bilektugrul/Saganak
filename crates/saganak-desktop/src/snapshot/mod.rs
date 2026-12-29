@@ -2541,6 +2541,8 @@ fn render_add(app: &AppWindow) {
     a.set_single_reason(1);
     a.set_file_name("file.bin".into());
     a.set_advanced(true);
+    a.set_has_public(true);
+    a.set_has_metered(true);
     save(window, "add-file.png", 640, 1400);
     a.set_advanced(false);
     a.set_file_name("pack.zip".into());
