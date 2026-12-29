@@ -8,7 +8,8 @@ import { LogLine } from "logs.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
 import { DetailState, HttpText, PartRow } from "detail.slint";
-import { Fact, SpeedGraph, Strip, StripButton, HoldStrip, OwnRule, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
+import { Fact, SpeedGraph, Strip, StripButton, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
+import { HoldStrip, OwnRule } from "hold.slint";
 
 component ErrorStrip inherits Strip {
     icon: Icons.error-outline-o;

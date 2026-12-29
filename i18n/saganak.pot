@@ -1660,53 +1660,8 @@ msgid "Download not found."
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Sharing waits because of the network rule: {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Waiting because of the network rule: {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "This download's own network rule holds it."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "{} is off on this network. It goes on by itself on an allowed one."
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Download anyway"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Follow the rule in settings"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Network rules…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
 msgctxt "desktop:Fact"
 msgid "Copy"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:OwnRule"
-msgid "Network rule"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:OwnRule"
-msgid "Follow the rule in settings"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
@@ -3457,6 +3412,51 @@ msgstr ""
 #: crates/saganak-desktop/ui/form.slint
 msgctxt "desktop:NumberField"
 msgid "Select all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Sharing waits because of the network rule: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Waiting because of the network rule: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "This download's own network rule holds it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "{} is off on this network. It goes on by itself on an allowed one."
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Download anyway"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Follow the rule in settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Network rules…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:OwnRule"
+msgid "Network rule"
+msgstr ""
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:OwnRule"
+msgid "Follow the rule in settings"
 msgstr ""
 
 #: crates/saganak-desktop/ui/language_picker.slint
