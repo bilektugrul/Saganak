@@ -43,7 +43,7 @@ fn a_screen_reader_answers_a_dialog() {
     let count = Rc::clone(&confirmed);
     app.on_delete_confirmed(move |_| count.set(count.get() + 1));
     settle(&window, 50);
-    assert!(all(app.window(), AccessibleRole::Groupbox).is_empty());
+    assert_eq!(all(app.window(), AccessibleRole::Groupbox).len(), 0);
     for nth in 0..2 {
         app.set_delete_count(1);
         settle(&window, 50);
