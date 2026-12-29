@@ -17,7 +17,9 @@ pub(super) fn text(item: &ItemRc, what: AccessibleStringProperty) -> String {
 
 /// Everything with this role in the window, in the order it is read.
 pub(super) fn all(window: &slint::Window, role: AccessibleRole) -> Vec<ItemRc> {
-    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let inner = WindowInner::from_pub(window);
+    inner.ensure_tree_instantiated();
+    let root = ItemRc::new_root(inner.component());
     let mut found = Vec::new();
     collect(&root, role, &mut found);
     found
