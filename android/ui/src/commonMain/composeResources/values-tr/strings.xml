@@ -1529,4 +1529,7 @@
     <string name="settings_torrent_session_opened">Sağanak açıldığından beri</string>
     <string name="settings_torrent_session_started">Torrent son başlatıldığından beri</string>
     <string name="settings_torrent_session_started_desc">Duraklatıp sürdürünce sıfırlanır</string>
+    <string name="torrent_piece_here">Var</string>
+    <string name="torrent_piece_arriving">İniyor</string>
+    <string name="torrent_piece_missing">Eksik</string>
 </resources>

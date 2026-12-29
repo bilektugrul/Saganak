@@ -1540,4 +1540,7 @@
     <string name="settings_torrent_session_opened">When Sağanak was opened</string>
     <string name="settings_torrent_session_started">When the torrent was last started</string>
     <string name="settings_torrent_session_started_desc">Pausing and resuming starts it over</string>
+    <string name="torrent_piece_here">Here</string>
+    <string name="torrent_piece_arriving">Arriving</string>
+    <string name="torrent_piece_missing">Missing</string>
 </resources>

@@ -18191,6 +18191,21 @@ msgctxt "android:settings_torrent_session_started_desc"
 msgid "Pausing and resuming starts it over"
 msgstr "Duraklatıp sürdürünce sıfırlanır"
 
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_piece_here"
+msgid "Here"
+msgstr "Var"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_piece_arriving"
+msgid "Arriving"
+msgstr "İniyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_piece_missing"
+msgid "Missing"
+msgstr "Eksik"
+
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
 msgid "Download"

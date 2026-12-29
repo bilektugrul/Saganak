@@ -254,7 +254,7 @@ private fun StatusPage(
         Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (missing) MissingCard(onFind, onRestart, onRemove)
             ErrorCard(item, verified = true, onVerify = {})
-            SummaryCard(item, live, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
+            SummaryCard(item, live, details.bar, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
         }
         FigureTitle(stringResource(Res.string.figure_transfer))
         FigureTable(transferFigures(item, live, details, downloaded))
@@ -360,7 +360,7 @@ private fun transferFigures(item: DownloadItem, live: FfiTorrentLive?, details: 
 
 /** The torrent's state and progress. */
 @Composable
-private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, downloaded: Long, wait: String?, onUseExisting: () -> Unit) {
+private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, bar: PieceGrid?, downloaded: Long, wait: String?, onUseExisting: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val total = item.totalBytes
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainer) {
@@ -386,7 +386,7 @@ private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, downloaded: L
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            TorrentProgress(item.status, live, downloaded, total)
+            TorrentProgress(item.status, live, bar, downloaded, total)
             wait?.let { Text(stringResource(waitLabel(it)), style = MaterialTheme.typography.bodyMedium, color = colors.error) }
             if (wait == "ForeignFiles") FilledTonalButton(onClick = onUseExisting) { Text(stringResource(Res.string.torrent_error_use_existing)) }
         }
@@ -397,12 +397,13 @@ private fun piecesText(item: DownloadItem): String? =
     item.torrent?.takeIf { it.pieces > 0u }?.let { "${it.pieces} × ${Format.bytes(it.pieceLength.toLong())}" }
 
 @Composable
-private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, downloaded: Long, total: Long) {
+private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, bar: PieceGrid?, downloaded: Long, total: Long) {
     val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
     val checking = live?.checking ?: -1
-    LinearProgressIndicator(
+    val size = Modifier.fillMaxWidth().height(8.dp)
+    if (bar != null && checking < 0) PieceBar(bar, size) else LinearProgressIndicator(
         progress = { if (checking >= 0) checking / 1000f else done },
-        modifier = Modifier.fillMaxWidth().height(8.dp),
+        modifier = size,
         drawStopIndicator = {},
     )
     if (checking >= 0) Text(
