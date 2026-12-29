@@ -255,7 +255,8 @@ fn trimmed(mut runs: Vec<NoteRun>) -> Vec<NoteRun> {
     let start = runs.iter().take_while(|r| blank(r)).count();
     runs.drain(..start);
     if let Some(first) = runs.first_mut() {
-        first.text = first.text.trim_start().to_owned();
+        let start = first.text.len() - first.text.trim_start().len();
+        first.text.drain(..start);
     }
     if let Some(last) = runs.last_mut() {
         last.text.truncate(last.text.trim_end().len());
