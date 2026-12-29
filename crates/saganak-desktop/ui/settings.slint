@@ -3706,6 +3706,7 @@ export component SettingsDialogs inherits Rectangle {
             error: SettingsState.agent-name-taken;
             supporting: SettingsState.agent-name-taken ? @tr("A user agent with this name already exists") : "";
             edited => { SettingsState.agent-name-edited(); }
+            accepted => { if (SettingsState.agent-name != "" && SettingsState.agent-value != "" && !SettingsState.agent-name-taken) { SettingsState.agent-save(); } }
         }
         TextField { label: "User-Agent"; text <=> SettingsState.agent-value; multiline: true; }
     }
@@ -3729,6 +3730,7 @@ export component SettingsDialogs inherits Rectangle {
             error: SettingsState.rule-site-taken;
             supporting: SettingsState.rule-site-taken ? @tr("This site already has a rule") : @tr("Also covers its subdomains");
             edited => { SettingsState.rule-site-edited(); }
+            accepted => { if (SettingsState.rule-site != "" && !SettingsState.rule-site-taken) { SettingsState.rule-save(); } }
         }
         NumberLine {
             label: @tr("Connections");
@@ -3739,6 +3741,7 @@ export component SettingsDialogs inherits Rectangle {
             empty-allowed: true;
             hint: @tr("Empty = default");
             edited(v) => { SettingsState.rule-connections = v < 0 ? "" : "" + v; }
+            accepted => { if (SettingsState.rule-site != "" && !SettingsState.rule-site-taken) { SettingsState.rule-save(); } }
         }
         NumberLine {
             label: @tr("Speed limit");
@@ -3750,9 +3753,10 @@ export component SettingsDialogs inherits Rectangle {
             empty-allowed: true;
             hint: @tr("KB/s · Empty = unlimited");
             edited(v) => { SettingsState.rule-speed = v < 0 ? "" : "" + v; }
+            accepted => { if (SettingsState.rule-site != "" && !SettingsState.rule-site-taken) { SettingsState.rule-save(); } }
         }
-        TextField { label: "User-Agent"; label-width: rule-labels.label-width; text <=> SettingsState.rule-agent; placeholder: @tr("Empty = default"); }
-        TextField { label: "Referer"; label-width: rule-labels.label-width; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
+        TextField { label: "User-Agent"; label-width: rule-labels.label-width; text <=> SettingsState.rule-agent; placeholder: @tr("Empty = default"); accepted => { if (SettingsState.rule-site != "" && !SettingsState.rule-site-taken) { SettingsState.rule-save(); } } }
+        TextField { label: "Referer"; label-width: rule-labels.label-width; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); accepted => { if (SettingsState.rule-site != "" && !SettingsState.rule-site-taken) { SettingsState.rule-save(); } } }
         FormRow {
             label: @tr("Folder");
             label-width: rule-labels.label-width;

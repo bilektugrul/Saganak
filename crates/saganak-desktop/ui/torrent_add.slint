@@ -164,6 +164,7 @@ component TorrentOptions inherits Rectangle {
             error: TorrentAddState.name-problem != "";
             supporting: TorrentAddState.name-problem != "" ? TorrentAddState.name-problem : @tr("Files go to {}", TorrentAddState.goes-to);
             edited => { TorrentAddState.root-edited(); }
+            accepted => { AddState.ask-submit += 1; }
         }
         Dropdown {
             label: @tr("Content layout");

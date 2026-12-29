@@ -354,6 +354,7 @@ component Head inherits Text {
 
 /// How long to share and the own speed limits, for the open torrent or those chosen in the list.
 export component ShareLimitFields inherits VerticalLayout {
+    callback accepted();
     spacing: 12px;
     Section {
         background: Theme.surface-container-high;
@@ -375,7 +376,7 @@ export component ShareLimitFields inherits VerticalLayout {
                 FormRow {
                     label: @tr("Ratio");
                     label-width: limit-form.label-width;
-                    LineField { width: 110px; name: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
+                    LineField { width: 110px; name: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; accepted => { root.accepted(); } }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 NumberLine {
@@ -387,6 +388,7 @@ export component ShareLimitFields inherits VerticalLayout {
                     empty-allowed: true;
                     placeholder: "–";
                     edited(v) => { TorrentTabsState.limit-minutes = v < 0 ? "" : "" + v; }
+                    accepted => { root.accepted(); }
                 }
                 NumberLine {
                     label: @tr("Minutes without upload");
@@ -397,6 +399,7 @@ export component ShareLimitFields inherits VerticalLayout {
                     empty-allowed: true;
                     placeholder: "–";
                     edited(v) => { TorrentTabsState.limit-idle = v < 0 ? "" : "" + v; }
+                    accepted => { root.accepted(); }
                 }
                 NumberLine {
                     label: @tr("Other seeds");
@@ -407,6 +410,7 @@ export component ShareLimitFields inherits VerticalLayout {
                     empty-allowed: true;
                     placeholder: "–";
                     edited(v) => { TorrentTabsState.limit-seeds = v < 0 ? "" : "" + v; }
+                    accepted => { root.accepted(); }
                 }
                 Dropdown {
                     label: @tr("Then");
@@ -436,6 +440,7 @@ export component ShareLimitFields inherits VerticalLayout {
                     empty-allowed: true;
                     placeholder: "–";
                     edited(v) => { TorrentTabsState.max-down = v < 0 ? "" : "" + v; }
+                    accepted => { root.accepted(); }
                 }
                 NumberLine {
                     label: @tr("Upload (KB/s)");
@@ -446,6 +451,7 @@ export component ShareLimitFields inherits VerticalLayout {
                     empty-allowed: true;
                     placeholder: "–";
                     edited(v) => { TorrentTabsState.max-up = v < 0 ? "" : "" + v; }
+                    accepted => { root.accepted(); }
                 }
                 NumberLine {
                     label: @tr("Peers");
@@ -456,6 +462,7 @@ export component ShareLimitFields inherits VerticalLayout {
                     empty-allowed: true;
                     placeholder: "–";
                     edited(v) => { TorrentTabsState.max-peers = v < 0 ? "" : "" + v; }
+                    accepted => { root.accepted(); }
                 }
             }
             Small { text: @tr("Empty follows the settings."); }
@@ -488,7 +495,7 @@ export component SharingTab inherits VerticalLayout {
                 if TorrentTabsState.time-left != "": Fact { label: @tr("Time until the limit"); value: TorrentTabsState.time-left; }
                 if TorrentTabsState.stopped != "": Fact { label: @tr("Not shared"); value: TorrentTabsState.stopped; }
             }
-            ShareLimitFields { }
+            ShareLimitFields { accepted => { TorrentTabsState.apply(); } }
         }
     }
     PanelFooter {

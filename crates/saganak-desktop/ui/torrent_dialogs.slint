@@ -211,5 +211,5 @@ export component TorrentLimitsDialog inherits DialogBox {
         TorrentTabsState.apply();
         root.close();
     }
-    ShareLimitFields { }
+    ShareLimitFields { accepted => { root.accept(); } }
 }

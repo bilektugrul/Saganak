@@ -575,6 +575,7 @@ component OutputPart inherits Rectangle {
                 placeholder: "0:00";
                 error: AddState.clip-error;
                 edited => { AddState.clip-edited(); }
+                accepted => { AddState.ask-submit += 1; }
             }
             Text { text: @tr("To"); color: Theme.on-surface-variant; font-size: Type.body; }
             LineField {
@@ -584,6 +585,7 @@ component OutputPart inherits Rectangle {
                 placeholder: "1:30";
                 error: AddState.clip-error;
                 edited => { AddState.clip-edited(); }
+                accepted => { AddState.ask-submit += 1; }
             }
             Rectangle { horizontal-stretch: 1; }
         }
@@ -624,6 +626,7 @@ component SpeedLine inherits NumberLine {
     step: 100;
     hint: @tr("KB/s · 0 is unlimited");
     edited(v) => { AddState.speed-limit = v <= 0 ? "" : "" + v; }
+    accepted => { AddState.ask-submit += 1; }
 }
 
 component Advanced inherits VerticalLayout {
@@ -677,12 +680,13 @@ component Advanced inherits VerticalLayout {
             name: @tr("User agent");
             text <=> AddState.custom-agent;
             edited => { AddState.options-edited(); }
+            accepted => { AddState.ask-submit += 1; }
         }
     }
-    TextField { label: "Referer"; label-width: root.label-width; text <=> AddState.referer; edited => { AddState.options-edited(); } }
+    TextField { label: "Referer"; label-width: root.label-width; text <=> AddState.referer; edited => { AddState.options-edited(); } accepted => { AddState.ask-submit += 1; } }
     TextField { label: "Cookie"; label-width: root.label-width; text <=> AddState.cookies; multiline: true; edited => { AddState.options-edited(); } }
-    TextField { label: @tr("Username"); label-width: root.label-width; text <=> AddState.auth-user; edited => { AddState.options-edited(); } }
-    TextField { label: @tr("Password"); label-width: root.label-width; text <=> AddState.auth-pass; password: true; edited => { AddState.options-edited(); } }
+    TextField { label: @tr("Username"); label-width: root.label-width; text <=> AddState.auth-user; edited => { AddState.options-edited(); } accepted => { AddState.ask-submit += 1; } }
+    TextField { label: @tr("Password"); label-width: root.label-width; text <=> AddState.auth-pass; password: true; edited => { AddState.options-edited(); } accepted => { AddState.ask-submit += 1; } }
     TextField {
         label: @tr("Extra headers");
         label-width: root.label-width;
@@ -709,6 +713,7 @@ component Advanced inherits VerticalLayout {
         name: @tr("Expected checksum (MD5/SHA)");
         text <=> AddState.checksum;
         edited => { AddState.checksum-edited(); }
+        accepted => { AddState.ask-submit += 1; }
         supporting: AddState.checksum-kind != "" ? AddState.checksum-kind : @tr("The file is verified against it when done");
     }
 }
@@ -750,6 +755,7 @@ component AddTarget inherits VerticalLayout {
             maximum: 32;
             enabled: AddState.single-reason == 0;
             edited(v) => { AddState.connections = v; }
+            accepted => { AddState.ask-submit += 1; }
         }
         if root.one-row: CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
         Rectangle { horizontal-stretch: 1; }
@@ -990,6 +996,7 @@ export component AddForm inherits Rectangle {
                         name: @tr("File names");
                         text <=> AddState.list-template;
                         edited => { AddState.list-template-edited(); }
+                        accepted => { AddState.ask-submit += 1; }
                     }
                     if root.width < 600px: Rectangle { horizontal-stretch: 1; }
                 }
@@ -997,6 +1004,7 @@ export component AddForm inherits Rectangle {
                     label: @tr("File names");
                     text <=> AddState.list-template;
                     edited => { AddState.list-template-edited(); }
+                    accepted => { AddState.ask-submit += 1; }
                 }
                 if !root.torrent && root.probe == 7: Note {
                     text: AddState.list-preview != "" ? @tr("For example: {}", AddState.list-preview)
@@ -1007,6 +1015,7 @@ export component AddForm inherits Rectangle {
                     label-width: root.labels;
                     text <=> AddState.file-name;
                     edited => { AddState.name-edited(); }
+                    accepted => { AddState.ask-submit += 1; }
                 }
                 if !root.torrent: AddTarget { label-width: root.labels; one-row: root.probe == 7 && root.width >= 720px; }
                 if !root.torrent && root.probe == 3: SpeedLine { label-width: root.labels; }
@@ -1078,7 +1087,7 @@ export component ScheduleDialog inherits DialogBox {
     }
     HorizontalLayout {
         spacing: 8px;
-        TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; }
-        TextField { width: 130px; label: @tr("Time (HH:MM)"); text <=> root.time; error: root.invalid; }
+        TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; accepted => { root.accept(); } }
+        TextField { width: 130px; label: @tr("Time (HH:MM)"); text <=> root.time; error: root.invalid; accepted => { root.accept(); } }
     }
 }
