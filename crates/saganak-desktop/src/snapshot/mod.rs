@@ -2775,9 +2775,10 @@ fn check_connection_order(
     let seen = Rc::clone(&asked);
     state.on_sort_parts(move |column| seen.borrow_mut().push(column));
     // From above the status bar up to the titles, over the speeds at the end of the rows.
+    let x = if MIRRORED.get() { 1180.0 - 1127.0 } else { 1127.0 };
     let mut y = 720.0;
     while asked.borrow().is_empty() && y > 400.0 {
-        click(window, 1127.0, y, 2);
+        click(window, x, y, 2);
         y -= 10.0;
     }
     assert_eq!(*asked.borrow(), [4]);
