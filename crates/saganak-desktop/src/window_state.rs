@@ -336,6 +336,12 @@ where
 pub fn watch_main(window: &crate::AppWindow) {
     let weak = window.as_weak();
     watch(window, move |event| {
+        if matches!(
+            event,
+            WindowEvent::Resized(_) | WindowEvent::Focused(true) | WindowEvent::Occluded(false)
+        ) {
+            crate::app::later(|p| p.come_back());
+        }
         if let WindowEvent::MouseInput {
             state: ElementState::Pressed,
             button: MouseButton::Back,

@@ -700,8 +700,23 @@ impl Presenter {
         w.set_summary(summary);
     }
 
-    /// Rebuilds the shown list from the downloads, the filter and the order.
+    /// Rebuilds the shown list, or only what the tray tells while nobody sees the window.
     fn refresh(&self) {
+        if desktop::unseen() {
+            {
+                let mut guard = self.state.borrow_mut();
+                let s = &mut *guard;
+                s.counts = list::counts(&s.items, &s.undo.hidden);
+            }
+            self.update_taskbar();
+            self.paint_status_line();
+            return;
+        }
+        self.rebuild();
+    }
+
+    /// Rebuilds the shown list from the downloads, the filter and the order.
+    fn rebuild(&self) {
         self.show_detail();
         let Some(w) = self.window() else { return };
         let (sort, keep) = {
@@ -760,6 +775,12 @@ impl Presenter {
 
     /// Updates only the rows of running downloads.
     fn live(&self, map: BTreeMap<DownloadId, LiveStats>) {
+        if desktop::unseen() {
+            self.state.borrow_mut().live = map;
+            self.update_taskbar();
+            self.paint_status_line();
+            return;
+        }
         let mut updates = Vec::new();
         {
             let mut s = self.state.borrow_mut();

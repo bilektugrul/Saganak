@@ -142,7 +142,7 @@ impl Presenter {
 
     /// Without a tray a window that started hidden could never be reached.
     pub fn show_without_tray(&self) {
-        if !super::desktop::visible() {
+        if !super::desktop::shown() {
             self.show_window();
         }
     }

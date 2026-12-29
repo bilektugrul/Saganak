@@ -27,6 +27,12 @@ impl Presenter {
             }
             moved = changed;
         }
+        if super::desktop::unseen() {
+            self.leave_torrent_tab();
+            self.update_taskbar();
+            self.paint_status_line();
+            return;
+        }
         self.renew_sharing(&moved);
         {
             let s = self.state.borrow();
@@ -37,11 +43,6 @@ impl Presenter {
                     }
                 }
             });
-        }
-        if !super::desktop::visible() {
-            self.leave_torrent_tab();
-            self.paint_status_line();
-            return;
         }
         if self.torrent_filter_moved(&moved) {
             self.refresh();

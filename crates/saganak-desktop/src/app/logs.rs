@@ -120,7 +120,7 @@ pub fn rows(entries: &[LogEntry], expanded: &BTreeSet<i64>, names: &Names) -> Ve
 impl Presenter {
     pub(super) fn refresh_logs(&self) {
         let Some(w) = self.window() else { return };
-        if w.get_section() != 2 {
+        if w.get_section() != 2 || super::desktop::unseen() {
             return;
         }
         let filter = shown_filter(w.global::<LogState>().get_level());
@@ -134,6 +134,9 @@ impl Presenter {
 
     /// Loads the latest records of the download in the details while its log is open; `force` reloads the same one's.
     pub(super) fn refresh_detail_logs(&self, force: bool) {
+        if super::desktop::unseen() {
+            return;
+        }
         let id = self.selected().filter(|_| self.detail_log_open()).map(|d| d.0);
         let before = PAGE.with_borrow_mut(|p| std::mem::replace(&mut p.detail_for, id));
         let Some(id) = id else { return };

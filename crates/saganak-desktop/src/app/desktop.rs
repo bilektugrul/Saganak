@@ -11,6 +11,7 @@ use saganak_i18n::texts;
 use slint::ComponentHandle;
 use slint::platform::WindowEvent;
 use slint::winit_030::WinitWindowAccessor;
+use slint::winit_030::winit::window::Window;
 
 #[cfg(feature = "torrent")]
 use super::pick::{Ask, pick_all};
@@ -38,15 +39,42 @@ struct Desktop {
 thread_local! {
     static DESKTOP: RefCell<Desktop> = RefCell::default();
     static VISIBLE: Cell<bool> = const { Cell::new(false) };
+    /// Something wasn't painted while nobody could see the window.
+    static MISSED: Cell<bool> = const { Cell::new(false) };
     static ENDING: (slint::Timer, Cell<Option<(WhenDone, i32)>>) = (slint::Timer::default(), Cell::new(None));
     static AWAKE: Cell<bool> = const { Cell::new(false) };
 }
 
 const ENDING_SECONDS: i32 = 30;
 
-/// Whether the main window is on screen rather than hidden in the tray.
-pub fn visible() -> bool {
+/// Whether the main window is open rather than hidden in the tray.
+pub fn shown() -> bool {
     VISIBLE.get()
+}
+
+/// Whether the main window is on screen, neither hidden in the tray nor minimized.
+pub fn visible() -> bool {
+    if !VISIBLE.get() {
+        return false;
+    }
+    let mut minimized = false;
+    super::with_presenter(|p| {
+        minimized = p
+            .window()
+            .and_then(|w| w.window().with_winit_window(Window::is_minimized))
+            .flatten()
+            .unwrap_or(false);
+    });
+    !minimized
+}
+
+/// Whether painting can wait because nobody sees the window; `come_back` makes up for it.
+pub fn unseen() -> bool {
+    let unseen = !visible();
+    if unseen {
+        MISSED.set(true);
+    }
+    unseen
 }
 
 fn renew_motion() {
@@ -77,9 +105,13 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
     timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
         let tick = ticks.get().wrapping_add(1);
         ticks.set(tick);
+        if !visible() {
+            return;
+        }
         super::later(move |p| {
+            p.come_back();
             p.check_clipboard();
-            if tick.is_multiple_of(15) && VISIBLE.get() {
+            if tick.is_multiple_of(15) {
                 p.check_missing();
                 p.requests_tick();
             }
@@ -136,6 +168,9 @@ impl Presenter {
     pub fn show_window(&self) {
         let Some(w) = self.window() else { return };
         let opens = !w.window().is_visible();
+        if MISSED.replace(false) {
+            self.rebuild();
+        }
         let _ = w.show();
         if opens && let Some(placement) = window_places::placement() {
             placement.maximize(w.window());
@@ -148,7 +183,20 @@ impl Presenter {
         self.check_clipboard();
         self.check_missing();
         self.refresh_stats();
+        self.refresh_logs();
+        self.refresh_detail_logs(true);
         self.show_detail();
+    }
+
+    /// Paints what was left out while nobody could see the window.
+    pub fn come_back(&self) {
+        if MISSED.get() && visible() {
+            MISSED.set(false);
+            self.rebuild();
+            self.refresh_stats();
+            self.refresh_logs();
+            self.refresh_detail_logs(true);
+        }
     }
 
     /// Does what needs the system's own window, which `show` only asks for.
@@ -239,18 +287,18 @@ impl Presenter {
     pub(super) fn update_taskbar(&self) {
         let progress = {
             let s = self.state.borrow();
-            let sum = |status: &[Status]| {
-                let mut found = false;
-                let (mut done, mut total) = (0_u64, 0_u64);
-                for d in s.items.iter().filter(|d| status.contains(&d.status)) {
-                    found = true;
-                    let live = s.live.get(&d.id);
-                    done += live.map_or(d.downloaded_bytes, |l| l.downloaded);
-                    total += live.and_then(|l| l.total).or(d.total_bytes).unwrap_or(0);
-                }
-                found.then_some((done, total))
-            };
-            let running = sum(&[Status::Connecting, Status::Downloading, Status::Merging]);
+            let (mut running, mut waiting) = (None, None);
+            for d in &s.items {
+                let sum = match d.status {
+                    Status::Connecting | Status::Downloading | Status::Merging => &mut running,
+                    Status::WaitingNetwork => &mut waiting,
+                    _ => continue,
+                };
+                let live = s.live.get(&d.id);
+                let (done, total) = sum.get_or_insert((0_u64, 0_u64));
+                *done += live.map_or(d.downloaded_bytes, |l| l.downloaded);
+                *total += live.and_then(|l| l.total).or(d.total_bytes).unwrap_or(0);
+            }
             let wanted = keeps_awake(&s.items, &self.settings.borrow());
             if let Some(on) = awake_change(AWAKE.get(), wanted) {
                 AWAKE.set(on);
@@ -258,7 +306,7 @@ impl Presenter {
             }
             if let Some((done, total)) = running {
                 Progress::Running { done, total }
-            } else if let Some((done, total)) = sum(&[Status::WaitingNetwork]) {
+            } else if let Some((done, total)) = waiting {
                 Progress::Paused { done, total }
             } else {
                 Progress::None
@@ -397,6 +445,9 @@ impl Presenter {
     }
 
     fn update_mini(&self) {
+        if DESKTOP.with_borrow(|d| d.mini.is_none()) {
+            return;
+        }
         let (speed, running, done, total) = {
             let s = self.state.borrow();
             let running: Vec<_> = s.items.iter().filter(|d| d.status.is_running()).collect();
@@ -432,7 +483,7 @@ impl Presenter {
     }
 
     fn check_clipboard(&self) {
-        if !VISIBLE.get() || !self.settings.borrow().clipboard_detection {
+        if !visible() || !self.settings.borrow().clipboard_detection {
             return;
         }
         // There every look reads the whole text, which can ask another program for it.
