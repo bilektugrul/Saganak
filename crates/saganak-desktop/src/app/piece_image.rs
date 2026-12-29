@@ -123,6 +123,36 @@ mod tests {
     }
 
     #[test]
+    fn arriving_pieces_stand_out_until_they_are_here() {
+        let red = Rgb8Pixel::new(200, 0, 0);
+        let green = Rgb8Pixel::new(0, 200, 0);
+        let black = Rgb8Pixel::new(0, 0, 0);
+        let map = PieceMap {
+            have: [0b1000_0000].into(),
+            total: 4,
+            arriving: [0, 2].into(),
+        };
+        let image = draw(&map, COLORS);
+        let drawn: Vec<_> = (0..4).map(|i| image.as_slice()[i * CELL]).collect();
+        assert_eq!(drawn, [red, black, green, black]);
+        assert_eq!(bar(&map, COLORS, false).as_slice(), [red, black, green, black]);
+        assert_eq!(bar(&map, COLORS, true).as_slice(), [black, green, black, red]);
+    }
+
+    #[test]
+    fn one_arriving_piece_shows_in_a_long_bar() {
+        let map = PieceMap {
+            have: vec![0; 125].into(),
+            total: 1000,
+            arriving: [999].into(),
+        };
+        let bar = bar(&map, COLORS, false);
+        assert_eq!((bar.width(), bar.height()), (512, 1));
+        let green: Vec<_> = (0..512).filter(|i| bar.as_slice()[*i].g > 0).collect();
+        assert_eq!(green, [511]);
+    }
+
+    #[test]
     fn many_pieces_share_cells_and_draw_fast() {
         let map = PieceMap {
             have: vec![0b1111_0000; 12_500].into(),

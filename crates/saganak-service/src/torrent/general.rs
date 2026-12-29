@@ -98,3 +98,27 @@ impl DownloadService {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trackers_are_gathered_into_one_answer() {
+        let heard = |seeds, leechers, next_ms| Heard {
+            seeds,
+            leechers,
+            next_ms,
+            ..Heard::default()
+        };
+        let all = [
+            heard(Some(5), None, Some(900)),
+            heard(Some(12), None, Some(3_000)),
+            heard(None, None, Some(1_500)),
+        ];
+        assert_eq!(swarm(&all), (Some(12), None));
+        assert_eq!(next_announce(&all, 1_000), Some(500), "the first still to come");
+        assert_eq!(next_announce(&all, 3_000), None);
+        assert_eq!(swarm(&[]), (None, None));
+    }
+}

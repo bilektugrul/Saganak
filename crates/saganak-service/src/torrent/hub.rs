@@ -535,6 +535,58 @@ mod tests {
     }
 
     #[test]
+    fn the_last_complete_copy_is_remembered() {
+        let hub = TorrentHub::new();
+        let id = DownloadId(1);
+        hub.bind(id, [1; 20], Arc::default(), SeedCounters::default());
+        let look = |seeders, uploaded_session| {
+            let snap = TorrentSnapshot {
+                peers: PeerCounts {
+                    seeders,
+                    ..PeerCounts::default()
+                },
+                uploaded_session,
+                ..snap(10)
+            };
+            hub.apply(&[([1; 20], snap)].into());
+            hub.count_seeding(id, Duration::from_secs(1));
+            hub.seed_counters(id).unwrap().complete_at
+        };
+        assert_eq!(look(0, 0), 0);
+        let seen = look(1, 0);
+        assert!(seen > 0);
+        assert_eq!(look(0, 500), seen, "uploads and shared time leave it alone");
+    }
+
+    #[test]
+    fn a_session_outlives_the_engines_part_in_it() {
+        let hub = TorrentHub::new();
+        let id = DownloadId(1);
+        hub.bind(id, [1; 20], Arc::default(), SeedCounters::default());
+        let moved = traffic::Moved {
+            key: [1; 20],
+            down: 10,
+            up: 3,
+            speed: 0,
+        };
+        let stranger = traffic::Moved { key: [2; 20], ..moved };
+        hub.count_sessions(&[([1; 20], snap(10))].into(), &[moved, stranger]);
+        hub.unbind(id);
+        let totals = SessionTotals {
+            down: 10,
+            up: 3,
+            wasted: 0,
+        };
+        assert_eq!(hub.session_totals(id, SessionFrom::Opened), totals);
+        hub.rest(id);
+        hub.start(id);
+        assert_eq!(hub.session_totals(id, SessionFrom::Opened), totals);
+        assert_eq!(hub.session_totals(id, SessionFrom::Started), SessionTotals::default());
+        hub.forget_session(id);
+        assert_eq!(hub.session_totals(id, SessionFrom::Opened), SessionTotals::default());
+    }
+
+    #[test]
     fn uploads_add_up_when_a_torrent_is_added_back() {
         let mut c = Counters::default();
         c.base.uploaded = 1000;

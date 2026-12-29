@@ -92,3 +92,56 @@ impl Pending {
         (arriving, bytes)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PIECE: u64 = 4 * BLOCK;
+    const TOTAL: u64 = 2 * PIECE + BLOCK + 2_000;
+
+    /// Three files, the second of them empty.
+    fn geometry() -> Geometry {
+        Geometry::new([0, 100_000, 100_000].into(), PIECE, TOTAL)
+    }
+
+    #[test]
+    fn blocks_fill_their_pieces_until_those_are_done() {
+        let (g, p) = (geometry(), Pending::default());
+        p.wrote(&g, 0);
+        p.wrote(&g, BLOCK);
+        p.wrote(&g, g.at(2, 2 * PIECE - 100_000).unwrap());
+        assert_eq!(p.look(&g), (vec![0, 2], 3 * BLOCK));
+        p.done(0);
+        assert_eq!(p.look(&g), (vec![2], BLOCK));
+        p.clear();
+        assert_eq!(p.look(&g), (vec![], 0));
+        assert_eq!(g.at(3, 0), None);
+    }
+
+    #[test]
+    fn a_block_in_two_writes_counts_once() {
+        let (g, p) = (geometry(), Pending::default());
+        p.wrote(&g, BLOCK);
+        p.wrote(&g, BLOCK + 10_000);
+        assert_eq!(p.look(&g), (vec![0], BLOCK));
+    }
+
+    #[test]
+    fn the_last_block_counts_with_its_own_size() {
+        let (g, p) = (geometry(), Pending::default());
+        p.wrote(&g, 2 * PIECE + BLOCK);
+        assert_eq!(p.look(&g), (vec![2], 2_000));
+    }
+
+    #[test]
+    fn a_damaged_piece_starts_over() {
+        let (g, p) = (geometry(), Pending::default());
+        for block in 0..4 {
+            p.wrote(&g, block * BLOCK);
+        }
+        assert_eq!(p.look(&g), (vec![0], PIECE));
+        p.wrote(&g, 2 * BLOCK);
+        assert_eq!(p.look(&g), (vec![0], BLOCK));
+    }
+}

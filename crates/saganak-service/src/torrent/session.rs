@@ -76,3 +76,53 @@ impl Session {
         self.totals.since(self.mark)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wasted(looks: &[(u64, u64, u64)]) -> u64 {
+        let mut s = Session::default();
+        for &(fetched, checked, unfinished) in looks {
+            s.look(fetched, checked, unfinished);
+        }
+        s.since_opened().wasted
+    }
+
+    #[test]
+    fn data_on_its_way_is_not_wasted() {
+        assert_eq!(wasted(&[(100, 0, 100), (100, 0, 100)]), 0, "in an unfinished piece");
+        assert_eq!(wasted(&[(116, 0, 100), (116, 0, 116)]), 0, "written a moment later");
+    }
+
+    #[test]
+    fn what_came_twice_is_wasted() {
+        assert_eq!(wasted(&[(150, 100, 0)]), 0, "it may still be written");
+        assert_eq!(wasted(&[(150, 100, 0), (150, 100, 0)]), 50);
+    }
+
+    #[test]
+    fn a_pause_wastes_what_was_not_checked() {
+        let paused = [(150, 100, 50), (0, 0, 0), (0, 0, 0)];
+        assert_eq!(wasted(&paused), 50);
+        let again = [paused.as_slice(), &[(30, 0, 30), (30, 0, 30)]].concat();
+        assert_eq!(wasted(&again), 50);
+    }
+
+    #[test]
+    fn only_a_start_after_a_rest_counts_anew() {
+        let mut s = Session::default();
+        s.moved(100, 10);
+        s.look(150, 100, 50);
+        s.start();
+        assert_eq!(s.since_started(), s.since_opened(), "it never rested");
+        s.rest();
+        s.start();
+        s.look(0, 0, 0);
+        s.moved(5, 1);
+        s.start();
+        let totals = |down, up, wasted| SessionTotals { down, up, wasted };
+        assert_eq!(s.since_started(), totals(5, 1, 0));
+        assert_eq!(s.since_opened(), totals(105, 11, 50));
+    }
+}

@@ -132,8 +132,22 @@ async fn an_unfinished_piece_already_counts_as_arriving() {
     engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
     let first = wait(&engine, key, |s| s.arriving >= 200_000).await;
     assert_eq!(first.have, 0, "no piece is complete yet");
+    let map = engine.call(|r| Command::Pieces(key, r)).await.expect("pieces");
+    assert_ne!(map.arriving.len(), 0);
+    let here = |piece: u32| map.have[piece as usize / 8] & (0x80 >> (piece % 8)) != 0;
+    assert!(map.arriving.iter().all(|p| *p < map.total && !here(*p)));
     let done = wait(&engine, key, |s| s.finished).await;
     assert_eq!((done.have, done.arriving), (1_500_000, 0));
+    // A piece counts as here a moment before the storage is told.
+    let started = std::time::Instant::now();
+    loop {
+        let map = engine.call(|r| Command::Pieces(key, r)).await.expect("pieces");
+        if map.arriving.is_empty() {
+            break;
+        }
+        assert!(started.elapsed().as_secs() < 30, "no piece is on its way any more");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     swarm.stop();
 }
 

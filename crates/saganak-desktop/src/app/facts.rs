@@ -400,3 +400,263 @@ fn torrent_lines(t: &Texts, d: &Download, location: &str) -> Vec<FactCell> {
     }
     lines
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use saganak_domain::download::ResumeSupport;
+    use saganak_domain::format::DurationUnits;
+    use saganak_domain::torrent::TorrentSpec;
+    use saganak_service::LiveStats;
+
+    use super::*;
+
+    const F: Formats<'_> = Formats {
+        decimal: '.',
+        bits: false,
+        units: DurationUnits {
+            day: "d",
+            hour: "h",
+            minute: "m",
+            second: "s",
+        },
+    };
+
+    fn check(cells: &Cells, expected: &[(&str, &str)]) {
+        let t = Texts::new("en");
+        for (key, value) in expected {
+            let label = t.get(key, &[]);
+            let mut all = cells.transfer.iter().chain(&cells.info).chain(&cells.lines);
+            let shown = all.find(|c| c.label == label.as_str());
+            assert_eq!(shown.map(|c| c.value.as_str()), Some(*value), "{key}");
+        }
+        assert_ne!(cells.transfer.len() % 3, 1, "a hole in two columns");
+        assert_ne!(cells.info.len() % 3, 1, "a hole in two columns");
+    }
+
+    fn torrent() -> Download {
+        let mut d = Download::new("magnet:?", "Film", 0);
+        d.downloaded_bytes = 4 << 20;
+        d.active_ms = 120_000;
+        d.torrent = Some(TorrentSpec {
+            pieces: 10,
+            piece_length: 1 << 20,
+            upload_limit: 1 << 20,
+            ..TorrentSpec::default()
+        });
+        d
+    }
+
+    fn moving() -> Moving {
+        Moving {
+            peers: Some(Peers {
+                connections: 41,
+                seeds: 19,
+                others: 7,
+            }),
+            peer_limit: 100,
+            swarm_seeds: Some(212),
+            uploaded: 1 << 20,
+            ratio: "0.25".into(),
+            next_announce_ms: Some(27 * 60_000 + 1),
+            session_down: 3 << 20,
+            wasted: 12 << 10,
+            have: Some(4),
+            ..Moving::default()
+        }
+    }
+
+    #[test]
+    fn a_running_torrent_fills_its_table() {
+        let flow = Flow {
+            down: Some(1 << 20),
+            up: 2 << 10,
+            left: Some(75),
+        };
+        let t = Texts::new("en");
+        let cells = of_torrent(&t, &torrent(), Some(&moving()), Some(flow), "/films", &F);
+        check(
+            &cells,
+            &[
+                ("fact_active", "2 m 0 s"),
+                ("fact_left", "1 m 15 s"),
+                ("fact_connections", "41 (max. 100)"),
+                ("fact_downloaded", "4.00 MB (3.00 MB this session)"),
+                ("fact_uploaded", "1.00 MB (0 B this session)"),
+                ("fact_seeds", "19 (212 in total)"),
+                ("fact_down_speed", "1.00 MB/s (avg. 34.1 KB/s)"),
+                ("fact_up_speed", "2.00 KB/s (avg. 8.53 KB/s)"),
+                ("fact_peers", "7"),
+                ("fact_down_limit", "Unlimited"),
+                ("fact_up_limit", "1.00 MB/s"),
+                ("fact_wasted", "12.0 KB"),
+                ("fact_ratio", "0.25"),
+                ("fact_popularity", "—"),
+                ("fact_complete", "Not seen yet"),
+                ("fact_shared", "—"),
+                ("fact_announce", "in 27 m"),
+                ("fact_size", "—"),
+                ("fact_pieces", "10 × 1.00 MB (4 here)"),
+                ("fact_files", "—"),
+                ("fact_finished", "—"),
+                ("fact_private", "No"),
+                ("fact_name", "Film"),
+                ("fact_location", "/films"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_resting_torrent_keeps_its_totals() {
+        let resting = Moving {
+            peers: None,
+            next_announce_ms: None,
+            time_left_ms: Some(60_000),
+            session_down: 0,
+            have: Some(10),
+            ..moving()
+        };
+        let t = Texts::new("en");
+        let cells = of_torrent(&t, &torrent(), Some(&resting), None, "", &F);
+        check(
+            &cells,
+            &[
+                ("fact_left", "1 m 0 s"),
+                ("fact_connections", "—"),
+                ("fact_downloaded", "4.00 MB"),
+                ("fact_seeds", "212"),
+                ("fact_down_speed", "— (avg. 34.1 KB/s)"),
+                ("fact_peers", "—"),
+                ("fact_announce", "—"),
+                ("fact_pieces", "10 × 1.00 MB (all here)"),
+            ],
+        );
+    }
+
+    #[test]
+    fn what_is_not_known_is_a_dash() {
+        let mut d = torrent();
+        d.torrent.as_mut().unwrap().use_existing = true;
+        let t = Texts::new("en");
+        check(
+            &of_torrent(&t, &d, None, None, "", &F),
+            &[
+                ("fact_downloaded", "4.00 MB"),
+                ("fact_uploaded", "—"),
+                ("fact_down_speed", "—"),
+                ("fact_wasted", "—"),
+                ("fact_ratio", "—"),
+                ("fact_complete", "—"),
+                ("fact_pieces", "10 × 1.00 MB"),
+                ("fact_created", "—"),
+                ("fact_created_by", "—"),
+                ("fact_location", "—"),
+            ],
+        );
+    }
+
+    #[test]
+    fn the_tips_say_what_the_session_counts_from() {
+        let t = Texts::new("en");
+        for (since_started, session, wasted) in [
+            (false, "fact_tip_session", "fact_tip_wasted"),
+            (true, "fact_tip_session_started", "fact_tip_wasted_started"),
+        ] {
+            let m = Moving {
+                since_started,
+                ..moving()
+            };
+            let cells = of_torrent(&t, &torrent(), Some(&m), None, "", &F);
+            let tip = |key| {
+                let label = t.get(key, &[]);
+                let cell = cells.transfer.iter().find(|c| c.label == label.as_str());
+                cell.unwrap().tip.to_string()
+            };
+            assert_eq!(tip("fact_downloaded"), t.get(session, &[]));
+            assert_eq!(tip("fact_uploaded"), t.get(session, &[]));
+            assert_eq!(tip("fact_wasted"), t.get(wasted, &[]));
+        }
+    }
+
+    #[test]
+    fn the_next_announce_is_told_in_minutes() {
+        let t = Texts::new("en");
+        assert_eq!(announce(&t, 59_999, &F), "in a minute");
+        assert_eq!(announce(&t, 89_999, &F), "in 1 m");
+        assert_eq!(announce(&t, 90_000, &F), "in 2 m");
+        assert_eq!(announce(&t, 3_600_000, &F), "in 1 h 0 m");
+    }
+
+    #[test]
+    fn a_file_shows_what_is_known() {
+        let mut d = Download::new("https://a.example/f.bin", "f.bin", 0);
+        d.total_bytes = Some(8 << 20);
+        d.probed = true;
+        d.resume_support = ResumeSupport::Supported;
+        d.last_modified = Some("Sat, 14 Nov 2026 08:03:00 GMT".into());
+        d.mirrors = vec!["https://b.example/f.bin".into()];
+        let t = Texts::new("en");
+        let of = |d: &Download, live: Option<&LiveStats>| {
+            let x = crate::detail::build(d, live, &F, Instant::now());
+            of_file(&t, d, &x, "/files", &F)
+        };
+        let dated = date(
+            "2026-11-14T08:03:00Z"
+                .parse::<jiff::Timestamp>()
+                .unwrap()
+                .as_millisecond(),
+        );
+        let cells = of(&d, None);
+        check(
+            &cells,
+            &[
+                ("fact_active", "—"),
+                ("fact_left", "—"),
+                ("fact_connections", "8"),
+                ("fact_speed", "—"),
+                ("fact_limit", "Unlimited"),
+                ("fact_resume", "Yes"),
+                ("fact_size", "8.00 MB (8388608 B)"),
+                ("fact_type", "—"),
+                ("fact_multi", "Supported"),
+                ("fact_server_date", dated.as_str()),
+                ("fact_link", "https://a.example/f.bin"),
+                ("fact_sources", "https://b.example/f.bin"),
+            ],
+        );
+        assert_eq!(cells.lines.len(), 4, "no line for what there is nothing to say about");
+
+        let live = LiveStats {
+            downloaded: 20 << 20,
+            speed: 4 << 20,
+            eta: Some(35),
+            connections: 6,
+            active_ms: 10_000,
+            ..LiveStats::default()
+        };
+        check(
+            &of(&d, Some(&live)),
+            &[
+                ("fact_active", "10 s"),
+                ("fact_left", "35 s"),
+                ("fact_connections", "8 (6 working)"),
+                ("fact_speed", "4.00 MB/s (avg. 2.00 MB/s)"),
+            ],
+        );
+
+        d.resume_support = ResumeSupport::NotSupported;
+        d.last_modified = Some("yesterday".into());
+        let cells = of(&d, None);
+        check(
+            &cells,
+            &[
+                ("fact_resume", "No"),
+                ("fact_multi", "No"),
+                ("fact_server_date", "yesterday"),
+            ],
+        );
+        let why = t.get("fact_single_range", &[]);
+        assert!(cells.lines.iter().any(|c| c.value == why.as_str() && c.wraps));
+    }
+}

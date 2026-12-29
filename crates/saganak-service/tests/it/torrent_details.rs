@@ -6,9 +6,11 @@ use std::time::{Duration, Instant};
 use crate::common::{App, item, open, quiet_settings};
 use saganak_domain::download::{DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::{FilePriority, Renaming, SeedStop, ShareAfter, StopCondition, WaitReason};
+use saganak_domain::torrent::{FilePriority, Renaming, SeedStop, SessionFrom, ShareAfter, StopCondition, WaitReason};
 use saganak_service::ServiceEvent;
-use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSource, TrackerState};
+use saganak_service::torrent::{
+    DetailTab, SessionTotals, TorrentCallError, TorrentGeneral, TorrentSource, TrackerState,
+};
 use saganak_testkit::swarm::{SeederOptions, Swarm};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
@@ -42,6 +44,73 @@ async fn until(what: &str, mut done: impl FnMut() -> bool) {
         assert!(started.elapsed() < Duration::from_secs(30), "{what}");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+async fn general(app: &App, id: DownloadId, what: &str, done: impl Fn(&TorrentGeneral) -> bool) -> TorrentGeneral {
+    let started = Instant::now();
+    loop {
+        if let Some(g) = app.service.torrent_general(id).await.filter(&done) {
+            return g;
+        }
+        assert!(started.elapsed() < Duration::from_secs(30), "{what}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_general_figures_follow_a_torrent() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 2_000_000)], 1, slow(200_000)).await;
+    let id = app.run(&swarm).await;
+    let g = general(&app, id, "its seeder and some data", |g| {
+        g.peers.is_some_and(|p| p.seeders == 1) && g.sharing.complete_at.is_some() && g.session.down > 0
+    })
+    .await;
+    assert_eq!(g.peer_limit, u32::from(never_sharing().torrent_max_peers_per_torrent));
+    assert!(g.pieces.is_some());
+    assert!(app.service.torrent_origin(id).is_some());
+    swarm.limit(None);
+    finished(&app, id).await;
+    let g = general(&app, id, "its peers are gone", |g| g.peers.is_none()).await;
+    assert_ne!(g.session.down, 0);
+    app.service.shutdown().await;
+    drop(app);
+
+    let app = open(dir.path(), None, true);
+    let again = app.service.torrent_general(id).await.unwrap();
+    assert!(
+        again.sharing.complete_at >= g.sharing.complete_at,
+        "kept over a restart"
+    );
+    assert_eq!(again.session, SessionTotals::default());
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_can_count_from_the_last_start() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let settings = Settings {
+        torrent_session_from: SessionFrom::Started,
+        ..never_sharing()
+    };
+    let app = open(dir.path(), Some(&settings), true);
+    let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, slow(400_000)).await;
+    let id = app.run(&swarm).await;
+    let before = general(&app, id, "some data", |g| g.session.down > 300_000).await;
+    app.service.pause(&[id]);
+    app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
+    let paused = app.service.torrent_general(id).await.unwrap();
+    assert!(paused.session.down >= before.session.down, "a pause alone keeps it");
+    swarm.limit(Some(1_000));
+    app.service.resume(&[id]);
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
+    let resumed = app.service.torrent_general(id).await.unwrap();
+    assert!(resumed.session.down < before.session.down);
+    app.service.shutdown().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

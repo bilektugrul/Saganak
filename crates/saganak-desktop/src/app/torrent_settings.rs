@@ -428,6 +428,17 @@ mod tests {
     }
 
     #[test]
+    fn a_session_counts_from_what_was_picked() {
+        let mut s = Settings::default();
+        assert_eq!(more(&s, '.').session_from, 0);
+        assert!(set_int(&mut s, "torrent-session-from", 1));
+        assert_eq!(s.torrent_session_from, SessionFrom::Started);
+        assert_eq!(more(&s, '.').session_from, 1);
+        reset_torrents(&mut s, &Settings::default());
+        assert_eq!(s.torrent_session_from, SessionFrom::Opened);
+    }
+
+    #[test]
     fn typed_limits_are_read_and_empty_means_none() {
         let mut s = Settings::default();
         assert!(set_text(&mut s, "torrent-share-ratio", "1,5"));

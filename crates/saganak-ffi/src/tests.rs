@@ -366,6 +366,7 @@ fn a_torrent_summary_carries_its_fixed_facts() {
         files: 3,
         wait: Some(WaitReason::DiskGone),
         comment: Some("Made for a test".into()),
+        use_existing: true,
         ..TorrentSpec::default()
     };
     let s = crate::torrent_records::FfiTorrentSummary::from(&spec);
@@ -376,7 +377,55 @@ fn a_torrent_summary_carries_its_fixed_facts() {
     );
     assert_eq!(s.wait.as_deref(), Some("DiskGone"));
     assert_eq!(s.comment.as_deref(), Some("Made for a test"));
+    assert!(s.use_existing);
     assert!(s.magnet.is_some_and(|m| m.starts_with("magnet:?xt=urn:btih:abab")));
+}
+
+#[cfg(feature = "torrent")]
+#[test]
+fn general_figures_that_are_not_known_are_marked() {
+    use saganak_service::torrent::{SessionTotals, SharingState, TorrentGeneral};
+    use saganak_torrent::details::PieceMap;
+    use saganak_torrent::snapshot::PeerCounts;
+
+    let resting = TorrentGeneral {
+        sharing: SharingState::default(),
+        session: SessionTotals {
+            down: 9,
+            up: 4,
+            wasted: 1,
+        },
+        peers: None,
+        peer_limit: 100,
+        swarm_seeds: None,
+        swarm_leechers: Some(3),
+        next_announce_ms: None,
+        pieces: None,
+    };
+    let g = crate::torrent_detail::FfiTorrentGeneral::from(resting.clone());
+    assert_eq!((g.session_down, g.session_up, g.wasted), (9, 4, 1));
+    assert_eq!((g.connections, g.seeds, g.others), (-1, -1, -1));
+    assert_eq!((g.swarm_seeds, g.swarm_leechers), (-1, 3));
+    assert_eq!((g.next_announce_ms, g.complete_at, g.pieces), (-1, 0, None));
+
+    let running = TorrentGeneral {
+        peers: Some(PeerCounts {
+            connected: 5,
+            connecting: 2,
+            seeders: 1,
+            seen: 9,
+        }),
+        pieces: Some(PieceMap {
+            have: [0x80].into(),
+            total: 3,
+            arriving: [2].into(),
+        }),
+        ..resting
+    };
+    let g = crate::torrent_detail::FfiTorrentGeneral::from(running);
+    assert_eq!((g.connections, g.seeds, g.others), (7, 1, 4));
+    let pieces = g.pieces.unwrap();
+    assert_eq!((pieces.have, pieces.total, pieces.arriving), (vec![0x80], 3, vec![2]));
 }
 
 #[cfg(feature = "torrent")]

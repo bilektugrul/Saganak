@@ -71,7 +71,17 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
         log(2, "14:01:57", "Torrent details received from peers in 12 s"),
         log(1, "14:01:45", "Torrent added · 7 files · 8.0 GB"),
     ])));
+    crate::app::show_piece_bar(app, Some(&piece_map()));
     save(window, "detail-torrent-general.png", 1180, 760);
+    app.set_details_height(560.0);
+    save(window, "detail-torrent-general-tall.png", 1180, 760);
+    check_order(
+        app,
+        &["fact_active", "fact_left", "fact_connections", "fact_downloaded"],
+    );
+    save(window, "detail-torrent-general-two.png", 900, 760);
+    check_order(app, &["fact_active", "fact_left", "fact_downloaded", "fact_uploaded"]);
+    app.set_details_height(236.0);
     t.set_tab(7);
     save(window, "detail-torrent-log.png", 1180, 760);
     detail.set_log_rows(ModelRc::default());
@@ -80,6 +90,33 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
     t.set_tab(0);
     t.set_torrent(false);
     app.set_selected_id(-1);
+}
+
+#[cfg(feature = "torrent")]
+fn piece_map() -> saganak_torrent::details::PieceMap {
+    saganak_torrent::details::PieceMap {
+        have: (0..150u8)
+            .map(|i| if i < 90 { 0xff } else { i & 0x55 })
+            .collect::<Vec<_>>()
+            .into(),
+        total: 1200,
+        arriving: [721, 890, 1100].into(),
+    }
+}
+
+/// The table is read row by row, also where its third column has moved below the others.
+#[cfg(feature = "torrent")]
+fn check_order(app: &AppWindow, first: &[&str]) {
+    use slint::private_unstable_api::re_exports::{AccessibleRole, AccessibleStringProperty as Of};
+
+    use super::spoken::{all, text};
+
+    let texts = saganak_i18n::texts();
+    let fields = all(app.window(), AccessibleRole::TextInput);
+    let labels: Vec<String> = fields.iter().map(|f| text(f, Of::Label)).collect();
+    let expected: Vec<String> = first.iter().map(|key| texts.get(key, &[])).collect();
+    let at = labels.iter().position(|l| *l == expected[0]).unwrap();
+    assert_eq!(labels[at..at + expected.len()], expected);
 }
 
 #[cfg(feature = "torrent")]
@@ -317,15 +354,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(last_title(window, &asked), 8, "what the peers were sent");
     check_spoken_peers(app, window);
 
-    let map = saganak_torrent::details::PieceMap {
-        have: (0..150u8)
-            .map(|i| if i < 90 { 0xff } else { i & 0x55 })
-            .collect::<Vec<_>>()
-            .into(),
-        total: 1200,
-        arriving: [].into(),
-    };
-    crate::app::show_piece_map(app, &map);
+    crate::app::show_piece_map(app, &piece_map());
     st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());
     t.set_tab(4);
     save(window, "detail-torrent-pieces.png", 1180, 760);
@@ -691,6 +720,7 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ListColumn::Peers,
         ListColumn::RatioLimit,
         ListColumn::Tracker,
+        ListColumn::LastSeenComplete,
     ];
     let shown: Vec<_> = columns::chosen(&wanted).collect();
     let hosts = vec!["tracker.opentrackr.org".to_owned()];

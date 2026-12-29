@@ -200,9 +200,22 @@ mod tests {
             (ListColumn::Tracker, "t.example"),
             (ListColumn::Private, "Yes"),
             (ListColumn::QueuePos, ""),
+            (ListColumn::LastSeenComplete, ""),
         ] {
             assert_eq!(text(column, &d, &x, &F), expected, "{column}");
         }
+        let seen = SharingState {
+            complete_at: Some(1_000_000),
+            ..sharing
+        };
+        let x = Facts {
+            sharing: Some(&seen),
+            ..x
+        };
+        assert_eq!(
+            text(ListColumn::LastSeenComplete, &d, &x, &F),
+            crate::detail::date(1_000_000)
+        );
         d.torrent = None;
         assert_eq!(text(ListColumn::Peers, &d, &x, &F), "", "a file has no peers");
     }
