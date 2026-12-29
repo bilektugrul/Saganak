@@ -3263,7 +3263,7 @@ component SearchResultItem inherits Rectangle {
             alignment: center;
             HorizontalLayout {
                 if root.hit == "": Text { horizontal-stretch: 1; text: root.before; color: root.ink; font-size: Type.body; font-weight: Type.medium; overflow: elide; }
-                if root.hit != "": Text { text: root.before; color: root.ink; font-size: Type.body; font-weight: 400; overflow: elide; }
+                if root.hit != "" && root.before != "": Text { text: root.before; color: root.ink; font-size: Type.body; font-weight: 400; overflow: elide; }
                 if root.hit != "": Text { text: root.hit; color: root.ink; font-size: Type.body; font-weight: 700; }
                 if root.hit != "": Text { horizontal-stretch: 1; text: root.after; color: root.ink; font-size: Type.body; font-weight: 400; overflow: elide; }
             }

@@ -1291,7 +1291,7 @@ export component CheckRow inherits Rectangle {
             hovered: touch.has-hover;
             content: root.content;
         }
-        Text {
+        if root.text != "": Text {
             text: root.text;
             color: root.enabled ? root.content : root.content.with-alpha(0.42);
             font-size: Type.body;
