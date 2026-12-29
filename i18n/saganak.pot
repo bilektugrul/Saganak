@@ -19014,6 +19014,103 @@ msgid "%1$d file"
 msgid_plural "%1$d files"
 msgstr[0] ""
 
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_files"
+msgid "Send files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_away"
+msgid "The device went away; continues when it is back"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_paused"
+msgid "Paused there"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_not_here"
+msgid "Sending files isn't allowed on this network; continues on one where it is"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_done"
+msgid "Sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_stopped"
+msgid "Stopped"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_stop"
+msgid "Stop"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_again"
+msgid "Send again"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_pick"
+msgid "Pick again"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_not_saved"
+msgid "Couldn't send: it couldn't be saved there, there may be no room"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_changed"
+msgid "Couldn't send: the file changed while it was sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_gone"
+msgid "Couldn't send: the file can no longer be read"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_cancelled"
+msgid "Cancelled there"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_old"
+msgid "Not sent: Sağanak there can't receive files; update it"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_not_reached"
+msgid "%1$s can't be reached"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_not_reached_desc"
+msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_not_sent"
+msgid "%1$s couldn't be sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_sending"
+msgid "Sending %1$d file to %2$s"
+msgid_plural "Sending %1$d files to %2$s"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_sent"
+msgid "%1$d file sent"
+msgid_plural "%1$d files sent"
+msgstr[0] ""
+
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
 msgid "Download"

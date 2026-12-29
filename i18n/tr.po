@@ -19107,6 +19107,105 @@ msgid_plural "%1$d files"
 msgstr[0] "%1$d dosya"
 msgstr[1] "%1$d dosya"
 
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_files"
+msgid "Send files"
+msgstr "Dosya gönder"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_away"
+msgid "The device went away; continues when it is back"
+msgstr "Cihaz uzaklaştı, geri gelince sürer"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_paused"
+msgid "Paused there"
+msgstr "Orada duraklatıldı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_not_here"
+msgid "Sending files isn't allowed on this network; continues on one where it is"
+msgstr "Bu ağda dosya göndermeye izin yok, izin verilen ağda sürer"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_done"
+msgid "Sent"
+msgstr "Gönderildi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_stopped"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_stop"
+msgid "Stop"
+msgstr "Durdur"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_again"
+msgid "Send again"
+msgstr "Yeniden gönder"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_pick"
+msgid "Pick again"
+msgstr "Yeniden seç"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_not_saved"
+msgid "Couldn't send: it couldn't be saved there, there may be no room"
+msgstr "Gönderilemedi: orada kaydedilemedi, yer kalmamış olabilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_changed"
+msgid "Couldn't send: the file changed while it was sent"
+msgstr "Gönderilemedi: dosya gönderilirken değişti"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_gone"
+msgid "Couldn't send: the file can no longer be read"
+msgstr "Gönderilemedi: dosya artık okunamıyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_cancelled"
+msgid "Cancelled there"
+msgstr "Orada iptal edildi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_old"
+msgid "Not sent: Sağanak there can't receive files; update it"
+msgstr "Gönderilmedi: oradaki Sağanak dosya alamıyor, güncelleyin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_not_reached"
+msgid "%1$s can't be reached"
+msgstr "%1$s cihazına ulaşılamıyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_not_reached_desc"
+msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
+msgstr "İki cihaz aynı Wi-Fi'da ve Sağanak orada açık olmalı. Misafir ağları cihazları birbirinden ayırabilir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_not_sent"
+msgid "%1$s couldn't be sent"
+msgstr "%1$s gönderilemedi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_sending"
+msgid "Sending %1$d file to %2$s"
+msgid_plural "Sending %1$d files to %2$s"
+msgstr[0] "%2$s cihazına %1$d dosya gönderiliyor"
+msgstr[1] "%2$s cihazına %1$d dosya gönderiliyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_sent"
+msgid "%1$d file sent"
+msgid_plural "%1$d files sent"
+msgstr[0] "%1$d dosya gönderildi"
+msgstr[1] "%1$d dosya gönderildi"
+
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
 msgid "Download"

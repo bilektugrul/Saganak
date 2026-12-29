@@ -1601,4 +1601,29 @@
         <item quantity="one">%1$d dosya</item>
         <item quantity="other">%1$d dosya</item>
     </plurals>
+    <string name="send_files">Dosya gönder</string>
+    <string name="sent_away">Cihaz uzaklaştı, geri gelince sürer</string>
+    <string name="sent_paused">Orada duraklatıldı</string>
+    <string name="sent_not_here">Bu ağda dosya göndermeye izin yok, izin verilen ağda sürer</string>
+    <string name="sent_done">Gönderildi</string>
+    <string name="sent_stopped">Durduruldu</string>
+    <string name="sent_stop">Durdur</string>
+    <string name="sent_again">Yeniden gönder</string>
+    <string name="sent_pick">Yeniden seç</string>
+    <string name="sent_not_saved">Gönderilemedi: orada kaydedilemedi, yer kalmamış olabilir</string>
+    <string name="sent_changed">Gönderilemedi: dosya gönderilirken değişti</string>
+    <string name="sent_gone">Gönderilemedi: dosya artık okunamıyor</string>
+    <string name="sent_cancelled">Orada iptal edildi</string>
+    <string name="sent_old">Gönderilmedi: oradaki Sağanak dosya alamıyor, güncelleyin</string>
+    <string name="device_not_reached">%1$s cihazına ulaşılamıyor</string>
+    <string name="device_not_reached_desc">İki cihaz aynı Wi-Fi'da ve Sağanak orada açık olmalı. Misafir ağları cihazları birbirinden ayırabilir.</string>
+    <string name="notif_not_sent">%1$s gönderilemedi</string>
+    <plurals name="notif_sending">
+        <item quantity="one">%2$s cihazına %1$d dosya gönderiliyor</item>
+        <item quantity="other">%2$s cihazına %1$d dosya gönderiliyor</item>
+    </plurals>
+    <plurals name="notif_sent">
+        <item quantity="one">%1$d dosya gönderildi</item>
+        <item quantity="other">%1$d dosya gönderildi</item>
+    </plurals>
 </resources>

@@ -24,6 +24,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
             ACTION_PAUSE_ALL -> controller.pauseAll(skipNonResumable = true)
             ACTION_RESUME_ALL -> controller.resumeAll()
             ACTION_STOP_RECEIVING -> context.app.prefs.update { it.copy(receiveLinks = false) }
+            ACTION_STOP_SENDING -> controller.stopSending()
             ACTION_STOP_SHARING -> controller.pause(controller.items.value.filter { it.status.isSeeding }.map { it.id })
         }
     }
@@ -50,6 +51,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_PAUSE_ALL = "dev.saganak.PAUSE_ALL"
         const val ACTION_RESUME_ALL = "dev.saganak.RESUME_ALL"
         const val ACTION_STOP_RECEIVING = "dev.saganak.STOP_RECEIVING"
+        const val ACTION_STOP_SENDING = "dev.saganak.STOP_SENDING"
         const val ACTION_STOP_SHARING = "dev.saganak.STOP_SHARING"
     }
 }

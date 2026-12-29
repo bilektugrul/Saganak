@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use saganak_domain::download::DownloadId;
-use saganak_domain::requests::SentRequest;
+use saganak_domain::requests::{SentRequest, SentState};
 use saganak_ipc::{AddMessage, Item};
 use saganak_service::{
     Device, DeviceKind, Found, PairView, RefusedFiles, SendingStats, ShareFile, sendable_item, sendable_torrent,
@@ -116,6 +116,7 @@ impl From<PairView> for FfiPairView {
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct FfiSent {
     pub id: i64,
+    pub device_id: String,
     pub device: String,
     pub created_at: i64,
     pub title: String,
@@ -137,6 +138,10 @@ pub struct FfiSentOffer {
     pub done: u64,
     pub paused: bool,
     pub failed: bool,
+    /// The rule of this network keeps them from going.
+    pub held: bool,
+    /// They have to be picked again to be sent again.
+    pub pick: bool,
 }
 
 /// A file to send that is kept open.
@@ -197,6 +202,7 @@ impl From<&SentRequest> for FfiSent {
     fn from(s: &SentRequest) -> Self {
         Self {
             id: s.id,
+            device_id: s.device_id.clone(),
             device: s.device_name.clone(),
             created_at: s.created_at,
             title: s.title.clone(),
@@ -209,6 +215,8 @@ impl From<&SentRequest> for FfiSent {
                 done: o.done,
                 paused: o.paused,
                 failed: o.failed,
+                held: false,
+                pick: false,
             }),
         }
     }
@@ -338,7 +346,27 @@ impl Core {
 
     /// What was sent lately and what still waits, newest first.
     pub fn sent(&self) -> Vec<FfiSent> {
-        self.service.sent().iter().map(Into::into).collect()
+        let shown = |s: &SentRequest| {
+            let mut shown = FfiSent::from(s);
+            if let Some(offer) = &mut shown.offer {
+                offer.held = s.state == SentState::Accepted && self.service.sending_held(&s.device_id);
+                offer.pick = self.service.must_pick(s);
+            }
+            shown
+        };
+        self.service.sent().iter().map(shown).collect()
+    }
+
+    /// Takes offered files back; what is already there stays there.
+    pub fn stop_sent(&self, id: i64) -> bool {
+        let _guard = self.rt.enter();
+        self.service.stop_sent(id)
+    }
+
+    /// Offers the files of something sent once more, without those that arrived.
+    pub fn send_again(&self, id: i64) -> Option<FfiRefusedFiles> {
+        let _guard = self.rt.enter();
+        self.service.send_again(id).err().map(Into::into)
     }
 
     pub fn retry_sent(&self, id: i64) {

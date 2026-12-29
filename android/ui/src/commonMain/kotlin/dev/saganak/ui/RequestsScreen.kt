@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,6 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,11 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.saganak.core.DownloadController
 import dev.saganak.core.ffi.FfiAcceptHow
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
-import dev.saganak.core.ffi.FfiSent
+import dev.saganak.core.notReached
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.FileNames
@@ -104,14 +105,19 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
     var folderFor by remember { mutableStateOf<Long?>(null) }
 
     val sent by vm.controller.sent.collectAsStateWithLifecycle()
+    val sending by vm.controller.sending.collectAsStateWithLifecycle()
+    val devices by vm.controller.devices.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.controller.refreshSent() }
+
+    var pickFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val pick = platform.rememberSendPicker { vm.askWhereTo(it, pickFor) }
 
     var shown by rememberSaveable(focus) { mutableStateOf(false) }
     LaunchedEffect(focus, waiting.isEmpty()) {
         val index = waiting.indexOfFirst { it.id == focus }
         if (!shown && index >= 0) {
             shown = true
-            list.scrollToItem(if (notifications == null) index else index + 1)
+            list.scrollToItem(index + listOf(notifications != null, sent.any { it.notReached }).count { it })
         }
     }
 
@@ -171,14 +177,24 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (devices.isNotEmpty()) ExtendedFloatingActionButton(
+                text = { Text(stringResource(Res.string.send_files)) },
+                icon = { Icon(Icons.Outlined.Devices, null) },
+                onClick = { pickFor = null; pick() },
+            )
+        },
     ) { padding ->
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             if (notifications != null) item(key = "notifications") { PermissionRow(notifications) }
+            sent.firstOrNull { it.notReached }?.let { blocked ->
+                item(key = "blocked") { NotReached(blocked.device) }
+            }
             items(waiting, key = { it.id }) { r ->
                 RequestCard(
                     vm = vm,
@@ -195,7 +211,9 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
             }
             if (waiting.isEmpty()) item(key = "empty") { NoRequests() }
             if (sent.isNotEmpty()) item(key = "sent") { Heading(Res.string.requests_sent) }
-            items(sent, key = { "sent ${it.id}" }) { SentRow(vm.controller, it, Modifier.animateItem()) }
+            items(sent, key = { "sent ${it.id}" }) {
+                SentRow(vm.controller, it, sending[it.id], onPick = { pickFor = it.deviceId; pick() }, modifier = Modifier.animateItem())
+            }
             if (answered.isNotEmpty()) item(key = "history") { Heading(Res.string.requests_history) }
             items(answered, key = { it.id }) { r ->
                 AnsweredRow(r, onUndo = { scope.launch { vm.controller.restoreRequest(r.id) } }, modifier = Modifier.animateItem())
@@ -334,7 +352,7 @@ private fun OfferNotes(request: FfiRequest, noRoom: Long?) = Column(Modifier.pad
 
 /** The first file and how many come after it. */
 @Composable
-private fun offerTitle(title: String, files: Int): String =
+internal fun offerTitle(title: String, files: Int): String =
     if (files > 1) title + " " + pluralStringResource(Res.plurals.request_more_files, files - 1, files - 1) else title
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -382,37 +400,7 @@ private fun Heading(text: StringResource) = Text(
 )
 
 @Composable
-private fun SentRow(controller: DownloadController, sent: FfiSent, modifier: Modifier = Modifier) {
-    val late = sent.state == "QUEUED" && sent.tries > 0u
-    val state = when (sent.state) {
-        "QUEUED" -> if (late) Res.string.sent_late else Res.string.sent_sending
-        "DELIVERED" -> Res.string.sent_delivered
-        "ACCEPTED" -> Res.string.request_state_accepted
-        "REJECTED" -> Res.string.request_state_rejected
-        "EXPIRED" -> Res.string.sent_expired
-        else -> when (sent.error) {
-            "unpaired" -> Res.string.sent_unpaired
-            "timeout" -> Res.string.sent_timeout
-            "version" -> Res.string.sent_version
-            else -> Res.string.sent_failed
-        }
-    }
-    Column(modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
-        Text(sent.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            "${sent.device} · ${stringResource(state)} · ${formatDate(sent.createdAt)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (late) Row(Modifier.align(Alignment.End)) {
-            TextButton(onClick = { controller.cancelSent(sent.id) }) { Text(stringResource(Res.string.action_cancel)) }
-            TextButton(onClick = { controller.retrySent(sent.id) }) { Text(stringResource(Res.string.sent_retry)) }
-        }
-    }
-}
-
-@Composable
-private fun Secondary(text: String) = Text(
+internal fun Secondary(text: String) = Text(
     text,
     style = MaterialTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,

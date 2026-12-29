@@ -1612,4 +1612,29 @@
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
     </plurals>
+    <string name="send_files">Send files</string>
+    <string name="sent_away">The device went away; continues when it is back</string>
+    <string name="sent_paused">Paused there</string>
+    <string name="sent_not_here">Sending files isn't allowed on this network; continues on one where it is</string>
+    <string name="sent_done">Sent</string>
+    <string name="sent_stopped">Stopped</string>
+    <string name="sent_stop">Stop</string>
+    <string name="sent_again">Send again</string>
+    <string name="sent_pick">Pick again</string>
+    <string name="sent_not_saved">Couldn't send: it couldn't be saved there, there may be no room</string>
+    <string name="sent_changed">Couldn't send: the file changed while it was sent</string>
+    <string name="sent_gone">Couldn't send: the file can no longer be read</string>
+    <string name="sent_cancelled">Cancelled there</string>
+    <string name="sent_old">Not sent: Sağanak there can't receive files; update it</string>
+    <string name="device_not_reached">%1$s can't be reached</string>
+    <string name="device_not_reached_desc">Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart.</string>
+    <string name="notif_not_sent">%1$s couldn't be sent</string>
+    <plurals name="notif_sending">
+        <item quantity="one">Sending %1$d file to %2$s</item>
+        <item quantity="other">Sending %1$d files to %2$s</item>
+    </plurals>
+    <plurals name="notif_sent">
+        <item quantity="one">%1$d file sent</item>
+        <item quantity="other">%1$d files sent</item>
+    </plurals>
 </resources>

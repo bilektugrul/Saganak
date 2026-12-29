@@ -17,6 +17,8 @@ import dev.saganak.core.AndroidNetworkMonitor
 import dev.saganak.core.AndroidPlatform
 import dev.saganak.core.AndroidHost
 import dev.saganak.core.PythonFiles
+import dev.saganak.core.notSent
+import dev.saganak.core.offerOpen
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.core.ffi.setLanguage
@@ -68,6 +70,14 @@ class SaganakApp : Application() {
                 .collect { LinkReceiverService.sync(this@SaganakApp) }
         }
         MainScope().launch { controller.devices.map { it.isNotEmpty() }.distinctUntilChanged().collect { offerSharing(it) } }
+        MainScope().launch {
+            var before = controller.sent.value.associateBy { it.id }
+            controller.sent.collect { all ->
+                all.filter { s -> before[s.id]?.let { it.offerOpen && !it.notSent } == true && (s.state == "DONE" || s.notSent) }.forEach(notifier::filesSent)
+                before = all.associateBy { it.id }
+                notifier.refreshLinkReceiver()
+            }
+        }
         // Pairing turns receiving on in the core.
         MainScope().launch { controller.pairing.collect { if (it is FfiPairView.Done) prefs.reload() } }
         MainScope().launch {

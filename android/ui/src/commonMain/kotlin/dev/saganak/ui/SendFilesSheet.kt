@@ -61,7 +61,7 @@ class FilesToSend(
     val send: suspend (device: String) -> FfiRefusedFiles?,
 )
 
-private suspend fun refusedText(refused: FfiRefusedFiles, device: String): String = when (refused.reason) {
+internal suspend fun refusedText(refused: FfiRefusedFiles, device: String): String = when (refused.reason) {
     "unreadable" -> getString(Res.string.send_unreadable, refused.file.orEmpty())
     "many" -> getString(Res.string.send_files_most)
     "old" -> getString(Res.string.device_cannot_receive)

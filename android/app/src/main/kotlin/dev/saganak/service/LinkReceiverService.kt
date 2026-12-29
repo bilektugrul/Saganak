@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.saganak.BuildConfig
@@ -32,7 +33,11 @@ class LinkReceiverService : Service() {
         if (!goForeground()) return
         startReceiver()
         scope.launch {
-            app.controller.sending.collect { if (it.isEmpty()) locks.release() else locks.hold(HOLD_MS) }
+            val power = getSystemService(PowerManager::class.java)
+            app.controller.sending.collect {
+                if (it.isEmpty()) locks.release() else locks.hold(HOLD_MS)
+                if (it.isEmpty() || power.isInteractive) app.notifier.refreshLinkReceiver()
+            }
         }
     }
 

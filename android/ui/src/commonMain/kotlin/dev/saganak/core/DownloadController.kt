@@ -324,7 +324,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
         _holds.value = _items.value.filter { it.mayBeHeld }.associate { it.id to core.networkHold(it.id) }.filterValues { it.isNotEmpty() }
     }
 
-    override fun networkChanged() = readHoldsSoon()
+    override fun networkChanged() {
+        readHoldsSoon()
+        devicesChanged()
+    }
 
     /** Lets the downloads run on every network until they finish. */
     fun runOnAnyNetwork(ids: Collection<Long>) {
@@ -445,6 +448,20 @@ class DownloadController private constructor() : Listener, SettingsSource {
     suspend fun sendFiles(device: String, files: List<FfiShareFile>): FfiRefusedFiles? =
         withContext(Dispatchers.IO) { core.sendFiles(device, files) }
 
+    /** Offers the files of something sent once more; null when they were taken. */
+    suspend fun sendAgain(id: Long): FfiRefusedFiles? = withContext(Dispatchers.IO) { core.sendAgain(id) }
+
+    /** Takes offered files back; what is already there stays there. */
+    fun stopSent(id: Long) {
+        scope.launch { core.stopSent(id) }
+    }
+
+    /** Takes back the files being sent now, or all that wait when none are. */
+    fun stopSending() {
+        val open = sent.value.filter { it.offerOpen }.map { it.id }
+        open.filter { it in sending.value }.ifEmpty { open }.forEach(::stopSent)
+    }
+
     fun retrySent(id: Long) = core.retrySent(id)
 
     /** Takes back something not sent yet. */
@@ -487,7 +504,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     }
 
     override fun sending(now: List<FfiSending>) {
+        val before = _sending.value
         _sending.value = now.associateBy { it.id }
+        // What keeps files that stopped from going on is read with the rest.
+        if (before.filterValues { it.connected }.keys != now.filter { it.connected }.map { it.id }.toSet()) devicesChanged()
     }
 
     override fun torrentLive(changed: List<FfiTorrentLive>, removed: List<Long>) {

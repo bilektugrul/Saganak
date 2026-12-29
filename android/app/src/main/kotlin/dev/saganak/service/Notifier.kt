@@ -20,7 +20,12 @@ import dev.saganak.app
 import dev.saganak.core.DownloadNotifier
 import dev.saganak.core.LiveStats
 import dev.saganak.core.errorText
+import dev.saganak.core.notSent
+import dev.saganak.core.offerOpen
+import dev.saganak.core.stateText
 import dev.saganak.core.ffi.FfiRequest
+import dev.saganak.core.ffi.FfiSending
+import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiTorrentProblem
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
@@ -84,8 +89,14 @@ class Notifier(
 
     private fun speedText(speed: Long) = Format.speed(speed, prefs.current.speedInBits)
 
-    /** The link receiver's persistent notification. */
+    /** The persistent notification of what other devices reach: files being sent, or the link receiver. */
     fun linkReceiver(): Notification {
+        val controller = context.app.controller
+        val open = controller.sent.value.filter { it.offerOpen }
+        val sending = controller.sending.value
+        val going = open.filter { it.id in sending }
+        if (going.isNotEmpty()) return filesOnTheirWay(going, sending)
+        if (open.isNotEmpty() && !prefs.current.receiveLinks) return filesOnTheirWay(open, emptyMap())
         val waiting = context.app.controller.requests.value.count { it.waiting }
         return NotificationCompat.Builder(context, CH_ACTIVE)
             .setSmallIcon(R.drawable.ic_stat_download)
@@ -99,6 +110,42 @@ class Notifier(
             .setOngoing(true)
             .setSilent(true)
             .build()
+    }
+
+    private fun filesOnTheirWay(offers: List<FfiSent>, sending: Map<Long, FfiSending>): Notification {
+        val files = offers.sumOf { it.offer?.files?.toInt() ?: 0 }
+        val names = offers.map { it.device }.distinct().joinToString(", ")
+        val done = sending.values.sumOf { it.done.toLong() }
+        val total = sending.values.sumOf { it.total.toLong() }
+        val speed = sending.values.sumOf { it.speed.toLong() }
+        val text = if (sending.values.none { it.connected }) str(Res.string.status_waiting_device)
+        else "${Format.bytes(done)} / ${Format.bytes(total)} · ${speedText(speed)}"
+        return NotificationCompat.Builder(context, CH_ACTIVE)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(plural(Res.plurals.notif_sending, files, files, names))
+            .setContentText(text)
+            .setProgress(if (total > 0) 100 else 0, if (total > 0) (done * 100 / total).toInt() else 0, false)
+            .setContentIntent(openRequests(0))
+            .addAction(0, str(Res.string.sent_stop), action(NotificationActionReceiver.ACTION_STOP_SENDING, 0))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
+    }
+
+    /** Files a device has now, or that couldn't be sent. */
+    fun filesSent(sent: FfiSent) {
+        val offer = sent.offer
+        if (offer == null || context.app.uiVisible || !canPost()) return
+        val files = offer.files.toInt()
+        val b = NotificationCompat.Builder(context, if (sent.notSent) CH_ALERT else CH_DONE).setAutoCancel(true).setContentIntent(openRequests(0))
+        if (sent.notSent) {
+            b.setSmallIcon(R.drawable.ic_stat_error).setContentTitle(str(Res.string.notif_not_sent, sent.title)).setContentText(str(sent.stateText(null)))
+        } else {
+            b.setSmallIcon(R.drawable.ic_stat_done).setContentTitle(plural(Res.plurals.notif_sent, files, files))
+                .setContentText("${sent.device} · ${Format.bytes(offer.size.toLong())}")
+        }
+        nm.notify(TAG_SENT, sent.id.toInt(), b.build())
     }
 
     /** Shows how many requests wait now, while requests are received. */
@@ -393,6 +440,7 @@ class Notifier(
         const val CH_DONE = "done"
         const val CH_ALERT = "alert"
         const val CH_REQUESTS = "links"
+        const val TAG_SENT = "sent"
         const val ID_LINK_RECEIVER = 4
         const val ID_REQUESTS = 3
         const val GROUP_ACTIVE = "dev.saganak.ACTIVE"
