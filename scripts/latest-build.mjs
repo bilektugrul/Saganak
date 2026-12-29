@@ -2,49 +2,15 @@
 // Node, git and gh (GH_TOKEN, GH_REPO); without --publish it only reads.
 //
 //   node scripts/latest-build.mjs <commit, 40 digits> [--publish]
-import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { NEEDS_CHECKS, SYSTEMS, certificates, checksPassed, decide, filesOf, finishedChecks, usableRuns, versionIn } from "./latest-build/decide.mjs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { BRANCH, api, checkSigner, gh, git, inFolder, release, repo, root, runsOf, say, testsPassed } from "./github.mjs";
+import { NEEDS_CHECKS, SYSTEMS, decide, filesOf, usableRuns, versionIn } from "./latest-build/decide.mjs";
 import { publish, published, sha256 } from "./latest-build/publish.mjs";
 
 const TAG = "latest-build";
-const BRANCH = "master";
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const [sha, ...options] = process.argv.slice(2);
 const publishing = options.includes("--publish");
-const repo = process.env.GH_REPO;
-
-const run = (program, args, encoding = "utf8") => execFileSync(program, args, { cwd: root, encoding, maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
-const git = (...args) => run("git", args).trim();
-const gh = (...args) => run("gh", args);
-const api = (path, ...args) => JSON.parse(gh("api", `repos/${repo}/${path}`, ...args));
-
-function say(line) {
-  console.log(line);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);
-}
-
-/** Undefined when GitHub says there is none; any other failure is one. */
-function release(tag) {
-  try {
-    return api(`releases/tags/${tag}`);
-  } catch (e) {
-    if (String(e.stderr).includes("HTTP 404")) return undefined;
-    throw e;
-  }
-}
-
-function inFolder(work) {
-  const folder = mkdtempSync(join(tmpdir(), "latest-build-"));
-  try {
-    return work(folder);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
 
 /** The release as `publish` works on it; one that isn't there yet is empty. */
 function storeOf(id) {
@@ -61,18 +27,9 @@ function storeOf(id) {
   };
 }
 
-function runsOf(workflow) {
-  return api(`actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=100`).workflow_runs;
-}
-
-function testsPassed(where) {
-  const runs = finishedChecks(runsOf("checks.yml"), where);
-  return checksPassed(runs.map((r) => ({ ...r, jobs: api(`actions/runs/${r.id}/jobs?filter=latest&per_page=100`).jobs })));
-}
-
 /** The newest package of the commit for a system: its files' names, what they run on and their contents. */
 function packageOf(system, where) {
-  for (const { id } of usableRuns(runsOf(SYSTEMS[system].workflow), where)) {
+  for (const { id } of usableRuns(runsOf(SYSTEMS[system].workflow, sha), where)) {
     const { artifacts } = api(`actions/runs/${id}/artifacts?per_page=100`);
     if (!artifacts.some((a) => a.name === system && !a.expired)) continue;
     const found = inFolder((folder) => {
@@ -83,24 +40,6 @@ function packageOf(system, where) {
     if (found) return { id, files: found };
   }
   return undefined;
-}
-
-function certificatesOf(apk) {
-  const tools = join(process.env.ANDROID_HOME, "build-tools");
-  const newest = readdirSync(tools).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1);
-  return certificates(run(join(tools, newest, "apksigner"), ["verify", "--print-certs", apk]));
-}
-
-/** Android installs an update only over an app signed with the same key. */
-function checkSigner(file, finished) {
-  const known = finished.assets.find((a) => /-arm64(-v8a)?\.apk$/.test(a.name));
-  if (!known) throw new Error(`${finished.tag_name} has no arm64 APK to compare the signer with`);
-  inFolder((folder) => {
-    gh("release", "download", finished.tag_name, "-p", known.name, "-D", folder);
-    writeFileSync(join(folder, file.name), file.data);
-    const [ours, theirs] = [file.name, known.name].map((name) => certificatesOf(join(folder, name)));
-    if (!ours.length || ours.join() !== theirs.join()) throw new Error(`${file.name} isn't signed like ${known.name}`);
-  });
 }
 
 function openRelease() {
@@ -116,7 +55,13 @@ function handle(system, build, where, finished) {
   if (decide(now, build, store.assets().map((a) => a.name)) === "skip") return say(`**${system}**: skipped, build ${now.number} is published`);
   const found = packageOf(system, where);
   if (!found) return say(`**${system}**: no package of this commit`);
-  if (system === "android") found.files.forEach((f) => checkSigner(f, finished));
+  if (system === "android") {
+    inFolder((folder) => {
+      const apks = found.files.map((f) => join(folder, f.name));
+      found.files.forEach((f, i) => writeFileSync(apks[i], f.data));
+      checkSigner(apks, finished);
+    });
+  }
   const files = found.files.map(({ name, arch, data }) => ({ name, arch, size: data.length, sha256: sha256(data) }));
   const manifest = { format: 1, ...build, files };
   say(`**${system}**: from run ${found.id}\n\n\`\`\`json\n${JSON.stringify(manifest, null, 2)}\n\`\`\``);
