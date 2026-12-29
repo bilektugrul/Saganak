@@ -382,7 +382,9 @@ mod tests {
     use saganak_domain::settings::{ListColumn, ListDensity, Settings};
     use saganak_store::Database;
 
-    use super::{Layout, MAIN, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save, section_at_start};
+    use super::{
+        Layout, MAIN, MINI, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save, section_at_start,
+    };
 
     #[test]
     fn a_new_install_starts_with_the_normal_density() {
@@ -476,5 +478,20 @@ mod tests {
             }
             .usable(MAIN)
         );
+    }
+
+    #[test]
+    fn the_small_window_is_kept_for_its_place() {
+        let db = Database::open_in_memory().unwrap();
+        let small = WindowState {
+            x: 40,
+            y: 900,
+            width: 280,
+            height: 72,
+            maximized: false,
+        };
+        save(&db, MINI, small);
+        save(&db, MAIN, small);
+        assert_eq!((load(&db, MINI), load(&db, MAIN)), (Some(small), None));
     }
 }

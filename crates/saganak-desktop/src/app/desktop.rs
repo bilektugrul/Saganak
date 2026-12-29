@@ -730,4 +730,12 @@ mod tests {
         );
         assert_eq!(clipboard_link("plain words"), None);
     }
+
+    #[test]
+    fn the_interface_size_adds_to_the_scale_of_the_screen() {
+        for (screen, size, expected) in [(1.0, 100, 1.0), (1.5, 80, 1.2), (1.25, 200, 2.5)] {
+            let scale = scaled(screen, size);
+            assert!((scale - expected).abs() < 1e-6, "{size}% of {screen} is {scale}");
+        }
+    }
 }

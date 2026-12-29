@@ -401,6 +401,21 @@ fn a_reset_place_is_not_written_back() {
 }
 
 #[test]
+fn a_first_window_closed_maximized_keeps_its_own_size() {
+    let (_surface, app) = open_dark();
+    let db = Arc::new(saganak_store::Database::open_in_memory().unwrap());
+    let placement = Placement::load(Arc::clone(&db), window_state::MAIN);
+    placement.note_first(app.window());
+    assert_eq!(window_state::load(&db, window_state::MAIN), None, "noted, not stored");
+    app.window().set_maximized(true);
+    app.window().set_size(slint::PhysicalSize::new(1920, 1040));
+    placement.note_first(app.window());
+    placement.remember(app.window());
+    let kept = window_state::load(&db, window_state::MAIN).unwrap();
+    assert_eq!((kept.width, kept.height, kept.maximized), (1180, 760, true));
+}
+
+#[test]
 fn reset_sizes_of_the_add_window_are_not_written_back() {
     use crate::add_window::{Shape, Sizes};
     use crate::app::Presenter;
