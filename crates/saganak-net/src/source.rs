@@ -4,7 +4,7 @@ use std::pin::Pin;
 
 use bytes::Bytes;
 use reqwest::StatusCode;
-use reqwest::header::HeaderMap;
+use reqwest::header::{CONTENT_RANGE, HeaderMap, HeaderValue};
 
 use crate::client::RangeRequest;
 use crate::error::DownloadError;
@@ -17,6 +17,22 @@ pub struct Reply {
     pub headers: HeaderMap,
     pub length: Option<u64>,
     pub body: ByteStream,
+}
+
+impl Reply {
+    /// The bytes from `first` to `last` of a file of `total` bytes.
+    pub fn part(first: u64, last: u64, total: u64, body: ByteStream) -> Self {
+        let mut headers = HeaderMap::new();
+        if let Ok(range) = HeaderValue::from_str(&format!("bytes {first}-{last}/{total}")) {
+            headers.insert(CONTENT_RANGE, range);
+        }
+        Self {
+            status: StatusCode::PARTIAL_CONTENT,
+            headers,
+            length: Some(last - first + 1),
+            body,
+        }
+    }
 }
 
 /// Gives a file in some way of its own.

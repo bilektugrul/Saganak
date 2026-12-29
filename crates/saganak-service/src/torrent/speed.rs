@@ -4,6 +4,7 @@
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
+use saganak_domain::download::Download;
 use saganak_domain::network::{NetType, NetworkState, TransferKind};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::budget::{Pool, share};
@@ -177,7 +178,7 @@ impl Inner {
                 .live
                 .borrow()
                 .iter()
-                .filter(|(id, _)| !active.contains(id))
+                .filter(|(id, _)| !active.contains(id) && self.repo.with(**id, Download::from_device) != Some(true))
                 .map(|(_, l)| l.speed)
                 .collect();
             let downloading = active.len() > lock(&self.torrent.seeding).len();

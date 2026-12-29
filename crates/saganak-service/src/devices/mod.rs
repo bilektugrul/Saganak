@@ -3,6 +3,7 @@
 
 mod book;
 mod client;
+mod fetch;
 mod files;
 mod find;
 mod messages;
@@ -13,8 +14,10 @@ mod shared;
 mod tls;
 
 pub use book::{Device, DeviceKind};
+pub(crate) use fetch::DeviceSource;
 pub use files::{RefusedFiles, ShareFile};
 pub use find::Found;
+pub(crate) use messages::device_of;
 pub use outbox::{sendable_item, sendable_torrent};
 pub use pair::{PairError, PairView};
 

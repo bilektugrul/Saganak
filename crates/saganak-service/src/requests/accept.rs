@@ -12,6 +12,7 @@ use saganak_domain::{agents, files};
 use saganak_engine::now_ms;
 use saganak_ipc::{AddMessage, Item};
 
+use crate::devices::device_of;
 use crate::service::{DownloadService, lock};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub struct Accepted {
     pub accepted: usize,
     /// Those left waiting, as they need a choice first.
     pub choose: Vec<RequestId>,
+    /// Those left waiting for lack of space, with the bytes missing.
+    pub no_room: Vec<(RequestId, u64)>,
 }
 
 /// What this device can make and the defaults of a new download.
@@ -63,6 +66,33 @@ impl Defaults<'_> {
             .cloned()
     }
 
+    fn storage(&self) -> StorageTarget {
+        let s = self.settings;
+        let (kind, dir_ref) = self
+            .how
+            .folder
+            .clone()
+            .unwrap_or_else(|| (s.storage_kind, s.storage_dir.clone()));
+        StorageTarget {
+            kind,
+            dir_ref,
+            sub_dir: None,
+            category_subfolder: s.category_subfolders && kind != StorageKind::Vault,
+            own_folder: s.own_folders,
+        }
+    }
+
+    /// What the downloads of offered files have in common. They wait in the main queue unless another was chosen.
+    fn offered(&self) -> Download {
+        let mut d = Download::new(String::new(), String::new(), self.now);
+        d.storage = self.storage();
+        d.queue = self.queue().filter(|_| matches!(self.how.queue, AcceptQueue::Named(_)));
+        if self.how.paused {
+            d.status = Status::Paused;
+        }
+        d
+    }
+
     fn download(&self, item: &Item, add: &AddMessage) -> Download {
         let s = self.settings;
         let given = nonblank(item.file_name.as_ref());
@@ -79,18 +109,7 @@ impl Defaults<'_> {
         d.file_name = d.output.file_name(&files::sanitize(&name, "download"));
         d.user_named = given.is_some();
         d.connections = s.default_connections.clamp(1, 32);
-        let (kind, dir_ref) = self
-            .how
-            .folder
-            .clone()
-            .unwrap_or_else(|| (s.storage_kind, s.storage_dir.clone()));
-        d.storage = StorageTarget {
-            kind,
-            dir_ref,
-            sub_dir: None,
-            category_subfolder: s.category_subfolders && kind != StorageKind::Vault,
-            own_folder: s.own_folders,
-        };
+        d.storage = self.storage();
         d.options = RequestOptions {
             user_agent: nonblank(item.user_agent.as_ref())
                 .or_else(|| nonblank(add.user_agent.as_ref()))
@@ -141,6 +160,7 @@ impl DownloadService {
         let mut out = Accepted::default();
         let mut downloads = Vec::new();
         let mut taken = Vec::new();
+        let mut offers = Vec::new();
         for &id in ids {
             let Some(r) = self.request(id).filter(|r| r.state == RequestState::Waiting) else {
                 continue;
@@ -152,7 +172,24 @@ impl DownloadService {
             let Some(payload) = inner.request_payload(id) else {
                 continue;
             };
-            if payload.offer.is_some() || payload.add.items.iter().any(|i| i.page.is_some()) && !*has_ytdlp {
+            if let Some(offer) = payload.offer {
+                let Some(device) = device_of(&r.sender) else { continue };
+                let base = defaults.offered();
+                let size: u64 = offer.files.iter().map(|f| f.size).fold(0, u64::saturating_add);
+                if let Some(free) = inner.storage.free_space(&base.storage)
+                    && free < size
+                {
+                    out.no_room.push((id, size - free));
+                    continue;
+                }
+                if inner.answer_request(id, RequestState::Waiting, RequestState::Accepted) {
+                    downloads.extend(inner.offered_downloads(device, &offer, &base));
+                    offers.push((device.to_owned(), offer));
+                    taken.push(id);
+                }
+                continue;
+            }
+            if payload.add.items.iter().any(|i| i.page.is_some()) && !*has_ytdlp {
                 out.choose.push(id);
                 continue;
             }
@@ -166,6 +203,9 @@ impl DownloadService {
             return out;
         }
         self.enqueue(downloads);
+        for (device, offer) in &offers {
+            inner.note_received(device, offer);
+        }
         let mut list = lock(&inner.requests);
         for id in taken {
             if let Err(e) = inner.db.requests().wipe(id) {

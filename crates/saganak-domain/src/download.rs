@@ -245,8 +245,21 @@ pub struct Download {
     pub queue_pos: Option<i64>,
 }
 
+/// What the address of a file from a paired device starts with; the device's id comes next.
+pub const DEVICE_SCHEME: &str = "device://";
+
 impl Download {
     pub const DEFAULT_CONNECTIONS: u16 = 8;
+
+    /// Whether a paired device gives the file rather than a server.
+    pub fn from_device(&self) -> bool {
+        self.url.starts_with(DEVICE_SCHEME)
+    }
+
+    /// The paired device that gives the file.
+    pub fn device_id(&self) -> Option<&str> {
+        self.url.strip_prefix(DEVICE_SCHEME)?.split('/').next()
+    }
 
     /// Whether `url` looks like a new address for this download's file: the same file at the same place with a new
     /// query (a fresh signature or token), or the same file name on the same site.

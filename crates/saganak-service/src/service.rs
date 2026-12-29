@@ -60,6 +60,9 @@ pub enum RefreshResult {
     Error(String),
 }
 
+/// How many files are fetched from one paired device at once.
+const FILES_PER_DEVICE: usize = 2;
+
 /// What the person asked for a stream under review: retry only some failed segments, or merge without them.
 #[derive(Clone, Debug)]
 pub(crate) struct StreamOrder {
@@ -483,7 +486,7 @@ impl DownloadService {
         let inner = &self.inner;
         let settings = inner.settings();
         let mut handled = Vec::new();
-        for (i, d) in downloads.iter_mut().enumerate() {
+        for (i, d) in downloads.iter_mut().enumerate().filter(|(_, d)| !d.from_device()) {
             if let Some((direct, site)) = saganak_net::sites::direct_link(&d.url) {
                 d.url = direct;
                 handled.push((i, site));
@@ -498,7 +501,7 @@ impl DownloadService {
                 storage_dir: settings.storage_dir.as_deref(),
                 user_agent: settings.effective_user_agent(platform_agent),
             };
-            for (i, d) in downloads.iter_mut().enumerate() {
+            for (i, d) in downloads.iter_mut().enumerate().filter(|(_, d)| !d.from_device()) {
                 if let Some(rule) = site_rules::rule_for(&settings.site_rules, &d.url) {
                     rule.apply(d, &defaults);
                     ruled.push((i, rule.site.clone()));
@@ -542,7 +545,7 @@ impl DownloadService {
                 Some(d),
                 "log_added",
                 &[&d.connections],
-                Some(&d.url),
+                Some(&inner.shown_source(d)),
             );
             if d.status == Status::Scheduled
                 && let Some(at) = d.scheduled_at
@@ -679,6 +682,10 @@ impl DownloadService {
         for &id in ids {
             inner.stop_and_wait(id).await;
             let Some(d) = inner.repo.get(id) else { continue };
+            // Its device gave it once and would refuse it now.
+            if d.from_device() && d.status == Status::Completed {
+                continue;
+            }
             #[cfg(feature = "torrent")]
             if d.torrent.is_some() {
                 inner.delete_torrent(&d, DeleteMode::Files).await;
@@ -1355,7 +1362,10 @@ impl DownloadService {
 
     /// Restores deleted downloads and downloads them again from the start.
     pub async fn download_again(&self, ids: &[DownloadId]) {
-        let back = self.restore(ids).await;
+        let deleted = self.inner.repo.deleted();
+        let given = |id: &DownloadId| deleted.iter().any(|d| d.id == *id && d.from_device());
+        let ids: Vec<DownloadId> = ids.iter().copied().filter(|id| !given(id)).collect();
+        let back = self.restore(&ids).await;
         self.restart(&back).await;
     }
 
@@ -1825,10 +1835,20 @@ impl Inner {
         let settings = self.settings();
         let max = usize::from(settings.max_concurrent.max(1));
         let line = |name: Option<&String>| settings.queues.iter().find(|q| name == Some(&q.name));
+        // Files from devices don't take the places of other downloads, unless they were put in a queue.
+        let device_of = |d: &Download| {
+            let own = line(d.queue.as_ref()).is_none();
+            d.device_id().filter(|_| own).map(str::to_owned)
+        };
         let mut busy: HashMap<Option<String>, usize> = HashMap::new();
+        let mut busy_devices: HashMap<String, usize> = HashMap::new();
         let running: Vec<DownloadId> = lock(&self.running).keys().copied().collect();
         for id in &running {
             if self.repo.with(*id, |d| d.torrent.is_some()) == Some(true) {
+                continue;
+            }
+            if let Some(device) = self.repo.with(*id, device_of).flatten() {
+                *busy_devices.entry(device).or_default() += 1;
                 continue;
             }
             if let Some(name) = self.repo.with(*id, |d| line(d.queue.as_ref()).map(|q| q.name.clone())) {
@@ -1839,11 +1859,19 @@ impl Inner {
             .repo
             .ids_where(|d| d.status == Status::Queued && d.torrent.is_none() && !running.contains(&d.id))
             .into_iter()
-            .filter_map(|id| self.repo.with(id, |d| (start_order(d), d.queue.clone())))
+            .filter_map(|id| self.repo.with(id, |d| (start_order(d), d.queue.clone(), device_of(d))))
             .collect();
-        queued.sort_unstable_by_key(|(order, _)| *order);
+        queued.sort_unstable_by_key(|(order, ..)| *order);
         let mut launched = Vec::new();
-        for ((.., id), queue_name) in queued {
+        for ((.., id), queue_name, device) in queued {
+            if let Some(device) = device {
+                let count = busy_devices.entry(device).or_default();
+                if *count < FILES_PER_DEVICE {
+                    *count += 1;
+                    launched.push(self.launch(id));
+                }
+                continue;
+            }
             let queue = line(queue_name.as_ref());
             let limit = queue.map_or(max, |q| usize::from(q.max_concurrent.max(1)));
             if queue.is_some_and(|q| q.paused) {

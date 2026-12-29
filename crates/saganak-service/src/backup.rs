@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use saganak_domain::download::{Download, Status, StorageKind, StorageTarget};
+use saganak_domain::download::{DEVICE_SCHEME, Download, Status, StorageKind, StorageTarget};
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice};
 use saganak_domain::settings::Settings;
@@ -131,6 +131,11 @@ impl From<&Download> for Item {
 }
 
 impl Item {
+    /// The rest of a file from a device can only be fetched by the install it was offered to.
+    fn can_return(&self) -> bool {
+        self.finished || !self.url.starts_with(DEVICE_SCHEME)
+    }
+
     /// A finished one comes back as a record; an unfinished one paused, to start over from the beginning. A finished
     /// torrent doesn't share until its files are checked on this machine.
     fn into_download(self, now: i64) -> Download {
@@ -200,7 +205,7 @@ pub fn write(
         app: APP.to_owned(),
         version: VERSION,
         settings: settings.cloned(),
-        downloads: downloads.iter().map(Item::from).collect(),
+        downloads: downloads.iter().map(Item::from).filter(Item::can_return).collect(),
         torrents: blobs,
         stats,
     };
@@ -238,7 +243,7 @@ pub fn read(text: &str, now: i64) -> Result<Contents, BackupError> {
         downloads: file
             .downloads
             .into_iter()
-            .filter(|i| !i.url.is_empty())
+            .filter(|i| !i.url.is_empty() && i.can_return())
             .map(|i| i.into_download(now))
             .collect(),
         torrents: file

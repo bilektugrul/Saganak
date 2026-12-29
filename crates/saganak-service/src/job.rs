@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use saganak_domain::checksum;
@@ -11,15 +12,17 @@ use saganak_domain::files;
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::{NetType, NetworkRule};
 use saganak_domain::segments::{self, SegmentState};
+use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{
-    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, SAMPLE_LEN, Sample, SegmentInfo, SegmentedDownloader, Sink,
-    SourceInfo, SpeedMeter, check_same_file, now_ms,
+    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, Patience, SAMPLE_LEN, Sample, SegmentInfo,
+    SegmentedDownloader, Sink, SourceInfo, SpeedMeter, check_same_file, now_ms,
 };
-use saganak_net::{DownloadError, ProbeResult};
+use saganak_net::{DownloadError, HttpClient, ProbeResult};
 use saganak_stream::{Stream, StreamDownloader, StreamProgress, dash, hls};
 use tokio::sync::watch;
 
 use crate::checksum::compute;
+use crate::devices::DeviceSource;
 use crate::events::{ConnectionStats, LiveStats, MergeStage, SourceStats, ThreadState, ThreadStats, TrackParts};
 use crate::hosts::host_of;
 use crate::run::{AbortOnDrop, Active, EndMirrorChecks, MergeTracker, Run, StreamTracks};
@@ -127,7 +130,10 @@ impl Inner {
     }
 
     fn network_allows(&self, d: &Download) -> bool {
-        self.network.borrow().allows(&self.rule_for(d))
+        match d.device_id() {
+            Some(device) => self.may_receive(device),
+            None => self.network.borrow().allows(&self.rule_for(d)),
+        }
     }
 
     fn log_waiting(&self, d: &Download) {
@@ -372,6 +378,9 @@ impl Inner {
         if d.torrent.is_some() {
             return self.run_torrent(run, d).await;
         }
+        if d.from_device() {
+            return self.run_device_file(run, d).await;
+        }
         if !d.probed && d.page.is_none() {
             d = self.probe_download(d).await?;
         }
@@ -394,6 +403,33 @@ impl Inner {
             Some(stream) if stream.is_live() => self.run_live(run, d, stream, sink).await,
             Some(stream) => self.run_stream(run, d, stream, sink).await,
             None => self.run_file(run, d, sink).await,
+        }
+    }
+
+    /// Fetches a file from the paired device that offered it; everything about it is known already.
+    async fn run_device_file(self: &Arc<Self>, run: &Arc<Run>, d: Download) -> Result<(), DownloadError> {
+        let total = d.total_bytes.unwrap_or(0);
+        let preallocate = self.settings().preallocate.then_some(total).filter(|t| *t > 0);
+        let d = self.prepare_part(d, Some(total))?;
+        let part = d.part_ref.clone().unwrap_or_default();
+        let sink = self
+            .storage
+            .open_sink(&d.storage, &part, preallocate)
+            .map_err(|e| storage_error(&e))?;
+        run.throttle.set_rate(d.speed_limit);
+        if total == 0 {
+            drop(sink);
+            return self.finish(run, d, 0).await;
+        }
+        self.run_file(run, d, sink).await
+    }
+
+    /// Files from devices never replace what is there, as their names are chosen elsewhere.
+    fn conflict_policy(&self, d: &Download) -> ConflictPolicy {
+        if d.from_device() {
+            ConflictPolicy::Rename
+        } else {
+            self.settings.borrow().conflict_policy
         }
     }
 
@@ -609,7 +645,7 @@ impl Inner {
         }
         let prepared = self
             .storage
-            .prepare(&target, &d.file_name, self.settings().conflict_policy)
+            .prepare(&target, &d.file_name, self.conflict_policy(&d))
             .map_err(|e| storage_error(&e))?;
         self.log.say(
             LogLevel::Debug,
@@ -756,7 +792,43 @@ impl Inner {
         spec.max_connections = self.hosts.known_limit(d.request_url());
         spec.served_from = Some(d.request_url().to_owned());
         spec.file_name = Some(d.file_name.clone());
+        if d.from_device() {
+            // Every request then names its range, and small parts aren't worth a connection of their own.
+            spec.bounded_chunk = Some(1 << 40);
+            spec.min_split = 16 << 20;
+            spec.max_retries = 3;
+        }
         spec
+    }
+
+    /// What reads the file: the internet, or the device that offered it. `have` follows how much is here.
+    fn reader(self: &Arc<Self>, d: &Download, have: &Arc<AtomicU64>) -> Result<HttpClient, DownloadError> {
+        if !d.from_device() {
+            return Ok(self.client());
+        }
+        let source = DeviceSource::of(self, d, Arc::clone(have));
+        let source = source.ok_or_else(|| DownloadError::OfferEnded("ended".into()))?;
+        Ok(self.client().with_source(Arc::new(source)))
+    }
+
+    fn file_options(&self, run: &Run, d: &Download, network: watch::Receiver<bool>) -> DownloaderOptions {
+        let (shared, patience) = if d.from_device() {
+            // The other device may hold back by a limit of its own, which looks like silence from here.
+            let patience = Patience {
+                among_others: Duration::from_secs(15),
+                alone: Duration::from_secs(20),
+            };
+            (&self.local_receive, patience)
+        } else {
+            (&self.global_throttle, Patience::default())
+        };
+        DownloaderOptions {
+            restart_if_not_resumable: self.settings().restart_non_resumable,
+            throttles: vec![Arc::clone(&run.throttle), Arc::clone(shared)],
+            network: Some(network),
+            patience,
+            ..DownloaderOptions::default()
+        }
     }
 
     async fn run_file(self: &Arc<Self>, run: &Arc<Run>, d: Download, sink: Arc<dyn Sink>) -> Result<(), DownloadError> {
@@ -774,18 +846,16 @@ impl Inner {
             );
         }
         let (network, gate) = self.network_gate(run);
-        let options = DownloaderOptions {
-            restart_if_not_resumable: self.settings().restart_non_resumable,
-            throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
-            network: Some(network),
-            ..DownloaderOptions::default()
-        };
+        let options = self.file_options(run, &d, network);
+        let have = Arc::new(AtomicU64::new(d.downloaded_bytes));
+        let client = self.reader(&d, &have)?;
         let hooks = {
             let (inner, run_c, item) = (Arc::clone(self), Arc::clone(run), d.clone());
             let (inner_e, item_e) = (Arc::clone(self), d.clone());
             Hooks {
                 on_checkpoint: Box::new(move |segs: &[SegmentState]| {
                     let downloaded = segs.iter().map(SegmentState::downloaded).sum();
+                    have.store(downloaded, Ordering::Relaxed);
                     let total = segs
                         .iter()
                         .map(|s| s.end)
@@ -804,14 +874,7 @@ impl Inner {
             }
         };
         let initial = d.progress_state.as_deref().map_or_default(segments::decode_all);
-        let downloader = Arc::new(SegmentedDownloader::new(
-            self.client(),
-            spec,
-            &initial,
-            sink,
-            options,
-            hooks,
-        ));
+        let downloader = Arc::new(SegmentedDownloader::new(client, spec, &initial, sink, options, hooks));
         self.log.say(
             LogLevel::Info,
             LogCategory::Connection,
@@ -885,7 +948,7 @@ impl Inner {
         }
         let done = self
             .storage
-            .finish(&d.storage, &part, &d.file_name, self.settings().conflict_policy)
+            .finish(&d.storage, &part, &d.file_name, self.conflict_policy(&d))
             .map_err(|e| storage_error(&e))?;
         let mismatch = matches!((&expected, &actual), (Some((_, e)), Some(a)) if !checksum::matches(e, a));
         let Some(completed) = self.repo.update(d.id, |d| {

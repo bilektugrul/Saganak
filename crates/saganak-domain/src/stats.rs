@@ -4,6 +4,8 @@ use jiff::civil::{Date, date};
 use jiff::{Span, Timestamp, ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
 
+use crate::download::DEVICE_SCHEME;
+
 const TOP_DOMAINS: usize = 10;
 /// More daily bars than this are too thin to tap on a phone.
 const MAX_DAY_BARS: i32 = 62;
@@ -12,6 +14,8 @@ const MAX_MONTH_BARS: i32 = 24;
 const FIRST_DAY: Date = date(1970, 1, 1);
 /// What torrents are counted under instead of a domain.
 pub const TORRENTS: &str = "bittorrent";
+/// What files from paired devices are counted under.
+pub const DEVICES: &str = "devices";
 /// 2024-01-01 in UTC epoch hours. Anything earlier was written while the device's clock was wrong.
 pub const EARLIEST_HOUR: i64 = 473_352;
 /// Files smaller than this don't count for the fastest download.
@@ -186,6 +190,9 @@ pub struct StatsReport {
 pub fn domain_of(url: &str) -> String {
     if url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("magnet:")) {
         return TORRENTS.to_owned();
+    }
+    if url.starts_with(DEVICE_SCHEME) {
+        return DEVICES.to_owned();
     }
     url::Url::parse(url)
         .ok()

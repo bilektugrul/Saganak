@@ -171,7 +171,8 @@ impl DownloadService {
 
     /// What the downloads are made of, to download them on another device.
     pub fn sendable(&self, ids: &[DownloadId]) -> AddMessage {
-        let items = ids.iter().filter_map(|id| self.download(*id)).map(|d| Item {
+        let downloads = ids.iter().filter_map(|id| self.download(*id));
+        let items = downloads.filter(|d| !d.from_device()).map(|d| Item {
             torrent: self.torrent_file(&d),
             ..sendable_item(d)
         });
@@ -359,7 +360,7 @@ impl DownloadService {
         }
         if answer.is_none()
             && look
-            && let Some(address) = self.find_again(me, &device.id).await
+            && let Some(address) = self.find_again(me, &device.id, LOOK_EVERY).await
         {
             answer = client::send(me, address, Some(&device.id), MESSAGE, Some(&body), wait)
                 .await
@@ -370,11 +371,15 @@ impl DownloadService {
     }
 
     /// Looks for a paired device at a new address, not too often. Its key tells it apart, so nobody else is taken for it.
-    async fn find_again(&self, me: &super::tls::Identity, id: &str) -> Option<std::net::SocketAddrV4> {
+    pub(super) async fn find_again(
+        &self,
+        me: &super::tls::Identity,
+        id: &str,
+        every: Duration,
+    ) -> Option<std::net::SocketAddrV4> {
         {
             let mut looked = lock(&self.inner.devices.looked);
-            looked.retain(|_, at| at.elapsed() < LOOK_EVERY);
-            if looked.contains_key(id) {
+            if looked.get(id).is_some_and(|at| at.elapsed() < every) {
                 return None;
             }
             looked.insert(id.to_owned(), Instant::now());

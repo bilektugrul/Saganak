@@ -154,6 +154,14 @@ pub(super) fn sender_key(device: &str) -> String {
     format!("dev:{device}")
 }
 
+/// The device a request came from, by the key of its sender.
+pub(crate) fn device_of(sender: &Sender) -> Option<&str> {
+    sender
+        .key
+        .strip_prefix("dev:")
+        .filter(|_| sender.kind == SenderKind::Device)
+}
+
 impl DownloadService {
     pub(super) async fn answer_device(&self, path: &str, from: &str, ip: IpAddr, body: &[u8]) -> (u16, Told) {
         match path {
