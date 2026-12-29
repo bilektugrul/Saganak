@@ -237,12 +237,12 @@ pub fn of_torrent(
 /// The first column is about downloading, the second about uploading, the third about the peers.
 fn transfer(t: &Texts, d: &Download, moving: Option<&Moving>, flow: Option<Flow>, f: &Formats<'_>) -> Vec<FactCell> {
     let none = Moving::default();
-    let m = moving.unwrap_or(&none);
+    let live = moving.unwrap_or(&none);
     let told = |value: String| if moving.is_some() { value } else { String::new() };
     let spec = d.torrent.as_ref();
     let bytes = |n| format::bytes(n, f.decimal);
     let session = |all: u64, now: u64| {
-        if m.session_down == 0 && m.session_up == 0 {
+        if live.session_down == 0 && live.session_up == 0 {
             bytes(all)
         } else {
             t.get("fact_session", &[&bytes(all), &bytes(now)])
@@ -264,15 +264,15 @@ fn transfer(t: &Texts, d: &Download, moving: Option<&Moving>, flow: Option<Flow>
         (None, Some(n)) | (Some(n), None) => n.to_string(),
         (None, None) => String::new(),
     };
-    let active = d.active_ms + m.seeding_ms;
+    let active = d.active_ms + live.seeding_ms;
     let left = flow
-        .and_then(|x| x.left.map(|s| s.saturating_mul(1000)))
-        .or(m.time_left_ms);
-    let connections = m
+        .and_then(|x| x.left.map(|seconds| seconds.saturating_mul(1000)))
+        .or(live.time_left_ms);
+    let connections = live
         .peers
-        .map_or_default(|p| t.get("fact_max", &[&p.connections, &m.peer_limit]));
-    let complete = m.complete_at.map_or_else(|| t.get("fact_never", &[]), date);
-    let (session_tip, wasted_tip) = if m.since_started {
+        .map_or_default(|p| t.get("fact_max", &[&p.connections, &live.peer_limit]));
+    let complete = live.complete_at.map_or_else(|| t.get("fact_never", &[]), date);
+    let (session_tip, wasted_tip) = if live.since_started {
         ("fact_tip_session_started", "fact_tip_wasted_started")
     } else {
         ("fact_tip_session", "fact_tip_wasted")
@@ -284,39 +284,43 @@ fn transfer(t: &Texts, d: &Download, moving: Option<&Moving>, flow: Option<Flow>
         cell(t, "fact_connections", connections),
         tip(
             session_tip,
-            cell(t, "fact_downloaded", session(d.downloaded_bytes, m.session_down)),
+            cell(t, "fact_downloaded", session(d.downloaded_bytes, live.session_down)),
         ),
         tip(
             session_tip,
-            cell(t, "fact_uploaded", told(session(m.uploaded, m.session_up))),
+            cell(t, "fact_uploaded", told(session(live.uploaded, live.session_up))),
         ),
         tip(
             "fact_tip_seeds",
-            cell(t, "fact_seeds", total(m.peers.map(|p| p.seeds), m.swarm_seeds)),
+            cell(t, "fact_seeds", total(live.peers.map(|p| p.seeds), live.swarm_seeds)),
         ),
         cell(
             t,
             "fact_down_speed",
             speed(flow.and_then(|x| x.down), d.downloaded_bytes, d.active_ms),
         ),
-        cell(t, "fact_up_speed", speed(flow.map(|x| x.up), m.uploaded, active)),
-        cell(t, "fact_peers", total(m.peers.map(|p| p.others), m.swarm_leechers)),
+        cell(t, "fact_up_speed", speed(flow.map(|x| x.up), live.uploaded, active)),
+        cell(
+            t,
+            "fact_peers",
+            total(live.peers.map(|p| p.others), live.swarm_leechers),
+        ),
         cell(t, "fact_down_limit", limit(t, d.speed_limit, f)),
         cell(t, "fact_up_limit", limit(t, spec.map_or(0, |s| s.upload_limit), f)),
-        tip(wasted_tip, cell(t, "fact_wasted", told(bytes(m.wasted)))),
-        cell(t, "fact_ratio", m.ratio.as_str()),
+        tip(wasted_tip, cell(t, "fact_wasted", told(bytes(live.wasted)))),
+        cell(t, "fact_ratio", live.ratio.as_str()),
         tip(
             "fact_tip_popularity",
-            cell(t, "fact_popularity", m.popularity.as_deref().unwrap_or_default()),
+            cell(t, "fact_popularity", live.popularity.as_deref().unwrap_or_default()),
         ),
         tip("fact_tip_complete", cell(t, "fact_complete", told(complete))),
-        cell(t, "fact_shared", time(m.seeding_ms, f)),
+        cell(t, "fact_shared", time(live.seeding_ms, f)),
         tip(
             "fact_tip_announce",
             cell(
                 t,
                 "fact_announce",
-                m.next_announce_ms.map_or_default(|ms| announce(t, ms, f)),
+                live.next_announce_ms.map_or_default(|ms| announce(t, ms, f)),
             ),
         ),
     ]

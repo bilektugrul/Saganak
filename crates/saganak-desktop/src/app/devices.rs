@@ -161,9 +161,9 @@ impl Presenter {
         let names = Names::new(&texts());
         let now = now_ms();
         let devices = self.service.devices();
-        let named = devices.iter().map(|d| (d.id.clone(), d.name.clone())).collect();
-        if self.state.borrow().devices != named {
-            self.state.borrow_mut().devices = named;
+        let known = devices.iter().map(|d| (d.id.clone(), d.name.clone())).collect();
+        if self.state.borrow().devices != known {
+            self.state.borrow_mut().devices = known;
             self.refresh();
         }
         let st = main.global::<DevicesState>();
