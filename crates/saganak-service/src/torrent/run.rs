@@ -346,6 +346,7 @@ impl Inner {
         };
         lock(&self.torrent.pause_after_check).remove(&key);
         self.torrent.bind(d.id, key, files, counters);
+        self.torrent.start(d.id);
         let mut guard = TorrentRunGuard {
             engine: engine.clone(),
             run: Arc::clone(run),
@@ -424,6 +425,7 @@ impl Inner {
                         if self.pauses_after_check(d) {
                             run.stop(StopReason::UserPause);
                         } else if checked && !self.goes_on_after_check(d.id) {
+                            self.torrent.rest(d.id);
                             self.set_status(d, Status::Queued);
                             run.stop(StopReason::Discard);
                         }

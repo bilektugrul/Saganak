@@ -33,6 +33,10 @@ pub struct TorrentSnapshot {
     pub up_bps: u64,
     pub uploaded_session: u64,
     pub downloaded_session: u64,
+    /// Everything peers sent since the torrent last started, also what was of no use.
+    pub fetched_session: u64,
+    /// What the pieces that aren't complete and checked hold on disk.
+    pub unfinished: u64,
     pub peers: PeerCounts,
     /// All wanted files are here.
     pub finished: bool,

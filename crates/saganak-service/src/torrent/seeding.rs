@@ -165,9 +165,13 @@ impl Inner {
             self.share_without_end(id);
         }
         let Some(d) = self.repo.get(id) else { return };
-        let stop = self
-            .share_stop(&d, false)
-            .or_else(|| (!self.room_to_seed(false)).then_some(SeedStop::Waiting));
+        let stop = self.share_stop(&d, false).or_else(|| {
+            let full = !self.room_to_seed(false);
+            full.then(|| {
+                self.torrent.rest(id);
+                SeedStop::Waiting
+            })
+        });
         if let Some(stop) = stop {
             if running {
                 self.torrent_engine().pause_now(key);
@@ -238,6 +242,7 @@ impl Inner {
             return;
         }
         if self.mark_seeding(id, key) {
+            self.torrent.start(id);
             self.join_in_background(id, key);
         }
     }
@@ -485,9 +490,15 @@ impl Inner {
     /// Shares a finished torrent the user agreed to share, or notes what it waits for.
     pub(super) fn share_agreed(self: &Arc<Self>, id: DownloadId) {
         let Some(d) = self.repo.get(id) else { return };
+        if !waits(stop_of(&d)) {
+            self.torrent.rest(id);
+        }
         match self.share_stop(&d, true) {
             None if self.room_to_seed(is_forced(&d)) => self.start_seeding(id),
-            None => self.note_seed_stop(id, Some(SeedStop::Waiting)),
+            None => {
+                self.torrent.rest(id);
+                self.note_seed_stop(id, Some(SeedStop::Waiting));
+            }
             Some(stop) => {
                 self.note_seed_stop(id, Some(stop));
                 if matches!(stop, SeedStop::Limit(_)) {

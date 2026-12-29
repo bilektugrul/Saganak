@@ -624,6 +624,8 @@ impl DownloadService {
                 continue;
             }
             inner.cancel_schedule(id);
+            #[cfg(feature = "torrent")]
+            inner.torrent.rest(id);
             inner.repo.update(id, |d| {
                 d.status = Status::Queued;
                 d.failure = None;
@@ -663,6 +665,7 @@ impl DownloadService {
             #[cfg(feature = "torrent")]
             if d.torrent.is_some() {
                 inner.delete_torrent(&d, DeleteMode::Files).await;
+                inner.torrent.rest(id);
             }
             if let Some(part) = &d.part_ref {
                 let _ = inner.storage.delete(&d.storage, part);

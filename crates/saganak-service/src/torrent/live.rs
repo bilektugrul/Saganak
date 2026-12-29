@@ -60,6 +60,8 @@ mod tests {
             up_bps: 5,
             uploaded_session: 500,
             downloaded_session: 1000,
+            fetched_session: 1000,
+            unfinished: 0,
             peers: PeerCounts {
                 connected: 3,
                 connecting: 0,
