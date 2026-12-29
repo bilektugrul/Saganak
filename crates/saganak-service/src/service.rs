@@ -31,6 +31,8 @@ use crate::stats::StatsRecorder;
 
 /// A tiny page that answers 204, used to check the connection settings.
 const CONNECTION_TEST_URL: &str = "https://www.gstatic.com/generate_204";
+/// Where the id of the ignored update is kept.
+const IGNORED_UPDATE: &str = "update.ignored";
 
 /// What the service needs to start.
 pub struct ServiceConfig {
@@ -693,6 +695,23 @@ impl DownloadService {
 
     /// Like [`Self::check_update`], looking in `sources`.
     pub async fn check_update_at(
+        &self,
+        sources: &crate::UpdateSources,
+        installed: &crate::Installed,
+        extension: &str,
+    ) -> Result<crate::UpdateAnswer, DownloadError> {
+        let mut answer = self.look_for_update(sources, installed, extension).await?;
+        let ignored = self.inner.db.values().get(IGNORED_UPDATE).ok().flatten();
+        answer.ignored = answer.offer.as_ref().is_some_and(|o| ignored == Some(o.id()));
+        Ok(answer)
+    }
+
+    /// Marks the offer called `id` as ignored in later answers, in place of the one ignored before.
+    pub fn ignore_update(&self, id: &str) {
+        let _ = self.inner.db.values().set(IGNORED_UPDATE, id);
+    }
+
+    async fn look_for_update(
         &self,
         sources: &crate::UpdateSources,
         installed: &crate::Installed,

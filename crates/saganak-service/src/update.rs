@@ -74,6 +74,8 @@ pub struct UpdateAnswer {
     pub notes: Vec<VersionNotes>,
     /// How many changes a Latest Build lists; `None` when that isn't known.
     pub changes: Option<u32>,
+    /// Whether the offer is the one `ignore_update` was last called for.
+    pub ignored: bool,
 }
 
 /// A newer release and its installer for this platform.
