@@ -8,7 +8,7 @@ use regex::Regex;
 
 const ROWS: [&str; 4] = ["SettingRow", "ToggleRow", "NumberRow", "LinkRow"];
 /// The choices of a setting, found through the anchor of the group or row they are in.
-const OPTIONS: [&str; 2] = ["RadioRow", "CheckLine"];
+const OPTIONS: [&str; 1] = ["RadioRow"];
 const LABELLED: [&str; 2] = ["TextField", "Dropdown"];
 const EXPANDERS: [(&str, &str); 1] = [("SettingsState.ytdlp-advanced", "ytdlp-advanced")];
 /// Android index titles whose rows get their titles at run time: the proxy modes and the permissions go through

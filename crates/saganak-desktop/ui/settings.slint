@@ -668,21 +668,6 @@ component RadioRow inherits SettingRow {
     @children
 }
 
-component CheckLine inherits SettingRow {
-    in property <bool> checked;
-    callback toggled(bool);
-    clickable: true;
-    lead: 28px;
-    mark: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
-    mark-tint: root.checked ? Theme.primary : Theme.on-surface-variant;
-    pressed => { root.toggled(!root.checked); }
-    accessible-role: checkbox;
-    accessible-label: root.title;
-    accessible-checkable: true;
-    accessible-checked: root.checked;
-    accessible-action-default => { root.toggled(!root.checked); }
-}
-
 component Group inherits Rectangle {
     in property <string> anchor;
     in property <string> title;
