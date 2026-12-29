@@ -213,6 +213,12 @@ impl HttpClient {
         })
     }
 
+    /// The same client with connections of its own; with HTTP/2 a new request would otherwise share the connection of
+    /// the ones before it.
+    pub fn with_new_connections(&self) -> Result<Self, DownloadError> {
+        Self::new(&self.config)
+    }
+
     /// Whether requests can connect the way a browser does.
     pub const fn can_act_as_browser() -> bool {
         cfg!(feature = "browser-tls")

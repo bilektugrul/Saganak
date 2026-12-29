@@ -8381,6 +8381,11 @@ msgid "Part error, retrying ({ $a1 }/{ $a2 })"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_slow_part_moved"
+msgid "A part slowed down to { $a1 }/s; the rest of it comes over a new connection"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_restart_zero"
 msgid "Server can't resume; download restarts from the beginning"
 msgstr ""

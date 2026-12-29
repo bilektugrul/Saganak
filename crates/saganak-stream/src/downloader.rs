@@ -1140,7 +1140,7 @@ impl Inner {
     ) -> Result<Vec<u8>, DownloadError> {
         let mut whole = Pace::start();
         let asked = range.map(|(first, last)| RangeRequest::closed(first, last));
-        let (mut response, mut slice) = self.reply(url, asked.as_ref(), tries).await?;
+        let (mut response, mut slice) = self.reply(&self.client, url, asked.as_ref(), tries).await?;
         let mut recent = Pace::start();
         let mut crawls = 0;
         let length = slice.left().or_else(|| response.content_length());
@@ -1185,6 +1185,7 @@ impl Inner {
                 whole = Pace::start();
                 if let Some(fresh) = self.ask_again(url, &rest, tries).await {
                     (response, slice) = fresh;
+                    self.emit(&EngineEvent::SlowPartMoved { rate });
                 }
             }
             if let Some(slot) = slot {
@@ -1202,13 +1203,14 @@ impl Inner {
     /// Sends a request and waits for the start of its answer.
     async fn reply(
         &self,
+        client: &HttpClient,
         url: &str,
         range: Option<&RangeRequest>,
         tries: u32,
     ) -> Result<(Response, Slice), DownloadError> {
         let since = Instant::now();
-        let request = self.client.get(url, &self.request, range);
-        let mut send = std::pin::pin!(self.client.send(request));
+        let request = client.get(url, &self.request, range);
+        let mut send = std::pin::pin!(client.send(request));
         let response = loop {
             match tokio::time::timeout(LOOK_EVERY, send.as_mut()).await {
                 Ok(response) => break response?,
@@ -1234,10 +1236,11 @@ impl Inner {
             && self.pool.fastest() / rate >= CRAWL_FACTOR
     }
 
-    /// The rest of a crawling segment from a new request. `None` when the server doesn't give it; the old reply then
+    /// The rest of a crawling segment over a new connection. `None` when the server doesn't give it; the old reply then
     /// goes on.
     async fn ask_again(&self, url: &str, rest: &RangeRequest, tries: u32) -> Option<(Response, Slice)> {
-        let asked = self.reply(url, Some(rest), tries);
+        let client = self.client.with_new_connections().ok()?;
+        let asked = self.reply(&client, url, Some(rest), tries);
         let fresh = tokio::time::timeout(self.options.patience.alone, asked)
             .await
             .ok()?

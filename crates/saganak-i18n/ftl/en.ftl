@@ -59,6 +59,7 @@ log_refused = Connection refused · retrying in { $a1 }
 log_server_limit = Server allows at most { $a1 } concurrent connections
 log_limit_raised = The server now allows { $a1 } connections
 log_segment_retry = Part error, retrying ({ $a1 }/{ $a2 })
+log_slow_part_moved = A part slowed down to { $a1 }/s; the rest of it comes over a new connection
 log_restart_zero = Server can't resume; download restarts from the beginning
 log_checkpoint_failed = Could not save progress to disk
 log_stats_failed = The statistics could not be saved; it will be tried again

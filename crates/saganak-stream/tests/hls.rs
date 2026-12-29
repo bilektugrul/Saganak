@@ -785,8 +785,9 @@ async fn a_segment_whose_connection_goes_quiet_is_asked_again() {
 
 const PART: u64 = 320 * 1024;
 
-/// Downloads a file of two parts over one connection and returns the ranges it asked for.
-async fn two_parts(config: Config, options: impl FnOnce(StreamOptions) -> StreamOptions) -> Vec<String> {
+/// Downloads a file of two parts over one connection and returns the ranges it asked for, and how many slow parts
+/// moved to a new connection.
+async fn two_parts(config: Config, options: impl FnOnce(StreamOptions) -> StreamOptions) -> (Vec<String>, usize) {
     let data = sample_data(2 * PART as usize);
     let server = TestServer::start(data.clone(), config).await;
     let part = |i: u64| Segment {
@@ -806,12 +807,17 @@ async fn two_parts(config: Config, options: impl FnOnce(StreamOptions) -> Stream
     let dir = saganak_tempdir::tempdir().unwrap();
     let sink = Arc::new(MemorySink::default());
     let options = options(StreamOptions::new(1, dir.path().join("s")));
-    downloader(media, &sink, options, StreamHooks::default())
-        .run()
-        .await
-        .unwrap();
+    let (hooks, events) = recording();
+    downloader(media, &sink, options, hooks).run().await.unwrap();
     assert!(sink.bytes() == data);
-    server.requests().iter().map(|r| r.headers["range"].clone()).collect()
+    let ranges = server.requests().iter().map(|r| r.headers["range"].clone()).collect();
+    let moved = events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|e| matches!(e, EngineEvent::SlowPartMoved { .. }))
+        .count();
+    (ranges, moved)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -821,8 +827,8 @@ async fn the_rest_of_a_crawling_part_is_asked_for_again() {
         ..Config::default()
     };
     let crawl_after = Duration::from_millis(300);
-    let ranges = two_parts(crawling(), |o| StreamOptions { crawl_after, ..o }).await;
-    assert_eq!(ranges.len(), 3, "{ranges:?}");
+    let (ranges, moved) = two_parts(crawling(), |o| StreamOptions { crawl_after, ..o }).await;
+    assert_eq!((ranges.len(), moved), (3, 1), "{ranges:?}");
     let (first, last) = ranges[2]
         .strip_prefix("bytes=")
         .and_then(|r| r.split_once('-'))
@@ -833,13 +839,17 @@ async fn the_rest_of_a_crawling_part_is_asked_for_again() {
     );
     assert_eq!(last.parse::<u64>().unwrap(), 2 * PART - 1);
 
-    let limited = two_parts(crawling(), |o| StreamOptions {
+    let (limited, moved) = two_parts(crawling(), |o| StreamOptions {
         crawl_after,
         throttles: vec![Arc::new(Throttle::new(1 << 30))],
         ..o
     })
     .await;
-    assert_eq!(limited.len(), 2, "under a speed limit it goes on: {limited:?}");
+    assert_eq!(
+        (limited.len(), moved),
+        (2, 0),
+        "under a speed limit it goes on: {limited:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -848,12 +858,12 @@ async fn nothing_is_asked_again_when_every_part_is_slow() {
         chunk_delay: Duration::from_millis(50),
         ..Config::default()
     };
-    let ranges = two_parts(slow, |o| StreamOptions {
+    let (ranges, moved) = two_parts(slow, |o| StreamOptions {
         crawl_after: Duration::from_millis(200),
         ..o
     })
     .await;
-    assert_eq!(ranges.len(), 2, "{ranges:?}");
+    assert_eq!((ranges.len(), moved), (2, 0), "{ranges:?}");
 }
 
 /// Some sites write "mp4a" for silent video too; separate audio tracks with their own playlists are used.

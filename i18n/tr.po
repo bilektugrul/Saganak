@@ -8419,6 +8419,11 @@ msgid "Part error, retrying ({ $a1 }/{ $a2 })"
 msgstr "Parça hatası, yeniden deneniyor ({ $a1 }/{ $a2 })"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_slow_part_moved"
+msgid "A part slowed down to { $a1 }/s; the rest of it comes over a new connection"
+msgstr "Bir parçanın hızı { $a1 }/sn'ye düştü; kalanı yeni bir bağlantıyla indiriliyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_restart_zero"
 msgid "Server can't resume; download restarts from the beginning"
 msgstr "Sunucu kaldığı yerden devamı desteklemiyor; indirme baştan başlıyor"

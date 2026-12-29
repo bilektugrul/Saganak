@@ -1035,6 +1035,16 @@ impl Inner {
                     Some(message),
                 );
             }
+            EngineEvent::SlowPartMoved { rate } => {
+                log.say(
+                    LogLevel::Info,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_slow_part_moved",
+                    &[&log.bytes(*rate)],
+                    None,
+                );
+            }
             EngineEvent::RestartingFromZero => {
                 log.say(
                     LogLevel::Warn,

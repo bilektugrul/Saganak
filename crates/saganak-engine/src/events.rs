@@ -43,6 +43,10 @@ pub enum EngineEvent {
         attempt: u32,
         max_attempts: u32,
     },
+    /// A part had slowed down to `rate` bytes/s, so its rest comes over a new connection.
+    SlowPartMoved {
+        rate: u64,
+    },
     RestartingFromZero,
     /// The server limits requests: now one every `interval` over `connections` connections, waiting `retry_in`.
     RequestLimit {
