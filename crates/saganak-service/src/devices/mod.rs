@@ -23,6 +23,7 @@ pub use flow::SendingStats;
 pub(crate) use messages::device_of;
 pub use outbox::{sendable_item, sendable_torrent};
 pub use pair::{PairError, PairView};
+pub use received::offer_ended_text;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;

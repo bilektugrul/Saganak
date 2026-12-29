@@ -136,6 +136,8 @@ struct ListState {
     refresh_queued: bool,
     /// The networks whose rule holds each waiting download, in words.
     holds: HashMap<DownloadId, String>,
+    /// The names of the paired devices by their ids.
+    devices: HashMap<String, String>,
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,
     undo: undo::Undo,
@@ -155,6 +157,12 @@ impl ListState {
         } else {
             &self.items
         }
+    }
+
+    /// The device that gives a file; one no longer paired has no name.
+    fn sender(&self, d: &Download) -> Option<String> {
+        let known = self.devices.get(d.device_id()?);
+        Some(known.cloned().unwrap_or_else(|| texts().get("device_unknown", &[])))
     }
 
     /// Whether the details can show this download: it is still there, also when a filter hides it.
@@ -212,6 +220,9 @@ fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Form
     );
     row.focused = s.selection.focus == Some(d.id);
     row.hold = s.holds.get(&d.id).map_or_default(|h| h.as_str().into());
+    if let Some(sender) = s.sender(d) {
+        row.site = sender.into();
+    }
     #[cfg(feature = "torrent")]
     if row.torrent {
         crate::torrent_row::fill(&mut row, d, s.torrents.get(&d.id).map(AsRef::as_ref), f);
@@ -317,6 +328,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         file_missing: missing && d.status == Status::Completed && d.deleted_at.is_none(),
         scheduled: scheduled.into(),
         hold: SharedString::new(),
+        for_device: d.waits_for_device(),
         deleted: r.deleted.into(),
         file_kept: r.file_kept,
         has_page: r.has_page,
@@ -740,6 +752,7 @@ impl Presenter {
             w.set_selection_all_torrents(!chosen.is_empty() && chosen.iter().all(|d| d.torrent.is_some()));
             let whole = |d: &&Download| is_one_file(d) && !s.missing.contains(&d.id);
             w.set_selection_all_files(!deleted && !chosen.is_empty() && chosen.iter().all(whole));
+            w.set_selection_no_links(!chosen.is_empty() && chosen.iter().all(|d| d.from_device()));
             let size: u64 = chosen.iter().map(|d| d.total_bytes.unwrap_or(d.downloaded_bytes)).sum();
             w.set_selected_size(self.bytes(size).into());
             if chosen.len() < 2 {
@@ -968,8 +981,17 @@ impl Presenter {
         });
     }
 
-    fn ask_restart(&self, ids: Vec<DownloadId>) {
+    fn ask_restart(&self, mut ids: Vec<DownloadId>) {
         let Some(w) = self.window() else { return };
+        // A device no longer offers what arrived.
+        let given = |id| {
+            self.download(id)
+                .is_some_and(|d| d.from_device() && d.status == Status::Completed)
+        };
+        ids.retain(|id| !given(*id));
+        if ids.is_empty() {
+            return;
+        }
         let lost: u64 = {
             let s = self.state.borrow();
             s.items
@@ -1101,6 +1123,7 @@ impl Presenter {
         let links: Vec<&str> = ids
             .iter()
             .filter_map(|id| source.get(*id))
+            .filter(|d| !d.from_device())
             .map(|d| d.url.as_str())
             .collect();
         if !links.is_empty() {
@@ -1491,6 +1514,8 @@ impl Presenter {
         bind!(st, on, on_reject_all, |p| p.reject(p.waiting_requests()));
         bind!(st, on, on_expand, |p, id: i32| p.unfold_request(requests::id_of(id)));
         bind!(st, on, on_key, |p, key: SharedString| p.request_key(&key));
+        bind!(st, on, on_options_pick_folder, |p| p.pick_offer_folder());
+        bind!(st, on, on_options_accept, |p| p.accept_offer());
     }
 
     fn connect_send_files(w: &AppWindow, on: &On) {

@@ -71,6 +71,11 @@ export global DetailState {
     in property <bool> is-stream;
     in property <bool> review;
     in property <bool> retrying;
+    /// The paired device that gives the file; empty for a file from a server.
+    in property <string> sender;
+    in property <bool> waits-device;
+    /// More about what is wrong.
+    in property <string> error-note;
     /// The networks whose rule keeps it waiting; empty when none does.
     in property <string> hold;
     /// What the rule is for, as the rules table calls it.

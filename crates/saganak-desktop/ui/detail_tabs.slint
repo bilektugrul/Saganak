@@ -14,24 +14,33 @@ component ErrorStrip inherits Strip {
     icon: Icons.error-outline-o;
     content: DetailState.retrying ? Theme.on-tertiary-container : Theme.on-error-container;
     background: DetailState.retrying ? Theme.tertiary-container : Theme.error-container;
-    title: DetailState.retrying ? @tr("Server didn't respond, retrying") : Labels.error(DetailState.error-kind);
-    text: DetailState.error-kind == 3
+    title: DetailState.retrying && DetailState.sender != "" ? @tr("The device didn't respond, retrying") : DetailState.retrying ? @tr("Server didn't respond, retrying") : Labels.error(DetailState.error-kind);
+    text: DetailState.error-note != "" ? DetailState.error-note : DetailState.error-kind == 3
         ? @tr("The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own.")
         : DetailState.error-kind == 13 ? @tr("The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped.")
         : DetailState.http-code > 0 ? HttpText.explain(DetailState.http-code)
         : DetailState.error-kind == 1 ? @tr("The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped.")
         : "";
     if DetailState.error-kind == 3: StripButton { content: root.content; text: @tr("Open the check"); clicked => { DetailState.act("verify"); } }
-    if DetailState.error-kind != 3 && !TorrentDetailState.torrent && !DetailState.completed: StripButton { content: root.content; text: @tr("Refresh link"); clicked => { DetailState.act("refresh"); } }
-    if !TorrentDetailState.torrent && !DetailState.completed: StripButton { content: root.content; text: @tr("Check connection"); clicked => { DetailState.act("diagnose"); } }
+    if DetailState.error-kind != 3 && !TorrentDetailState.torrent && DetailState.sender == "" && !DetailState.completed: StripButton { content: root.content; text: @tr("Refresh link"); clicked => { DetailState.act("refresh"); } }
+    if !TorrentDetailState.torrent && DetailState.sender == "" && !DetailState.completed: StripButton { content: root.content; text: @tr("Check connection"); clicked => { DetailState.act("diagnose"); } }
+}
+
+component DeviceStrip inherits Strip {
+    icon: Icons.schedule-o;
+    content: Theme.on-surface;
+    background: Theme.surface-container;
+    title: @tr("Waiting for the device");
+    text: @tr("It goes on by itself once {} can be reached.", DetailState.sender);
 }
 
 component MissingStrip inherits Strip {
     icon: Icons.warning-amber-o;
     title: @tr("The file was moved or deleted");
-    text: @tr("It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.");
+    text: DetailState.sender != "" ? @tr("It is no longer where it was saved. If you moved or renamed it, show where it is now.")
+        : @tr("It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.");
     StripButton { text: @tr("Find the file"); clicked => { DetailState.act("locate"); } }
-    StripButton { text: @tr("Download again"); clicked => { DetailState.act("restart"); } }
+    if DetailState.sender == "": StripButton { text: @tr("Download again"); clicked => { DetailState.act("restart"); } }
 }
 
 component MergeStrip inherits Rectangle {
@@ -201,6 +210,7 @@ export component GeneralTab inherits ScrollView {
             if DetailState.file-missing: MissingStrip { }
             if DetailState.error-kind >= 0 || DetailState.retrying: ErrorStrip { }
             if DetailState.hold != "": HoldStrip { }
+            if DetailState.waits-device && DetailState.hold == "": DeviceStrip { }
             if DetailState.merging: MergeStrip { }
         }
         table := VerticalLayout {

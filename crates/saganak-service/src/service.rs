@@ -375,6 +375,13 @@ impl DownloadService {
         self.inner.hosts.forget(host);
     }
 
+    /// Free bytes where `dir` is, or on its nearest existing parent.
+    pub fn free_space(&self, dir: &std::path::Path) -> Option<u64> {
+        dir.ancestors()
+            .find(|d| d.exists())
+            .and_then(|d| saganak_engine::available_space(d).ok())
+    }
+
     // --- Settings ----------------------------------------------------------------------------------------------
 
     pub fn update_settings(&self, change: impl FnOnce(&mut Settings)) -> Settings {

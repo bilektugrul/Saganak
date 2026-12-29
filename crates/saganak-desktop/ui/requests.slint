@@ -2,9 +2,9 @@ import { Locale, Text } from "locale.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry, DialogBox, Dropdown, CheckRow } from "components.slint";
 import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
-import { LabelColumn } from "form.slint";
+import { LabelColumn, FormRow } from "form.slint";
 import { Labels } from "download_row.slint";
 
 export struct RequestRow {
@@ -27,6 +27,13 @@ export struct RequestRow {
     more: int,
     // The address of a single link.
     url: string,
+    // How many files a paired device offers; 0 for anything else.
+    files: int,
+    // Their size, and the offer in words.
+    size: string,
+    offer: string,
+    // What is missing when there isn't enough room for them.
+    no-room: string,
     selected: bool,
 }
 
@@ -63,6 +70,17 @@ export global RequestsState {
     /// The only one chosen; empty when there are none or several.
     in property <RequestRow> shown;
     in-out property <bool> confirm-reject-all;
+    /// Where offered files go, and the room there.
+    in property <string> place;
+    in property <string> free;
+    /// The box with the options of an offer.
+    in-out property <bool> options-open;
+    in property <string> options-folder;
+    in property <[string]> options-queues;
+    in-out property <int> options-queue;
+    in-out property <bool> options-paused;
+    callback options-pick-folder();
+    callback options-accept();
     /// What was sent and answered is on show instead of what waits.
     in-out property <bool> history;
     /// Goes up when a key asks for the menu of the chosen ones.
@@ -118,7 +136,7 @@ component RequestFacts inherits Rectangle {
     if RequestsState.selected-count != 1: Note {
         text: RequestsState.selected-count > 1 ? @tr("{n} request chosen" | "{n} requests chosen" % RequestsState.selected-count) : "";
     }
-    column := LabelColumn { labels: [@tr("Link"), @tr("Sender"), @tr("Note")]; room: 100000px; }
+    column := LabelColumn { labels: [@tr("Link"), @tr("Sender"), @tr("Note"), @tr("Files"), @tr("Location")]; room: 100000px; }
     if RequestsState.selected-count == 1: scroll := ScrollView {
         y: 1px;
         height: parent.height - 1px;
@@ -130,9 +148,31 @@ component RequestFacts inherits Rectangle {
             padding-left: 16px;
             padding-right: 16px;
             spacing: 6px;
-            Text { text: root.item.title; color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; wrap: char-wrap; }
+            Text { text: root.item.files > 0 ? root.item.offer : root.item.title; color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; wrap: char-wrap; }
+            if root.item.no-room != "": Text { text: root.item.no-room; color: Theme.error; font-size: Type.body; wrap: word-wrap; }
+            if root.item.files > 0: VerticalLayout {
+                spacing: 6px;
+                for file[i] in root.item.links: FactLine { label: i == 0 ? @tr("Files") : ""; label-width: column.label-width; value: file; }
+                if root.item.more > 0: HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("and {n} more file" | "and {n} more files" % root.item.more);
+                        clicked => { RequestsState.expand(root.item.id); }
+                    }
+                }
+                if RequestsState.place != "": FactLine {
+                    label: @tr("Location");
+                    label-width: column.label-width;
+                    value: RequestsState.free != "" ? @tr("{0} · {1} free", RequestsState.place, RequestsState.free) : RequestsState.place;
+                }
+                FactLine {
+                    label: @tr("Note");
+                    label-width: column.label-width;
+                    value: @tr("Goes over the local network, straight from that device. Keep {} on until the transfer ends.", root.item.sender);
+                }
+            }
             if root.item.url != "": FactLine { label: @tr("Link"); label-width: column.label-width; value: root.item.url; tint: Theme.primary; }
-            FactLine { label: @tr("Sender"); label-width: column.label-width; value: root.item.sender + " · " + root.item.when; }
+            if root.item.files == 0: FactLine { label: @tr("Sender"); label-width: column.label-width; value: root.item.sender + " · " + root.item.when; }
             if root.item.local: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Local address"); tint: Theme.error; }
             if root.item.cookies || root.item.listed: FactLine {
                 label: root.item.local ? "" : @tr("Note");
@@ -140,8 +180,11 @@ component RequestFacts inherits Rectangle {
                 value: (root.item.cookies ? @tr("Came with sign-in details") : "") + (root.item.cookies && root.item.listed ? " · " : "")
                     + (root.item.listed ? @tr("Already in your list") : "");
             }
-            for link in root.item.links: Text { text: link; color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
-            if root.item.more > 0: HorizontalLayout {
+            if root.item.files == 0 && root.item.links.length > 0: VerticalLayout {
+                spacing: 6px;
+                for link in root.item.links: Text { text: link; color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
+            }
+            if root.item.more > 0 && root.item.files == 0: HorizontalLayout {
                 alignment: start;
                 Button {
                     text: @tr("and {n} more link" | "and {n} more links" % root.item.more);
@@ -266,7 +309,8 @@ component RequestTable inherits VerticalLayout {
         { title: @tr("Arrived"), x: root.rest + root.sender + root.host + root.note, width: root.when },
     ];
     pure function noted(r: RequestRow) -> string {
-        return r.local ? @tr("Local address") : r.listed ? @tr("Already in your list") : r.choose ? (r.torrent ? @tr("Files to choose") : @tr("Quality to choose"))
+        return r.files > 0 ? @tr("{n} file" | "{n} files" % r.files) + " · " + r.size
+            : r.local ? @tr("Local address") : r.listed ? @tr("Already in your list") : r.choose ? (r.torrent ? @tr("Files to choose") : @tr("Quality to choose"))
             : r.cookies ? @tr("Came with sign-in details") : "";
     }
     property <int> asked: RequestsState.menu-asked;
@@ -322,7 +366,7 @@ component RequestTable inherits VerticalLayout {
             }
             Cell { column: { x: 32px, width: root.rest - 32px }; text: row.title; tint: line.ink; }
             Cell { column: root.columns[1]; text: row.sender; tint: line.ink; }
-            if root.host > 0px: Cell { column: root.columns[2]; text: row.hosts; tint: line.ink; }
+            if root.host > 0px: Cell { column: root.columns[2]; text: row.files > 0 ? @tr("Local network") : row.hosts; tint: line.ink; }
             if root.note > 0px: Cell { column: root.columns[3]; text: root.noted(row); tint: row.local && !row.selected ? Theme.error : line.soft; }
             Cell { column: root.columns[4]; text: row.when; tint: line.soft; }
         }
@@ -402,6 +446,36 @@ component RequestBar inherits Rectangle {
         if root.waiting: IconButton { icon: Icons.more-vert; tooltip: @tr("More"); clicked => { root.more-menu(self.keyed); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
+}
+
+/// Where the files a device offers go, and when they start.
+export component OfferOptions inherits DialogBox {
+    title: @tr("Accept files");
+    confirm-text: @tr("Accept");
+    can-confirm: true;
+    accept => { RequestsState.options-accept(); }
+    cancel => { RequestsState.options-open = false; }
+    column := LabelColumn { labels: [@tr("Location"), @tr("Queue")]; room: root.box-width - 32px; }
+    FormRow {
+        label: @tr("Location");
+        label-width: column.label-width;
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: RequestsState.options-folder != "" ? RequestsState.options-folder : RequestsState.place;
+            color: Theme.on-surface;
+            font-size: Type.body;
+            overflow: elide;
+        }
+        Button { kind: ButtonKind.outlined; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { RequestsState.options-pick-folder(); } }
+    }
+    if RequestsState.options-queues.length > 1: Dropdown {
+        label: @tr("Queue");
+        label-width: column.label-width;
+        options: RequestsState.options-queues;
+        current <=> RequestsState.options-queue;
+    }
+    CheckRow { text: @tr("Add paused"); checked <=> RequestsState.options-paused; }
 }
 
 /// Downloads sent by the browser extension and other devices, waiting to be accepted.

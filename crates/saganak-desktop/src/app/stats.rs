@@ -6,7 +6,7 @@ use std::rc::Rc;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use saganak_domain::format;
-use saganak_domain::stats::{StatsPeriod, StatsReport};
+use saganak_domain::stats::{DEVICES, StatsPeriod, StatsReport};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -69,6 +69,15 @@ fn ranks(items: Vec<stats_view::Rank>) -> ModelRc<RankRow> {
             })
             .collect(),
     )
+}
+
+/// What a server is called; the files from paired devices count as one.
+fn domain(name: String) -> String {
+    if name == DEVICES {
+        texts().get("stats_devices", &[])
+    } else {
+        name
+    }
 }
 
 fn picked(period: StatsPeriod) -> Option<(Date, Date)> {
@@ -297,18 +306,22 @@ pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names,
     if r.uploaded == 0 {
         s.set_show_uploads(false);
     }
-    s.set_domains(ranks(v.domains));
+    let domains = v.domains.into_iter().map(|r| stats_view::Rank {
+        title: domain(r.title),
+        ..r
+    });
+    s.set_domains(ranks(domains.collect()));
     s.set_categories(ranks(v.categories));
     s.set_has_largest(v.largest.is_some());
     if let Some(x) = v.largest {
         s.set_largest_name(x.name.into());
-        s.set_largest_domain(x.domain.into());
+        s.set_largest_domain(domain(x.domain).into());
         s.set_largest_value(x.value.into());
     }
     s.set_has_fastest(v.fastest.is_some());
     if let Some(x) = v.fastest {
         s.set_fastest_name(x.name.into());
-        s.set_fastest_domain(x.domain.into());
+        s.set_fastest_domain(domain(x.domain).into());
         s.set_fastest_value(x.value.into());
     }
     s.set_all_bytes(v.all_bytes.into());

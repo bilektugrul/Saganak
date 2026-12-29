@@ -1729,6 +1729,11 @@ msgstr "Ayarlardaki kurala dön"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:ErrorStrip"
+msgid "The device didn't respond, retrying"
+msgstr "Cihaz yanıt vermedi, yeniden deneniyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:ErrorStrip"
 msgid "Server didn't respond, retrying"
 msgstr "Sunucu yanıt vermedi, yeniden denenecek"
 
@@ -1763,9 +1768,24 @@ msgid "Check connection"
 msgstr "Bağlantıyı denetle"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:DeviceStrip"
+msgid "Waiting for the device"
+msgstr "Cihaz bekleniyor"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:DeviceStrip"
+msgid "It goes on by itself once {} can be reached."
+msgstr "{} cihazına ulaşılınca kendiliğinden devam eder."
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:MissingStrip"
 msgid "The file was moved or deleted"
 msgstr "Dosya taşınmış ya da silinmiş"
+
+#: crates/saganak-desktop/ui/detail_tabs.slint
+msgctxt "desktop:MissingStrip"
+msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now."
+msgstr "Artık kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdi nerede olduğunu gösterin."
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:MissingStrip"
@@ -2635,6 +2655,11 @@ msgstr "Dosya bulunamadı"
 msgctxt "desktop:DownloadLine"
 msgid "Network rule: {}"
 msgstr "Ağ kuralı: {}"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Waiting for the device"
+msgstr "Cihaz bekleniyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
@@ -3594,6 +3619,33 @@ msgstr "Not"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestFacts"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "Location"
+msgstr "Konum"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "and {n} more file"
+msgid_plural "and {n} more files"
+msgstr[0] "ve {n} dosya daha"
+msgstr[1] "ve {n} dosya daha"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "{0} · {1} free"
+msgstr "{0} · {1} boş"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
+msgid "Goes over the local network, straight from that device. Keep {} on until the transfer ends."
+msgstr "Yerel ağdan, doğrudan o cihazdan iner. Aktarım bitene kadar {} açık kalmalı."
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestFacts"
 msgid "Local address"
 msgstr "Yerel adres"
 
@@ -3721,6 +3773,13 @@ msgstr "Geldi"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestTable"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
 msgid "Local address"
 msgstr "Yerel adres"
 
@@ -3743,6 +3802,11 @@ msgstr "Kalite seçilecek"
 msgctxt "desktop:RequestTable"
 msgid "Came with sign-in details"
 msgstr "Oturum bilgisiyle geldi"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestTable"
+msgid "Local network"
+msgstr "Yerel ağ"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestHistory"
@@ -3798,6 +3862,36 @@ msgstr "Bekleyen istekler"
 msgctxt "desktop:RequestBar"
 msgid "More"
 msgstr "Diğer"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:OfferOptions"
+msgid "Accept files"
+msgstr "Dosyaları kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:OfferOptions"
+msgid "Accept"
+msgstr "Kabul et"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:OfferOptions"
+msgid "Location"
+msgstr "Konum"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:OfferOptions"
+msgid "Queue"
+msgstr "Kuyruk"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:OfferOptions"
+msgid "Change"
+msgstr "Değiştir"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:OfferOptions"
+msgid "Add paused"
+msgstr "Duraklatılmış ekle"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
@@ -8447,6 +8541,26 @@ msgid "The sender no longer offers this file"
 msgstr "Gönderen bu dosyayı artık sunmuyor"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:offer_stopped"
+msgid "The sender stopped it"
+msgstr "Gönderen durdurdu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:offer_changed"
+msgid "The file changed on the sending device"
+msgstr "Dosya gönderen cihazda değişti"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:offer_gone"
+msgid "The file can no longer be read on the sending device"
+msgstr "Dosya gönderen cihazda artık okunamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:offer_unpaired"
+msgid "The devices are no longer paired"
+msgstr "Cihazlar artık eşleşmiş değil"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:net_wired"
 msgid "Wired"
 msgstr "Kablolu"
@@ -9680,6 +9794,29 @@ msgstr "{ $a1 } cihazını bekleyen çok fazla gönderim var"
 msgctxt "core:req_send_failed"
 msgid "Couldn't be sent to { $a1 }"
 msgstr "{ $a1 } cihazına gönderilemedi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:device_unknown"
+msgid "Paired device"
+msgstr "Eşleştirilmiş cihaz"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:stats_devices"
+msgid "Your devices"
+msgstr "Cihazlarınız"
+
+#. The number is { $a2 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:req_offer"
+msgid "{ $a1 } wants to send you { $a2 } file ({ $a3 })"
+msgid_plural "{ $a1 } wants to send you { $a2 } files ({ $a3 })"
+msgstr[0] "{ $a1 } size { $a2 } dosya göndermek istiyor ({ $a3 })"
+msgstr[1] "{ $a1 } size { $a2 } dosya göndermek istiyor ({ $a3 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:req_no_room"
+msgid "Not enough room: { $a1 } more is needed"
+msgstr "Yer yetmiyor: { $a1 } daha gerekli"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:send_several"
@@ -11225,6 +11362,16 @@ msgstr "Konum"
 msgctxt "core:fact_link"
 msgid "Link"
 msgstr "Bağlantı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_sent_by"
+msgid "Sent by"
+msgstr "Gönderen"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_over_network"
+msgid "{ $a1 } · over the local network, encrypted"
+msgstr "{ $a1 } · yerel ağdan, şifreli"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:fact_final"

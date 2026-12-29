@@ -15,6 +15,10 @@ error_unknown = Unexpected error
 error_missing_files = The torrent's files are no longer where they were saved
 error_torrent = Torrent error
 error_offer_ended = The sender no longer offers this file
+offer_stopped = The sender stopped it
+offer_changed = The file changed on the sending device
+offer_gone = The file can no longer be read on the sending device
+offer_unpaired = The devices are no longer paired
 net_wired = Wired
 net_wifi = Wi-Fi
 net_cellular = Mobile data
@@ -277,6 +281,14 @@ req_just_now = just now
 req_sending = Sent to { $a1 }; if it's off, it gets this later
 req_send_full = Too much already waits for { $a1 }
 req_send_failed = Couldn't be sent to { $a1 }
+device_unknown = Paired device
+stats_devices = Your devices
+# A device, the number of files and their size.
+req_offer = { $a2 ->
+    [one] { $a1 } wants to send you { $a2 } file ({ $a3 })
+   *[other] { $a1 } wants to send you { $a2 } files ({ $a3 })
+}
+req_no_room = Not enough room: { $a1 } more is needed
 send_several = Several devices…
 send_unreadable = { $a1 } can't be read
 req_accepted = { $a1 ->
@@ -602,6 +614,9 @@ fact_private_no = No
 fact_name = Name
 fact_location = Location
 fact_link = Link
+fact_sent_by = Sent by
+# $a1 is the name of a device.
+fact_over_network = { $a1 } · over the local network, encrypted
 fact_final = Final address
 fact_sources = Other sources
 fact_reply = Server response

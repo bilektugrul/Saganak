@@ -45,6 +45,8 @@ export struct DownloadRow {
     seeds: int,
     // The networks whose rule keeps it waiting, or its sharing; empty when none does.
     hold: string,
+    // Waits for the paired device that gives the file.
+    for-device: bool,
     // Why a torrent waits, as `Labels.wait` numbers it; -1 when it doesn't.
     wait: int,
     // Checking progress in thousandths; -1 when not checking.
@@ -362,6 +364,7 @@ export component DownloadLine inherits TableRow {
         if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
         if (root.item.status == 1 && root.item.scheduled != "") { return root.item.scheduled; }
         if (root.waits && root.item.hold != "") { return @tr("Network rule: {}", root.item.hold); }
+        if (root.item.for-device) { return @tr("Waiting for the device"); }
         return Labels.status(root.item.status);
     }
     property <string> torrent-state: {

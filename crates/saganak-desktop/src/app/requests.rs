@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use saganak_domain::download::StorageKind;
@@ -9,7 +10,7 @@ use saganak_domain::files;
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, SenderKind};
 use saganak_i18n::{Texts, texts};
 use saganak_service::requests::UNDO_MS;
-use saganak_service::{AcceptHow, AcceptQueue, Accepted, RequestPayload};
+use saganak_service::{AcceptHow, AcceptQueue, Accepted, OfferedFile, RequestPayload};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 
 use super::pick::{Ask, pick};
@@ -31,15 +32,27 @@ pub struct Links {
     pub names: Vec<String>,
     /// The address of a single link.
     pub url: Option<String>,
+    /// The size of the files a device offers; `names` has them with their own.
+    pub size: Option<String>,
 }
 
 impl Links {
-    fn of(received_at: i64, payload: &RequestPayload) -> Self {
+    fn of(received_at: i64, payload: &RequestPayload, bytes: impl Fn(u64) -> String) -> Self {
+        if let Some(offer) = &payload.offer {
+            let named = |f: &OfferedFile| format!("{} · {}", f.name, bytes(f.size));
+            return Self {
+                received_at,
+                names: offer.files.iter().map(named).collect(),
+                url: None,
+                size: Some(bytes(offer.files.iter().map(|f| f.size).sum())),
+            };
+        }
         let single = payload.add.items.len() == 1;
         Self {
             received_at,
             names: if single { Vec::new() } else { payload.names(UNFOLDED) },
             url: single.then(|| payload.add.items[0].url.clone()),
+            size: None,
         }
     }
 }
@@ -56,7 +69,16 @@ struct Page {
     guard: Option<Instant>,
     /// The page opened by itself, so the last answer goes back to the downloads.
     go_back: bool,
+    /// How many bytes more the files of a request need than there is room for.
+    no_room: BTreeMap<RequestId, u64>,
+    /// When the free space was read.
+    place_read: Option<Instant>,
+    /// The offer whose options are open, and the folder chosen for it.
+    options: Option<(RequestId, Option<PathBuf>)>,
 }
+
+/// How long the free space that was read is good for.
+const PLACE_KEPT: Duration = Duration::from_secs(10);
 
 /// How long Enter and Delete do nothing after the page opened by itself, as they may have been meant for what the person
 /// was typing.
@@ -144,6 +166,18 @@ pub fn request_row(r: &IncomingRequest, links: &Links, unfolded: bool, listed: b
             i32::try_from(total.saturating_sub(shown)).unwrap_or(i32::MAX)
         },
         url: links.url.as_deref().map_or_default(saganak_service::mask).into(),
+        files: if links.size.is_some() {
+            i32::try_from(r.items).unwrap_or(i32::MAX)
+        } else {
+            0
+        },
+        offer: links
+            .size
+            .as_ref()
+            .map_or_default(|size| t.texts.get("req_offer", &[&r.sender.name, &r.items, size]))
+            .into(),
+        size: links.size.as_deref().unwrap_or_default().into(),
+        no_room: SharedString::new(),
         selected: false,
     }
 }
@@ -234,6 +268,7 @@ impl Presenter {
         let order: Vec<RequestId> = waiting.iter().map(|r| r.id).collect();
         let (rows, old) = PAGE.with_borrow_mut(|page| {
             page.links.retain(|id, _| order.contains(id));
+            page.no_room.retain(|id, _| order.contains(id));
             page.unfolded.retain(|id| order.contains(id));
             let state = self.state.borrow();
             let known: HashSet<&str> = state.items.iter().map(|d| d.url.as_str()).collect();
@@ -242,11 +277,16 @@ impl Presenter {
                 .map(|r| {
                     if page.links.get(&r.id).is_none_or(|l| l.received_at != r.received_at) {
                         let payload = self.service.request_payload(r.id).unwrap_or_default();
-                        page.links.insert(r.id, Links::of(r.received_at, &payload));
+                        page.links
+                            .insert(r.id, Links::of(r.received_at, &payload, |b| self.bytes(b)));
                     }
                     let links = page.links.get(&r.id).cloned().unwrap_or_default();
                     let listed = links.url.as_deref().is_some_and(|u| known.contains(u));
-                    request_row(r, &links, page.unfolded.contains(&r.id), listed, &t)
+                    let mut row = request_row(r, &links, page.unfolded.contains(&r.id), listed, &t);
+                    if let Some(more) = page.no_room.get(&r.id) {
+                        row.no_room = texts().get("req_no_room", &[&self.bytes(*more)]).into();
+                    }
+                    row
                 })
                 .collect();
             let old = std::mem::replace(&mut page.order, order.clone());
@@ -266,7 +306,7 @@ impl Presenter {
         keep_rows(&kept, rows, |m| st.set_waiting(m));
         keep_rows(&st.get_answered(), answered, |m| st.set_answered(m));
         st.set_count(i32::try_from(order.len()).unwrap_or(i32::MAX));
-        Self::paint_chosen(&st);
+        self.paint_chosen(&st);
         if !same && w.get_section() == 4 && !w.get_modal_open() {
             w.invoke_restore_focus();
         }
@@ -277,7 +317,7 @@ impl Presenter {
     }
 
     /// Marks the chosen requests and tells the page about them.
-    fn paint_chosen(st: &RequestsState<'_>) {
+    fn paint_chosen(&self, st: &RequestsState<'_>) {
         let (order, chosen) = PAGE.with_borrow(|p| (p.order.clone(), p.selection.clone()));
         let rows = st.get_waiting();
         let mut only = None;
@@ -291,17 +331,53 @@ impl Presenter {
                 rows.set_row_data(i, row);
             }
         }
-        st.set_shown(only.unwrap_or_default());
+        let only = only.unwrap_or_default();
+        if only.files > 0 {
+            self.read_place();
+        }
+        st.set_shown(only);
         st.set_selected_count(i32::try_from(chosen.selected.len()).unwrap_or(i32::MAX));
         st.set_focused(chosen.focus.map_or(-1, ui_id));
         let at = chosen.focus.and_then(|f| order.iter().position(|id| *id == f));
         st.set_focused_row(at.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1));
     }
 
+    /// Shows where offered files go and how much room there is.
+    fn read_place(&self) {
+        let fresh = PAGE.with_borrow_mut(|p| {
+            let fresh = p.place_read.is_some_and(|at| at.elapsed() < PLACE_KEPT);
+            if !fresh {
+                p.place_read = Some(Instant::now());
+            }
+            fresh
+        });
+        if fresh {
+            return;
+        }
+        let dir = {
+            let s = self.settings.borrow();
+            match (s.storage_kind, &s.storage_dir) {
+                (StorageKind::Path, Some(dir)) => PathBuf::from(dir),
+                _ => self.adding.default_dir().to_owned(),
+            }
+        };
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            let free = service.free_space(&dir);
+            later(move |p| {
+                if let Some(w) = p.window() {
+                    let st = RequestsState::get(&w);
+                    st.set_place(dir.display().to_string().into());
+                    st.set_free(free.map_or_default(|b| p.bytes(b)).into());
+                }
+            });
+        });
+    }
+
     fn choose_requests(&self, change: impl FnOnce(&mut Selection<RequestId>, &[RequestId])) {
         PAGE.with_borrow_mut(|p| change(&mut p.selection, &p.order));
         if let Some(w) = self.window() {
-            Self::paint_chosen(&RequestsState::get(&w));
+            self.paint_chosen(&RequestsState::get(&w));
         }
     }
 
@@ -471,11 +547,17 @@ impl Presenter {
     }
 
     fn accepted(&self, done: &Accepted, one: bool) {
+        if !done.no_room.is_empty() {
+            PAGE.with_borrow_mut(|p| p.no_room.extend(done.no_room.iter().copied()));
+            self.requests_changed();
+        }
         if let (true, [id]) = (one, done.choose.as_slice()) {
             self.request_options(*id);
         } else if !done.choose.is_empty() {
             let text = texts().get("req_accepted_choose", &[&done.accepted, &done.choose.len()]);
             self.snack(&text, SnackAction::None);
+        } else if let Some((_, more)) = done.no_room.first() {
+            self.snack(&texts().get("req_no_room", &[&self.bytes(*more)]), SnackAction::None);
         } else if done.accepted > 0 {
             self.snack(&texts().get("req_accepted", &[&done.accepted]), SnackAction::None);
         }
@@ -483,6 +565,10 @@ impl Presenter {
 
     /// Opens the add window with what the request carries; it is accepted once that is added.
     pub(super) fn request_options(&self, id: RequestId) {
+        if self.service.request(id).is_some_and(|r| r.kind == RequestKind::Files) {
+            self.open_offer_options(id);
+            return;
+        }
         let Some(payload) = self.service.open_request(id) else {
             return;
         };
@@ -491,6 +577,60 @@ impl Presenter {
         request.focus_clip = payload.clip;
         request.incoming = Some(id);
         self.adding.open(request, self.decimal());
+    }
+
+    /// Asks where the offered files go and when they start.
+    fn open_offer_options(&self, id: RequestId) {
+        let Some(w) = self.window() else { return };
+        PAGE.with_borrow_mut(|p| p.options = Some((id, None)));
+        let settings = self.settings.borrow().clone();
+        let names = settings.queues.iter().map(|q| q.name.clone());
+        let main = texts().get("queue_main", &[]);
+        let queues: Vec<String> = std::iter::once(main).chain(names).collect();
+        let default = settings.default_queue.and_then(|name| {
+            let at = settings.queues.iter().position(|q| q.name == name)?;
+            i32::try_from(at + 1).ok()
+        });
+        let st = RequestsState::get(&w);
+        st.set_options_queues(model(queues.into_iter().map(SharedString::from).collect()));
+        st.set_options_queue(default.unwrap_or(0));
+        st.set_options_paused(false);
+        st.set_options_folder(SharedString::new());
+        st.set_options_open(true);
+    }
+
+    pub(super) fn pick_offer_folder(&self) {
+        let Some(w) = self.window() else { return };
+        let dialog = rfd::AsyncFileDialog::new().set_directory(self.adding.default_dir());
+        pick(w.window(), dialog, Ask::Folder, |p, dir| {
+            if let Some(w) = p.window() {
+                RequestsState::get(&w).set_options_folder(dir.display().to_string().into());
+            }
+            PAGE.with_borrow_mut(|page| {
+                if let Some((_, folder)) = &mut page.options {
+                    *folder = Some(dir);
+                }
+            });
+        });
+    }
+
+    pub(super) fn accept_offer(&self) {
+        let options = PAGE.with_borrow_mut(|p| p.options.take());
+        let (Some((id, folder)), Some(w)) = (options, self.window()) else {
+            return;
+        };
+        let st = RequestsState::get(&w);
+        st.set_options_open(false);
+        let names: Vec<String> = self.settings.borrow().queues.iter().map(|q| q.name.clone()).collect();
+        let accept = AcceptHow {
+            paused: st.get_options_paused(),
+            queue: match list::queue_at(st.get_options_queue(), &names) {
+                Some(list::Queue::Named(name)) => AcceptQueue::Named(name),
+                _ => AcceptQueue::Main,
+            },
+            folder: folder.map(|dir| (StorageKind::Path, Some(dir.display().to_string()))),
+        };
+        self.accept_as(vec![id], accept);
     }
 
     pub(super) fn reject(&self, ids: Vec<RequestId>) {

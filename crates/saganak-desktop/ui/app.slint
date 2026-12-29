@@ -22,7 +22,7 @@ import { FactCell } from "detail_parts.slint";
 import { StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogMenu, LogState, LogRow } from "logs.slint";
-import { RequestsPane, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
+import { RequestsPane, OfferOptions, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
 import { RuleColumn, RuleCell, RuleRow } from "network_rules.slint";
 import { SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
 import { DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
@@ -175,6 +175,7 @@ export component AppWindow inherits Window {
     in property <bool> selection-can-show;
     in property <bool> selection-all-torrents;
     in property <bool> selection-all-files;
+    in property <bool> selection-no-links;
     in property <string> selected-size;
     in property <string> status-count;
     in property <string> status-active;
@@ -317,7 +318,7 @@ export component AppWindow inherits Window {
         || DiagnoseState.open || ExtensionState.open || ShareAskState.open || SendFilesState.open
         || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
-        || RequestsState.confirm-reject-all;
+        || RequestsState.confirm-reject-all || RequestsState.options-open;
 
     // The sections in the order the sidebar shows them, for Ctrl+Tab.
     pure function rail-place(s: int) -> int { return s == 0 ? 0 : s == 4 ? 1 : s + 1; }
@@ -529,6 +530,7 @@ export component AppWindow inherits Window {
                     selection-held: root.selection-held;
                     selection-all-torrents: root.selection-all-torrents;
                     selection-all-files: root.selection-all-files;
+                    selection-no-links: root.selection-no-links;
                     category-filter: root.category-filter;
                     status-filter: root.status-filter;
                     keep-deleted: root.keep-deleted;
@@ -805,6 +807,7 @@ export component AppWindow inherits Window {
         }
     }
 
+    if RequestsState.options-open: OfferOptions { }
     if RequestsState.confirm-reject-all: DialogBox {
         title: @tr("Reject all requests?");
         confirm-text: @tr("Reject all");

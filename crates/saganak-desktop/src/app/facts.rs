@@ -169,7 +169,11 @@ fn file_lines(t: &Texts, d: &Download, x: &Detail, location: &str) -> Vec<FactCe
     let mut lines = vec![
         cell(t, "fact_name", d.file_name.as_str()),
         cell(t, "fact_location", location),
-        cell(t, "fact_link", d.url.as_str()),
+        if x.sender.is_empty() {
+            cell(t, "fact_link", d.url.as_str())
+        } else {
+            cell(t, "fact_sent_by", t.get("fact_over_network", &[&x.sender]))
+        },
     ];
     if let Some(url) = d.final_url.as_deref().filter(|u| *u != d.url && !u.is_empty()) {
         lines.push(cell(t, "fact_final", url));

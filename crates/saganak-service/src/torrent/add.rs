@@ -410,11 +410,4 @@ impl crate::DownloadService {
         let (_, dir) = self.inner.torrent_dir(&StorageTarget::default());
         self.free_space(&dir?)
     }
-
-    /// Free bytes where `dir` is, or on its nearest existing parent.
-    pub fn free_space(&self, dir: &std::path::Path) -> Option<u64> {
-        dir.ancestors()
-            .find(|d| d.exists())
-            .and_then(|d| saganak_engine::available_space(d).ok())
-    }
 }

@@ -158,6 +158,8 @@ pub struct Merge {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Detail {
     pub percent: String,
+    /// The paired device that gives the file.
+    pub sender: String,
     pub sizes: String,
     pub segments: Vec<(f32, f32, bool)>,
     pub running: bool,
@@ -624,6 +626,7 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
     let reply = d.failure.as_ref().and_then(|e| e.message.clone()).unwrap_or_default();
     let checksum = d.checksum.as_ref();
     Detail {
+        sender: String::new(),
         percent: if total > 0 {
             saganak_i18n::texts().percent((downloaded.min(total) * 100).checked_div(total).unwrap_or(0))
         } else {

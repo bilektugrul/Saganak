@@ -40,8 +40,8 @@ mod zip;
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
 pub use devices::{
-    Device, DeviceKind, Found, PairError, PairView, RefusedFiles, SendingStats, ShareFile, sendable_item,
-    sendable_torrent,
+    Device, DeviceKind, Found, PairError, PairView, RefusedFiles, SendingStats, ShareFile, offer_ended_text,
+    sendable_item, sendable_torrent,
 };
 pub use events::{
     ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, SourceStats, ThreadState, ThreadStats,

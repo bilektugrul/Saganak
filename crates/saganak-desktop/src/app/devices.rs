@@ -185,6 +185,11 @@ impl Presenter {
         let names = Names::new(&texts());
         let now = now_ms();
         let devices = self.service.devices();
+        let named = devices.iter().map(|d| (d.id.clone(), d.name.clone())).collect();
+        if self.state.borrow().devices != named {
+            self.state.borrow_mut().devices = named;
+            self.refresh();
+        }
         let st = main.global::<DevicesState>();
         st.set_targets(ModelRc::new(VecModel::from(targets(&devices, "send:"))));
         st.set_file_targets(ModelRc::new(VecModel::from(file_targets(&devices))));

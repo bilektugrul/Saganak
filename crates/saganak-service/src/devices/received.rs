@@ -14,6 +14,19 @@ use super::messages::sender_key;
 use crate::events::ServiceEvent;
 use crate::service::{DownloadService, Inner};
 
+/// Why files are no longer offered, from the failure of their download; `None` when nothing more is known.
+pub fn offer_ended_text(d: &Download) -> Option<String> {
+    let failure = d.failure.as_ref().filter(|f| f.kind == ErrorKind::OfferEnded)?;
+    let key = match failure.message.as_deref()? {
+        "stopped" => "offer_stopped",
+        "changed" => "offer_changed",
+        "gone" => "offer_gone",
+        "unpaired" => "offer_unpaired",
+        _ => return None,
+    };
+    Some(saganak_i18n::texts().get(key, &[]))
+}
+
 /// The most news one message carries.
 const MAX_NEWS: usize = 1000;
 

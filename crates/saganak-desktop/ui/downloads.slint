@@ -87,6 +87,8 @@ export component DownloadsPane inherits Rectangle {
     in property <bool> selection-all-torrents;
     /// Each chosen download is one whole file.
     in property <bool> selection-all-files;
+    /// All of them come from paired devices, so there is no link to copy or send.
+    in property <bool> selection-no-links;
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
     in property <bool> keep-deleted;
@@ -180,6 +182,8 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-multi;
     // Files can be sent to a paired device.
     property <bool> menu-files;
+    property <bool> menu-links;
+    property <bool> menu-no-links;
     property <bool> menu-blocked;
     property <bool> menu-by-keys;
     callback row-right-clicked(int);
@@ -469,13 +473,13 @@ export component DownloadsPane inherits Rectangle {
         { id: "t-export-private", text: root.menu-multi ? "" : @tr("Save it with its trackers…"), icon: Icons.download-o },
     ];
     property <[MenuEntry]> download-entries: [
-        { id: "refresh", text: root.menu-finished ? "" : @tr("Refresh link"), icon: Icons.link-o },
+        { id: "refresh", text: root.menu-finished || root.menu-no-links ? "" : @tr("Refresh link"), icon: Icons.link-o },
         { id: "limits", text: root.menu-finished ? "" : @tr("Speed & connections"), icon: Icons.speed-o },
-        { id: "mirrors", text: root.menu-finished || root.menu-stream ? "" : @tr("Sources"), icon: Icons.dns-o },
+        { id: "mirrors", text: root.menu-finished || root.menu-stream || root.menu-no-links ? "" : @tr("Sources"), icon: Icons.dns-o },
         { id: "stream", text: root.menu-stream ? @tr("Stream manager") : "", icon: Icons.list },
         { id: "sources", text: root.menu-stream ? @tr("Mirror details") : "", icon: Icons.dns-o },
         { id: "checksum", text: root.menu-finished ? @tr("Verify checksum") : "", icon: Icons.verified-user-o },
-        { id: "diagnose", text: root.menu-failed && !root.menu-finished ? @tr("Check connection") : "", icon: Icons.wifi-o },
+        { id: "diagnose", text: root.menu-failed && !root.menu-finished && !root.menu-no-links ? @tr("Check connection") : "", icon: Icons.wifi-o },
     ];
     property <[MenuEntry]> copy-entries: [
         { id: "t-magnet", text: @tr("Magnet link"), icon: Icons.magnet-o },
@@ -506,6 +510,8 @@ export component DownloadsPane inherits Rectangle {
         root.menu-file-kept = row.file-kept;
         root.menu-has-page = row.has-page;
         root.menu-torrent = root.menu-multi ? root.selection-all-torrents : row.torrent;
+        root.menu-no-links = root.selection-no-links;
+        root.menu-links = !root.selection-no-links && DevicesState.targets.length > 0;
         root.menu-files = root.selection-all-files && DevicesState.file-targets.length > 0;
         root.menu-stream = row.stream;
         root.menu-failed = row.status == S.failed || row.error-kind >= 0;
@@ -556,7 +562,7 @@ export component DownloadsPane inherits Rectangle {
         ];
         entries: root.menu-multi && root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
-            { id: "copy", text: @tr("Copy links"), icon: Icons.link-o, shortcut: "Ctrl+C" },
+            { id: "copy", text: root.menu-no-links ? "" : @tr("Copy links"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { separator: true },
             { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o, shortcut: "Del" },
         ] : root.menu-multi ? [
@@ -564,26 +570,26 @@ export component DownloadsPane inherits Rectangle {
             { id: "pause", text: @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P", off: !root.menu-can-pause },
             { id: root.menu-held ? "run-anyway" : "", text: root.menu-held ? @tr("Download anyway") : "", icon: Icons.play-arrow },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : root.menu-no-links ? "" : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
             { id: root.menu-files ? "file-menu" : "", text: root.menu-files ? @tr("Send file to device") : "", icon: Icons.devices-o, sub: true },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
+            { id: root.menu-links ? "send-menu" : "", text: root.menu-links ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
-            { id: "again", text: @tr("Download again"), icon: Icons.refresh },
-            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
+            { id: "again", text: root.menu-no-links ? "" : @tr("Download again"), icon: Icons.refresh },
+            { id: "copy", text: root.menu-no-links ? "" : @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { id: root.menu-has-page ? "source" : "", text: root.menu-has-page ? @tr("Open source page") : "", icon: Icons.open-in-new },
             { id: root.menu-file-kept ? "folder" : "", text: root.menu-file-kept ? @tr("Show in folder") : "", icon: Icons.folder-open-o },
             { separator: true },
             { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o, shortcut: "Del" },
         ] : root.menu-missing ? [
             { id: "locate", text: @tr("Find the file"), icon: Icons.search },
-            { id: "restart", text: @tr("Download again"), icon: Icons.refresh },
-            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
+            { id: "restart", text: root.menu-no-links ? "" : @tr("Download again"), icon: Icons.refresh },
+            { id: "copy", text: root.menu-no-links ? "" : @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
             { separator: true },
@@ -591,13 +597,13 @@ export component DownloadsPane inherits Rectangle {
         ] : root.menu-finished ? [
             { id: "open", text: @tr("Open"), icon: Icons.open-in-new, shortcut: "Enter" },
             { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o, shortcut: "Ctrl+Shift+O" },
-            { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
+            { id: "restart", text: root.menu-no-links ? "" : @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "" : "download-menu", text: root.menu-torrent ? "" : @tr("Download…"), icon: Icons.download-o, sub: true },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : root.menu-no-links ? "" : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
             { separator: DevicesState.targets.length > 0 },
             { id: root.menu-files ? "file-menu" : "", text: root.menu-files ? @tr("Send file to device") : "", icon: Icons.devices-o, sub: true },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
+            { id: root.menu-links ? "send-menu" : "", text: root.menu-links ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
             { separator: true },
@@ -610,10 +616,10 @@ export component DownloadsPane inherits Rectangle {
             { id: root.menu-held ? "run-anyway" : "", text: root.menu-held ? @tr("Download anyway") : "", icon: Icons.play-arrow },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "" : "download-menu", text: root.menu-torrent ? "" : @tr("Download…"), icon: Icons.download-o, sub: true },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : root.menu-no-links ? "" : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
             { id: root.menu-files ? "file-menu" : "", text: root.menu-files ? @tr("Send file to device") : "", icon: Icons.devices-o, sub: true },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
+            { id: root.menu-links ? "send-menu" : "", text: root.menu-links ? @tr("Send link to device") : "", icon: Icons.link-o, sub: true },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },

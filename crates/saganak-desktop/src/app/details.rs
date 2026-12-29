@@ -8,7 +8,7 @@ use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::{Download, DownloadId, Status, StorageKind};
 use saganak_domain::format;
 use saganak_i18n::texts;
-use saganak_service::{LiveStats, RefreshResult};
+use saganak_service::{LiveStats, RefreshResult, offer_ended_text};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::facts::{self, Cells};
@@ -59,10 +59,14 @@ fn source_row(s: &SourceLine) -> SourceRow {
 }
 
 /// The only server of a download that has no other sources.
-fn one_source(d: &Download, live: Option<&LiveStats>, speed: &str, f: &Formats<'_>) -> SourceRow {
+fn one_source(d: &Download, live: Option<&LiveStats>, x: &detail::Detail, f: &Formats<'_>) -> SourceRow {
     SourceRow {
-        host: list::site_of(&d.url).into(),
-        speed: text(speed),
+        host: if x.sender.is_empty() {
+            list::site_of(&d.url).into()
+        } else {
+            text(&x.sender)
+        },
+        speed: text(&x.speed),
         downloaded: format::bytes(live.map_or(d.downloaded_bytes, |l| l.downloaded), f.decimal).into(),
         connections: live.map_or(-1, |l| i32::try_from(l.connections).unwrap_or(i32::MAX)),
         ..SourceRow::default()
@@ -115,6 +119,7 @@ impl Presenter {
             PartSort::of(state.get_parts_sort()).is_some_and(PartSort::is_live)
         };
         state.set_parts_hold(self.holds_rows(id, live_order));
+        state.set_sender(self.state.borrow().sender(&download).unwrap_or_default().into());
         fill(&state, &download, live.as_ref(), &formats, &self.location_of(&download));
         let missing = download.status == Status::Completed && self.is_missing(id);
         state.set_file_missing(missing);
@@ -473,11 +478,18 @@ pub fn show_cells(s: &DetailState<'_>, cells: Cells) {
 /// Puts a download's details into the pane's properties; the table of a torrent is filled by its own figures.
 pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, location: &str) {
     let mut x = detail::build(d, live, f, Instant::now());
+    if d.from_device() {
+        x.sender = s.get_sender().into();
+    }
     let retrying = d.status == Status::Connecting && d.failure.is_some();
     s.set_found(true);
     s.set_category(list::category_index(d.category()));
     s.set_status(list::status_index(d.status));
-    s.set_error_kind(if d.status == Status::Failed || !retrying {
+    s.set_waits_device(d.waits_for_device());
+    s.set_error_note(offer_ended_text(d).unwrap_or_default().into());
+    s.set_error_kind(if d.waits_for_device() {
+        -1
+    } else if d.status == Status::Failed || !retrying {
         d.failure.as_ref().map_or(-1, |e| list::error_index(e.kind))
     } else {
         -1
@@ -533,7 +545,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     if s.get_tab() == SOURCES {
         let several = x.parts.take().map_or_default(|p| p.sources);
         if several.is_empty() {
-            let row = vec![one_source(d, live, &x.speed, f)];
+            let row = vec![one_source(d, live, &x, f)];
             keep_rows(&s.get_parts_sources(), row, |m| s.set_parts_sources(m));
         } else {
             fill_sources(s, several);
