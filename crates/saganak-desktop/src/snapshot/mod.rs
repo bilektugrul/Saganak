@@ -1487,9 +1487,16 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.global::<crate::RequestsState>().set_count(0);
     app.set_update_version("0.5.1".into());
     let update = save(window, "list-update.png", 1500, 760);
+    let failed = pick(
+        "Güncelleme indirilemedi: İndirilen dosya bozuk; yeniden deneyin",
+        "Could not download the update: The downloaded file is damaged; try again",
+    );
+    app.set_update_error(failed.into());
+    let error = save(window, "list-update-error.png", 1500, 760);
+    app.set_update_error(SharedString::new());
     app.set_update_version(SharedString::new());
     let bar = app.global::<crate::Theme>().get_surface_container();
-    for pixels in [link, requests, update] {
+    for pixels in [link, requests, update, error] {
         check_offer_bar(&pixels, bar);
     }
 }

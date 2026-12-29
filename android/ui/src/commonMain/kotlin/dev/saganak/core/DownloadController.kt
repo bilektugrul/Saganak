@@ -119,13 +119,13 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     /** Null when there is nothing newer; the failure when the check could not be made. */
     suspend fun checkUpdate(current: String): Result<FfiRelease?> =
-        runCatching { core.checkUpdate(current) }.onSuccess { _update.value = it }
+        runCatching { core.checkUpdate(current) }.readable().onSuccess { _update.value = it }
 
     fun dismissUpdate() {
         _update.value = null
     }
 
-    suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> = runCatching { core.downloadUpdate(release, dir) }
+    suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> = runCatching { core.downloadUpdate(release, dir) }.readable()
 
     fun exportBackup(): String = core.exportBackup()
 
@@ -354,6 +354,8 @@ class DownloadController private constructor() : Listener, SettingsSource {
         is CoreException.Quota -> DownloadError.Quota(code, text)
         is CoreException.Failed -> DownloadError.Network(reason)
     }
+
+    private fun <T> Result<T>.readable(): Result<T> = recoverCatching { throw if (it is CoreException) it.toError() else it }
 
     /** Reads a video page, or with [playlist] a playlist or channel, with yt-dlp. */
     suspend fun videoPage(url: String, playlist: Boolean): VideoPage =

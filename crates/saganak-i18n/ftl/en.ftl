@@ -151,6 +151,8 @@ ext_stale = Not seen for over two months
 ext_repair = The browser can't reach Sağanak's helper
 ext_failed = Couldn't get the extension: { $a1 }
 update_failed = Could not check for updates: { $a1 }
+update_download_failed = Could not download the update: { $a1 }
+update_install_failed = Could not install the update
 update_damaged = The downloaded file is damaged; try again
 
 log_converting = Making the { $a1 } file with ffmpeg

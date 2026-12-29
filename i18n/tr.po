@@ -2841,13 +2841,13 @@ msgstr "Sağanak {} çıktı"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "It downloads and installs; Sağanak closes while it does."
-msgstr "İndirilip kurulur; kurulum sırasında Sağanak kapanır."
+msgid "Downloading… {}%"
+msgstr "İndiriliyor… %{}"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Downloading… {}%"
-msgstr "İndiriliyor… %{}"
+msgid "It downloads and installs; Sağanak closes while it does."
+msgstr "İndirilip kurulur; kurulum sırasında Sağanak kapanır."
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -8803,6 +8803,16 @@ msgid "Could not check for updates: { $a1 }"
 msgstr "Güncellemeler denetlenemedi: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_download_failed"
+msgid "Could not download the update: { $a1 }"
+msgstr "Güncelleme indirilemedi: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_install_failed"
+msgid "Could not install the update"
+msgstr "Güncelleme kurulamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:update_damaged"
 msgid "The downloaded file is damaged; try again"
 msgstr "İndirilen dosya bozuk; yeniden deneyin"
@@ -13810,6 +13820,11 @@ msgstr "En yeni sürüm sizde (%1$s)"
 msgctxt "android:update_failed"
 msgid "Could not check for updates: %1$s"
 msgstr "Güncellemeler denetlenemedi: %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_download_failed"
+msgid "Could not download the update: %1$s"
+msgstr "Güncelleme indirilemedi: %1$s"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_proxy"

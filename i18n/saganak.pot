@@ -2815,12 +2815,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "It downloads and installs; Sağanak closes while it does."
+msgid "Downloading… {}%"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Downloading… {}%"
+msgid "It downloads and installs; Sağanak closes while it does."
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -8766,6 +8766,16 @@ msgid "Could not check for updates: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_download_failed"
+msgid "Could not download the update: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_install_failed"
+msgid "Could not install the update"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:update_damaged"
 msgid "The downloaded file is damaged; try again"
 msgstr ""
@@ -13751,6 +13761,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_failed"
 msgid "Could not check for updates: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_download_failed"
+msgid "Could not download the update: %1$s"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

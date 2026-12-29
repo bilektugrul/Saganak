@@ -1,9 +1,11 @@
 //! Offering a newer Sağanak: the check at start, the banner, and installing it.
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use saganak_i18n::texts;
+use saganak_net::DownloadError;
 use saganak_service::Release;
 use slint::SharedString;
 
@@ -44,6 +46,7 @@ impl Presenter {
     pub(super) fn update_later(&self) {
         if let Some(w) = self.window() {
             w.set_update_version(SharedString::new());
+            w.set_update_error(SharedString::new());
         }
     }
 
@@ -53,6 +56,7 @@ impl Presenter {
             return;
         };
         if let Some(w) = self.window() {
+            w.set_update_error(SharedString::new());
             w.set_update_progress(0.0);
         }
         let service = self.service.clone();
@@ -69,23 +73,24 @@ impl Presenter {
                     });
                 })
                 .await;
-            later(move |p| match result {
-                Ok(path) => {
-                    if crate::os::update::install(&path) {
-                        crate::os::tray::remove();
-                        let _ = slint::quit_event_loop();
-                    } else if let Some(w) = p.window() {
-                        w.set_update_progress(-1.0);
-                    }
-                }
-                Err(e) => {
-                    if let Some(w) = p.window() {
-                        w.set_update_progress(-1.0);
-                    }
-                    let status = texts().get("update_failed", &[&e.to_string()]);
-                    p.with_settings(|st| st.set_update_status(status.into()));
-                }
-            });
+            later(move |p| p.update_fetched(result));
         });
+    }
+
+    fn update_fetched(&self, result: Result<PathBuf, DownloadError>) {
+        let error = match result {
+            Ok(path) if crate::os::update::install(&path) => {
+                crate::os::tray::remove();
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            Ok(_) => texts().get("update_install_failed", &[]),
+            Err(e) => texts().get("update_download_failed", &[&e]),
+        };
+        if let Some(w) = self.window() {
+            w.set_update_progress(-1.0);
+            w.set_update_error(error.as_str().into());
+        }
+        self.with_settings(|st| st.set_update_status(error.into()));
     }
 }

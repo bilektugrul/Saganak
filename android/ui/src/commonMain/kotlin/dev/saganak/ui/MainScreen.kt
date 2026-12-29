@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import dev.saganak.core.errorText
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedContent
@@ -454,7 +455,7 @@ fun MainScreen(
                         updateScope.launch {
                             vm.downloadUpdate(r, platform.updateDir)
                                 .onSuccess { platform.installApk(it) }
-                                .onFailure { e -> platform.toast(e.message ?: "") }
+                                .onFailure { e -> platform.toast(getString(Res.string.update_download_failed, e.message ?: "")) }
                             updating = false
                         }
                     },

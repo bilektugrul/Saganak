@@ -716,6 +716,7 @@
     <string name="update_check_now">Check now</string>
     <string name="update_none">You have the newest version (%1$s)</string>
     <string name="update_failed">Could not check for updates: %1$s</string>
+    <string name="update_download_failed">Could not download the update: %1$s</string>
     <string name="settings_proxy">Proxy</string>
     <string name="settings_proxy_system">System</string>
     <string name="settings_proxy_none">None</string>

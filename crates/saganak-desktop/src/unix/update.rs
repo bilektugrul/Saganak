@@ -25,5 +25,8 @@ pub fn install(installer: &Path) -> bool {
     let replaced = std::fs::copy(installer, &fresh).is_ok()
         && std::fs::set_permissions(&fresh, std::fs::Permissions::from_mode(0o755)).is_ok()
         && std::fs::rename(&fresh, &current).is_ok();
+    if !replaced {
+        let _ = std::fs::remove_file(&fresh);
+    }
     replaced && Command::new(&current).spawn().is_ok()
 }

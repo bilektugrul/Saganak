@@ -705,6 +705,7 @@
     <string name="update_check_now">Şimdi denetle</string>
     <string name="update_none">En yeni sürüm sizde (%1$s)</string>
     <string name="update_failed">Güncellemeler denetlenemedi: %1$s</string>
+    <string name="update_download_failed">Güncelleme indirilemedi: %1$s</string>
     <string name="settings_proxy">Vekil sunucu</string>
     <string name="settings_proxy_system">Sistem</string>
     <string name="settings_proxy_none">Yok</string>
