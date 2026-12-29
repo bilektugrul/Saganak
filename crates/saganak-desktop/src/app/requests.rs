@@ -133,7 +133,11 @@ pub fn request_row(r: &IncomingRequest, links: &Links, unfolded: bool, listed: b
         browser: r.sender.kind == SenderKind::Extension
             && matches!(r.kind, RequestKind::Links | RequestKind::Torrent)
             && links.url.as_deref().and_then(kept_address).is_some(),
-        links: model(links.names[..shown].iter().map(SharedString::from).collect()),
+        links: if shown == 0 {
+            ModelRc::default()
+        } else {
+            model(links.names[..shown].iter().map(SharedString::from).collect())
+        },
         more: if links.names.is_empty() {
             0
         } else {
@@ -205,6 +209,17 @@ fn keep_chosen(s: &mut Selection<RequestId>, old: &[RequestId], new: &[RequestId
     }
 }
 
+/// Takes over the mark and the links of the row shown now, as another model of the same links counts as a change.
+fn like_kept(mut row: RequestRow, kept: Option<RequestRow>) -> RequestRow {
+    if let Some(kept) = kept.filter(|k| k.id == row.id) {
+        row.selected = kept.selected;
+        if kept.links.iter().eq(row.links.iter()) {
+            row.links = kept.links;
+        }
+    }
+    row
+}
+
 impl Presenter {
     pub(super) fn requests_changed(&self) {
         let list = self.service.requests();
@@ -238,11 +253,18 @@ impl Presenter {
             keep_chosen(&mut page.selection, &old, &order);
             (rows, old)
         });
+        let answered = answered.iter().map(|r| answered_row(r, &t)).collect();
         let Some(w) = self.window() else { return };
         let st = RequestsState::get(&w);
         let same = old == order;
-        keep_rows(&st.get_waiting(), rows, |m| st.set_waiting(m));
-        st.set_answered(model(answered.iter().map(|r| answered_row(r, &t)).collect()));
+        let kept = st.get_waiting();
+        let rows = rows
+            .into_iter()
+            .enumerate()
+            .map(|(i, row)| like_kept(row, kept.row_data(i)))
+            .collect();
+        keep_rows(&kept, rows, |m| st.set_waiting(m));
+        keep_rows(&st.get_answered(), answered, |m| st.set_answered(m));
         st.set_count(i32::try_from(order.len()).unwrap_or(i32::MAX));
         Self::paint_chosen(&st);
         if !same && w.get_section() == 4 && !w.get_modal_open() {
@@ -261,11 +283,13 @@ impl Presenter {
         let mut only = None;
         for (i, id) in order.iter().enumerate() {
             let Some(mut row) = rows.row_data(i) else { break };
-            row.selected = chosen.selected.contains(id);
+            let before = std::mem::replace(&mut row.selected, chosen.selected.contains(id));
             if row.selected && chosen.selected.len() == 1 {
                 only = Some(row.clone());
             }
-            rows.set_row_data(i, row);
+            if row.selected != before {
+                rows.set_row_data(i, row);
+            }
         }
         st.set_shown(only.unwrap_or_default());
         st.set_selected_count(i32::try_from(chosen.selected.len()).unwrap_or(i32::MAX));

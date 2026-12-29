@@ -11,7 +11,7 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::requests::{RowTexts, when};
 use super::undo::SnackAction;
-use super::{Presenter, later};
+use super::{Presenter, keep_rows, later};
 use crate::adding::now_ms;
 use crate::calendar::Names;
 use crate::{
@@ -190,7 +190,8 @@ impl Presenter {
             now,
         };
         let rows: Vec<SentRow> = self.service.sent().iter().map(|s| sent_row(s, &t)).collect();
-        w.global::<RequestsState>().set_sent(ModelRc::new(VecModel::from(rows)));
+        let st = w.global::<RequestsState>();
+        keep_rows(&st.get_sent(), rows, |m| st.set_sent(m));
     }
 
     /// Devices that were off while this one asked may have answered meanwhile.

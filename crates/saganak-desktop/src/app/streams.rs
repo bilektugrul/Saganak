@@ -7,9 +7,9 @@ use std::time::Duration;
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
 use saganak_service::StreamTrackView;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, SharedString};
 
-use super::{Presenter, later};
+use super::{Presenter, keep_rows, later};
 use crate::stream_view::{self, Filter};
 use crate::{SegmentRow, SourceCard, StreamState, TimelineRun};
 
@@ -24,10 +24,6 @@ struct Page {
 thread_local! {
     static PAGE: RefCell<Page> = RefCell::new(Page::default());
     static TOKEN: Cell<i32> = const { Cell::new(0) };
-}
-
-fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
-    ModelRc::new(VecModel::from(items))
 }
 
 fn count(n: usize) -> i32 {
@@ -211,15 +207,19 @@ pub fn fill(s: &StreamState<'_>, d: &Download, tracks: Option<&[StreamTrackView]
     s.set_running(d.status.is_running() || d.status.is_pending());
     s.set_failed(count(failed));
     s.set_failed_duration(stream_view::clock(seconds).into());
-    s.set_tracks(model(
+    keep_rows(
+        &s.get_tracks(),
         tracks
             .iter()
             .map(|t| SharedString::from(stream_view::label(t)))
             .collect(),
-    ));
-    s.set_counts(model(
+        |m| s.set_tracks(m),
+    );
+    keep_rows(
+        &s.get_counts(),
         stream_view::filter_counts(segments).into_iter().map(count).collect(),
-    ));
+        |m| s.set_counts(m),
+    );
     s.set_done(count(sum.done));
     s.set_total(count(sum.total));
     s.set_waiting(count(sum.waiting));
@@ -227,7 +227,8 @@ pub fn fill(s: &StreamState<'_>, d: &Download, tracks: Option<&[StreamTrackView]
     s.set_skipped(count(sum.skipped));
     s.set_duration(sum.duration.into());
     s.set_bytes(sum.bytes.into());
-    s.set_runs(model(
+    keep_rows(
+        &s.get_runs(),
         sum.runs
             .iter()
             .map(|r| TimelineRun {
@@ -236,8 +237,10 @@ pub fn fill(s: &StreamState<'_>, d: &Download, tracks: Option<&[StreamTrackView]
                 status: r.status,
             })
             .collect(),
-    ));
-    s.set_rows(model(
+        |m| s.set_runs(m),
+    );
+    keep_rows(
+        &s.get_rows(),
         stream_view::rows(segments, Filter::from_index(s.get_filter()), decimal)
             .into_iter()
             .map(|r| SegmentRow {
@@ -249,11 +252,14 @@ pub fn fill(s: &StreamState<'_>, d: &Download, tracks: Option<&[StreamTrackView]
                 bytes: r.bytes.into(),
             })
             .collect(),
-    ));
-    s.set_sources(model(
+        |m| s.set_rows(m),
+    );
+    keep_rows(
+        &s.get_sources(),
         stream_view::sources(tracks)
             .iter()
             .map(|x| source_card(x, decimal))
             .collect(),
-    ));
+        |m| s.set_sources(m),
+    );
 }
