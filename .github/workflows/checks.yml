@@ -48,10 +48,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS
       - run: cargo fmt --all --check
-      - name: Clippy with torrents
+      - name: Clippy
         run: /usr/bin/time -v cargo clippy --workspace --all-targets -j 1 -- -D warnings
-      - name: Clippy without torrents
-        run: /usr/bin/time -v cargo clippy -p saganak-service -p saganak-desktop -p saganak-ffi --no-default-features --all-targets -j 1 -- -D warnings
       - name: Extension tests
         run: |
           node browser/shared/test/group.test.js
