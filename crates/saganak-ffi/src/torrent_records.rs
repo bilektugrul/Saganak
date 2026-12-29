@@ -1,6 +1,6 @@
 //! Torrent values as Kotlin sees them; enums cross as their stored names.
 
-use saganak_domain::torrent::{TorrentMeta, TorrentSpec};
+use saganak_domain::torrent::{SeedStop, TorrentMeta, TorrentSpec};
 
 /// A torrent download's fixed facts, carried on its `FfiDownload`.
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -16,6 +16,8 @@ pub struct FfiTorrentSummary {
     pub magnet: Option<String>,
     /// Why it waits, as in `WaitReason`: `Network`, `DiskAlmostFull`…
     pub wait: Option<String>,
+    /// It would be shared if the network rule allowed that here.
+    pub share_waits: bool,
     pub comment: Option<String>,
 }
 
@@ -35,6 +37,7 @@ impl From<&TorrentSpec> for FfiTorrentSummary {
                 .as_ref()
                 .map(|h| saganak_domain::torrent::magnet::bare(h, Some(&t.name))),
             wait: t.wait.map(|w| format!("{w:?}")),
+            share_waits: t.seed_stop == Some(SeedStop::Metered),
             comment: t.comment.clone(),
         }
     }

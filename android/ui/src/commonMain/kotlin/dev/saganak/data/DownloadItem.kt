@@ -96,6 +96,8 @@ data class DownloadItem(
     val torrent: FfiTorrentSummary? = null,
 ) {
     val isTorrent: Boolean get() = torrent != null
+    /** It waits for the network, or its sharing does; `DownloadController.holds` says for which. */
+    val mayBeHeld: Boolean get() = status == DownloadStatus.WAITING_NETWORK || status == DownloadStatus.COMPLETED && torrent?.shareWaits == true
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)
     val progress: Float get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f

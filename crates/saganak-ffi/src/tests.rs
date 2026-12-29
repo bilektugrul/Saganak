@@ -129,6 +129,7 @@ impl Listener for Quiet {
     fn devices_changed(&self) {}
     fn live(&self, _stats: Vec<FfiLive>) {}
     fn log_changed(&self) {}
+    fn network_changed(&self) {}
     fn stats_changed(&self) {}
     fn torrent_live(&self, _changed: Vec<crate::torrent_records::FfiTorrentLive>, _removed: Vec<i64>) {}
     fn reload(&self) {}

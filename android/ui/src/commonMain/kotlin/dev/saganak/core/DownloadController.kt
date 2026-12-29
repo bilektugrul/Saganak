@@ -101,6 +101,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** Torrents' live figures: peers, upload speed, why they wait and their piece strip. */
     val torrentLive: StateFlow<Map<Long, FfiTorrentLive>> = _torrentLive.asStateFlow()
 
+    private val _holds = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
+    /** What keeps waiting downloads and shares from running: `OFFLINE`, or the networks (`NetColumn` names) their rule stops. */
+    val holds: StateFlow<Map<Long, List<String>>> = _holds.asStateFlow()
+
     /** Downloads running or waiting their turn; the process is kept alive while there are any. */
     private val _activeIds = MutableStateFlow<Set<Long>>(emptySet())
     val activeIds: StateFlow<Set<Long>> = _activeIds.asStateFlow()
@@ -299,12 +303,34 @@ class DownloadController private constructor() : Listener, SettingsSource {
             val index = list.indexOfFirst { it.id == item.id }
             publish(if (index < 0) list + item else list.toMutableList().also { it[index] = item })
         }
+        if (item.mayBeHeld || item.id in _holds.value) readHoldsSoon()
+    }
+
+    private fun readHoldsSoon() {
+        if (::core.isInitialized) scope.launch { readHolds() }
+    }
+
+    @Synchronized
+    private fun readHolds() {
+        _holds.value = _items.value.filter { it.mayBeHeld }.associate { it.id to core.networkHold(it.id) }.filterValues { it.isNotEmpty() }
+    }
+
+    override fun networkChanged() = readHoldsSoon()
+
+    /** Lets the downloads run on every network until they finish. */
+    fun runOnAnyNetwork(ids: Collection<Long>) {
+        scope.launch { ids.forEach { core.runOnAnyNetwork(it) } }
+    }
+
+    fun followNetworkRules(id: Long) {
+        scope.launch { core.followNetworkRules(id) }
     }
 
     override fun removed(ids: List<Long>) {
         val gone = ids.toSet()
         synchronized(this) { publish(_items.value.filterNot { it.id in gone }) }
         _live.update { it - gone }
+        _holds.update { it - gone }
     }
 
     override fun deleteFailed(paths: List<String>) {
@@ -442,6 +468,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
             _deleted.value = core.deleted().map { it.toItem() }
             readRequests()
             readDevices()
+            readHolds()
         }
     }
 
@@ -465,7 +492,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
     override fun load(): Settings = SettingsJson.parse(core.settingsJson())
 
     override fun save(settings: Settings): Settings =
-        SettingsJson.parse(core.updateSettingsJson(SettingsJson.write(core.settingsJson(), settings)))
+        SettingsJson.parse(core.updateSettingsJson(SettingsJson.write(core.settingsJson(), settings))).also { readHoldsSoon() }
 
     /** The service starts its queue by itself; kept for the screens that ask. */
     fun start() = Unit
@@ -726,6 +753,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
             controller._shareAsks.value = controller.core.shareAsks().toSet()
             controller.readRequests()
             controller.readDevices()
+            controller.readHolds()
             return controller
         }
     }
