@@ -14,6 +14,7 @@ pub mod natpmp;
 mod probe;
 pub mod sites;
 mod slice;
+mod source;
 pub mod tunnel;
 pub mod zip;
 
@@ -23,3 +24,4 @@ pub use dns::{DnsConfig, FallbackResolver, FilteredResolver};
 pub use error::{DownloadError, NetCause};
 pub use probe::{ProbeResult, Prober};
 pub use slice::Slice;
+pub use source::{ByteStream, Reply, ReplySource};

@@ -12,6 +12,7 @@ use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 
 use crate::error::{DownloadError, NetCause};
+use crate::source::{ByteStream, Reply};
 
 /// What to fetch: the file at `url`, from byte `first`, up to and including `last`.
 #[derive(Clone, Debug)]
@@ -23,14 +24,6 @@ pub struct FtpRequest {
     pub ranged: bool,
     /// `user:password` given with the download; the address's own credentials come first.
     pub auth: Option<String>,
-}
-
-/// The reply as HTTP sees it.
-pub struct FtpReply {
-    pub status: StatusCode,
-    pub headers: HeaderMap,
-    pub length: Option<u64>,
-    pub body: ByteStream,
 }
 
 struct Control {
@@ -159,7 +152,7 @@ async fn connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStream, 
 }
 
 /// Logs in, asks the size and date, and opens the data connection from `first`.
-pub async fn fetch(request: FtpRequest, timeout: Duration) -> Result<FtpReply, DownloadError> {
+pub async fn fetch(request: FtpRequest, timeout: Duration) -> Result<Reply, DownloadError> {
     let url = url::Url::parse(&request.url).map_err(|e| DownloadError::Http {
         code: 400,
         message: format!("Bad FTP address: {e}"),
@@ -199,7 +192,7 @@ pub async fn fetch(request: FtpRequest, timeout: Duration) -> Result<FtpReply, D
         c == 125 || c == 150
     })?;
     let (status, headers, length) = head(&request, size, modified);
-    Ok(FtpReply {
+    Ok(Reply {
         status,
         headers,
         length,
@@ -269,8 +262,6 @@ fn head(request: &FtpRequest, size: Option<u64>, modified: Option<String>) -> (S
     }
     (status, headers, length)
 }
-
-type ByteStream = std::pin::Pin<Box<dyn futures_util::Stream<Item = Result<Bytes, DownloadError>> + Send>>;
 
 /// The data connection read to `length` bytes; the control connection stays open until then.
 fn body(data: TcpStream, control: Control, length: Option<u64>) -> ByteStream {

@@ -13,6 +13,7 @@ use saganak_domain::request::RequestOptions;
 
 use crate::dns::{DnsConfig, FallbackResolver};
 use crate::error::{DownloadError, NetCause};
+use crate::source::{ByteStream, Reply, ReplySource};
 
 /// How long an HTTP/2 connection with open requests may be silent before it's checked, and how long the server may
 /// take to answer. All requests share it, so when it dies none of them could tell the others.
@@ -125,6 +126,8 @@ pub struct HttpClient {
     inner: reqwest::Client,
     default_user_agent: Arc<str>,
     config: Arc<ClientConfig>,
+    /// Answers every request in place of the network.
+    source: Option<Arc<dyn ReplySource>>,
     #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
     resolver: FallbackResolver,
     #[cfg(feature = "browser-tls")]
@@ -137,6 +140,11 @@ pub struct Request(RequestKind);
 enum RequestKind {
     Plain(reqwest::RequestBuilder),
     Ftp(crate::ftp::FtpRequest),
+    Own {
+        source: Arc<dyn ReplySource>,
+        url: String,
+        range: Option<RangeRequest>,
+    },
     #[cfg(feature = "browser-tls")]
     Browser(wreq::RequestBuilder),
     Failed(DownloadError),
@@ -207,6 +215,7 @@ impl HttpClient {
             inner,
             default_user_agent: config.default_user_agent.as_str().into(),
             config: Arc::new(config.clone()),
+            source: None,
             resolver,
             #[cfg(feature = "browser-tls")]
             browser: Arc::new(OnceLock::new()),
@@ -216,7 +225,19 @@ impl HttpClient {
     /// The same client with connections of its own; with HTTP/2 a new request would otherwise share the connection of
     /// the ones before it.
     pub fn with_new_connections(&self) -> Result<Self, DownloadError> {
-        Self::new(&self.config)
+        Ok(Self {
+            source: self.source.clone(),
+            ..Self::new(&self.config)?
+        })
+    }
+
+    /// The same client with every request answered by `source`; nothing goes over the network.
+    #[must_use]
+    pub fn with_source(&self, source: Arc<dyn ReplySource>) -> Self {
+        Self {
+            source: Some(source),
+            ..self.clone()
+        }
     }
 
     /// Whether requests can connect the way a browser does.
@@ -233,7 +254,7 @@ impl HttpClient {
             RequestKind::Plain(b) => RequestKind::Plain(b.header(ACCEPT_ENCODING, value)),
             #[cfg(feature = "browser-tls")]
             RequestKind::Browser(b) => RequestKind::Browser(b.header(ACCEPT_ENCODING, value)),
-            other @ (RequestKind::Failed(_) | RequestKind::Ftp(_)) => other,
+            other @ (RequestKind::Failed(_) | RequestKind::Ftp(_) | RequestKind::Own { .. }) => other,
         };
         request
     }
@@ -241,6 +262,13 @@ impl HttpClient {
     /// A GET with the download's identity, referrer, cookies, credentials and headers. Compression is turned off so
     /// sizes and byte positions match the file.
     pub fn get(&self, url: &str, options: &RequestOptions, range: Option<&RangeRequest>) -> Request {
+        if let Some(source) = &self.source {
+            return Request(RequestKind::Own {
+                source: Arc::clone(source),
+                url: url.to_owned(),
+                range: range.cloned(),
+            });
+        }
         let agent = options
             .user_agent
             .as_deref()
@@ -323,18 +351,9 @@ impl HttpClient {
                 let url = request.url.clone();
                 let reply =
                     crate::ftp::fetch(request, self.config.connect_timeout.max(Duration::from_secs(20))).await?;
-                Ok(Response {
-                    status: reply.status,
-                    url,
-                    body: Body::Stream {
-                        headers: reply.headers,
-                        length: reply.length,
-                        stream: reply.body,
-                    },
-                    decoder: None,
-                    ended: false,
-                })
+                Ok(Response::of(url, reply))
             }
+            RequestKind::Own { source, url, range } => Ok(Response::of(url, source.get(range).await?)),
             RequestKind::Failed(e) => Err(e),
         }
     }
@@ -422,8 +441,6 @@ pub struct Response {
     ended: bool,
 }
 
-type ByteStream = std::pin::Pin<Box<dyn futures_util::Stream<Item = Result<Bytes, DownloadError>> + Send>>;
-
 enum Body {
     Plain(reqwest::Response),
     Stream {
@@ -434,6 +451,20 @@ enum Body {
 }
 
 impl Response {
+    fn of(url: String, reply: Reply) -> Self {
+        Self {
+            status: reply.status,
+            url,
+            body: Body::Stream {
+                headers: reply.headers,
+                length: reply.length,
+                stream: reply.body,
+            },
+            decoder: None,
+            ended: false,
+        }
+    }
+
     pub const fn status(&self) -> StatusCode {
         self.status
     }
