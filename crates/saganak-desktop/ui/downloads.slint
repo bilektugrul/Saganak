@@ -19,13 +19,14 @@ component OfferBar inherits Rectangle {
     in property <string> more-text;
     /// Hides the buttons while the accepted offer is at work.
     in property <bool> busy;
-    /// A click anywhere on the bar accepts, not only on the button.
+    /// A click anywhere but on the buttons opens what it is about.
     in property <bool> opens;
     /// The text says what went wrong.
     in property <bool> wrong;
     callback dismiss();
     callback accept();
     callback more();
+    callback open();
     height: 36px;
     background: Theme.surface-container;
     if root.opens: StateLayer {
@@ -33,7 +34,7 @@ component OfferBar inherits Rectangle {
         pressed: touch.pressed;
         touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => { root.accept(); }
+            clicked => { root.open(); }
         }
     }
     HorizontalLayout {
@@ -198,6 +199,7 @@ export component DownloadsPane inherits Rectangle {
             opens: true;
             dismiss => { root.requests-put-off = root.requests-waiting; }
             accept => { root.open-requests(); }
+            open => { root.open-requests(); }
         }
         if UpdateState.version != "": OfferBar {
             icon: Icons.cloud-download-o;
@@ -207,6 +209,7 @@ export component DownloadsPane inherits Rectangle {
                 : UpdateState.by-hand ? @tr("This copy can't update itself; get the new one from its page.")
                 : UpdateState.changes > 0 ? @tr("{n} change. It downloads and installs; Sağanak closes while it does." | "{n} changes. It downloads and installs; Sağanak closes while it does." % UpdateState.changes)
                 : @tr("It downloads and installs; Sağanak closes while it does.");
+            opens: true;
             wrong: UpdateState.progress < 0 && UpdateState.error != "";
             busy: UpdateState.progress >= 0;
             dismiss-text: @tr("Later");
@@ -215,6 +218,7 @@ export component DownloadsPane inherits Rectangle {
             accept-text: UpdateState.by-hand ? @tr("Open page") : @tr("Update");
             dismiss => { UpdateState.later(); }
             accept => { UpdateState.install(); }
+            open => { UpdateState.open(); }
         }
         if root.clipboard-url != "": OfferBar {
             icon: Icons.content-paste;

@@ -1506,6 +1506,7 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(app.get_section(), 4, "a click on the bar opens the requests");
     app.set_section(0);
     app.global::<crate::RequestsState>().set_count(0);
+    leave(window);
     let update = app.global::<crate::UpdateState>();
     update.set_version("0.5.1".into());
     let offered = save(window, "list-update.png", 1500, 760);
@@ -1530,8 +1531,8 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     update.set_is_build(false);
     update.set_changes(-1);
     update.set_version(SharedString::new());
-    let all = ["accept", "later", "open"];
-    assert_eq!([hand, narrow, wide], [all; 3], "the buttons from right to left");
+    let both = ["accept", "later"];
+    assert_eq!([hand, narrow, wide], [both; 3], "the buttons from right to left");
     let bar = app.global::<crate::Theme>().get_surface_container();
     for pixels in [link, requests, offered, error, by_hand, build] {
         check_offer_bar(&pixels, bar);
@@ -1546,14 +1547,12 @@ fn offer_buttons(app: &AppWindow, window: &MinimalSoftwareWindow, width: f32) ->
     update.on_install(move || log.borrow_mut().push("accept"));
     let log = Rc::clone(&calls);
     update.on_later(move || log.borrow_mut().push("later"));
-    let log = Rc::clone(&calls);
-    update.on_open(move || log.borrow_mut().push("open"));
     for step in 0..32_u8 {
         click(window, width - 20.0 - 12.0 * f32::from(step), BAR + 18.0, 2);
     }
     update.on_install(|| {});
     update.on_later(|| {});
-    update.on_open(|| {});
+    leave(window);
     let mut seen = calls.take();
     seen.dedup();
     seen
@@ -1769,6 +1768,12 @@ pub(super) fn click(window: &MinimalSoftwareWindow, x: f32, y: f32, nth: u32) {
         button: PointerEventButton::Left,
     });
     settle(window, if nth == 1 { 600 } else { 10 });
+}
+
+/// Takes the mouse off the window, so nothing under it stays tinted.
+fn leave(window: &MinimalSoftwareWindow) {
+    window.dispatch_event(slint::platform::WindowEvent::PointerExited);
+    settle(window, 200);
 }
 
 fn hover(window: &MinimalSoftwareWindow, x: f32, y: f32) {
