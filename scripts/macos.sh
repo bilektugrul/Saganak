@@ -9,6 +9,8 @@ cd "$root"
 number="$(SAGANAK_RELEASE=1 bash scripts/version.sh)"
 version="$(bash scripts/version.sh)"
 export SAGANAK_VERSION="$version"
+SAGANAK_BUILD="$(bash scripts/version.sh number)"
+export SAGANAK_BUILD
 [ -n "${SAGANAK_RELEASE:-}" ] || version="dev-$version"
 profile="${SAGANAK_RELEASE:+release}"
 profile="${profile:-quick}"

@@ -16,6 +16,7 @@ if (-not $env:SAGANAK_RELEASE) {
     $marks = @("-dCommit=$name")
 }
 $env:SAGANAK_VERSION = $name
+$env:SAGANAK_BUILD = if ((git rev-parse --is-shallow-repository) -eq 'false') { git rev-list --count HEAD } else { '' }
 $profileName = if ($Quick) { 'quick' } else { 'release' }
 cargo build --profile $profileName -p saganak-desktop -p saganak-nmhost
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

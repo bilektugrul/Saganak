@@ -16,6 +16,9 @@ val commit = if (System.getenv("SAGANAK_RELEASE").isNullOrEmpty()) {
     ""
 }
 
+/** How many commits the build has behind it, which tells which of two builds is newer; 0 where git can't tell. */
+val buildNumber = if (git("rev-parse", "--is-shallow-repository") == "false") git("rev-list", "--count", "HEAD").toIntOrNull() ?: 0 else 0
+
 android {
     namespace = "dev.saganak"
     compileSdk = 37
@@ -28,6 +31,7 @@ android {
         versionName = if (commit.isEmpty()) releasedVersion else "dev-$commit"
         buildConfigField("String", "RELEASED_VERSION", "\"$releasedVersion\"")
         buildConfigField("String", "COMMIT", "\"$commit\"")
+        buildConfigField("int", "BUILD", "$buildNumber")
         if (!providers.gradleProperty("saganak.release").isPresent) ndk { abiFilters += "arm64-v8a" }
     }
 
