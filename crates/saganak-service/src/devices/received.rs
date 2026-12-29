@@ -242,11 +242,14 @@ impl DownloadService {
         if files.is_empty() {
             return;
         }
+        let goes_on = |d: &Download| {
+            d.status != Status::Completed && d.failure.as_ref().map(|f| f.kind) != Some(ErrorKind::OfferEnded)
+        };
         let inner = Arc::clone(&self.inner);
         self.inner.devices.rt.spawn(async move {
             for file in files {
                 let id = file.download;
-                if inner.repo.with(id, |d| d.status != Status::Completed) != Some(true) {
+                if inner.repo.with(id, goes_on) != Some(true) {
                     continue;
                 }
                 let lost = inner.db.received().set(&file, FileState::Lost, None, false, now_ms());
@@ -254,7 +257,7 @@ impl DownloadService {
                     inner.received_failed(&e);
                 }
                 inner.stop_and_wait(id).await;
-                if let Some(d) = inner.repo.get(id).filter(|d| d.status != Status::Completed) {
+                if let Some(d) = inner.repo.get(id).filter(goes_on) {
                     inner.fail(None, &d, ErrorKind::OfferEnded, Some(reason));
                 }
             }
