@@ -7,6 +7,7 @@ mod find;
 mod messages;
 mod outbox;
 mod pair;
+mod shared;
 mod tls;
 
 pub use book::{Device, DeviceKind};
@@ -80,6 +81,8 @@ pub(crate) struct Hub {
     greet: Mutex<HashMap<String, bool>>,
     /// The port the devices were last told.
     announced: AtomicU16,
+    /// Files kept open to be sent, as they can't be opened again by a name.
+    held: Mutex<HashMap<u64, std::fs::File>>,
     /// When a device was last looked for at a new address.
     looked: Mutex<HashMap<String, Instant>>,
     rt: tokio::runtime::Handle,
@@ -127,6 +130,7 @@ impl Hub {
             acks: Mutex::default(),
             greet: Mutex::default(),
             announced: AtomicU16::new(0),
+            held: Mutex::default(),
             looked: Mutex::default(),
             rt: tokio::runtime::Handle::current(),
         }

@@ -1,0 +1,89 @@
+//! A file of this device that is being sent, read at any position. It is told by its size and time of change, so two
+//! versions of it are never mixed.
+
+use std::fs::{File, Metadata};
+use std::io;
+use std::time::UNIX_EPOCH;
+
+use crate::service::{Inner, lock};
+
+/// What the place of a file that is kept open starts with.
+const HELD: &str = "held:";
+
+pub(super) struct Shared {
+    file: File,
+    size: u64,
+    tag: String,
+}
+
+/// As an `ETag`, quotes included.
+fn tag_of(meta: &Metadata) -> String {
+    // Some systems don't tell the time; the size is then all there is to go by.
+    let changed = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    format!("\"{:x}-{changed:x}\"", meta.len())
+}
+
+impl Shared {
+    pub fn of(file: File) -> io::Result<Self> {
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file"));
+        }
+        Ok(Self {
+            size: meta.len(),
+            tag: tag_of(&meta),
+            file,
+        })
+    }
+
+    pub const fn size(&self) -> u64 {
+        self.size
+    }
+
+    pub fn tag(&self) -> &str {
+        &self.tag
+    }
+
+    pub fn unchanged(&self) -> bool {
+        self.file.metadata().is_ok_and(|m| tag_of(&m) == self.tag)
+    }
+
+    /// Fills `buf` from the position `from`; an error when the file ends before.
+    pub fn read_at(&self, from: u64, buf: &mut [u8]) -> io::Result<()> {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::FileExt::read_exact_at(&self.file, buf, from)
+        }
+        #[cfg(windows)]
+        {
+            let mut done = 0;
+            while done < buf.len() {
+                let n = std::os::windows::fs::FileExt::seek_read(&self.file, &mut buf[done..], from + done as u64)?;
+                if n == 0 {
+                    return Err(io::ErrorKind::UnexpectedEof.into());
+                }
+                done += n;
+            }
+            Ok(())
+        }
+    }
+}
+
+impl Inner {
+    /// Opens a file to send by its place: a path, a document address or one that is kept open.
+    pub(super) fn open_to_send(&self, place: &str) -> io::Result<Shared> {
+        let file = match place.strip_prefix(HELD) {
+            Some(number) => {
+                let held = lock(&self.devices.held);
+                let file = number.parse().ok().and_then(|n: u64| held.get(&n));
+                file.ok_or(io::ErrorKind::NotFound)?.try_clone()?
+            }
+            None => self.storage.open_shared(place)?,
+        };
+        Shared::of(file)
+    }
+}

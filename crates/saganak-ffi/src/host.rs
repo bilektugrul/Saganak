@@ -458,6 +458,14 @@ impl Storage for AndroidStorage {
         )))
     }
 
+    fn open_shared(&self, place: &str) -> io::Result<std::fs::File> {
+        if place.starts_with("content://") {
+            Ok(file_of(self.host.saf_open(place.to_owned(), false).map_err(io_error)?))
+        } else {
+            self.files.open_shared(place)
+        }
+    }
+
     fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
         if target.kind != StorageKind::Saf {
             let done = self.files.finish(&as_path(target), part, name, policy)?;

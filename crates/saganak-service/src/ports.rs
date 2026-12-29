@@ -33,6 +33,15 @@ pub trait Storage: Send + Sync {
 
     fn open_input(&self, target: &StorageTarget, file_ref: &str) -> io::Result<Box<dyn Read + Send>>;
 
+    /// Opens a file of this device to send it; `place` is its path, or a document address on Android.
+    fn open_shared(&self, place: &str) -> io::Result<fs::File> {
+        // Looked at first, as opening a pipe would wait for its other end.
+        if !fs::metadata(place)?.is_file() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file"));
+        }
+        fs::File::open(place)
+    }
+
     /// Moves the partial file to its final name.
     fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared>;
 
