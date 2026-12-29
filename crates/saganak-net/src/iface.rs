@@ -409,4 +409,21 @@ fe800000000000000000000000000001 07 40 20 80  docker0
         assert_eq!(index_when_up("lo"), None);
         assert!(devices().is_empty());
     }
+
+    #[test]
+    fn the_default_route_with_the_lowest_metric_counts() {
+        let head = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n";
+        let line = |name: &str, to: &str, metric: u32, mask: &str| {
+            format!("{name}\t{to}\t0101A8C0\t0003\t0\t0\t{metric}\t{mask}\t0\t0\t0\n")
+        };
+        let table = [
+            line("eth0", "0001A8C0", 1, "00FFFFFF"),
+            line("wlan0", "00000000", 600, "00000000"),
+            line("tun0", "00000000", 50, "00000000"),
+            line("vpn0", "00000000", 10, "00000080"),
+        ]
+        .concat();
+        assert_eq!(default_device_in(&format!("{head}{table}")).as_deref(), Some("tun0"));
+        assert_eq!(default_device_in(head), None);
+    }
 }

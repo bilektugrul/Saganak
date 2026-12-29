@@ -4,6 +4,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod helpers;
+mod network_rules;
 mod receiver;
 mod requests;
 #[cfg(unix)]

@@ -300,6 +300,25 @@ mod tests {
     }
 
     #[test]
+    fn uploads_keep_a_little_where_the_rules_stop_sharing() {
+        for (kib, expected) in [(0, 16), (32, 32)] {
+            let settings = Settings {
+                torrent_metered_upload_kib: kib,
+                ..Settings::default()
+            };
+            let held = Seen {
+                now: Instant::now(),
+                now_ms: 0,
+                network: 5,
+                capped: true,
+                down: 0,
+                up: 0,
+            };
+            assert_eq!(Uploads::default().next(held, &settings).0, Some(expected * 1024));
+        }
+    }
+
+    #[test]
     fn the_stricter_limit_counts() {
         assert_eq!(stricter(0, 5), 5);
         assert_eq!(stricter(5, 0), 5);

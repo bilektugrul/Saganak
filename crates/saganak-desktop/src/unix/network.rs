@@ -190,3 +190,35 @@ fn hardware_port(ports: &str, device: &str) -> Option<NetType> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn devices_tell_their_kind() {
+        assert_eq!(kind_of("wlp2s0", true, true), Some(NetType::Wifi));
+        assert_eq!(kind_of("enp3s0", false, true), Some(NetType::Wired));
+        assert_eq!(kind_of("wwan0", false, true), Some(NetType::Cellular));
+        assert_eq!(kind_of("tun0", false, false), None);
+    }
+
+    #[test]
+    fn a_guess_counts_as_metered_too() {
+        let answers = ["yes\n", "yes (guessed)\n", "no\n", "no (guessed)\n", "unknown\n", ""];
+        assert_eq!(answers.map(metered), [true, true, false, false, false, false]);
+    }
+
+    #[test]
+    fn macos_names_the_port_behind_a_device() {
+        let route = "   route to: default\ndestination: default\n    gateway: 192.168.1.1\n  interface: en0\n";
+        assert_eq!(route_device(route), Some("en0"));
+        let ports = "\nHardware Port: Ethernet Adapter (en4)\nDevice: en4\nEthernet Address: 1:2\n\n\
+            Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: 3:4\n\n\
+            Hardware Port: Thunderbolt Bridge\nDevice: bridge0\n";
+        assert_eq!(hardware_port(ports, "en0"), Some(NetType::Wifi));
+        assert_eq!(hardware_port(ports, "en4"), Some(NetType::Wired));
+        assert_eq!(hardware_port(ports, "bridge0"), None);
+        assert_eq!(hardware_port(ports, "utun3"), None);
+    }
+}

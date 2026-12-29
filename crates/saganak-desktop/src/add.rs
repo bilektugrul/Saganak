@@ -429,6 +429,26 @@ mod tests {
     }
 
     #[test]
+    fn a_touched_network_rule_becomes_the_downloads_own() {
+        use saganak_domain::network::NetColumn;
+        let mut settings = Settings::default();
+        settings.set_cell(TransferKind::Web, NetColumn::Cellular, false);
+        let mut form = Form::new(&settings, "agent", "https://x.com/a.zip");
+        let network = |form: &Form| form.downloads(&settings, None, None, 0).remove(0).network;
+        assert_eq!(network(&form), NetworkChoice::default());
+        form.rule.set(NetColumn::Public, false);
+        form.network_edited = true;
+        let NetworkChoice::Own(rule) = network(&form) else {
+            panic!("it follows the settings");
+        };
+        assert!(!rule.allows(NetColumn::Public) && rule.allows(NetColumn::Metered));
+        assert!(
+            !rule.allows(NetColumn::Cellular),
+            "what has no box stays as in the settings"
+        );
+    }
+
+    #[test]
     fn the_default_queue_is_picked_and_its_downloads_go_there() {
         use saganak_domain::queues::Queue;
         let mut settings = Settings {

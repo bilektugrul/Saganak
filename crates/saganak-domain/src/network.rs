@@ -182,4 +182,33 @@ mod tests {
         };
         assert!(!offline.allows(&wired_only));
     }
+
+    #[test]
+    fn every_fitting_column_must_be_on() {
+        let here = NetworkState {
+            public: true,
+            ..state(Some(NetType::Wifi), false)
+        };
+        assert_eq!(here.columns(), [NetColumn::Wifi, NetColumn::Public, NetColumn::Metered]);
+        for column in NetColumn::ALL.iter().copied() {
+            let mut rule = NetworkRule::default();
+            assert!(rule.allows(column) && here.allows(&rule));
+            rule.set(column, false);
+            let blocked: Vec<NetColumn> = here.columns().into_iter().filter(|c| *c == column).collect();
+            assert!(!rule.allows(column) && !rule.everywhere());
+            assert_eq!(here.blocked_by(&rule), blocked, "{column:?}");
+            rule.set(column, true);
+            assert!(rule.everywhere());
+        }
+    }
+
+    #[test]
+    fn columns_need_no_connection() {
+        let gone = NetworkState {
+            connected: false,
+            ..state(None, false)
+        };
+        assert_eq!(gone.columns(), [NetColumn::Metered], "an unknown kind fits none");
+        assert!(!gone.allows(&NetworkRule::default()));
+    }
 }

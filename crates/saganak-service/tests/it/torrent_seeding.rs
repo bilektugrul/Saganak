@@ -5,15 +5,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status, StorageKind, StorageTarget};
-use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::network::{NetColumn, NetType, NetworkState, TransferKind};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{
-    ContentLayout, LimitAction, LimitHit, SeedStop, ShareAfter, ShareChoice, ShareLimits, StopCondition, TorrentOrigin,
+    ContentLayout, InfoHash, LimitAction, LimitHit, SeedStop, ShareAfter, ShareChoice, ShareLimits, StopCondition,
+    TorrentOrigin, TorrentSpec,
 };
 use saganak_service::torrent::{AddTorrent, ShareAnswer, TorrentSource};
-use saganak_service::{DownloadService, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
+use saganak_service::{DownloadService, Hold, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
-use saganak_testkit::swarm::{Swarm, leech};
+use saganak_testkit::swarm::{SeederOptions, Swarm, leech};
 use saganak_testkit::{Config, TestServer, sample_data};
 use tokio::sync::watch;
 
@@ -417,6 +418,111 @@ async fn little_is_uploaded_on_metered_networks() {
     assert_eq!(app.service.download(id).unwrap().status, Status::Seeding);
     let got = leech(&swarm.content, Duration::from_secs(4)).await;
     assert!(got < 200_000, "{got} bytes in 4 s at 16 KiB/s");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sharing_waits_on_a_public_network() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), |s| {
+        s.set_cell(TransferKind::Share, NetColumn::Public, false);
+    });
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("t")).await;
+    let sharing = |d: &Download| d.status == Status::Seeding;
+    wait_for(&app, id, "sharing", sharing).await;
+    app.network.send_modify(|n| n.public = true);
+    wait_for(&app, id, "held", |d| stopped(d, SeedStop::Metered)).await;
+    assert_eq!(app.service.network_hold(id), Hold::Rule(vec![NetColumn::Public]));
+    app.network.send_modify(|n| n.public = false);
+    wait_for(&app, id, "sharing again", sharing).await;
+}
+
+/// A torrent that takes about ten seconds, once some of it has arrived, with the rule that stops it on metered
+/// networks.
+async fn slow_torrent(dir: &Path) -> (App, Swarm, DownloadId) {
+    let app = start(dir, |s| {
+        s.torrent_share_after = ShareAfter::Never;
+        s.set_cell(TransferKind::Torrent, NetColumn::Metered, false);
+    });
+    let slow = SeederOptions {
+        upload_bps: Some(300_000),
+        ..SeederOptions::default()
+    };
+    let swarm = Swarm::with(&[("slow.bin", 3_000_000)], 1, slow).await;
+    let id = app
+        .service
+        .add_torrent(adding(&swarm, &dir.join("slow")))
+        .await
+        .unwrap()
+        .id;
+    let mut live = app.service.live();
+    let arriving = live.wait_for(|l| l.get(&id).is_some_and(|l| l.downloaded > 0));
+    tokio::time::timeout(Duration::from_secs(30), arriving)
+        .await
+        .unwrap()
+        .unwrap();
+    (app, swarm, id)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_rule_holds_a_running_torrent_and_lets_it_go_on() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (app, _swarm, id) = slow_torrent(dir.path()).await;
+    app.network.send_modify(|n| n.unmetered = false);
+    let held = wait_for(&app, id, "held", |d| d.status == Status::WaitingNetwork).await;
+    assert_eq!(held.finished_at, None);
+    assert_eq!(app.service.network_hold(id), Hold::Rule(vec![NetColumn::Metered]));
+    assert!(app.service.active_ids().borrow().contains(&id), "it isn't over");
+    app.network.send_modify(|n| n.unmetered = true);
+    wait_for(&app, id, "finished", |d| d.finished_at.is_some()).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_held_torrent_can_be_paused() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (app, _swarm, id) = slow_torrent(dir.path()).await;
+    app.network.send_modify(|n| n.unmetered = false);
+    wait_for(&app, id, "held", |d| d.status == Status::WaitingNetwork).await;
+    app.service.pause(&[id]);
+    wait_for(&app, id, "paused", |d| d.status == Status::Paused).await;
+    app.network.send_modify(|n| n.unmetered = true);
+    let other = Swarm::new(&[("b.bin", 100_000)], 1).await;
+    finish(&app, &other, &dir.path().join("other")).await;
+    assert_eq!(app.service.download(id).unwrap().status, Status::Paused);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_held_magnet_asks_again() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), |s| {
+        s.set_cell(TransferKind::Torrent, NetColumn::Metered, false);
+    });
+    // Nobody has the torrent, so the lookup never ends by itself.
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 0).await;
+    let mut d = Download::new(swarm.magnet(), "content", 1);
+    d.storage = adding(&swarm, &dir.path().join("magnet")).storage;
+    d.torrent = Some(TorrentSpec {
+        hash: Some(InfoHash::v1(swarm.content.info_hash)),
+        ..TorrentSpec::default()
+    });
+    let id = app.service.enqueue(vec![d])[0].id;
+    let asks = |d: &Download| d.status == Status::Metadata;
+    wait_for(&app, id, "asking", asks).await;
+    app.network.send_modify(|n| n.unmetered = false);
+    wait_for(&app, id, "held", |d| d.status == Status::WaitingNetwork).await;
+    app.network.send_modify(|n| n.unmetered = true);
+    wait_for(&app, id, "asking again", asks).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn losing_the_connection_does_not_hold_a_running_torrent() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (app, _swarm, id) = slow_torrent(dir.path()).await;
+    app.network.send_modify(|n| {
+        n.connected = false;
+        n.unmetered = false;
+    });
+    wait_for(&app, id, "finished", |d| d.finished_at.is_some()).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -42,8 +42,6 @@ fn public_adapters() -> windows::core::Result<Vec<String>> {
     Ok(out)
 }
 
-/// The router with the best route. Any adapter with a router on a public network makes the whole answer public, since
-/// `UPnP` searches on all of them.
 /// Whether this system tells public networks apart.
 pub const fn tells_public() -> bool {
     true
@@ -54,6 +52,8 @@ pub const fn tells_metered() -> bool {
     true
 }
 
+/// The router with the best route. Any adapter with a router on a public network makes the whole answer public, since
+/// `UPnP` searches on all of them.
 pub fn router() -> Router {
     let mut adapters = super::proxy::adapters_with_router();
     adapters.sort_by_key(|a| a.metric);
@@ -195,4 +195,41 @@ pub fn watch(tx: watch::Sender<NetworkState>) -> Option<i64> {
         Ok(())
     });
     NetworkInformation::NetworkStatusChanged(&handler).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn link(kind: Option<NetType>, unmetered: bool, public: bool, internet: bool) -> Link {
+        Link {
+            kind,
+            unmetered,
+            public,
+            internet,
+        }
+    }
+
+    fn facts(internet: Link, others: &[Link]) -> (Option<NetType>, bool, bool) {
+        let state = state_of(internet, others);
+        assert!(state.connected);
+        (state.kind, state.unmetered, state.public)
+    }
+
+    #[test]
+    fn the_connection_under_a_vpn_counts() {
+        let vpn = link(None, true, true, true);
+        let wired = link(Some(NetType::Wired), true, false, true);
+        let cafe = link(Some(NetType::Wifi), false, true, true);
+        let switch = link(Some(NetType::Wired), true, false, false);
+        assert_eq!(facts(wired, &[]), (Some(NetType::Wired), true, false));
+        assert_eq!(facts(vpn, &[cafe]), (Some(NetType::Wifi), false, true));
+        assert_eq!(
+            facts(vpn, &[switch, cafe]),
+            (Some(NetType::Wifi), false, true),
+            "a virtual switch reaches no internet"
+        );
+        assert_eq!(facts(vpn, &[wired, cafe]), (None, true, false), "either could be it");
+        assert_eq!(facts(vpn, &[]), (None, true, false));
+    }
 }

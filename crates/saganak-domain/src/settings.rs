@@ -850,4 +850,46 @@ mod tests {
         settings.default_user_agent = Some("gone".into());
         assert_eq!(settings.effective_user_agent("platform"), "platform");
     }
+
+    #[test]
+    fn old_settings_become_the_table() {
+        let read = |json: &str| serde_json::from_str::<Settings>(json).unwrap();
+        let fresh = read("{}");
+        assert!(fresh.rule(TransferKind::Web).everywhere() && fresh.rule(TransferKind::Torrent).everywhere());
+        let sharing = NetworkRule {
+            avoid_metered: true,
+            ..NetworkRule::default()
+        };
+        assert_eq!(fresh.rule(TransferKind::Share), sharing);
+        assert!(!fresh.rule(TransferKind::Send).allows(NetColumn::Cellular));
+
+        let old = read(r#"{"network":{"avoid_metered":true,"types":["WIFI"]}}"#);
+        assert_eq!(old.rule(TransferKind::Torrent), old.network);
+        assert!(!old.network.allows(NetColumn::Wired) && !old.network.allows(NetColumn::Metered));
+        assert_eq!(
+            old.rule(TransferKind::Share),
+            sharing,
+            "sharing never looked at the kinds"
+        );
+
+        let shared = read(r#"{"torrent_seed_metered":true}"#);
+        assert!(shared.rule(TransferKind::Share).everywhere());
+        let newer = read(r#"{"network_share":5}"#);
+        assert_eq!(newer.rule(TransferKind::Share), sharing);
+    }
+
+    #[test]
+    fn changing_a_row_leaves_the_others() {
+        let mut s = Settings::default();
+        s.network.avoid_metered = true;
+        s.set_cell(TransferKind::Web, NetColumn::Metered, true);
+        assert!(s.rule(TransferKind::Web).everywhere());
+        assert!(!s.rule(TransferKind::Torrent).allows(NetColumn::Metered));
+        s.set_cell(TransferKind::Share, NetColumn::Metered, true);
+        assert!(s.torrent_seed_metered, "0.9.0 reads this one");
+        let text = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&text).unwrap(), s);
+        s.reset_rules();
+        assert_eq!(s, Settings::default());
+    }
 }

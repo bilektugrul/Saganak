@@ -269,3 +269,67 @@ impl Presenter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::network::NetType;
+
+    use super::*;
+
+    const WIRED: NetworkState = NetworkState {
+        connected: true,
+        unmetered: true,
+        kind: Some(NetType::Wired),
+        public: false,
+    };
+    const WINDOWS: System = System {
+        public: true,
+        metered: true,
+    };
+    const MACOS: System = System {
+        public: false,
+        metered: false,
+    };
+
+    #[test]
+    fn columns_follow_the_system_the_network_and_the_changes() {
+        use NetColumn::{Cellular, Metered, Public, Wifi, Wired};
+        let mut s = Settings::default();
+        assert_eq!(columns(&s, WIRED, WINDOWS), [Wired, Wifi, Public, Metered]);
+        assert_eq!(columns(&s, WIRED, MACOS), [Wired, Wifi]);
+        let mobile = NetworkState {
+            kind: Some(NetType::Cellular),
+            ..WIRED
+        };
+        assert_eq!(columns(&s, mobile, MACOS), [Wired, Wifi, Cellular]);
+        s.set_cell(TransferKind::Web, Public, false);
+        assert_eq!(columns(&s, WIRED, MACOS), [Wired, Wifi, Public]);
+    }
+
+    #[test]
+    fn the_table_says_what_runs_and_what_cannot() {
+        let mut s = Settings::default();
+        s.set_cell(TransferKind::Web, NetColumn::Metered, false);
+        s.set_cell(TransferKind::Web, NetColumn::Wired, false);
+        let mobile = NetworkState {
+            kind: Some(NetType::Cellular),
+            ..WIRED
+        };
+        let shown = columns(&s, mobile, WINDOWS);
+        let web = |now| rows(&s, now, &shown).swap_remove(0);
+        assert_eq!(web(WIRED).ticks, [false, true, true, true, false]);
+        assert!(!web(WIRED).runs && web(mobile).runs);
+        let offline = NetworkState {
+            connected: false,
+            ..mobile
+        };
+        assert!(!web(offline).runs);
+        assert_eq!(stopped_by_metered(&[web(mobile)], &shown), [TransferKind::Web]);
+        assert_eq!(stopped_everywhere(&[web(mobile)], &shown), []);
+        s.set_cell(TransferKind::Web, NetColumn::Wifi, false);
+        let shown = columns(&s, WIRED, WINDOWS);
+        let table = rows(&s, WIRED, &shown);
+        assert_eq!(stopped_by_metered(&table, &shown), [], "mobile data isn't shown");
+        assert_eq!(stopped_everywhere(&table, &shown), [TransferKind::Web]);
+    }
+}
