@@ -218,7 +218,7 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
         "torrent-slow-secs" => s.torrent_slow_secs = within(10, 600),
         "torrent-proxy" => s.torrent_proxy = at(PROXIES.len()).map_or(TorrentProxy::IfSocks, |i| PROXIES[i]),
         "torrent-session-from" => {
-            s.torrent_session_from = at(SESSIONS.len()).map_or(SessionFrom::Opened, |i| SESSIONS[i])
+            s.torrent_session_from = at(SESSIONS.len()).map_or(SessionFrom::Opened, |i| SESSIONS[i]);
         }
         "torrent-peers" => s.torrent_max_peers_per_torrent = u16::try_from(clamped(10, 500)).unwrap_or(100),
         _ => return torrent_network::set_int(s, key, v),
