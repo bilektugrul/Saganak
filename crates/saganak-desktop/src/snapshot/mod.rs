@@ -803,7 +803,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            14, 34, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
+            14, 34, 3, 3, 6, 10, 6, 8, 8, 4, 28, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );

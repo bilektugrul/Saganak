@@ -79,6 +79,7 @@ async fn the_general_figures_follow_a_torrent() {
 
     let app = open(dir.path(), None, true);
     let again = app.service.torrent_general(id).await.unwrap();
+    assert!(g.sharing.complete_at.is_some());
     assert!(
         again.sharing.complete_at >= g.sharing.complete_at,
         "kept over a restart"
