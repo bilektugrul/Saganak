@@ -222,6 +222,33 @@ fn render_trackers(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(last_title(window, &asked), 3, "the trackers' leechers");
 }
 
+/// The focused table tells which of its rows is chosen, and the row says what it shows.
+#[cfg(feature = "torrent")]
+fn check_spoken_peers(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::private_unstable_api::re_exports::{AccessibleRole, AccessibleStringProperty as Of};
+
+    use super::spoken::{all, text};
+
+    let st = crate::TorrentTabsState::get(app);
+    st.set_peer_row(1);
+    settle(window, 50);
+    let tables = all(app.window(), AccessibleRole::List);
+    assert!(tables.iter().any(|t| text(t, Of::DelegateFocus) == "1"));
+    let rows = all(app.window(), AccessibleRole::ListItem);
+    let row = |addr: &str| rows.iter().find(|r| text(r, Of::Label) == addr).unwrap();
+    let second = row("[2001:db8:85a3::8a2e:370:7334]:51413");
+    assert_eq!(
+        (text(second, Of::ItemIndex), text(second, Of::ItemSelected)),
+        ("1".into(), "true".into())
+    );
+    let first = text(row("203.0.113.5:6881"), Of::Description);
+    assert!(
+        first.contains("qBittorrent 5.1.0") && first.contains("2.4 MB/s"),
+        "{first}"
+    );
+    st.set_peer_row(-1);
+}
+
 #[cfg(feature = "torrent")]
 fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use crate::{PeerItem, TorrentTabsState};
@@ -256,6 +283,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let seen = std::rc::Rc::clone(&asked);
     st.on_sort_peers(move |column| seen.set(column));
     assert_eq!(last_title(window, &asked), 8, "what the peers were sent");
+    check_spoken_peers(app, window);
 
     let map = saganak_torrent::details::PieceMap {
         have: (0..150u8)

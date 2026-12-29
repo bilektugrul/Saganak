@@ -6,6 +6,7 @@ mod devices;
 mod language;
 mod requests;
 mod showcase;
+mod spoken;
 mod torrent;
 mod update;
 
