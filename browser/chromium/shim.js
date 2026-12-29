@@ -8,3 +8,14 @@ if (!browser.menus && browser.contextMenus) {
     globalThis.browser = new Proxy(browser, { get: (target, key) => (key === "menus" ? target.contextMenus : target[key]) });
   }
 }
+// Not every Chrome sends the answer of a listener that returns a promise; every one takes it through sendResponse.
+{
+  const event = browser.runtime.onMessage;
+  const add = event.addListener.bind(event);
+  event.addListener = (listener) => add((msg, sender, sendResponse) => {
+    const answer = listener(msg, sender);
+    if (!answer || typeof answer.then !== "function") return undefined;
+    answer.then(sendResponse, (e) => { console.warn("Sağanak:", e); sendResponse(); });
+    return true;
+  });
+}
