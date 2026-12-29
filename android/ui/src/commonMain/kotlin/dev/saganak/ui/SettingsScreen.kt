@@ -166,6 +166,7 @@ import dev.saganak.data.ListDensity
 import dev.saganak.data.ContentLayout
 import dev.saganak.data.LimitAction
 import dev.saganak.data.PeerProtocol
+import dev.saganak.data.SessionFrom
 import dev.saganak.data.ShareAfter
 import dev.saganak.data.ShareLimits
 import dev.saganak.data.TorrentProxy
@@ -261,6 +262,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 torrentMeteredUploadKib = d.torrentMeteredUploadKib, torrentNotifyAdded = d.torrentNotifyAdded,
                 torrentNotifySeedDone = d.torrentNotifySeedDone, torrentNotifyErrors = d.torrentNotifyErrors,
                 torrentLinksAsFiles = d.torrentLinksAsFiles, torrentRecheckOnFinish = d.torrentRecheckOnFinish,
+                torrentSessionFrom = d.torrentSessionFrom,
             )
             BITTORRENT -> settings.copy(
                 torrentDht = d.torrentDht, torrentLsd = d.torrentLsd, torrentLanPeers = d.torrentLanPeers,
@@ -1302,6 +1304,16 @@ private fun TorrentsSection(s: Settings, update: Update) {
     }
     ToggleRow(stringResource(Res.string.settings_torrent_notify_errors), s.torrentNotifyErrors, stringResource(Res.string.settings_torrent_notify_errors_desc)) { v ->
         update { it.copy(torrentNotifyErrors = v) }
+    }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_session))
+        ChoiceRow(stringResource(Res.string.settings_torrent_session_opened), "", s.torrentSessionFrom == SessionFrom.OPENED) {
+            update { it.copy(torrentSessionFrom = SessionFrom.OPENED) }
+        }
+        ChoiceRow(
+            stringResource(Res.string.settings_torrent_session_started), stringResource(Res.string.settings_torrent_session_started_desc),
+            s.torrentSessionFrom == SessionFrom.STARTED,
+        ) { update { it.copy(torrentSessionFrom = SessionFrom.STARTED) } }
     }
 }
 
