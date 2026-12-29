@@ -1705,54 +1705,9 @@ msgid "Download not found."
 msgstr "İndirme bulunamadı."
 
 #: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Sharing waits because of the network rule: {}"
-msgstr "Paylaşım ağ kuralı yüzünden bekliyor: {}"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Waiting because of the network rule: {}"
-msgstr "Ağ kuralı yüzünden bekliyor: {}"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "This download's own network rule holds it."
-msgstr "Bu indirmenin kendi ağ kuralı bekletiyor."
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "{} is off on this network. It goes on by itself on an allowed one."
-msgstr "{} bu ağda kapalı. İzin verilen ağa geçince kendiliğinden sürer."
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Download anyway"
-msgstr "Yine de indir"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Follow the rule in settings"
-msgstr "Ayarlardaki kurala dön"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:HoldStrip"
-msgid "Network rules…"
-msgstr "Ağ kuralları…"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
 msgctxt "desktop:Fact"
 msgid "Copy"
 msgstr "Kopyala"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:OwnRule"
-msgid "Network rule"
-msgstr "Ağ kuralı"
-
-#: crates/saganak-desktop/ui/detail_parts.slint
-msgctxt "desktop:OwnRule"
-msgid "Follow the rule in settings"
-msgstr "Ayarlardaki kurala dön"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:ErrorStrip"
@@ -3336,6 +3291,51 @@ msgstr "Yapıştır"
 msgctxt "desktop:NumberField"
 msgid "Select all"
 msgstr "Tümünü seç"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Sharing waits because of the network rule: {}"
+msgstr "Paylaşım ağ kuralı yüzünden bekliyor: {}"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Waiting because of the network rule: {}"
+msgstr "Ağ kuralı yüzünden bekliyor: {}"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "This download's own network rule holds it."
+msgstr "Bu indirmenin kendi ağ kuralı bekletiyor."
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "{} is off on this network. It goes on by itself on an allowed one."
+msgstr "{} bu ağda kapalı. İzin verilen ağa geçince kendiliğinden sürer."
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Download anyway"
+msgstr "Yine de indir"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Follow the rule in settings"
+msgstr "Ayarlardaki kurala dön"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:HoldStrip"
+msgid "Network rules…"
+msgstr "Ağ kuralları…"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:OwnRule"
+msgid "Network rule"
+msgstr "Ağ kuralı"
+
+#: crates/saganak-desktop/ui/hold.slint
+msgctxt "desktop:OwnRule"
+msgid "Follow the rule in settings"
+msgstr "Ayarlardaki kurala dön"
 
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"

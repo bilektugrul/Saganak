@@ -8,7 +8,8 @@ import { LogLine } from "logs.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
 import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
 import { DetailState, HttpText, PartRow } from "detail.slint";
-import { FactTable, FactLine, FactTitle, SpeedGraph, Strip, StripButton, HoldStrip, OwnRule, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
+import { FactTable, FactLine, FactTitle, SpeedGraph, Strip, StripButton, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
+import { HoldStrip, OwnRule } from "hold.slint";
 
 component ErrorStrip inherits Strip {
     icon: Icons.error-outline-o;
@@ -241,7 +242,7 @@ export component GeneralTab inherits ScrollView {
                 label-width: root.label-width;
                 copy(value) => { DetailState.copy(value); }
             }
-            if DetailState.own-rule != "": OwnRule { }
+            if DetailState.own-rule != "": OwnRule { label-width: root.label-width; }
         }
         side := VerticalLayout {
             x: Locale.at(root.beside ? 16px + root.table-width + 24px : 16px, self.width, parent.width);

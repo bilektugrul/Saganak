@@ -156,7 +156,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, now: NetworkState, system: Sys
                     label: texts().get("rule_cell", &[&name, &column_title(*c)]).into(),
                 })
                 .collect();
-            let mut model = kept.row_data(i).map(|row| row.cells).unwrap_or_default();
+            let mut model = kept.row_data(i).map_or_default(|row| row.cells);
             let current = model.clone();
             keep_rows(&current, cells, |fresh| model = fresh);
             RuleRow {

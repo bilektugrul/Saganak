@@ -1,0 +1,65 @@
+import { Locale, Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { KeyFocus } from "components.slint";
+import { Strip, StripButton } from "detail_parts.slint";
+import { DetailState } from "detail.slint";
+
+/// What waits for another network, and why.
+export component HoldStrip inherits Strip {
+    icon: Icons.schedule-o;
+    content: Theme.on-surface;
+    background: Theme.surface-container;
+    title: DetailState.hold-sharing ? @tr("Sharing waits because of the network rule: {}", DetailState.hold)
+        : @tr("Waiting because of the network rule: {}", DetailState.hold);
+    text: DetailState.hold-own ? @tr("This download's own network rule holds it.")
+        : @tr("{} is off on this network. It goes on by itself on an allowed one.", DetailState.hold-kind);
+    if !DetailState.hold-sharing: StripButton { content: root.content; text: @tr("Download anyway"); clicked => { DetailState.act("run-anyway"); } }
+    if DetailState.hold-own: StripButton { content: root.content; text: @tr("Follow the rule in settings"); clicked => { DetailState.act("follow-rule"); } }
+    if !DetailState.hold-own: StripButton { content: root.content; text: @tr("Network rules…"); clicked => { DetailState.act("network-rules"); } }
+}
+
+/// A download's own network rule, and the way back to the one in settings.
+export component OwnRule inherits Rectangle {
+    in property <length> label-width: 128px;
+    property <length> start: root.label-width + 12px;
+    height: 18px;
+    vertical-stretch: 0;
+    Text {
+        x: Locale.at(0px, self.width, parent.width);
+        width: root.label-width;
+        height: 100%;
+        text: @tr("Network rule");
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        vertical-alignment: center;
+        wrap: no-wrap;
+        overflow: elide;
+    }
+    value := Text {
+        x: Locale.at(root.start, self.width, parent.width);
+        width: max(0px, min(self.preferred-width, parent.width - root.start - 12px - link.width));
+        height: 100%;
+        text: DetailState.own-rule;
+        color: Theme.on-surface;
+        font-size: Type.body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    link := Rectangle {
+        x: Locale.at(root.start + value.width + 12px, self.width, parent.width);
+        width: words.preferred-width;
+        accessible-role: button;
+        accessible-label: words.text;
+        accessible-action-default => { DetailState.act("follow-rule"); }
+        words := Text {
+            height: 100%;
+            text: @tr("Follow the rule in settings");
+            color: Theme.primary;
+            font-size: Type.body;
+            vertical-alignment: center;
+        }
+        KeyFocus { radius: Theme.radius-control; pressed => { DetailState.act("follow-rule"); } }
+        TouchArea { mouse-cursor: pointer; clicked => { DetailState.act("follow-rule"); } }
+    }
+}
