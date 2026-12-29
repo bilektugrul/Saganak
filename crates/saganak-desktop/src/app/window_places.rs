@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use slint::ComponentHandle;
+use slint::winit_030::WinitWindowAccessor;
 
 use super::{Presenter, add_window};
 use crate::add_window::Rect;
@@ -18,14 +19,29 @@ pub fn use_placement(placement: Placement) {
     MAIN.set(Some(placement));
 }
 
+pub(super) fn placement() -> Option<Placement> {
+    MAIN.with_borrow(Clone::clone)
+}
+
 impl Presenter {
+    /// Where the system's window is gone after hiding, tells the next one where to open: a maximized or minimized one
+    /// would otherwise leave its size or place behind.
+    pub(super) fn place_next_window(&self, w: &crate::AppWindow) {
+        if w.window().has_winit_window() {
+            return;
+        }
+        w.window().set_minimized(false);
+        w.window().set_maximized(false);
+        if !placement().is_some_and(|p| p.restore(w.window())) {
+            self.put_back_main_window();
+        }
+    }
+
     /// Forgets the kept sizes and places and moves the open windows back at once.
     pub(super) fn reset_window_places(&self) {
-        MAIN.with_borrow(|p| {
-            if let Some(p) = p {
-                p.forget();
-            }
-        });
+        if let Some(p) = placement() {
+            p.forget();
+        }
         Self::forget_settings_place();
         add_window::forget_sizes();
         self.reopen_mini();

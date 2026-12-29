@@ -10,8 +10,9 @@ use saganak_domain::settings::Settings;
 use saganak_i18n::texts;
 use slint::ComponentHandle;
 use slint::platform::WindowEvent;
+use slint::winit_030::WinitWindowAccessor;
 
-use super::Presenter;
+use super::{Presenter, window_places};
 use crate::adding::Request;
 use crate::os::clipboard_seq;
 use crate::os::taskbar::{Progress, Taskbar};
@@ -104,10 +105,31 @@ pub fn rescale(window: &slint::Window, factor: f32, grows: bool) {
 impl Presenter {
     pub fn show_window(&self) {
         let Some(w) = self.window() else { return };
+        let opens = !w.window().is_visible();
         let _ = w.show();
+        if opens && let Some(placement) = window_places::placement() {
+            placement.maximize(w.window());
+        }
         VISIBLE.set(true);
+        let weak = w.as_weak();
+        let _ = slint::spawn_local(async move {
+            let Some(w) = weak.upgrade() else { return };
+            if w.window().winit_window().await.is_ok() && VISIBLE.get() {
+                super::with_presenter(|p| p.window_ready(&w));
+            }
+        });
         self.extension_window_shown();
-        if crate::os::dpi::note_window(w.window().scale_factor()) && self.settings.borrow().ui_scale != 100 {
+        self.check_clipboard();
+        self.check_missing();
+        self.refresh_stats();
+        self.show_detail();
+    }
+
+    /// Does what needs the system's own window, which `show` only asks for.
+    fn window_ready(&self, w: &crate::AppWindow) {
+        let first = crate::os::dpi::note_window(w.window().scale_factor());
+        let own_scale = self.settings.borrow().ui_scale != 100 || std::env::var_os("SLINT_SCALE_FACTOR").is_some();
+        if own_scale && (first || crate::os::dpi::SCALE_AT_START) {
             self.apply_ui_scale();
         }
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
@@ -120,25 +142,33 @@ impl Presenter {
             });
             #[cfg(windows)]
             if first {
-                install_drop(&w, hwnd);
+                install_drop(w, hwnd);
             }
             #[cfg(not(windows))]
             let _ = first;
         }
         self.own_add_window();
+        let add = self.adding.window().filter(|a| a.window().is_visible());
+        if let Some(hwnd) = add.and_then(|a| crate::os::hwnd(a.window())) {
+            crate::os::raise(hwnd);
+        }
         self.paint_title_bars();
         self.update_taskbar();
-        self.check_clipboard();
-        self.check_missing();
-        self.refresh_stats();
-        self.show_detail();
     }
 
     pub fn hide_window(&self) {
         self.close_settings();
         self.set_add_owner(None);
         if let Some(w) = self.window() {
+            if let Some(placement) = window_places::placement() {
+                placement.remember(w.window());
+            }
+            DESKTOP.with_borrow_mut(|d| {
+                d.taskbar = None;
+                d.drop_target = false;
+            });
             let _ = w.hide();
+            self.place_next_window(&w);
         }
         VISIBLE.set(false);
         if let Some(w) = self.window() {

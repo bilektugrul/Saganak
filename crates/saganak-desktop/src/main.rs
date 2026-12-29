@@ -210,7 +210,6 @@ fn run(
     }));
     if !background {
         presenter.show_window();
-        placement.maximize(window.window());
     }
     if matches!(launch, Message::Open { .. }) {
         presenter.handle_message(launch);
@@ -234,12 +233,15 @@ fn hide_on_close(window: &AppWindow, placement: window_state::Placement) {
         }
         if !os::tray::installed() {
             let _ = slint::quit_event_loop();
-        } else if !app::close_to_tray() {
-            app::later(|p| p.quit_from_close());
-            return slint::CloseRequestResponse::KeepWindowShown;
+            return slint::CloseRequestResponse::HideWindow;
         }
-        app::later(|p| p.hide_window());
-        slint::CloseRequestResponse::HideWindow
+        // Hidden here, a window that is destroyed would take the add window it owns with it.
+        if app::close_to_tray() {
+            app::later(|p| p.hide_window());
+        } else {
+            app::later(|p| p.quit_from_close());
+        }
+        slint::CloseRequestResponse::KeepWindowShown
     });
 }
 
