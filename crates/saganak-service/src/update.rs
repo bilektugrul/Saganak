@@ -623,7 +623,7 @@ mod tests {
         assert_eq!(versions(&notes), ["0.10.0", "0.9.0", "0.8.1"]);
         assert_eq!(notes[0].blocks, read_notes("**New**\n- Ten"));
         assert_eq!(versions(&newer_notes(NOTES, "0.9.0")), ["0.10.0"]);
-        assert!(newer_notes("not json", "0.8.0").is_empty());
+        assert_eq!(versions(&newer_notes("not json", "0.8.0")), [""; 0]);
     }
 
     #[test]

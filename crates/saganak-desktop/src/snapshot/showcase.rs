@@ -45,42 +45,41 @@ fn live(d: &Download, speed: u64, eta: u64, parts: u64) -> LiveStats {
     }
 }
 
-fn downloads() -> Vec<(Download, Option<LiveStats>)> {
-    let running = |id, (turkish, english), total: u64, percent: u64, speed, eta, parts| {
-        let mut d = item(
-            id,
-            pick(turkish, english),
-            Status::Downloading,
-            total * MB,
-            total * MB * percent / 100 + 1,
-        );
-        d.created_at = 1_798_525_800_000;
-        let live = live(&d, speed, eta, parts);
-        (d, Some(live))
-    };
-    let resting = |id, (turkish, english), status, total: u64, percent: u64| {
-        (
-            item(
-                id,
-                pick(turkish, english),
-                status,
-                total * MB,
-                total * MB * percent / 100,
-            ),
-            None,
-        )
-    };
-    let mut failed = item(
-        5,
-        pick("yazi-tipleri-tam-paket.7z", "font-collection.7z"),
-        Status::Failed,
-        214 * MB,
-        66 * MB,
+type Shown = (Download, Option<LiveStats>);
+
+fn running(
+    id: i64,
+    (turkish, english): (&'static str, &'static str),
+    total: u64,
+    percent: u64,
+    speed: u64,
+    eta: u64,
+    parts: u64,
+) -> Shown {
+    let mut d = item(
+        id,
+        pick(turkish, english),
+        Status::Downloading,
+        total * MB,
+        total * MB * percent / 100 + 1,
     );
-    failed.failure = Some(Failure {
-        kind: ErrorKind::LinkExpired,
-        message: None,
-    });
+    d.created_at = 1_798_525_800_000;
+    let live = live(&d, speed, eta, parts);
+    (d, Some(live))
+}
+
+fn resting(
+    id: i64,
+    (turkish, english): (&'static str, &'static str),
+    status: Status,
+    total: u64,
+    percent: u64,
+) -> Shown {
+    let name = pick(turkish, english);
+    (item(id, name, status, total * MB, total * MB * percent / 100), None)
+}
+
+fn at_work() -> Vec<Shown> {
     vec![
         running(
             1,
@@ -124,6 +123,22 @@ fn downloads() -> Vec<(Download, Option<LiveStats>)> {
             780,
             1,
         ),
+    ]
+}
+
+fn at_rest() -> Vec<Shown> {
+    let mut failed = item(
+        5,
+        pick("yazi-tipleri-tam-paket.7z", "font-collection.7z"),
+        Status::Failed,
+        214 * MB,
+        66 * MB,
+    );
+    failed.failure = Some(Failure {
+        kind: ErrorKind::LinkExpired,
+        message: None,
+    });
+    vec![
         (failed, None),
         resting(
             6,
@@ -172,6 +187,12 @@ fn downloads() -> Vec<(Download, Option<LiveStats>)> {
         ),
         resting(12, ("Şehir planı.dwg", "City plan.dwg"), Status::Completed, 118, 100),
     ]
+}
+
+fn downloads() -> Vec<Shown> {
+    let mut all = at_work();
+    all.extend(at_rest());
+    all
 }
 
 fn dress(app: &AppWindow, theme_mode: ThemeMode, density: ListDensity) {

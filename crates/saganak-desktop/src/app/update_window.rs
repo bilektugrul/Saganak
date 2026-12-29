@@ -250,7 +250,7 @@ mod tests {
         both.extend(first);
         both.extend([line(3, 0, "0.8.1"), line(0, 0, "Eight")]);
         assert_eq!(told(&[nine, eight]), both);
-        assert!(told(&[]).is_empty());
+        assert_eq!(told(&[]), &both[..0]);
     }
 
     #[test]
