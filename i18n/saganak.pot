@@ -13917,8 +13917,18 @@ msgid "It downloads, then the system installer opens."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:update_downloading"
-msgid "Downloading…"
+msgctxt "android:update_downloading_percent"
+msgid "Downloading… %1$d%"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_ready"
+msgid "Downloaded. The system installer opens when you tap Install."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_cant_open"
+msgid "The system installer can't be opened"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -13929,6 +13939,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_install"
 msgid "Update"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_install_now"
+msgid "Install"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

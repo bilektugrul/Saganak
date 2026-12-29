@@ -13978,9 +13978,19 @@ msgid "It downloads, then the system installer opens."
 msgstr "İndirilir, ardından sistemin kurulum ekranı açılır."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:update_downloading"
-msgid "Downloading…"
-msgstr "İndiriliyor…"
+msgctxt "android:update_downloading_percent"
+msgid "Downloading… %1$d%"
+msgstr "İndiriliyor… %%1$d"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_ready"
+msgid "Downloaded. The system installer opens when you tap Install."
+msgstr "İndirildi. Kur'a dokunduğunuzda sistemin kurulum ekranı açılır."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_cant_open"
+msgid "The system installer can't be opened"
+msgstr "Sistemin kurulum ekranı açılamıyor"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_later"
@@ -13991,6 +14001,11 @@ msgstr "Sonra"
 msgctxt "android:update_install"
 msgid "Update"
 msgstr "Güncelle"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_install_now"
+msgid "Install"
+msgstr "Kur"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_check_at_start"
@@ -18613,6 +18628,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:update_downloading"
+#~ msgid "Downloading…"
+#~ msgstr "İndiriliyor…"
 
 #~ msgctxt "ext:featuredPlaying"
 #~ msgid "Playing now"

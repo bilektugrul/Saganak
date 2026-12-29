@@ -108,7 +108,7 @@ class MainViewModel(
 
     init {
         viewModelScope.launch {
-            settings.map { it.updateChannel }.distinctUntilChanged().drop(1).collect { controller.dismissUpdate() }
+            settings.map { it.updateChannel }.distinctUntilChanged().drop(1).collect { controller.forgetUpdate() }
         }
     }
 
@@ -224,8 +224,12 @@ class MainViewModel(
     fun forgetServer(host: String?) = controller.forgetServer(host)
     val update get() = controller.update
     suspend fun checkUpdate(installed: dev.saganak.core.ffi.FfiInstalled) = controller.checkUpdate(installed)
-    fun dismissUpdate() = controller.dismissUpdate()
-    suspend fun downloadUpdate(release: dev.saganak.core.ffi.FfiRelease, dir: String) = controller.downloadUpdate(release, dir)
+    fun lookForUpdate(installed: dev.saganak.core.ffi.FfiInstalled) = controller.lookForUpdate(installed)
+    fun startUpdate(dir: String, installed: dev.saganak.core.ffi.FfiInstalled) = controller.startUpdate(dir, installed)
+    fun takeInstall() = controller.takeInstall()
+    fun failUpdate(message: String) = controller.failUpdate(message)
+    fun resetUpdate() = controller.resetUpdate()
+    fun putOffUpdate() = controller.putOffUpdate()
     fun importBackup(text: String) = controller.importBackup(text)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }

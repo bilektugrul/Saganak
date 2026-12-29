@@ -11,7 +11,6 @@ import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
-import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiServerRecord
 import dev.saganak.core.ffi.FfiUpdateAnswer
 import dev.saganak.core.ffi.FfiDiagnosis
@@ -40,6 +39,8 @@ import dev.saganak.engine.DownloadError
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.StreamChoice
+import dev.saganak.resources.Res
+import dev.saganak.resources.update_download_failed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,27 +117,120 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _whenDone = MutableStateFlow("NOTHING")
     val whenDone: StateFlow<String> = _whenDone
 
-    private val _update = MutableStateFlow<FfiRelease?>(null)
+    private val _update = MutableStateFlow<UpdateOffer?>(null)
     /** Counts the looks for updates, so that only the answer of the last one counts. */
     private val updateRound = AtomicLong()
     /** A newer release or build with an APK, once a check found one. */
-    val update: StateFlow<FfiRelease?> = _update
+    val update: StateFlow<UpdateOffer?> = _update.asStateFlow()
+    private var updateJob: Job? = null
+    /** The offer the user put off; it comes back with the next start of the app. */
+    @Volatile private var putOff: String? = null
+    /** When the next look nobody asked for is due. */
+    @Volatile private var nextLook = 0L
 
     /** What the chosen channel has that is newer than [installed]; the failure when the check could not be made. */
     suspend fun checkUpdate(installed: FfiInstalled): Result<FfiUpdateAnswer> {
-        val round = updateRound.incrementAndGet()
-        return runCatching { core.checkUpdate(installed) }.readable().onSuccess { if (updateRound.get() == round) _update.value = it.offer }
+        putOff = null
+        nextLook = System.currentTimeMillis() + LOOK_AGAIN
+        return look(installed, quiet = false)
     }
 
-    fun dismissUpdate() {
+    /** Looks for an update once in a while; only a new offer is shown. */
+    @Synchronized
+    fun lookForUpdate(installed: FfiInstalled) {
+        if (_update.value?.replaceable == false) return
+        val now = System.currentTimeMillis()
+        // A clock that was set back must not put the next look off for long.
+        if (now < nextLook && nextLook - now <= LOOK_EVERY) return
+        nextLook = now + LOOK_AGAIN
+        scope.launch { look(installed, quiet = true).onSuccess { nextLook = now + LOOK_EVERY } }
+    }
+
+    private suspend fun look(installed: FfiInstalled, quiet: Boolean): Result<FfiUpdateAnswer> {
+        val round = updateRound.incrementAndGet()
+        return runCatching { core.checkUpdate(installed) }.readable().onSuccess { if (updateRound.get() == round) showUpdate(it, quiet) }
+    }
+
+    /** The same offer found again stays as far as it is, and keeps its notes when they can't be read any more. */
+    @Synchronized
+    private fun showUpdate(answer: FfiUpdateAnswer, quiet: Boolean) {
+        val release = answer.offer
+        val shown = _update.value
+        if (release != null && shown != null && shown.release.id == release.id) {
+            if (answer.notes.isNotEmpty() || shown.notes.isEmpty()) {
+                _update.update { it?.copy(release = release, notes = answer.notes, changes = answer.changes?.toInt()) }
+            }
+            return
+        }
+        if (quiet && (release == null || release.id == putOff || shown?.replaceable == false)) return
+        dropUpdate()
+        if (release != null) _update.value = UpdateOffer(release, answer.notes, answer.changes?.toInt())
+    }
+
+    /** Takes the offer away and ends its download. */
+    private fun dropUpdate() {
+        updateJob?.cancel()
         _update.value = null
     }
 
-    suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> {
+    private fun setStage(id: String, stage: UpdateStage) =
+        _update.update { if (it != null && it.release.id == id) it.copy(stage = stage) else it }
+
+    /** Downloads the offered APK into [dir]; the offer's stage tells how it goes. */
+    @Synchronized
+    fun startUpdate(dir: String, installed: FfiInstalled) {
+        if (updateJob?.isActive == true) return
+        val release = _update.value?.release ?: return
+        setStage(release.id, UpdateStage.Downloading(0))
         val progress = object : InstallProgress {
-            override fun progress(done: ULong, total: ULong) = Unit
+            override fun progress(done: ULong, total: ULong) {
+                val percent = if (total == 0uL) 0 else (done.toDouble() * 100 / total.toDouble()).toInt().coerceIn(0, 100)
+                _update.update {
+                    if (it != null && it.release.id == release.id && it.stage is UpdateStage.Downloading) it.copy(stage = UpdateStage.Downloading(percent)) else it
+                }
+            }
         }
-        return runCatching { core.downloadUpdate(release, dir, progress) }.readable()
+        updateJob = scope.launch {
+            try {
+                val path = core.downloadUpdate(release, dir, progress)
+                setStage(release.id, UpdateStage.Ready(path, opens = true))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val shown = if (e is CoreException) e.toError() else e
+                setStage(release.id, UpdateStage.Failed(str(Res.string.update_download_failed, shown.message ?: "")))
+                // A newer build may have taken its place.
+                if (release.build != null) scope.launch { look(installed, quiet = false) }
+            }
+        }
+    }
+
+    /** The downloaded APK when the installer still has to be shown by itself; hands it out once. */
+    @Synchronized
+    fun takeInstall(): String? {
+        val offer = _update.value ?: return null
+        val ready = offer.stage as? UpdateStage.Ready ?: return null
+        if (!ready.opens) return null
+        setStage(offer.release.id, ready.copy(opens = false))
+        return ready.path
+    }
+
+    fun failUpdate(message: String) = _update.update { it?.copy(stage = UpdateStage.Failed(message)) }
+
+    fun resetUpdate() = _update.update { it?.copy(stage = UpdateStage.Idle) }
+
+    @Synchronized
+    fun putOffUpdate() {
+        putOff = _update.value?.release?.id
+        dropUpdate()
+    }
+
+    /** Forgets what the other channel offered. */
+    @Synchronized
+    fun forgetUpdate() {
+        putOff = null
+        nextLook = 0
+        dropUpdate()
     }
 
     fun exportBackup(): String = core.exportBackup()
@@ -598,6 +692,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     companion object {
         /** Speed samples kept for a download's chart; the core keeps as many. */
         const val HISTORY = 120
+
+        private const val LOOK_EVERY = 6 * 60 * 60 * 1000L
+        /** After a look that failed, or one the user made. */
+        private const val LOOK_AGAIN = 15 * 60 * 1000L
 
         fun start(config: CoreConfig, host: Host): DownloadController {
             val controller = DownloadController()

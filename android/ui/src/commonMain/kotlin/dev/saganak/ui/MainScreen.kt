@@ -1,16 +1,13 @@
 package dev.saganak.ui
 
-import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import dev.saganak.core.errorText
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedContent
@@ -131,6 +128,8 @@ import org.jetbrains.compose.resources.StringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
+import dev.saganak.core.UpdateOffer
+import dev.saganak.core.UpdateStage
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
@@ -203,11 +202,25 @@ fun MainScreen(
     LaunchedEffect(onTop) {
         if (!onTop) return@LaunchedEffect
         launch { vm.allDone.collect { if (it == "QUIT") platform.quitApp() } }
-        if (settings.checkUpdates) launch { vm.checkUpdate(platform.installed) }
         vm.deleteFailures.collect {
             platform.toast(deleteFailedText)
             permissionsFor = PermissionsReason.DELETE
         }
+    }
+    LaunchedEffect(lifecycle, onTop, settings.checkUpdates) {
+        if (onTop && settings.checkUpdates) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.lookForUpdate(platform.installed) }
+    }
+    val update by vm.update.collectAsStateWithLifecycle()
+    val cantInstall = stringResource(Res.string.update_cant_open)
+    val install = { path: String ->
+        when (platform.installApk(path)) {
+            InstallStart.OPENED -> {}
+            InstallStart.GONE -> vm.resetUpdate()
+            InstallStart.FAILED -> vm.failUpdate(cantInstall)
+        }
+    }
+    LaunchedEffect(lifecycle, onTop, update?.stage?.let { it::class }) {
+        if (onTop) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.takeInstall()?.let(install) }
     }
     val shareAsks by vm.shareAsks.collectAsStateWithLifecycle()
     if (onTop && shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)
@@ -446,29 +459,16 @@ fun MainScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            val update by vm.update.collectAsState()
-            var updating by remember { mutableStateOf(false) }
-            val updateScope = rememberCoroutineScope()
             AnimatedVisibility(update != null) {
-                val r = update
-                if (r != null) UpdateBanner(
-                    release = r,
-                    installed = platform.installed.build,
-                    busy = updating,
+                val offer = update
+                if (offer != null) UpdateBanner(
+                    offer = offer,
                     onUpdate = {
-                        updating = true
-                        updateScope.launch {
-                            vm.downloadUpdate(r, platform.updateDir)
-                                .onSuccess { if (vm.update.value == r) platform.installApk(it) }
-                                .onFailure { e ->
-                                    platform.toast(getString(Res.string.update_download_failed, e.message ?: ""))
-                                    if (r.build != null) vm.checkUpdate(platform.installed)
-                                }
-                            updating = false
-                        }
+                        val stage = offer.stage
+                        if (stage is UpdateStage.Ready) install(stage.path) else vm.startUpdate(platform.updateDir, platform.installed)
                     },
-                    onLater = { vm.dismissUpdate() },
-                    onChanges = { uri.openUri(r.page) },
+                    onLater = { vm.putOffUpdate() },
+                    onChanges = { runCatching { uri.openUri(offer.release.page) } },
                 )
             }
             AnimatedVisibility(waiting > putOff) {
@@ -627,9 +627,10 @@ fun sortLabel(order: SortOrder) = stringResource(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UpdateBanner(release: FfiRelease, installed: UInt?, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit, onChanges: () -> Unit) {
-    val build = release.build
-    val title = if (build != null) stringResource(Res.string.update_build_available, build.commit.take(7)) else stringResource(Res.string.update_available, release.version)
+private fun UpdateBanner(offer: UpdateOffer, onUpdate: () -> Unit, onLater: () -> Unit, onChanges: () -> Unit) {
+    val stage = offer.stage
+    val busy = stage is UpdateStage.Downloading
+    val changes = offer.changes ?: 0
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -637,24 +638,42 @@ private fun UpdateBanner(release: FfiRelease, installed: UInt?, busy: Boolean, o
         Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = if (busy) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.SystemUpdate, null)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.labelLarge)
-                if (build != null && installed != null) {
-                    val changes = (build.number - installed).toInt()
-                    Text(pluralStringResource(Res.plurals.update_changes, changes, changes), style = MaterialTheme.typography.bodySmall)
-                }
-                Text(stringResource(if (busy) Res.string.update_downloading else Res.string.update_hint), style = MaterialTheme.typography.bodySmall)
+                Text(updateTitle(offer), style = MaterialTheme.typography.labelLarge)
+                if (changes > 0) Text(pluralStringResource(Res.plurals.update_changes, changes, changes), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    when (stage) {
+                        UpdateStage.Idle -> stringResource(Res.string.update_hint)
+                        is UpdateStage.Downloading -> stringResource(Res.string.update_downloading_percent, stage.percent)
+                        is UpdateStage.Failed -> stage.message
+                        is UpdateStage.Ready -> stringResource(Res.string.update_ready)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (stage is UpdateStage.Failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                )
             }
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            if (stage is UpdateStage.Downloading) {
+                CircularProgressIndicator(progress = { stage.percent / 100f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
         }
         if (!busy) {
             FlowRow(Modifier.padding(start = 40.dp, end = 8.dp, bottom = 4.dp)) {
                 TextButton(onClick = onChanges) { Text(stringResource(Res.string.update_what_changed)) }
                 TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
-                TextButton(onClick = onUpdate) { Text(stringResource(Res.string.update_install)) }
+                TextButton(onClick = onUpdate) { Text(stringResource(updateAction(stage))) }
             }
         }
     }
 }
+
+@Composable
+internal fun updateTitle(offer: UpdateOffer): String {
+    val build = offer.release.build
+    return if (build != null) stringResource(Res.string.update_build_available, build.commit.take(7)) else stringResource(Res.string.update_available, offer.release.version)
+}
+
+/** What the main button of the offer does at [stage]. */
+internal fun updateAction(stage: UpdateStage): StringResource =
+    if (stage is UpdateStage.Ready) Res.string.update_install_now else Res.string.update_install
 
 @Composable
 private fun RequestsButton(waiting: Int, onClick: () -> Unit) {

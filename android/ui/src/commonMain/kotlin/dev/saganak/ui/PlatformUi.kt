@@ -15,6 +15,9 @@ data class VerifyResult(val url: String?, val cookies: String, val userAgent: St
 /** A system permission shown in settings; [request] asks for it or opens the related system screen. */
 class PermissionInfo(val title: StringResource, val description: StringResource, val granted: Boolean, val request: () -> Unit)
 
+/** What came of handing an APK to the system installer; [GONE] when the file isn't there any more. */
+enum class InstallStart { OPENED, GONE, FAILED }
+
 /** What the shared screens need from the operating system. */
 interface PlatformUi {
     /** The version, or the commit of a development build. */
@@ -110,7 +113,7 @@ interface PlatformUi {
     val updateDir: String get() = ""
 
     /** Hands a downloaded APK to the system installer, asking for the permission first when needed. */
-    fun installApk(path: String) {}
+    fun installApk(path: String): InstallStart = InstallStart.FAILED
 
     /** Closes the app for good, stopping its background work. */
     fun quitApp() {}
