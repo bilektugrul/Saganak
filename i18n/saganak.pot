@@ -9336,6 +9336,13 @@ msgid "Deleted { $a1 } download"
 msgid_plural "Deleted { $a1 } downloads"
 msgstr[0] ""
 
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:snack_delete_failed"
+msgid "{ $a1 } file couldn't be deleted"
+msgid_plural "{ $a1 } files couldn't be deleted"
+msgstr[0] ""
+
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:snack_undo"
 msgid "Undo"

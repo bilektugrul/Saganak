@@ -97,6 +97,10 @@ impl Presenter {
         self.snack(&text, SnackAction::Delete);
     }
 
+    pub(super) fn delete_failed(&self, count: usize) {
+        self.snack(&texts().get("snack_delete_failed", &[&count]), SnackAction::None);
+    }
+
     /// Chooses the download below the ones that are about to go.
     pub(super) fn choose_after(&self, gone: &[DownloadId]) {
         let next = next_after(&self.state.borrow().order, gone);

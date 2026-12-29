@@ -485,7 +485,7 @@ impl Presenter {
                     e = events.recv() => match e {
                         Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
-                        Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Ok(ServiceEvent::DeleteFailed(paths)) => later(move |p| p.delete_failed(paths.len())),
                         Ok(ServiceEvent::DevicesChanged) => later(|p| p.devices_changed()),
                         Ok(ServiceEvent::RequestsChanged) => later(|p| p.requests_changed()),
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),

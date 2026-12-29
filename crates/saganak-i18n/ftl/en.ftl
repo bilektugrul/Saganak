@@ -244,6 +244,10 @@ snack_deleted = { $a1 ->
     [one] Deleted { $a1 } download
    *[other] Deleted { $a1 } downloads
 }
+snack_delete_failed = { $a1 ->
+    [one] { $a1 } file couldn't be deleted
+   *[other] { $a1 } files couldn't be deleted
+}
 snack_undo = Undo
 
 req_from_browser = Browser extension
