@@ -34,6 +34,7 @@ def prepare(apk):
     shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow")
     shell(f"dumpsys deviceidle whitelist +{APP}")
     shell("cmd uimode night no")
+    shell("settings put global hide_error_dialogs 1")
     shell("settings put global sysui_demo_allowed 1")
     demo = "am broadcast -a com.android.systemui.demo -e command"
     shell(f"{demo} enter")
@@ -60,13 +61,18 @@ def tap(d, **what):
 
 def open_form(d, name):
     shell(f"am start -n {APP}/.MainActivity -a android.intent.action.VIEW -d {SITE}{name}")
-    if not d(text="Download").wait(timeout=30):
+    if not d(text="Resuming is supported").wait(timeout=60):
         raise RuntimeError(f"no form for {name}")
-    time.sleep(4)
+    time.sleep(1)
 
 
 def add(d, name):
     open_form(d, name)
+    for _ in range(4):
+        if d(text="Download").exists:
+            break
+        d.swipe(540, 1900, 540, 700, 0.2)
+        time.sleep(1)
     tap(d, text="Download")
     if not d(textContains=name).wait(timeout=30):
         raise RuntimeError(f"{name} isn't in the list")

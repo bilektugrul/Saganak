@@ -1,5 +1,6 @@
 """Serves made-up files that arrive quickly up to a point and slowly after it, so downloads stay half done."""
 
+import mimetypes
 import re
 import threading
 import time
@@ -66,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         if asked:
             self.send_header("Content-Range", f"bytes {start}-{end}/{pace.size}")
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Type", mimetypes.guess_type(self.path)[0] or "application/octet-stream")
         self.send_header("ETag", '"1"')
         self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
