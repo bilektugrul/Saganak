@@ -22,6 +22,8 @@ interface DownloadNotifier {
     fun cancel(id: Long)
 }
 
+fun errorText(item: DownloadItem): String = item.offerEnded ?: str(errorText(item.errorKind))
+
 fun errorText(kind: ErrorKind?): StringResource = when (kind) {
     ErrorKind.NETWORK -> Res.string.error_network
     ErrorKind.LINK_EXPIRED -> Res.string.error_link_expired

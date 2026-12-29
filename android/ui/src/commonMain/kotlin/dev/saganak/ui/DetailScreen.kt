@@ -6,7 +6,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.produceState
 import dev.saganak.engine.FileNames
 import dev.saganak.engine.FileCategory
-import dev.saganak.core.errorText
 import dev.saganak.core.str
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Layers
@@ -162,10 +161,10 @@ fun DetailScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
                     if (item != null) {
-                        if (sendLabel != null) IconButton(onClick = { sendTo { device -> vm.controller.sendDownloads(device, listOf(id)) } }) {
+                        if (sendLabel != null && item.fromDevice == null) IconButton(onClick = { sendTo { device -> vm.controller.sendDownloads(device, listOf(id)) } }) {
                             Icon(Icons.Outlined.Devices, sendLabel)
                         }
-                        IconButton(onClick = { platform.share(item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
+                        if (item.fromDevice == null || item.isOneFile) IconButton(onClick = { platform.share(item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
                     }
                 },
@@ -192,10 +191,10 @@ fun DetailScreen(
                     SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleMedium) }
                     Text(
                         if (missing) stringResource(Res.string.file_missing)
-                        else if (item.status == DownloadStatus.FAILED || item.errorKind != null) stringResource(errorText(item.errorKind))
-                        else statusLabel(item.status),
+                        else if (item.status == DownloadStatus.FAILED || item.errorKind != null && !item.waitsForDevice) failureLabel(item)
+                        else statusLabel(item),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (item.errorKind != null || missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (item.errorKind != null && !item.waitsForDevice || missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -281,19 +280,19 @@ fun DetailScreen(
                 if (!missing) FilledTonalButton(onClick = { confirmRestart = true }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
-                if (item.status == DownloadStatus.FAILED) {
+                if (item.status == DownloadStatus.FAILED && item.fromDevice == null) {
                     FilledTonalButton(onClick = { diagnosing = true }) {
                         Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.diag_check))
                     }
                 }
                 if (item.status != DownloadStatus.COMPLETED) {
-                    FilledTonalButton(onClick = { refresh = true }) {
+                    if (item.fromDevice == null) FilledTonalButton(onClick = { refresh = true }) {
                         Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_refresh_link))
                     }
                     FilledTonalButton(onClick = { limit = true }) {
                         Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_limits))
                     }
-                    if (item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) FilledTonalButton(onClick = { editMirrors = true }) {
+                    if (item.fromDevice == null && item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) FilledTonalButton(onClick = { editMirrors = true }) {
                         Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_mirrors))
                     }
                 } else {
@@ -321,7 +320,7 @@ fun DetailScreen(
             HoldCard(vm, item, onOpenRules)
             ErrorCard(item, verified, onVerify)
 
-            FileFigures(item, live)
+            FileFigures(item, live, senderName(vm.controller, item))
             LogCard(vm, item.id, onOpenLog)
         }
 
@@ -345,7 +344,7 @@ fun DetailScreen(
 
 /** The figures of a download as a table, with what is too long for it in rows of their own. */
 @Composable
-private fun FileFigures(item: DownloadItem, live: LiveStats?) {
+private fun FileFigures(item: DownloadItem, live: LiveStats?, sender: String?) {
     val platform = LocalPlatformUi.current
 
     @Composable
@@ -358,8 +357,9 @@ private fun FileFigures(item: DownloadItem, live: LiveStats?) {
         row(stringResource(Res.string.figure_name), item.fileName)
         row(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
         ownRuleText(item)?.let { row(stringResource(Res.string.info_network_rule), it) }
-        row(stringResource(Res.string.info_url), item.url, mono = true)
-        item.finalUrl?.takeIf { it != item.url }?.let { row(stringResource(Res.string.info_final_url), it, mono = true) }
+        if (sender != null) row(stringResource(Res.string.detail_sent_by), sender)
+        else row(stringResource(Res.string.info_url), item.url, mono = true)
+        item.finalUrl?.takeIf { it != item.url && sender == null }?.let { row(stringResource(Res.string.info_final_url), it, mono = true) }
         if (item.mirrors.isNotEmpty()) row(stringResource(Res.string.info_mirrors), item.mirrors.joinToString("\n"), mono = true)
         item.singleReason()?.let { row(stringResource(Res.string.figure_multi), singleReasonText(it)) }
         item.etag?.let { row("ETag", it, mono = true) }
@@ -1130,7 +1130,7 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean, source: Stri
 @Composable
 internal fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Unit) {
     val retrying = item.status == DownloadStatus.CONNECTING && item.errorMessage != null
-    if (item.errorKind == null && !retrying) return
+    if (item.errorKind == null && !retrying || item.waitsForDevice) return
     val code = httpCodeOf(item.errorMessage)
     val explanation = when {
         item.errorKind == ErrorKind.CHALLENGE -> stringResource(Res.string.detail_challenge_hint)
@@ -1144,11 +1144,11 @@ internal fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Un
         val onColor = if (retrying) colors.onTertiaryContainer else colors.onErrorContainer
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                if (retrying) stringResource(Res.string.error_retrying) else stringResource(errorText(item.errorKind)),
+                if (retrying) stringResource(Res.string.error_retrying) else failureLabel(item),
                 style = MaterialTheme.typography.titleSmall, color = onColor,
             )
             explanation?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = onColor) }
-            item.errorMessage?.let {
+            item.errorMessage?.takeIf { item.offerEnded == null }?.let {
                 Text(stringResource(Res.string.error_server_reply), style = MaterialTheme.typography.labelMedium, color = onColor.copy(alpha = 0.8f))
                 SelectionContainer {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = onColor)

@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.saganak.core.DownloadController
 import dev.saganak.core.LiveStats
+import dev.saganak.core.errorText
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.engine.FileCategory
@@ -69,6 +72,21 @@ fun categoryLabel(category: FileCategory?): String = stringResource(
         FileCategory.OTHER -> Res.string.cat_other
     }
 )
+
+@Composable
+fun statusLabel(item: DownloadItem): String =
+    if (item.waitsForDevice) stringResource(Res.string.status_waiting_device) else statusLabel(item.status)
+
+@Composable
+fun failureLabel(item: DownloadItem): String = item.offerEnded ?: stringResource(errorText(item.errorKind))
+
+/** The name of the paired device that gives the file; null when a server does. */
+@Composable
+fun senderName(controller: DownloadController, item: DownloadItem): String? {
+    val id = item.fromDevice ?: return null
+    val devices by controller.devices.collectAsState()
+    return devices.firstOrNull { it.id == id }?.name ?: stringResource(Res.string.device_unknown)
+}
 
 @Composable
 fun statusLabel(status: DownloadStatus): String = stringResource(

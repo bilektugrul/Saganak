@@ -7,7 +7,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
-import dev.saganak.core.errorText
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
@@ -321,7 +320,7 @@ fun MainScreen(
                                     )
                                     val one = deleted.singleOrNull { it.id in selection }.takeIf { selection.size == 1 }
                                     if (one != null) {
-                                        DropdownMenuItem(
+                                        if (one.fromDevice == null) DropdownMenuItem(
                                             text = { Text(stringResource(Res.string.action_copy_link)) },
                                             leadingIcon = { Icon(Icons.Outlined.Link, null) },
                                             onClick = { platform.copy(one.url); more = false },
@@ -363,7 +362,7 @@ fun MainScreen(
                                             sendFiles { device -> vm.controller.sendFilesOf(device, ids) }
                                         },
                                     )
-                                    if (sendLabel != null) DropdownMenuItem(
+                                    if (sendLabel != null && all.none { it.id in selection && it.fromDevice != null }) DropdownMenuItem(
                                         text = { Text(sendLabel) },
                                         leadingIcon = { Icon(Icons.Outlined.Link, null) },
                                         onClick = {
@@ -558,6 +557,7 @@ fun MainScreen(
                             live = live[item.id],
                             torrent = torrentLive[item.id],
                             hold = holds[item.id],
+                            sender = senderName(vm.controller, item),
                             selected = item.id in selection,
                             missing = item.id in missing && item.status == DownloadStatus.COMPLETED,
                             onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
@@ -849,6 +849,7 @@ fun DownloadRow(
     missing: Boolean = false,
     torrent: FfiTorrentLive? = null,
     hold: List<String>? = null,
+    sender: String? = null,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
@@ -899,7 +900,7 @@ fun DownloadRow(
                             gone -> deletedSubtitle(item)
                             missing -> Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing)
                             held != null -> heldSubtitle(item, held, downloaded, total)
-                            else -> torrentSubtitle(item, torrent, downloaded, total) ?: subtitle(item, live, downloaded, total)
+                            else -> torrentSubtitle(item, torrent, downloaded, total) ?: subtitle(item, live, downloaded, total, sender)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (!gone && (item.status == DownloadStatus.FAILED || missing)) colors.error else colors.onSurfaceVariant,
@@ -1014,11 +1015,11 @@ private fun ColumnScope.RowMenu(
         entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
     } else {
         entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
-        entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
+        if (item.fromDevice == null) entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     }
     sendLabel(vm.controller)?.let {
         if (item.isOneFile && !missing) entry(Res.string.device_send_file, Icons.Outlined.Devices, onSendFile)
-        entry(it, Icons.Outlined.Link, onSend)
+        if (item.fromDevice == null) entry(it, Icons.Outlined.Link, onSend)
     }
     if (item.status == DownloadStatus.QUEUED) {
         entry(Res.string.queue_move_top, Icons.Default.KeyboardArrowUp) { torrents.moveInQueue(listOf(item.id), "TOP") }
@@ -1043,7 +1044,7 @@ private fun ColumnScope.DeletedRowMenu(vm: MainViewModel, item: DownloadItem, on
     )
     entry(Res.string.action_restore, Icons.Outlined.RestoreFromTrash) { vm.restore(listOf(item.id)) }
     entry(Res.string.action_download_again, Icons.Default.Refresh) { vm.downloadAgain(listOf(item.id)) }
-    entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
+    if (item.fromDevice == null) entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     item.options.referer?.let { page -> entry(Res.string.action_open_source_page, Icons.AutoMirrored.Filled.OpenInNew) { uri.openUri(page) } }
     HorizontalDivider()
     entry(Res.string.action_select, Icons.Outlined.CheckBox) { vm.toggleSelection(item.id) }
@@ -1094,7 +1095,7 @@ private fun torrentSubtitle(item: DownloadItem, t: FfiTorrentLive?, downloaded: 
 }
 
 @Composable
-private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long): String {
+private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long, sender: String?): String {
     val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
     return when (item.status) {
         DownloadStatus.DOWNLOADING -> if (live?.recording == true) {
@@ -1103,14 +1104,15 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
             append(size)
             if (live != null) {
                 append(" · ").append(speedText(live.speed))
-                if (live.eta >= 0) append(" · ").append(durationText(live.eta))
-                if (live.connections > 0) append(" · ").append(pluralStringResource(Res.plurals.connections, live.connections, live.connections))
+                if (live.eta >= 0 && sender == null) append(" · ").append(durationText(live.eta))
+                if (live.connections > 0 && sender == null) append(" · ").append(pluralStringResource(Res.plurals.connections, live.connections, live.connections))
             }
+            if (sender != null) append(" · ").append(sender)
         }
-        DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + " · " + statusLabel(item.status)
-        DownloadStatus.FAILED -> stringResource(errorText(item.errorKind))
-        DownloadStatus.PAUSED -> if (item.errorKind != null) stringResource(errorText(item.errorKind)) else "$size · ${statusLabel(item.status)}"
-        else -> "$size · ${statusLabel(item.status)}"
+        DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + " · " + (sender ?: statusLabel(item.status))
+        DownloadStatus.FAILED -> failureLabel(item)
+        DownloadStatus.PAUSED -> if (item.errorKind != null) failureLabel(item) else "$size · ${statusLabel(item.status)}"
+        else -> "$size · ${statusLabel(item)}"
     }
 }
 

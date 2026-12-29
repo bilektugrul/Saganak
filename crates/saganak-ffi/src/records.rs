@@ -262,6 +262,12 @@ pub struct FfiDownload {
     pub zip_pick: Vec<String>,
     /// For a download made from a video page: the quality to fetch when it starts.
     pub page: Option<crate::video::FfiPageSource>,
+    /// The id of the paired device that gives the file rather than a server; only told, like the next two.
+    pub from_device: Option<String>,
+    /// Whether it waits for that device rather than for a network it may use.
+    pub waits_for_device: bool,
+    /// Why the device no longer gives the file.
+    pub offer_ended: Option<String>,
 }
 
 /// One step of a connection check.
@@ -417,6 +423,9 @@ impl From<&Download> for FfiDownload {
             output: (&d.output).into(),
             zip_pick: d.zip_pick.clone(),
             page: d.page.clone().map(Into::into),
+            from_device: d.device_id().map(str::to_owned),
+            waits_for_device: d.waits_for_device(),
+            offer_ended: saganak_service::offer_ended_text(d),
         }
     }
 }

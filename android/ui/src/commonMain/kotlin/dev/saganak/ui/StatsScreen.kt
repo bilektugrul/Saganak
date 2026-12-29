@@ -198,7 +198,7 @@ private fun StatsSection(vm: MainViewModel) {
         val max = r.domains.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
         r.domains.forEach { d ->
             RankRow(
-                title = d.domain,
+                title = domainName(d.domain),
                 value = Format.bytes(d.bytes),
                 subtitle = pluralStringResource(Res.plurals.stats_files, d.files, d.files),
                 fraction = d.bytes.toFloat() / max,
@@ -404,10 +404,14 @@ private fun RecordRow(label: String, row: FileRow?, onRemove: (FileRow) -> Unit,
                     Icon(Icons.Outlined.Delete, stringResource(Res.string.stats_remove_from), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text(row.domain, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(domainName(row.domain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
+
+/** The files paired devices sent are counted together. */
+@Composable
+private fun domainName(domain: String): String = if (domain == "devices") stringResource(Res.string.stats_devices) else domain
 
 @Composable
 private fun ValueRow(label: String, value: String) {

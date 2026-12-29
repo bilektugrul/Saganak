@@ -1575,4 +1575,19 @@
     <string name="torrent_piece_here">Var</string>
     <string name="torrent_piece_arriving">İniyor</string>
     <string name="torrent_piece_missing">Eksik</string>
+    <string name="status_waiting_device">Cihaz bekleniyor</string>
+    <string name="device_unknown">Eşleştirilmiş cihaz</string>
+    <string name="detail_sent_by">Gönderen</string>
+    <string name="stats_devices">Cihazlarınız</string>
+    <string name="request_offer_note">Yerel ağdan, doğrudan o cihazdan iner. Aktarım bitene kadar %1$s açık kalmalı.</string>
+    <string name="request_no_room">Yer yetmiyor: %1$s daha gerekli</string>
+    <string name="notif_from_device">%1$s cihazından</string>
+    <plurals name="request_offer">
+        <item quantity="one">%1$s size %2$d dosya göndermek istiyor</item>
+        <item quantity="other">%1$s size %2$d dosya göndermek istiyor</item>
+    </plurals>
+    <plurals name="request_more_files">
+        <item quantity="one">ve %1$d dosya daha</item>
+        <item quantity="other">ve %1$d dosya daha</item>
+    </plurals>
 </resources>

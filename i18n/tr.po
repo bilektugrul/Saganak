@@ -19016,6 +19016,55 @@ msgctxt "android:torrent_piece_missing"
 msgid "Missing"
 msgstr "Eksik"
 
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:status_waiting_device"
+msgid "Waiting for the device"
+msgstr "Cihaz bekleniyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_unknown"
+msgid "Paired device"
+msgstr "Eşleştirilmiş cihaz"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:detail_sent_by"
+msgid "Sent by"
+msgstr "Gönderen"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stats_devices"
+msgid "Your devices"
+msgstr "Cihazlarınız"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:request_offer_note"
+msgid "Goes over the local network, straight from that device. Keep %1$s on until the transfer ends."
+msgstr "Yerel ağdan, doğrudan o cihazdan iner. Aktarım bitene kadar %1$s açık kalmalı."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:request_no_room"
+msgid "Not enough room: %1$s more is needed"
+msgstr "Yer yetmiyor: %1$s daha gerekli"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_from_device"
+msgid "From %1$s"
+msgstr "%1$s cihazından"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:request_offer"
+msgid "%1$s wants to send you %2$d file"
+msgid_plural "%1$s wants to send you %2$d files"
+msgstr[0] "%1$s size %2$d dosya göndermek istiyor"
+msgstr[1] "%1$s size %2$d dosya göndermek istiyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:request_more_files"
+msgid "and %1$d more file"
+msgid_plural "and %1$d more files"
+msgstr[0] "ve %1$d dosya daha"
+msgstr[1] "ve %1$d dosya daha"
+
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
 msgid "Download"

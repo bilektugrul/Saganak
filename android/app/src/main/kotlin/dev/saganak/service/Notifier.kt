@@ -134,9 +134,13 @@ class Notifier(
             .setPublicVersion(hidden)
         if (waiting == 1) {
             val open = openRequests(request.id)
-            b.setContentTitle(request.title)
-                .setContentText(str(Res.string.notif_request_from, request.sender))
-                .setContentIntent(open)
+            if (request.kind == "FILES") {
+                val count = request.items.toInt()
+                b.setContentTitle(plural(Res.plurals.request_offer, count, request.sender, count)).setContentText(offerText(request))
+            } else {
+                b.setContentTitle(request.title).setContentText(str(Res.string.notif_request_from, request.sender))
+            }
+            b.setContentIntent(open)
                 .addAction(answer(Res.string.request_reject, requestAction(NotificationActionReceiver.ACTION_REJECT_REQUEST, request.id)))
                 .addAction(
                     if (request.choose) answer(Res.string.request_choose, open)
@@ -146,6 +150,13 @@ class Notifier(
             b.setContentTitle(plural(Res.plurals.requests_banner, waiting, waiting)).setContentIntent(openRequests(0))
         }
         nm.notify(ID_REQUESTS, b.build())
+    }
+
+    private fun offerText(request: FfiRequest): String = buildString {
+        append(request.title)
+        val more = request.items.toInt() - 1
+        if (more > 0) append(" ").append(plural(Res.plurals.request_more_files, more, more))
+        append(" · ").append(Format.bytes(context.app.controller.offerSize(request.id)))
     }
 
     private fun answer(title: StringResource, intent: PendingIntent) =
@@ -231,12 +242,17 @@ class Notifier(
             val held = if (item.status == DownloadStatus.WAITING_NETWORK) heldColumns(holds[item.id]) else emptyList()
             val text = when (item.status) {
                 DownloadStatus.WAITING_NETWORK ->
-                    if (held.isEmpty()) str(Res.string.status_waiting_network)
+                    if (item.waitsForDevice) str(Res.string.status_waiting_device)
+                    else if (held.isEmpty()) str(Res.string.status_waiting_network)
                     else str(Res.string.rule_holds, held.joinToString(", ") { str(networkName(it)) })
                 DownloadStatus.CONNECTING -> str(Res.string.status_connecting)
                 DownloadStatus.VERIFYING -> str(Res.string.status_verifying)
                 DownloadStatus.MERGING -> str(Res.string.status_merging)
                 else -> buildString {
+                    item.fromDevice?.let { id ->
+                        val name = context.app.controller.devices.value.firstOrNull { it.id == id }?.name
+                        append(str(Res.string.notif_from_device, name ?: str(Res.string.device_unknown))).append(" · ")
+                    }
                     append(Format.bytes(done))
                     if (total > 0) append(" / ").append(Format.bytes(total))
                     stats?.let { append(" · ").append(speedText(it.speed)) }
@@ -302,7 +318,7 @@ class Notifier(
         val n = NotificationCompat.Builder(context, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_error)
             .setContentTitle(item.fileName)
-            .setContentText(str(errorText(item.errorKind)))
+            .setContentText(errorText(item))
             .setAutoCancel(true)
             .setContentIntent(openApp(item.id))
             .addAction(0, str(Res.string.action_retry), action(NotificationActionReceiver.ACTION_RESUME, item.id))

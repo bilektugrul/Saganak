@@ -94,6 +94,11 @@ data class DownloadItem(
     /** For a video page read with yt-dlp: the quality to fetch when the download starts. */
     val page: PageChoice? = null,
     val torrent: FfiTorrentSummary? = null,
+    /** The id of the paired device that gives the file rather than a server. */
+    val fromDevice: String? = null,
+    val waitsForDevice: Boolean = false,
+    /** Why the device no longer gives the file. */
+    val offerEnded: String? = null,
 ) {
     val isTorrent: Boolean get() = torrent != null
     /** Whole on the disk and not a folder of files. */

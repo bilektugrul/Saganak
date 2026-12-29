@@ -91,6 +91,9 @@ fun FfiDownload.toItem() = DownloadItem(
     zipPick = zipPick,
     page = page?.let { PageChoice(it.video, it.audio, it.subtitles, it.height?.toInt(), it.vcodec) },
     torrent = torrent,
+    fromDevice = fromDevice,
+    waitsForDevice = waitsForDevice,
+    offerEnded = offerEnded,
 )
 
 fun FfiOutput.toSpec() = OutputSpec(
@@ -160,6 +163,9 @@ fun DownloadItem.toFfi() = FfiDownload(
     output = output.toFfi(),
     zipPick = zipPick,
     page = page?.let { FfiPageSource(it.video, it.audio, it.subtitles, it.height?.toUInt(), it.vcodec) },
+    fromDevice = fromDevice,
+    waitsForDevice = waitsForDevice,
+    offerEnded = offerEnded,
 )
 
 private fun FfiSegment.toSegment() = SegmentState(start, end, position)

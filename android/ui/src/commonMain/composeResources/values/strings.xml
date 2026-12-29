@@ -1586,4 +1586,19 @@
     <string name="torrent_piece_here">Here</string>
     <string name="torrent_piece_arriving">Arriving</string>
     <string name="torrent_piece_missing">Missing</string>
+    <string name="status_waiting_device">Waiting for the device</string>
+    <string name="device_unknown">Paired device</string>
+    <string name="detail_sent_by">Sent by</string>
+    <string name="stats_devices">Your devices</string>
+    <string name="request_offer_note">Goes over the local network, straight from that device. Keep %1$s on until the transfer ends.</string>
+    <string name="request_no_room">Not enough room: %1$s more is needed</string>
+    <string name="notif_from_device">From %1$s</string>
+    <plurals name="request_offer">
+        <item quantity="one">%1$s wants to send you %2$d file</item>
+        <item quantity="other">%1$s wants to send you %2$d files</item>
+    </plurals>
+    <plurals name="request_more_files">
+        <item quantity="one">and %1$d more file</item>
+        <item quantity="other">and %1$d more files</item>
+    </plurals>
 </resources>

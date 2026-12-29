@@ -450,6 +450,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** What a request's card shows of its links. */
     suspend fun requestLinks(id: Long): FfiRequestLinks = withContext(Dispatchers.IO) { core.requestLinks(id) }
 
+    /** How many bytes the files of an offer have together. */
+    fun offerSize(id: Long): Long = core.requestLinks(id).sizes.sumOf { it.toLong() }
+
     /** The request's `add` message as JSON; null once it no longer waits. */
     suspend fun requestMessage(id: Long): String? = withContext(Dispatchers.IO) { core.requestMessage(id) }
 

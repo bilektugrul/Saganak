@@ -16,7 +16,7 @@ pub struct FfiRequest {
     pub answered_at: Option<i64>,
     /// `WAITING`, `ACCEPTED`, `REJECTED` or `EXPIRED`.
     pub state: String,
-    /// `LINKS`, `STREAM`, `PAGE` or `TORRENT`.
+    /// `LINKS`, `STREAM`, `PAGE`, `TORRENT` or `FILES`.
     pub kind: String,
     pub title: String,
     pub hosts: String,
@@ -80,13 +80,24 @@ pub struct FfiAccepted {
     pub accepted: u32,
     /// Those left waiting, as they need a choice first.
     pub choose: Vec<i64>,
+    /// Those left waiting, as there isn't room for their files.
+    pub no_room: Vec<FfiNoRoom>,
+}
+
+#[derive(uniffi::Record, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiNoRoom {
+    pub id: i64,
+    /// How many bytes more are needed.
+    pub missing: u64,
 }
 
 /// What a request carries, as its card shows it.
 #[derive(uniffi::Record, Debug, PartialEq, Eq)]
 pub struct FfiRequestLinks {
-    /// The names of the first links.
+    /// The names of the first links, or of all files.
     pub names: Vec<String>,
+    /// For files, how large each of them is.
+    pub sizes: Vec<u64>,
     /// Its only link is already in the list.
     pub listed: bool,
 }
@@ -111,13 +122,14 @@ impl Core {
         };
         FfiRequestLinks {
             names: payload.names(200),
+            sizes: payload.offer.iter().flat_map(|o| &o.files).map(|f| f.size).collect(),
             listed,
         }
     }
 
-    /// The `add` message the request carries as JSON, for the add sheet; `None` once it no longer waits.
+    /// The `add` message the request carries as JSON, for the add sheet; `None` for files and once it no longer waits.
     pub fn request_message(&self, id: i64) -> Option<String> {
-        let mut payload = self.service.open_request(RequestId(id))?;
+        let mut payload = self.service.open_request(RequestId(id)).filter(|p| p.offer.is_none())?;
         if let Some(page) = payload.page {
             payload.add.items.truncate(1);
             let mut item = payload.add.items.pop().unwrap_or_default();
@@ -133,6 +145,14 @@ impl Core {
         FfiAccepted {
             accepted: u32::try_from(done.accepted).unwrap_or(u32::MAX),
             choose: done.choose.iter().map(|id| id.0).collect(),
+            no_room: done
+                .no_room
+                .iter()
+                .map(|(id, missing)| FfiNoRoom {
+                    id: id.0,
+                    missing: *missing,
+                })
+                .collect(),
         }
     }
 

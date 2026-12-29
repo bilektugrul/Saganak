@@ -64,6 +64,7 @@ import dev.saganak.core.ffi.FfiSent
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.FileNames
+import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import dev.saganak.ui.theme.LocalSettings
@@ -99,6 +100,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
     val notifications = platform.notificationPermission(rememberResumeTick())?.takeIf { !it.granted }
     var menu by remember { mutableStateOf(false) }
     var confirmRejectAll by remember { mutableStateOf(false) }
+    var noRoom by remember { mutableStateOf(emptyMap<Long, Long>()) }
     var folderFor by remember { mutableStateOf<Long?>(null) }
 
     val sent by vm.controller.sent.collectAsStateWithLifecycle()
@@ -118,6 +120,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
         withStorage(kind) {
             scope.launch {
                 val done = vm.controller.acceptRequests(ids, how)
+                noRoom = noRoom - ids.toSet() + done.noRoom.associate { it.id to it.missing.toLong() }
                 val one = done.choose.singleOrNull().takeIf { ids.size == 1 }
                 when {
                     one != null -> vm.openRequest(one)
@@ -181,6 +184,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
                     vm = vm,
                     request = r,
                     focused = r.id == focus,
+                    noRoom = noRoom[r.id],
                     queues = settings.queues.map { it.name },
                     onAccept = { how -> accept(listOf(r.id), how) },
                     onChooseFolder = { folderFor = r.id },
@@ -226,6 +230,7 @@ private fun RequestCard(
     vm: MainViewModel,
     request: FfiRequest,
     focused: Boolean,
+    noRoom: Long?,
     queues: List<String>,
     onAccept: (FfiAcceptHow) -> Unit,
     onChooseFolder: () -> Unit,
@@ -235,18 +240,25 @@ private fun RequestCard(
 ) {
     val links by produceState<FfiRequestLinks?>(null, request.id, request.receivedAt) { value = vm.controller.requestLinks(request.id) }
     var menu by remember { mutableStateOf(false) }
+    val files = request.kind == "FILES"
+    val options = { if (files) menu = true else onOptions() }
     val category = if (request.kind == "PAGE") FileCategory.VIDEO else FileNames.categoryOf(request.title)
     Card(
         modifier = modifier.fillMaxWidth().clip(CardDefaults.shape)
-            .combinedClickable(onClick = onOptions, onLongClick = { if (!request.choose) menu = true }),
+            .combinedClickable(onClick = options, onLongClick = { if (!request.choose) menu = true }),
         border = if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row {
                 Icon(categoryIcon(category), null, Modifier.padding(top = 2.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(request.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Secondary("${request.sender} · ${formatDate(request.receivedAt)}")
+                    val count = request.items.toInt()
+                    Text(
+                        if (files) pluralStringResource(Res.plurals.request_offer, count, request.sender, count) else request.title,
+                        style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    val about = if (files) Format.bytes(links?.sizes.orEmpty().sumOf { it.toLong() }) else request.sender
+                    Secondary("$about · ${formatDate(request.receivedAt)}")
                     if (request.hosts.isNotEmpty()) Secondary(request.hosts)
                 }
                 if (!request.choose) Box {
@@ -256,7 +268,8 @@ private fun RequestCard(
                     }
                 }
             }
-            if (request.items > 1u) LinkNames(request, links)
+            if (request.items > 1u || files) LinkNames(request, links)
+            if (files) OfferNotes(request, noRoom)
             RequestNotes(request, listed = links?.listed == true)
             FlowRow(
                 Modifier.fillMaxWidth().padding(end = 8.dp),
@@ -268,7 +281,7 @@ private fun RequestCard(
                     val text = if (request.kind == "TORRENT") Res.string.request_choose_files else Res.string.request_choose_quality
                     Button(onClick = onOptions) { Text(stringResource(text)) }
                 } else {
-                    TextButton(onClick = onOptions) { Text(stringResource(Res.string.request_options)) }
+                    TextButton(onClick = options) { Text(stringResource(Res.string.request_options)) }
                     Button(onClick = { onAccept(Plain) }) { Text(stringResource(Res.string.request_accept)) }
                 }
             }
@@ -301,13 +314,28 @@ private fun LinkNames(request: FfiRequest, links: FfiRequestLinks?) {
     val names = links?.names.orEmpty().let { if (unfolded) it else it.take(FOLDED_LINKS) }
     val more = request.items.toInt() - names.size
     Column(Modifier.padding(start = 36.dp, end = 8.dp)) {
-        names.forEach { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        names.forEachIndexed { i, name ->
+            val size = links?.sizes?.getOrNull(i)?.let { " · " + Format.bytes(it.toLong()) }.orEmpty()
+            Text(name + size, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (names.isNotEmpty() && more > 0) {
-            val text = pluralStringResource(Res.plurals.request_more_links, more, more)
+            val text = pluralStringResource(if (request.kind == "FILES") Res.plurals.request_more_files else Res.plurals.request_more_links, more, more)
             if (unfolded) Secondary(text) else TextButton(onClick = { unfolded = true }) { Text(text) }
         }
     }
 }
+
+@Composable
+private fun OfferNotes(request: FfiRequest, noRoom: Long?) = Column(Modifier.padding(start = 36.dp, end = 8.dp)) {
+    val style = MaterialTheme.typography.bodySmall
+    Text(stringResource(Res.string.request_offer_note, request.sender), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (noRoom != null) Text(stringResource(Res.string.request_no_room, Format.bytes(noRoom)), style = style, color = MaterialTheme.colorScheme.error)
+}
+
+/** The first file and how many come after it. */
+@Composable
+private fun offerTitle(title: String, files: Int): String =
+    if (files > 1) title + " " + pluralStringResource(Res.plurals.request_more_files, files - 1, files - 1) else title
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -336,7 +364,9 @@ private fun AnsweredRow(request: FfiRequest, onUndo: () -> Unit, modifier: Modif
     val undo = request.state == "REJECTED" && System.currentTimeMillis() < answeredAt + UNDO_MS
     Row(modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-            Text(request.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (request.kind == "FILES") offerTitle(request.title, request.items.toInt()) else request.title,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Secondary("${stringResource(state)} · ${request.sender} · ${formatDate(answeredAt)}")
         }
         if (undo) TextButton(onClick = onUndo) { Text(stringResource(Res.string.request_undo)) }
