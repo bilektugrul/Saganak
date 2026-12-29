@@ -161,7 +161,7 @@ async fn produce(
 /// Returns once the device may no longer have the file.
 async fn refused(service: &WeakService, asked: &Asked, mut recheck: watch::Receiver<u64>) {
     while recheck.changed().await.is_ok() {
-        if !service.upgrade().is_some_and(|s| s.may_have(asked).is_ok()) {
+        if service.upgrade().is_none_or(|s| s.may_have(asked).is_err()) {
             return;
         }
     }
