@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::net::Ipv4Addr;
+use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -8,12 +9,16 @@ use tokio::net::TcpStream;
 use crate::service::{OFFLINE, start};
 
 async fn send(port: u16, first: &str, code: &str, body: &str) -> String {
-    let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.unwrap();
+    let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.unwrap();
+    ask(stream, first, code, body).await
+}
+
+async fn ask(mut s: TcpStream, first: &str, code: &str, body: &str) -> String {
     let head = format!(
         "{first}\r\nX-Saganak-Code: {code}\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
-    s.write_all(head.as_bytes()).await.unwrap();
+    let _ = s.write_all(head.as_bytes()).await;
     let mut out = String::new();
     s.read_to_string(&mut out).await.unwrap_or_default();
     out
@@ -68,7 +73,11 @@ async fn the_receiver_keeps_its_port_and_drops_the_old_code() {
     let port = service.start_receiver("PC", "1.0.0").await.unwrap().unwrap();
     service.shutdown().await;
     assert_eq!(service.receiver_port(), None);
-    assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.is_err());
+    // Another test may have been given the port meanwhile.
+    if let Ok(stream) = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await {
+        let answer = tokio::time::timeout(Duration::from_secs(5), ask(stream, "GET /ping HTTP/1.1", &new, "")).await;
+        assert!(!answer.is_ok_and(|a| a.starts_with("HTTP/1.1 200")));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
