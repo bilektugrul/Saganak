@@ -13,6 +13,7 @@ mod shared;
 mod tls;
 
 pub use book::{Device, DeviceKind};
+pub use files::{RefusedFiles, ShareFile};
 pub use find::Found;
 pub use outbox::{sendable_item, sendable_torrent};
 pub use pair::{PairError, PairView};
@@ -236,6 +237,7 @@ impl DownloadService {
             note,
             answers: Vec::new(),
             seen: Vec::new(),
+            ended: Vec::new(),
         })
         .ok()?;
         client::send(&me, address, Some(id), MESSAGE, Some(&body), Duration::from_secs(10))

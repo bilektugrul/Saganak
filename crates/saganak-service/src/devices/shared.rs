@@ -5,7 +5,9 @@ use std::fs::{File, Metadata};
 use std::io;
 use std::time::UNIX_EPOCH;
 
-use crate::service::{Inner, lock};
+use saganak_engine::now_ms;
+
+use crate::service::{DownloadService, Inner, lock};
 
 /// What the place of a file that is kept open starts with.
 const HELD: &str = "held:";
@@ -85,5 +87,24 @@ impl Inner {
             None => self.storage.open_shared(place)?,
         };
         Shared::of(file)
+    }
+}
+
+impl DownloadService {
+    /// Keeps a file open to be sent when it can't be opened again by a name; returns its place.
+    pub fn hold_file(&self, file: File) -> String {
+        let mut held = lock(&self.inner.devices.held);
+        let after = held.keys().max().map_or(0, |n| n + 1);
+        let number = after.max(now_ms().unsigned_abs());
+        held.insert(number, file);
+        format!("{HELD}{number}")
+    }
+
+    /// Closes the ones of these places that were kept open.
+    pub(super) fn release_files<'a>(&self, places: impl IntoIterator<Item = &'a str>) {
+        let mut held = lock(&self.inner.devices.held);
+        for number in places.into_iter().filter_map(|p| p.strip_prefix(HELD)?.parse().ok()) {
+            held.remove(&number);
+        }
     }
 }

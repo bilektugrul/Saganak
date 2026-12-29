@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use saganak_domain::log::{LogCategory, LogLevel};
-use saganak_domain::requests::{IncomingRequest, RequestId, RequestState, Sender, SenderKind};
+use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind};
 use saganak_engine::now_ms;
 use saganak_ipc::AddMessage;
 use saganak_store::NewRequest;
@@ -34,6 +34,23 @@ const MAX_WAITING_EACH: usize = 100;
 const MAX_WAITING: usize = 300;
 const MAX_NAME: usize = 60;
 
+/// A file another device offers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OfferedFile {
+    pub no: u32,
+    pub name: String,
+    pub size: u64,
+    /// Its `ETag`, quotes included.
+    pub tag: String,
+}
+
+/// Files the sender gives itself, by the number it gave the request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Offer {
+    pub uid: String,
+    pub files: Vec<OfferedFile>,
+}
+
 /// What a request carries.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -45,6 +62,9 @@ pub struct RequestPayload {
     /// Open the page with its part picker.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub clip: bool,
+    /// Files instead of links.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offer: Option<Offer>,
 }
 
 impl RequestPayload {
@@ -53,8 +73,11 @@ impl RequestPayload {
         (s.title, s.items)
     }
 
-    /// The names of its first `max` links, for a request with several.
+    /// The names of its first `max` links or files, for a request with several.
     pub fn names(&self, max: usize) -> Vec<String> {
+        if let Some(offer) = &self.offer {
+            return offer.files.iter().take(max).map(|f| f.name.clone()).collect();
+        }
         self.add.items.iter().take(max).map(intake::shown_name).collect()
     }
 }
@@ -140,15 +163,23 @@ impl DownloadService {
     ) -> Result<Vec<RequestId>, RefusedRequest> {
         let Received { ids, known } = self.inner.receive_request(sender, uid, payload)?;
         self.inner.requests_due.notify_one();
-        if !known && self.inner.settings().accept_requests {
+        if !known {
+            let settings = self.inner.settings();
+            let at_once = |r: &IncomingRequest| {
+                if r.kind == RequestKind::Files {
+                    settings.accept_files
+                } else {
+                    settings.accept_requests && !r.choose && !r.local()
+                }
+            };
             let plain: Vec<RequestId> = ids
                 .iter()
                 .copied()
-                .filter(|id| self.request(*id).is_some_and(|r| !r.choose && !r.local()))
+                .filter(|id| self.request(*id).as_ref().is_some_and(at_once))
                 .collect();
-            self.accept_requests(&plain, &AcceptHow::default());
-        }
-        if !known {
+            if !plain.is_empty() {
+                self.accept_requests(&plain, &AcceptHow::default());
+            }
             self.tell_request(&ids);
         }
         Ok(ids)
@@ -272,6 +303,22 @@ impl DownloadService {
         inner.reload_requests(&mut list);
         inner.requests_due.notify_one();
         true
+    }
+
+    /// Ends a waiting request whose sender took it back; it can't be brought back either.
+    pub(crate) fn withdraw_request(&self, sender_key: &str, uid: &str) {
+        let inner = &self.inner;
+        let mut list = lock(&inner.requests);
+        let Ok(Some(id)) = inner.db.requests().by_uid(sender_key, uid) else {
+            return;
+        };
+        if inner.answer_request(id, RequestState::Waiting, RequestState::Expired) {
+            if let Err(e) = inner.db.requests().wipe(id) {
+                inner.requests_failed(&e);
+            }
+            inner.reload_requests(&mut list);
+            inner.requests_due.notify_one();
+        }
     }
 
     /// Marks a request the add window took as accepted.

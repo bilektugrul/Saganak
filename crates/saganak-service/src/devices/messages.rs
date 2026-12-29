@@ -8,9 +8,10 @@ use serde::{Deserialize, Serialize};
 
 use super::book::{Device, DeviceKind};
 use super::client::Answered;
+use super::files::checked_files;
 use super::pair::{PairError, Step};
 use super::{HELLO, PAIR, Seen, is_uid};
-use crate::requests::{RefusedRequest, RequestPayload};
+use crate::requests::{Offer, OfferedFile, RefusedRequest, RequestPayload};
 use crate::service::DownloadService;
 
 /// Raised when an older version could no longer understand the messages.
@@ -42,12 +43,18 @@ pub(super) struct Told {
     /// What became of the request that was sent: a [`RequestState`] name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
+    /// Whether the one who offered files can be reached from here, which they are fetched through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reachable: Option<bool>,
     /// What became of earlier ones.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Outcome>,
     /// What the device can do, told in answer to a hello.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub features: Vec<String>,
+    /// It answers an offer of files that was kept.
+    #[serde(skip)]
+    pub offered: bool,
 }
 
 /// What the person did with a request, by the number its sender gave it.
@@ -106,6 +113,12 @@ pub(super) enum Note {
     Forget,
     /// Links to download here, once the person accepts them.
     Request { uid: String, add: Box<AddMessage> },
+    /// Files the receiver may fetch from the sender's `port`, once the person accepts them.
+    Offer {
+        uid: String,
+        port: u16,
+        files: Vec<OfferedFile>,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -119,6 +132,9 @@ pub(super) struct Letter {
     /// The answers the sender got, so they needn't be told again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seen: Vec<Outcome>,
+    /// The offers the sender ended, by their numbers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended: Vec<String>,
 }
 
 /// A sender's number without the part a split request got.
@@ -134,7 +150,7 @@ fn together(states: &[RequestState]) -> RequestState {
         .unwrap_or(RequestState::Expired)
 }
 
-fn sender_key(device: &str) -> String {
+pub(super) fn sender_key(device: &str) -> String {
     format!("dev:{device}")
 }
 
@@ -162,7 +178,13 @@ impl DownloadService {
                     Err(e) => (409, Told::failed(&e.to_string())),
                 }
             }
-            _ => self.answer_letter(from, ip, body),
+            _ => {
+                let (status, mut told) = self.answer_letter(from, ip, body);
+                if told.offered {
+                    told.reachable = Some(self.reaches(from).await);
+                }
+                (status, told)
+            }
         }
     }
 
@@ -192,6 +214,10 @@ impl DownloadService {
                 port: Some(*port),
                 files: Some(takes_files(features)),
             },
+            Note::Offer { port, .. } => Seen {
+                port: Some(*port),
+                ..Seen::default()
+            },
             _ => Seen::default(),
         };
         self.note_device(from, ip, seen);
@@ -200,6 +226,7 @@ impl DownloadService {
         };
         self.answers_seen(from, &letter.seen);
         self.take_answers(&device, &letter.answers);
+        self.take_ended(&device, &letter.ended);
         self.hurry_sent(from);
         let (status, mut told) = match letter.note {
             Note::Hello { .. } => {
@@ -217,8 +244,9 @@ impl DownloadService {
                 self.remove_device(from);
                 return (200, Told::ok());
             }
-            Note::Request { .. } if !self.settings().receive_links => (503, Told::failed("off")),
+            Note::Request { .. } | Note::Offer { .. } if !self.settings().receive_links => (503, Told::failed("off")),
             Note::Request { uid, add } => self.receive_from_device(&device, &uid, *add),
+            Note::Offer { uid, files, .. } => self.receive_offer(&device, &uid, files),
         };
         // It has just been told what became of this one; the rest goes along.
         told.answers = self.due_answers(from);
@@ -233,14 +261,37 @@ impl DownloadService {
         let Some(add) = self.with_magnets(add) else {
             return (400, Told::failed("items"));
         };
+        let payload = RequestPayload {
+            add,
+            ..RequestPayload::default()
+        };
+        self.keep_sent(device, uid, payload)
+    }
+
+    fn receive_offer(&self, device: &Device, uid: &str, files: Vec<OfferedFile>) -> (u16, Told) {
+        if !is_uid(uid) {
+            return (400, Told::failed("message"));
+        }
+        let Some(files) = checked_files(files) else {
+            return (400, Told::failed("files"));
+        };
+        let payload = RequestPayload {
+            offer: Some(Offer {
+                uid: uid.to_owned(),
+                files,
+            }),
+            ..RequestPayload::default()
+        };
+        let (status, told) = self.keep_sent(device, uid, payload);
+        let offered = told.ok;
+        (status, Told { offered, ..told })
+    }
+
+    fn keep_sent(&self, device: &Device, uid: &str, payload: RequestPayload) -> (u16, Told) {
         let sender = Sender {
             kind: SenderKind::Device,
             key: sender_key(&device.id),
             name: device.name.clone(),
-        };
-        let payload = RequestPayload {
-            add,
-            ..RequestPayload::default()
         };
         match self.receive_request(sender, Some(uid), payload) {
             Ok(_) => {

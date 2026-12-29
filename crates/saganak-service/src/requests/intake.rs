@@ -96,6 +96,9 @@ fn clean_item(mut item: Item, rules: Rules) -> Option<Item> {
 /// The requests a sent message becomes: one per torrent and per video page, and one for the other links; none when
 /// nothing in it may be fetched.
 pub(super) fn parts(mut payload: RequestPayload, rules: Rules) -> Vec<RequestPayload> {
+    if payload.offer.is_some() {
+        return vec![payload];
+    }
     let mut items: Vec<Item> = Vec::new();
     for item in std::mem::take(&mut payload.add.items) {
         let swapped = item.link() != item.url.trim();
@@ -134,6 +137,7 @@ pub(super) fn parts(mut payload: RequestPayload, rules: Rules) -> Vec<RequestPay
                 add,
                 page: None,
                 clip: false,
+                offer: None,
             }
         })
         .collect()
@@ -238,6 +242,16 @@ pub(super) fn has_cookies(add: &AddMessage) -> bool {
 }
 
 pub(super) fn summary(payload: &RequestPayload, rules: Rules) -> Summary {
+    if let Some(offer) = &payload.offer {
+        return Summary {
+            kind: RequestKind::Files,
+            title: offer.files.first().map(|f| f.name.clone()).unwrap_or_default(),
+            hosts: String::new(),
+            items: u32::try_from(offer.files.len()).unwrap_or(u32::MAX),
+            cookies: false,
+            choose: false,
+        };
+    }
     let items = &payload.add.items;
     let unchosen = payload.page.is_some() || items.iter().any(is_video_page);
     let kind = if items.iter().any(|i| is_torrent(i, rules)) && payload.page.is_none() {

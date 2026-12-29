@@ -184,9 +184,10 @@ impl DownloadService {
             }
         };
         match state {
-            SentState::Queued | SentState::Delivered | SentState::Accepted => {}
+            // A rejected request can be brought back, and its file asked for before that is told.
+            SentState::Queued | SentState::Delivered | SentState::Accepted | SentState::Rejected => {}
             SentState::Stopped => return Err((410, "stopped")),
-            SentState::Rejected | SentState::Expired | SentState::Failed | SentState::Done => {
+            SentState::Expired | SentState::Failed | SentState::Done => {
                 return Err((410, "ended"));
             }
         }

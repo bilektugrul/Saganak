@@ -1,14 +1,14 @@
 //! The server on the local network that takes links for this device, and on the desktop the remote control.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU16, Ordering};
+use std::sync::{Arc, Mutex};
 
 use saganak_engine::now_ms;
 use saganak_ipc::{Message, Reply, lan};
 use tokio::task::JoinHandle;
 
 use crate::remote;
-use crate::service::DownloadService;
+use crate::service::{DownloadService, lock};
 
 const EXTENSION_SEEN: &str = "receiver.extension_seen";
 const SEEN_EVERY_MS: i64 = 10_000;
@@ -29,12 +29,15 @@ pub(crate) struct ReceiverSlot {
     running: tokio::sync::Mutex<Option<Running>>,
     /// 0 while nothing runs.
     port: AtomicU16,
+    /// The name and the version it was last asked to run with.
+    named: Mutex<Option<(String, String)>>,
 }
 
 impl DownloadService {
     /// Listens for links on the local network as the settings say, starting anew when the code changed. Returns the
     /// port, or `None` when the settings have it off and no device is being paired.
     pub async fn start_receiver(&self, name: &str, version: &str) -> std::io::Result<Option<u16>> {
+        *lock(&self.inner.receiver.named) = Some((name.to_owned(), version.to_owned()));
         let mut slot = self.inner.receiver.running.lock().await;
         if !self.receiver_wanted() {
             self.end_receiver(&mut slot).await;
@@ -91,10 +94,20 @@ impl DownloadService {
         })
     }
 
-    /// Whether the settings or a pairing under way need the receiver.
+    /// Whether the settings, a pairing under way or files offered to a device need the receiver.
     pub(crate) fn receiver_wanted(&self) -> bool {
         let s = self.settings();
-        s.receive_links || s.remote_control || self.pairing_active()
+        s.receive_links || s.remote_control || self.pairing_active() || self.offers_open()
+    }
+
+    /// The receiver's port; starts the receiver when it doesn't run, as offered files are fetched from it.
+    pub(crate) async fn ensure_receiver(&self) -> Option<u16> {
+        if self.receiver_port().is_none() {
+            let named = lock(&self.inner.receiver.named).clone();
+            let (name, version) = named.unwrap_or_else(|| (self.device_name(), env!("CARGO_PKG_VERSION").to_owned()));
+            let _ = self.start_receiver(&name, &version).await;
+        }
+        self.receiver_port()
     }
 
     /// Starts anew or stops what runs, as is needed now.

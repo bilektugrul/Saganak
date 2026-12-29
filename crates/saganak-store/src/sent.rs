@@ -214,11 +214,11 @@ impl<'a> Sent<'a> {
         Ok(())
     }
 
-    /// Notes that something of an offer was asked for.
+    /// Notes that something of an offer was asked for or answered, so its device does reach this one.
     pub fn touch(&self, uid: &str, now: i64) -> Result<()> {
         self.db
             .conn()
-            .prepare_cached("UPDATE sent_requests SET touched_at = ?2 WHERE uid = ?1")?
+            .prepare_cached("UPDATE sent_requests SET touched_at = ?2, error = NULL WHERE uid = ?1")?
             .execute(params![uid, now])?;
         Ok(())
     }
@@ -266,12 +266,11 @@ impl<'a> Sent<'a> {
         Ok(())
     }
 
-    /// Whether an offer still waits for its device, may be fetched, or has an end to tell.
+    /// Whether an offer still waits for its device or may be fetched.
     pub fn offers_open(&self) -> Result<bool> {
         Ok(self.db.conn().query_row(
             &format!(
-                "SELECT EXISTS (SELECT 1 FROM sent_requests WHERE {OPEN_OFFER} OR end_due = 1
-                OR (offer = 1 AND state = 'QUEUED'))"
+                "SELECT EXISTS (SELECT 1 FROM sent_requests WHERE {OPEN_OFFER} OR (offer = 1 AND state = 'QUEUED'))"
             ),
             [],
             |row| row.get(0),
@@ -310,13 +309,15 @@ impl<'a> Sent<'a> {
             .flatten())
     }
 
-    /// Notes what became of the one with this number and forgets what it carried; false when nothing changed.
+    /// Notes what became of the one with this number and forgets what it carried; false when nothing changed. An offer
+    /// that is accepted keeps the note that its device can't reach this one.
     pub fn settle(&self, device: &str, uid: &str, state: SentState, error: Option<&str>) -> Result<bool> {
         let changed = self
             .db
             .conn()
             .prepare_cached(
-                "UPDATE sent_requests SET state = ?3, error = ?4, next_try = NULL, payload = NULL
+                "UPDATE sent_requests SET state = ?3, next_try = NULL, payload = NULL,
+                 error = CASE WHEN offer = 1 AND ?3 = 'ACCEPTED' THEN coalesce(?4, error) ELSE ?4 END
                  WHERE device_id = ?1 AND uid = ?2 AND state <> ?3
                  AND NOT (offer = 1 AND state IN ('DONE', 'STOPPED', 'FAILED'))",
             )?

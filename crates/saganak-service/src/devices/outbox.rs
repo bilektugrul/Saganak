@@ -21,9 +21,11 @@ const GIVE_UP_MS: i64 = 7 * DAY_MS;
 /// A little longer than the other device remembers its answers.
 const HISTORY_MS: i64 = 9 * DAY_MS;
 const MAX_HISTORY: usize = 100;
-const MAX_QUEUED: usize = 100;
+pub(super) const MAX_QUEUED: usize = 100;
 /// The most one message carries, with room for what goes along.
 const MAX_LETTER: usize = 15 * 1024 * 1024;
+/// How often a device that doesn't know yet what became of files is tried.
+const NEWS_EVERY_MS: i64 = 15 * 60_000;
 const ANSWER: Duration = Duration::from_secs(10);
 const LARGE_ANSWER: Duration = Duration::from_secs(70);
 const LARGE: usize = 4 * 1024 * 1024;
@@ -55,6 +57,11 @@ fn sent_state(state: RequestState) -> SentState {
         RequestState::Rejected => SentState::Rejected,
         RequestState::Expired => SentState::Expired,
     }
+}
+
+pub(super) fn told_state(told: &Told) -> SentState {
+    let state = told.state.as_deref().and_then(|s| s.parse().ok());
+    state.map_or(SentState::Delivered, sent_state)
 }
 
 /// What the download is made of, without a torrent's file.
@@ -197,16 +204,26 @@ impl DownloadService {
 
     /// Takes back something not sent yet.
     pub fn cancel_sent(&self, id: i64) -> bool {
+        let offer = self.sent().into_iter().find(|s| s.id == id && s.offer.is_some());
         let sending = lock(&self.inner.devices.sending);
+        if let Some(offer) = &offer
+            && (offer.tries > 0 || offer.state != SentState::Queued || sending.contains(&id))
+        {
+            // Its device may have it, though the answer was lost.
+            drop(sending);
+            return self.stop_sent(id);
+        }
         if sending.contains(&id) {
             return false;
         }
+        let places = offer.map(|o| self.places(&o.uid)).unwrap_or_default();
         let cancelled = self.inner.db.sent().cancel(id).unwrap_or_else(|e| {
             self.sent_failed(&e);
             false
         });
         drop(sending);
         if cancelled {
+            self.release_files(places.iter().map(String::as_str));
             self.devices_changed();
         }
         cancelled
@@ -258,6 +275,10 @@ impl DownloadService {
         if !changed {
             return;
         }
+        if !matches!(state, SentState::Queued | SentState::Delivered | SentState::Accepted) {
+            let places = self.places(uid);
+            self.release_files(places.iter().map(String::as_str));
+        }
         let key = match state {
             SentState::Delivered => "log_request_sent",
             SentState::Accepted => "log_request_answered",
@@ -302,6 +323,7 @@ impl DownloadService {
             note,
             answers: self.due_answers(&device.id),
             seen: seen.clone(),
+            ended: self.due_ends(&device.id),
         };
         let result = self.post(&me, device, &letter, look).await;
         if result.is_err() {
@@ -312,6 +334,7 @@ impl DownloadService {
         }
         let told = result?;
         self.answers_seen(&device.id, &letter.answers);
+        self.ends_told(&device.id, &letter.ended);
         self.take_answers(device, &told.answers);
         if asks {
             self.note_files(&device.id, told.takes_files());
@@ -395,7 +418,7 @@ impl DownloadService {
                     }
                     break;
                 }
-                WriteError::Refused(e) if matches!(e.as_str(), "items" | "message" | "version") => {
+                WriteError::Refused(e) if matches!(e.as_str(), "items" | "files" | "message" | "version") => {
                     self.settle_sent(&device, &row.uid, SentState::Failed, Some(&e));
                 }
                 WriteError::Refused(_) => self.postpone(&device, &row),
@@ -411,6 +434,9 @@ impl DownloadService {
     }
 
     async fn deliver_one(&self, device: &Device, row: &SentRequest) -> Result<(), WriteError> {
+        if row.offer.is_some() {
+            return self.deliver_offer(device, row).await;
+        }
         let payload = self.inner.db.sent().payload(row.id).ok().flatten();
         // Taken back meanwhile.
         let Some(add) = payload.and_then(|p| serde_json::from_str(&p).ok()) else {
@@ -421,11 +447,7 @@ impl DownloadService {
             add: Box::new(add),
         };
         let told = self.write(device, note, true).await?;
-        let state = told
-            .state
-            .and_then(|s| s.parse().ok())
-            .map_or(SentState::Delivered, sent_state);
-        self.settle_sent(device, &row.uid, state, None);
+        self.settle_sent(device, &row.uid, told_state(&told), None);
         Ok(())
     }
 
@@ -456,7 +478,7 @@ impl DownloadService {
                 .iter()
                 .any(|s| queued(s) && s.device_id == device.id && (all || s.next_try.is_none_or(|at| at <= now)));
             let greeted = greet.get(&device.id).copied();
-            let answers = !self.due_answers(&device.id).is_empty();
+            let answers = !self.due_answers(&device.id).is_empty() || !self.due_ends(&device.id).is_empty();
             if due || greeted.is_some() || answers {
                 let service = self.clone();
                 let look = answers || greeted == Some(true);
@@ -464,10 +486,12 @@ impl DownloadService {
             }
         }
         while asked.join_next().await.is_some() {}
+        let news_left = self.devices().iter().any(|d| !self.due_ends(&d.id).is_empty());
         self.sent()
             .iter()
             .filter(|s| queued(s))
             .filter_map(|s| s.next_try)
+            .chain(news_left.then(|| now_ms() + NEWS_EVERY_MS))
             .min()
     }
 

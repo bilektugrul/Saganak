@@ -152,7 +152,7 @@ impl DownloadService {
             let Some(payload) = inner.request_payload(id) else {
                 continue;
             };
-            if payload.add.items.iter().any(|i| i.page.is_some()) && !*has_ytdlp {
+            if payload.offer.is_some() || payload.add.items.iter().any(|i| i.page.is_some()) && !*has_ytdlp {
                 out.choose.push(id);
                 continue;
             }

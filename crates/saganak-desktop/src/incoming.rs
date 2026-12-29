@@ -83,6 +83,7 @@ fn page_payload(page: &PageMessage) -> RequestPayload {
         add: page.add(),
         page: Some(page.page.clone()),
         clip: page.focus.as_deref() == Some("clip"),
+        offer: None,
     }
 }
 

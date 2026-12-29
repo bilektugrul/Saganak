@@ -39,7 +39,9 @@ mod zip;
 
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
-pub use devices::{Device, DeviceKind, Found, PairError, PairView, sendable_item, sendable_torrent};
+pub use devices::{
+    Device, DeviceKind, Found, PairError, PairView, RefusedFiles, ShareFile, sendable_item, sendable_torrent,
+};
 pub use events::{
     ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, SourceStats, ThreadState, ThreadStats,
     TrackParts,
@@ -56,7 +58,7 @@ pub use ports::{
 };
 pub use queue_order::Move;
 pub use release_notes::{NoteBlock, NoteKind, NoteRun, VersionNotes, read_notes};
-pub use requests::{AcceptHow, AcceptQueue, Accepted, RefusedRequest, RequestPayload};
+pub use requests::{AcceptHow, AcceptQueue, Accepted, Offer, OfferedFile, RefusedRequest, RequestPayload};
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
 pub use stats::StatsRecorder;
