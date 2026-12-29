@@ -5,12 +5,14 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use saganak_domain::download::DownloadId;
+use saganak_domain::download::{Download, DownloadId};
 use saganak_domain::requests::RequestId;
 use saganak_domain::settings::DeleteMode;
 use saganak_i18n::texts;
+use saganak_service::LiveStats;
 
 use super::Presenter;
+use crate::list::loses_progress_on_pause;
 
 const WAIT: Duration = Duration::from_secs(6);
 
@@ -78,7 +80,11 @@ impl Presenter {
             let s = self.state.borrow();
             ids.iter()
                 .copied()
-                .filter(|id| s.items.iter().any(|d| d.id == *id && d.status.can_pause()))
+                .filter(|id| {
+                    s.items
+                        .iter()
+                        .any(|d| d.id == *id && pauses_for_the_wait(d, s.live.get(id)))
+                })
                 .collect()
         };
         self.pause(&resume);
@@ -175,6 +181,11 @@ impl Presenter {
             w.set_snack_shown(false);
         }
     }
+}
+
+/// Whether a download stops while its delete waits; one that would lose what it has goes on, so Undo loses nothing.
+fn pauses_for_the_wait(d: &Download, live: Option<&LiveStats>) -> bool {
+    d.status.can_pause() && !loses_progress_on_pause(d, live)
 }
 
 /// The download shown after the last of `gone` that isn't going too, or the one before them; chosen after a delete.
