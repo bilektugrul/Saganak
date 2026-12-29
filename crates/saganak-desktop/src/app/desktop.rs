@@ -131,6 +131,7 @@ impl Presenter {
         self.check_clipboard();
         self.check_missing();
         self.refresh_stats();
+        self.show_detail();
     }
 
     pub fn hide_window(&self) {
@@ -140,6 +141,9 @@ impl Presenter {
             let _ = w.hide();
         }
         VISIBLE.set(false);
+        if let Some(w) = self.window() {
+            super::details::clear_preview(&w.global::<crate::DetailState>());
+        }
         self.be_findable(false);
         Self::tray_hint_once();
     }

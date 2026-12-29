@@ -87,6 +87,7 @@ impl Presenter {
         let download = id.and_then(|id| self.download(id).or_else(|| self.deleted_record(id)));
         let Some(download) = download else {
             state.set_found(false);
+            clear_preview(&state);
             self.leave_detail_tab();
             if window.get_details_open() && id.is_none() {
                 self.show_totals(&window);
@@ -575,14 +576,59 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
 /// Pictures larger than this aren't previewed.
 const PREVIEW_LIMIT: u64 = 40 << 20;
 
+/// Pictures with a side at least twice this long are shown smaller.
+const PREVIEW_SIDE: u32 = 1600;
+
 thread_local! {
     static PREVIEW: std::cell::RefCell<Option<(DownloadId, slint::Image)>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Shows a finished picture; it is decoded once and kept while the same download stays selected.
+/// Takes the picture away and frees it.
+pub(super) fn clear_preview(state: &DetailState<'_>) {
+    if PREVIEW.with_borrow_mut(Option::take).is_some() {
+        state.set_preview(slint::Image::default());
+    }
+    state.set_has_preview(false);
+}
+
+/// A big picture made smaller by a whole number of times, each pixel the average of the ones it stands for.
+fn shrunk(image: slint::Image) -> slint::Image {
+    let size = image.size();
+    let step = size.width.max(size.height) / PREVIEW_SIDE;
+    let (width, height) = (size.width / step.max(1), size.height / step.max(1));
+    if step < 2 || width == 0 || height == 0 {
+        return image;
+    }
+    let Some(full) = image.to_rgba8() else { return image };
+    let count = step * step;
+    let (from, row, step) = (full.as_slice(), full.width() as usize, step as usize);
+    let mut small = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(width, height);
+    for (at, pixel) in small.make_mut_slice().iter_mut().enumerate() {
+        let (left, top) = (at % width as usize * step, at / width as usize * step);
+        let mut sum = [0_u32; 3];
+        let mut alpha = 0_u32;
+        for line in top..top + step {
+            for p in &from[line * row + left..][..step] {
+                let weight = u32::from(p.a);
+                for (total, part) in sum.iter_mut().zip([p.r, p.g, p.b]) {
+                    *total += u32::from(part) * weight;
+                }
+                alpha += weight;
+            }
+        }
+        let [red, green, blue] = sum.map(|total| u8::try_from(total / alpha.max(1)).unwrap_or(u8::MAX));
+        let alpha = u8::try_from(alpha / count).unwrap_or(u8::MAX);
+        *pixel = slint::Rgba8Pixel::new(red, green, blue, alpha);
+    }
+    slint::Image::from_rgba8(small)
+}
+
+/// Shows a finished picture while the window can be seen; it is decoded once and kept while the same download stays
+/// selected.
 fn show_preview(state: &DetailState<'_>, d: &Download, missing: bool) {
     let path = d.file_ref.as_deref().map(std::path::Path::new).filter(|p| {
         !missing
+            && super::desktop::visible()
             && d.status == Status::Completed
             && d.category() == saganak_domain::files::FileCategory::Image
             && p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
@@ -591,15 +637,15 @@ fn show_preview(state: &DetailState<'_>, d: &Download, missing: bool) {
             && std::fs::metadata(p).is_ok_and(|m| m.len() <= PREVIEW_LIMIT)
     });
     let Some(path) = path else {
-        PREVIEW.with_borrow_mut(|p| *p = None);
-        state.set_has_preview(false);
-        return;
+        return clear_preview(state);
     };
     let image = PREVIEW.with_borrow_mut(|cached| {
         if let Some((_, image)) = cached.as_ref().filter(|(id, _)| *id == d.id) {
             return Some(image.clone());
         }
         let image = slint::Image::load_from_path(path).ok()?;
+        let vector = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        let image = if vector { image } else { shrunk(image) };
         *cached = Some((d.id, image.clone()));
         Some(image)
     });
@@ -608,6 +654,55 @@ fn show_preview(state: &DetailState<'_>, d: &Download, missing: bool) {
             state.set_preview(image);
             state.set_has_preview(true);
         }
-        None => state.set_has_preview(false),
+        None => clear_preview(state),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+
+    use super::shrunk;
+
+    fn picture(width: u32, height: u32, colors: [Rgba8Pixel; 2]) -> Image {
+        let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+        for (at, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+            *pixel = colors[at % 2];
+        }
+        Image::from_rgba8(pixels)
+    }
+
+    #[test]
+    fn only_big_pictures_are_shown_smaller() {
+        let color = Rgba8Pixel::new(200, 100, 50, 255);
+        let small = shrunk(picture(6400, 3200, [color; 2]));
+        assert_eq!((small.size().width, small.size().height), (1600, 800));
+        let pixels = small.to_rgba8().unwrap();
+        assert!(pixels.as_slice().iter().all(|p| *p == color));
+        assert_eq!(shrunk(picture(1920, 1080, [color; 2])).size().width, 1920);
+        assert_eq!(
+            shrunk(picture(9600, 2, [color; 2])).size().width,
+            9600,
+            "nothing would be left of it"
+        );
+    }
+
+    #[test]
+    fn a_smaller_picture_mixes_the_pixels_but_not_the_color_of_clear_ones() {
+        let (white, black) = (Rgba8Pixel::new(255, 255, 255, 255), Rgba8Pixel::new(0, 0, 0, 255));
+        let mixed = shrunk(picture(3200, 4, [white, black])).to_rgba8().unwrap();
+        assert!(
+            mixed
+                .as_slice()
+                .iter()
+                .all(|p| *p == Rgba8Pixel::new(127, 127, 127, 255))
+        );
+        let clear = Rgba8Pixel::new(0, 0, 0, 0);
+        let edge = shrunk(picture(3200, 4, [white, clear])).to_rgba8().unwrap();
+        assert!(
+            edge.as_slice()
+                .iter()
+                .all(|p| *p == Rgba8Pixel::new(255, 255, 255, 127))
+        );
     }
 }
