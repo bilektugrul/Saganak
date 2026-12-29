@@ -306,7 +306,7 @@ impl DownloadService {
     }
 
     /// Looks again at whether the files under way may go on.
-    pub(super) fn recheck_files(&self) {
+    pub(crate) fn recheck_files(&self) {
         self.inner.devices.recheck.send_modify(|n| *n += 1);
     }
 
