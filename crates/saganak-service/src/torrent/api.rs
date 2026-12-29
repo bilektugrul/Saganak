@@ -181,7 +181,7 @@ pub(super) struct Parts {
 }
 
 impl Inner {
-    fn torrent_key(&self, id: DownloadId) -> Option<HashKey> {
+    pub(super) fn torrent_key(&self, id: DownloadId) -> Option<HashKey> {
         self.repo
             .with(id, |d| d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1))
             .flatten()
