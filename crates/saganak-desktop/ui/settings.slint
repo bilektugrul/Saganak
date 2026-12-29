@@ -3330,7 +3330,6 @@ export component SettingsPane inherits Rectangle {
         SettingsState.category-title = self.category-title;
         if (SettingsState.page-scroll-of == SettingsState.category && SettingsJump.pending == "") {
             root.scroll-back = SettingsState.page-scroll;
-            flick.content-y = SettingsState.page-scroll;
         }
     }
     changed category-title => { SettingsState.category-title = self.category-title; }
@@ -3436,6 +3435,7 @@ export component SettingsPane inherits Rectangle {
                 }
             }
             flick := ScrollView {
+                visible: root.scroll-back == 0px;
                 vertical-stretch: 1;
                 content-width: self.visible-width;
                 content-height: body.preferred-height;
