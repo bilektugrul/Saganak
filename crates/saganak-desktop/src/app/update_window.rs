@@ -173,7 +173,8 @@ impl Presenter {
 
     /// Closes the window; a download under way goes on.
     pub(super) fn close_update(&self) {
-        let Some(w) = OPEN.take() else { return };
+        let Some(w) = self.update_window() else { return };
+        OPEN.set(None);
         let _ = w.hide();
         // This may run in one of its own callbacks.
         slint::Timer::single_shot(Duration::ZERO, move || drop(w));
