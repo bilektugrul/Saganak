@@ -6,7 +6,7 @@ use saganak_service::Move;
 use slint::ComponentHandle;
 
 use super::{Presenter, StatusFilter, has_file, later, ui_id};
-use crate::platform::{open_file, show_in_folder};
+use crate::platform::show_in_folder;
 
 /// Where a "Move in the queue" entry or shortcut puts the waiting downloads.
 pub fn move_of(action: &str) -> Option<Move> {
@@ -78,19 +78,10 @@ impl Presenter {
             "resume" if !deleted => self.resume(&targets),
             "copy" => self.copy_links(&targets),
             "undo" => self.undo_snack(),
-            "open" | "folder" if !deleted => {
-                let Some(d) = focus.and_then(|id| self.download(id)) else {
-                    return;
-                };
-                if !has_file(&d) {
-                    return;
-                }
-                if let Some(path) = Self::file_path(&d) {
-                    if action == "open" {
-                        open_file(&path);
-                    } else {
-                        show_in_folder(&path);
-                    }
+            "folder" if !deleted => {
+                let chosen = focus.and_then(|id| self.download(id)).filter(has_file);
+                if let Some(path) = chosen.as_ref().and_then(Self::file_path) {
+                    show_in_folder(&path);
                 }
             }
             "delete-files" if !deleted && !targets.is_empty() => {

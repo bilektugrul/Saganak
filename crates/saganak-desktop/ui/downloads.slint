@@ -348,7 +348,6 @@ export component DownloadsPane inherits Rectangle {
                     if (k == "z") { root.list-key("undo"); return accept; }
                     if (k == "p") { root.list-key("pause"); return accept; }
                     if (k == "r") { root.list-key("resume"); return accept; }
-                    if (k == "o") { root.list-key("open"); return accept; }
                 }
                 if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
                 if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta && root.list-type(e.text)) { return accept; }

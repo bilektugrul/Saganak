@@ -1090,7 +1090,7 @@ fn check_list_typing(app: &AppWindow, window: &MinimalSoftwareWindow) {
 fn check_list_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let (enter, delete) = (SharedString::from(Key::Return), SharedString::from(Key::Delete));
-    let keys: [(&[Key], &str, &str); 11] = [
+    let keys: [(&[Key], &str, &str); 10] = [
         (&[], " ", "toggle"),
         (&[], &enter, "activate"),
         (&[Key::Alt], &enter, "details"),
@@ -1100,7 +1100,6 @@ fn check_list_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
         (&[Key::Control], "z", "undo"),
         (&[Key::Control], "p", "pause"),
         (&[Key::Control], "r", "resume"),
-        (&[Key::Control], "o", "open"),
         (&[Key::Control, Key::Shift], "O", "folder"),
     ];
     let done = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
