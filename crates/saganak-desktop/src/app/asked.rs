@@ -46,3 +46,19 @@ impl Presenter {
         self.state.borrow().asked.is(turn)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_answer_for_an_earlier_dialog_is_told_apart() {
+        let mut asked = Asked::default();
+        asked.open(vec![DownloadId(1)]);
+        let first = asked.turn();
+        assert!(asked.is(first));
+        asked.open(vec![DownloadId(1)]);
+        assert!(!asked.is(first), "the same download, asked about anew");
+        assert_eq!(asked.ids, [DownloadId(1)]);
+    }
+}

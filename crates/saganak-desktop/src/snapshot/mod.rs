@@ -1831,11 +1831,14 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let confirmed = Rc::new(std::cell::Cell::new(0));
     let count = Rc::clone(&confirmed);
     app.on_delete_confirmed(move |_| count.set(count.get() + 1));
+    let dismissed = Rc::new(std::cell::Cell::new(0));
+    let count = Rc::clone(&dismissed);
+    app.on_dialog_dismissed(move || count.set(count.get() + 1));
     app.set_delete_count(1);
     settle(window, 50);
     press(window, Key::Escape);
     assert_eq!(app.get_delete_count(), 0);
-    assert_eq!(confirmed.get(), 0);
+    assert_eq!((confirmed.get(), dismissed.get()), (0, 1));
     app.set_delete_count(1);
     settle(window, 50);
     press(window, Key::Return);

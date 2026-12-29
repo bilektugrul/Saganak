@@ -210,8 +210,8 @@ fn next_after(order: &[DownloadId], gone: &[DownloadId]) -> Option<DownloadId> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Undo, next_after};
-    use saganak_domain::download::DownloadId;
+    use super::{Undo, next_after, pauses_for_the_wait};
+    use saganak_domain::download::{Download, DownloadId, ResumeSupport, Status};
 
     fn ids(v: &[i64]) -> Vec<DownloadId> {
         v.iter().copied().map(DownloadId).collect()
@@ -252,5 +252,21 @@ mod tests {
         assert_eq!(u.take(), ids(&[6]));
         assert_eq!(u.take(), vec![]);
         assert!(u.undo().is_empty(), "nothing to resume once carried out");
+    }
+
+    #[test]
+    fn a_download_that_would_start_over_runs_on_until_it_is_deleted() {
+        let mut d = Download::new("https://example.com/a.zip", "a.zip", 1);
+        d.status = Status::Downloading;
+        d.downloaded_bytes = 10;
+        d.resume_support = ResumeSupport::NotSupported;
+        assert!(!pauses_for_the_wait(&d, None));
+        d.downloaded_bytes = 0;
+        assert!(pauses_for_the_wait(&d, None), "nothing would be lost yet");
+        d.downloaded_bytes = 10;
+        d.resume_support = ResumeSupport::Supported;
+        assert!(pauses_for_the_wait(&d, None));
+        d.status = Status::Paused;
+        assert!(!pauses_for_the_wait(&d, None));
     }
 }
