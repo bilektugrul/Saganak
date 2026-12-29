@@ -18508,19 +18508,17 @@ msgid "Sağanak wasn’t found. Install it, or in Sağanak open Settings → Bro
 msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → Tarayıcı eklentisi → Tarayıcı bağlantısını onar’ı kullanın. O zamana kadar düz dosyaları tarayıcı indirir."
 
 #: browser/shared/_locales/en/messages.json
-msgctxt "ext:featuredPlaying"
-msgid "Playing now"
-msgstr "Şu an oynatılan"
-
-#: browser/shared/_locales/en/messages.json
-msgctxt "ext:featuredOnPage"
-msgid "Video on this page"
-msgstr "Bu sayfadaki video"
-
-#: browser/shared/_locales/en/messages.json
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "ext:featuredPlaying"
+#~ msgid "Playing now"
+#~ msgstr "Şu an oynatılan"
+
+#~ msgctxt "ext:featuredOnPage"
+#~ msgid "Video on this page"
+#~ msgstr "Bu sayfadaki video"
 
 #~ msgctxt "desktop:AppWindow"
 #~ msgid "Let your devices reach this computer?"

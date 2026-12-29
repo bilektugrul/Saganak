@@ -18427,16 +18427,6 @@ msgid "Sağanak wasn’t found. Install it, or in Sağanak open Settings → Bro
 msgstr ""
 
 #: browser/shared/_locales/en/messages.json
-msgctxt "ext:featuredPlaying"
-msgid "Playing now"
-msgstr ""
-
-#: browser/shared/_locales/en/messages.json
-msgctxt "ext:featuredOnPage"
-msgid "Video on this page"
-msgstr ""
-
-#: browser/shared/_locales/en/messages.json
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr ""
