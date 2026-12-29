@@ -145,8 +145,8 @@ impl Inner {
         if self.network_allows(&d) {
             return;
         }
-        self.set_status(&d, Status::WaitingNetwork);
         self.log_waiting(&d);
+        self.set_status(&d, Status::WaitingNetwork);
         let (mut net, mut settings) = (self.network.clone(), self.settings.subscribe());
         while !self.network_allows(&d) {
             tokio::select! {
@@ -204,8 +204,8 @@ impl Inner {
                                 }
                             });
                         } else {
-                            inner.set_status(&d, Status::WaitingNetwork);
                             inner.log_waiting(&d);
+                            inner.set_status(&d, Status::WaitingNetwork);
                         }
                     }
                 }
