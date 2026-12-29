@@ -1793,225 +1793,19 @@ msgid "{} subtitles"
 msgstr "{} altyazı"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Location"
-msgstr "Konum"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Link"
-msgstr "Bağlantı"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Resume support"
-msgstr "Devam desteği"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Resuming is supported"
-msgstr "Kaldığı yerden devam destekleniyor"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Resuming is NOT supported"
-msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Resume support unknown"
-msgstr "Devam desteği belirsiz"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Connections"
-msgstr "Bağlantı sayısı"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Speed limit"
-msgstr "Hız sınırı"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Unlimited"
-msgstr "Sınırsız"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Added"
-msgstr "Eklendi"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Finished"
-msgstr "Bitti"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Fact"
-msgid "Deleted"
-msgstr "Silindi"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Server response"
-msgstr "Sunucunun yanıtı"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Final address (after redirects)"
-msgstr "Son adres (yönlendirme sonrası)"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Other sources"
-msgstr "Diğer kaynaklar"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:Facts"
-msgid "Size"
-msgstr "Boyut"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Size unknown"
-msgstr "Boyut bilinmiyor"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Type"
-msgstr "Tür"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Multi-connection download"
-msgstr "Çok bağlantılı indirme"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Supported"
-msgstr "Destekleniyor"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Multi-connection download is not supported"
-msgstr "Çok bağlantılı indirme desteklenmiyor"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
-msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
-msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
-msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Verification"
-msgstr "Doğrulama"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Checksum matches ✓"
-msgstr "Özet eşleşiyor ✓"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:Facts"
-msgid "Checksum mismatch ✗"
-msgstr "Özet uyuşmuyor ✗"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Info hash"
-msgstr "Bilgi özeti"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Files"
-msgstr "Dosyalar"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Pieces"
-msgstr "Parçalar"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Private"
-msgstr "Özel"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Yes: only its trackers find peers"
-msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "No"
-msgstr "Hayır"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Peers"
-msgstr "Eşler"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Uploaded"
-msgstr "Yüklenen"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Share ratio"
-msgstr "Paylaşım oranı"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Time active"
-msgstr "Etkin süre"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Popularity (ratio per active day)"
-msgstr "Popülerlik (etkin gün başına oran)"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:TorrentFacts"
-msgid "Magnet link"
-msgstr "Magnet bağlantısı"
+msgctxt "desktop:ProgressLine"
+msgid "Progress"
+msgstr "İlerleme"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:GeneralTab"
-msgid "Speed"
-msgstr "Hız"
+msgid "Transfer"
+msgstr "Aktarım"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:GeneralTab"
-msgid "Peers"
-msgstr "Eşler"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:GeneralTab"
-msgid "Average speed"
-msgstr "Ortalama hız"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:GeneralTab"
-msgid "Recorded"
-msgstr "Kaydedilen"
-
-#: crates/saganak-desktop/ui/detail_tabs.slint
-msgctxt "desktop:GeneralTab"
-msgid "Time left"
-msgstr "Kalan süre"
+msgid "Information"
+msgstr "Bilgi"
 
 #: crates/saganak-desktop/ui/detail_tabs.slint
 msgctxt "desktop:PartLine"
@@ -7470,6 +7264,11 @@ msgstr "Oluştur"
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:Facts"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:Facts"
 msgid "Files"
 msgstr "Dosyalar"
 
@@ -10080,11 +9879,6 @@ msgid "{ $a1 } peers connected"
 msgstr "{ $a1 } eş bağlı"
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:torrent_peers_seeds"
-msgid "{ $a1 } ({ $a2 } seeds)"
-msgstr "{ $a1 } ({ $a2 } kaynak)"
-
-#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_peer_pieces"
 msgid "{ $a1 } pieces"
 msgstr "{ $a1 } parça"
@@ -10829,6 +10623,366 @@ msgstr "GitHub şu anda istekleri geri çeviriyor; sonra yeniden deneyin"
 msgctxt "core:helper_network"
 msgid "Couldn't download yt-dlp: { $a1 }"
 msgstr "yt-dlp indirilemedi: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_active"
+msgid "Time active"
+msgstr "Etkin süre"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_left"
+msgid "Time left"
+msgstr "Kalan süre"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_recorded"
+msgid "Recorded"
+msgstr "Kaydedilen"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_connections"
+msgid "Connections"
+msgstr "Bağlantı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_working"
+msgid "{ $a1 } ({ $a2 } working)"
+msgstr "{ $a1 } ({ $a2 } çalışıyor)"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_max"
+msgid "{ $a1 } (max. { $a2 })"
+msgstr "{ $a1 } (en çok { $a2 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_total"
+msgid "{ $a1 } ({ $a2 } in total)"
+msgstr "{ $a1 } (toplam { $a2 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_session"
+msgid "{ $a1 } ({ $a2 } this session)"
+msgstr "{ $a1 } (bu oturum { $a2 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_average"
+msgid "{ $a1 } (avg. { $a2 })"
+msgstr "{ $a1 } (ort. { $a2 })"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_speed"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_limit"
+msgid "Speed limit"
+msgstr "Hız sınırı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_unlimited"
+msgid "Unlimited"
+msgstr "Sınırsız"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_resume"
+msgid "Resume support"
+msgstr "Devam desteği"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_yes"
+msgid "Yes"
+msgstr "Var"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_no"
+msgid "No"
+msgstr "Yok"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_downloaded"
+msgid "Downloaded"
+msgstr "İndirilen"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_uploaded"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_seeds"
+msgid "Full sources"
+msgstr "Tam kaynak"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_peers"
+msgid "Other peers"
+msgstr "Diğer eşler"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_down_speed"
+msgid "Download speed"
+msgstr "İndirme hızı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_up_speed"
+msgid "Upload speed"
+msgstr "Yükleme hızı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_down_limit"
+msgid "Download limit"
+msgstr "İndirme sınırı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_up_limit"
+msgid "Upload limit"
+msgstr "Yükleme sınırı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_wasted"
+msgid "Wasted"
+msgstr "Boşa giden"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_ratio"
+msgid "Share ratio"
+msgstr "Paylaşım oranı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_popularity"
+msgid "Popularity"
+msgstr "Popülerlik"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_complete"
+msgid "Last seen complete"
+msgstr "Son tam görülme"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_never"
+msgid "Not seen yet"
+msgstr "Henüz görülmedi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_shared"
+msgid "Shared for"
+msgstr "Paylaşım süresi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_announce"
+msgid "Next announce"
+msgstr "Yeniden duyuru"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_announce_in"
+msgid "in { $a1 }"
+msgstr "{ $a1 } sonra"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_announce_soon"
+msgid "in a minute"
+msgstr "1 dk içinde"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_size"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_type"
+msgid "Type"
+msgstr "Tür"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_files"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_pieces"
+msgid "Pieces"
+msgstr "Parçalar"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_have"
+msgid "{ $a1 } × { $a2 } ({ $a3 } here)"
+msgstr "{ $a1 } × { $a2 } ({ $a3 } var)"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_have_all"
+msgid "{ $a1 } × { $a2 } (all here)"
+msgstr "{ $a1 } × { $a2 } (tamamı var)"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_multi"
+msgid "Several connections"
+msgstr "Çok bağlantı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_supported"
+msgid "Supported"
+msgstr "Destekleniyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_single_range"
+msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_single_size"
+msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_single_encoded"
+msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_added"
+msgid "Added"
+msgstr "Eklendi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_finished"
+msgid "Finished"
+msgstr "Bitti"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_created"
+msgid "Created"
+msgstr "Oluşturuldu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_created_by"
+msgid "Created by"
+msgstr "Oluşturan"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_server_date"
+msgid "Date on the server"
+msgstr "Sunucudaki tarih"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_private"
+msgid "Private"
+msgstr "Özel"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_private_yes"
+msgid "Yes"
+msgstr "Evet"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_private_no"
+msgid "No"
+msgstr "Hayır"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_name"
+msgid "Name"
+msgstr "Ad"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_location"
+msgid "Location"
+msgstr "Konum"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_link"
+msgid "Link"
+msgstr "Bağlantı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_final"
+msgid "Final address"
+msgstr "Son adres"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_sources"
+msgid "Other sources"
+msgstr "Diğer kaynaklar"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_reply"
+msgid "Server response"
+msgstr "Sunucu yanıtı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_deleted"
+msgid "Deleted"
+msgstr "Silindi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_check"
+msgid "Verification"
+msgstr "Doğrulama"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_check_ok"
+msgid "Checksum matches ✓"
+msgstr "Özet eşleşiyor ✓"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_check_bad"
+msgid "Checksum mismatch ✗"
+msgstr "Özet uyuşmuyor ✗"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_hash"
+msgid "Info hash"
+msgstr "Bilgi özeti"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_magnet"
+msgid "Magnet"
+msgstr "Magnet"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_comment"
+msgid "Comment"
+msgstr "Açıklama"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_session"
+msgid "“This session” counts from when Sağanak was opened."
+msgstr "“Bu oturum”, Sağanak açıldığından beri demektir."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_session_started"
+msgid "“This session” counts from when the torrent was last started."
+msgstr "“Bu oturum”, torrent son başlatıldığından beri demektir."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_wasted"
+msgid "Data that came twice or was damaged since Sağanak was opened."
+msgstr "Sağanak açıldığından beri iki kez gelen ya da bozuk çıkan veri."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_wasted_started"
+msgid "Data that came twice or was damaged since the torrent was last started."
+msgstr "Torrent son başlatıldığından beri iki kez gelen ya da bozuk çıkan veri."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_seeds"
+msgid "Connected peers that have everything. The total comes from the trackers. These connections close when the download is done."
+msgstr "Dosyanın tamamına sahip bağlı eşler. Toplamı izleyiciler söyler. İndirme bitince bu bağlantılar kapanır."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_popularity"
+msgid "The share ratio for each active day."
+msgstr "Etkin geçen her gün için paylaşım oranı."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_complete"
+msgid "The last time a peer with everything was connected."
+msgstr "Dosyanın tamamına sahip bir eşin son bağlı olduğu an."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:fact_tip_announce"
+msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgstr "İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:app_name"
@@ -18841,6 +18995,182 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Location"
+#~ msgstr "Konum"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Link"
+#~ msgstr "Bağlantı"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Resume support"
+#~ msgstr "Devam desteği"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Resuming is supported"
+#~ msgstr "Kaldığı yerden devam destekleniyor"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Resuming is NOT supported"
+#~ msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Resume support unknown"
+#~ msgstr "Devam desteği belirsiz"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Connections"
+#~ msgstr "Bağlantı sayısı"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Speed limit"
+#~ msgstr "Hız sınırı"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Unlimited"
+#~ msgstr "Sınırsız"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Added"
+#~ msgstr "Eklendi"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Finished"
+#~ msgstr "Bitti"
+
+#~ msgctxt "desktop:Fact"
+#~ msgid "Deleted"
+#~ msgstr "Silindi"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Server response"
+#~ msgstr "Sunucunun yanıtı"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Final address (after redirects)"
+#~ msgstr "Son adres (yönlendirme sonrası)"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Other sources"
+#~ msgstr "Diğer kaynaklar"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Size unknown"
+#~ msgstr "Boyut bilinmiyor"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Type"
+#~ msgstr "Tür"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Multi-connection download"
+#~ msgstr "Çok bağlantılı indirme"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Supported"
+#~ msgstr "Destekleniyor"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Multi-connection download is not supported"
+#~ msgstr "Çok bağlantılı indirme desteklenmiyor"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+#~ msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+#~ msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+#~ msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Verification"
+#~ msgstr "Doğrulama"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Checksum matches ✓"
+#~ msgstr "Özet eşleşiyor ✓"
+
+#~ msgctxt "desktop:Facts"
+#~ msgid "Checksum mismatch ✗"
+#~ msgstr "Özet uyuşmuyor ✗"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Info hash"
+#~ msgstr "Bilgi özeti"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Files"
+#~ msgstr "Dosyalar"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Pieces"
+#~ msgstr "Parçalar"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Private"
+#~ msgstr "Özel"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Yes: only its trackers find peers"
+#~ msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "No"
+#~ msgstr "Hayır"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Peers"
+#~ msgstr "Eşler"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Uploaded"
+#~ msgstr "Yüklenen"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Share ratio"
+#~ msgstr "Paylaşım oranı"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Time active"
+#~ msgstr "Etkin süre"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Popularity (ratio per active day)"
+#~ msgstr "Popülerlik (etkin gün başına oran)"
+
+#~ msgctxt "desktop:TorrentFacts"
+#~ msgid "Magnet link"
+#~ msgstr "Magnet bağlantısı"
+
+#~ msgctxt "desktop:GeneralTab"
+#~ msgid "Speed"
+#~ msgstr "Hız"
+
+#~ msgctxt "desktop:GeneralTab"
+#~ msgid "Peers"
+#~ msgstr "Eşler"
+
+#~ msgctxt "desktop:GeneralTab"
+#~ msgid "Average speed"
+#~ msgstr "Ortalama hız"
+
+#~ msgctxt "desktop:GeneralTab"
+#~ msgid "Recorded"
+#~ msgstr "Kaydedilen"
+
+#~ msgctxt "desktop:GeneralTab"
+#~ msgid "Time left"
+#~ msgstr "Kalan süre"
+
+#~ msgctxt "core:torrent_peers_seeds"
+#~ msgid "{ $a1 } ({ $a2 } seeds)"
+#~ msgstr "{ $a1 } ({ $a2 } kaynak)"
 
 #~ msgctxt "android:update_downloading"
 #~ msgid "Downloading…"

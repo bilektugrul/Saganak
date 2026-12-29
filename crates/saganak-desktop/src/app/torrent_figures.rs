@@ -7,19 +7,24 @@ use std::time::{Duration, Instant};
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
 use saganak_domain::torrent::trackers::masked;
-use saganak_domain::torrent::{LimitAction, SeedStop, ShareChoice, ShareLimits, StopCondition};
+use saganak_domain::torrent::{LimitAction, SeedStop, SessionFrom, ShareChoice, ShareLimits, StopCondition};
 use saganak_i18n::texts;
-use saganak_service::torrent::{LiveMap, SharingState, TorrentCallError, TorrentLive, TrackerRow, TrackerState};
+use saganak_service::torrent::{
+    LiveMap, SharingState, TorrentCallError, TorrentGeneral, TorrentLive, TorrentOriginFacts, TrackerRow, TrackerState,
+};
 use saganak_torrent::details::{PeerRow, PieceMap};
 use saganak_torrent::relay::DropReason;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
+use super::details::show_cells;
+use super::facts::{self, Flow, Moving, Peers};
 use super::piece_image::{self, Colors};
 use super::torrent_settings::{ratio_from, ratio_shown};
 use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
 use super::{Presenter, keep_rows, later};
 use crate::adding::now_ms;
 use crate::list::Formats;
+use crate::list::columns::popularity;
 use crate::order::{Order, compare};
 use crate::{AppWindow, PeerItem, SourceState, Theme, TorrentDialogState, TorrentTabsState, TrackerItem};
 
@@ -50,6 +55,20 @@ pub enum Figures {
     Peers(Vec<PeerRow>),
     Pieces(Option<PieceMap>),
     Sharing(Option<SharingState>),
+    General(Option<Box<TorrentGeneral>>, Option<TorrentOriginFacts>),
+}
+
+fn flow(d: &Download, live: &TorrentLive) -> Option<Flow> {
+    let loading = d.status == Status::Downloading;
+    if !loading && d.status != Status::Seeding {
+        return None;
+    }
+    let left = d.total_bytes.unwrap_or(0).saturating_sub(d.downloaded_bytes);
+    Some(Flow {
+        down: loading.then_some(live.down),
+        up: live.up,
+        left: left.checked_div(live.down).filter(|_| loading),
+    })
 }
 
 /// Asking for figures, and what the rows on screen stand for.
@@ -60,6 +79,8 @@ pub struct Asking {
     filled: bool,
     /// The figures on screen, to show them again in another order.
     last: Option<Figures>,
+    /// What the torrent file says about itself, read once.
+    origin: Option<TorrentOriginFacts>,
     trackers: Vec<String>,
     peers: Vec<String>,
     /// The address of the row chosen in the open tab.
@@ -218,38 +239,50 @@ impl Presenter {
         }
     }
 
-    /// The speeds and peers on the progress card, which come from the torrent engine.
-    pub(super) fn fill_torrent_card(&self, w: &AppWindow, d: &Download, live: Option<&TorrentLive>, f: &Formats<'_>) {
-        let st = w.global::<crate::DetailState>();
-        let card = w.global::<crate::TorrentDetailState>();
-        let Some(live) = live.filter(|_| matches!(d.status, Status::Downloading | Status::Seeding)) else {
+    /// Fills the General tab's table with what is known by now.
+    pub(super) fn show_torrent_facts(&self, w: &AppWindow, d: &Download, location: &str, f: &Formats<'_>) {
+        if w.global::<crate::TorrentDetailState>().get_tab() != GENERAL {
             return;
-        };
-        let done = {
-            let s = self.state.borrow();
-            s.live.get(&d.id).map_or(d.downloaded_bytes, |l| l.downloaded)
-        };
-        let left = d.total_bytes.unwrap_or(0).saturating_sub(done);
-        let seconds = match d.status {
-            Status::Downloading => left.checked_div(live.down),
+        }
+        let flow = self.state.borrow().torrents.get(&d.id).and_then(|live| flow(d, live));
+        let tabs = self.tabs.borrow();
+        let moving = match &tabs.asking.last {
+            Some(Figures::General(Some(general), _)) => Some(self.moving(d, general, tabs.asking.origin.as_ref())),
             _ => None,
         };
-        st.set_running(true);
-        st.set_speed(format::speed(live.down, f.bits, f.decimal).into());
-        card.set_up_speed(format::speed(live.up, f.bits, f.decimal).into());
-        st.set_eta(seconds.map_or_else(|| "—".into(), |s| format::duration(s, f.units).into()));
-        st.set_connections(live.peers.to_string().into());
-        let speeds = self.speeds.borrow();
-        let list = speeds.get(&d.id);
-        let top = list.and_then(|l| l.iter().map(|s| s.0).max()).unwrap_or(0).max(1);
-        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-        let history: Vec<f32> = list
-            .into_iter()
-            .flatten()
-            .map(|s| (s.0 as f64 / top as f64) as f32)
-            .collect();
-        st.set_history_path(crate::detail::graph_path(&history).into());
-        st.set_history_width(i32::try_from(history.len()).unwrap_or(0));
+        drop(tabs);
+        let cells = facts::of_torrent(&texts(), d, moving.as_ref(), flow, location, f);
+        show_cells(&w.global(), cells);
+    }
+
+    fn moving(&self, d: &Download, g: &TorrentGeneral, origin: Option<&TorrentOriginFacts>) -> Moving {
+        let decimal = self.decimal();
+        let s = &g.sharing;
+        let popularity = popularity(s.ratio_percent, d.active_ms + s.seeding_ms);
+        Moving {
+            peers: g.peers.map(|p| Peers {
+                connections: p.connected + p.connecting,
+                seeds: p.seeders,
+                others: p.connected.saturating_sub(p.seeders),
+            }),
+            peer_limit: g.peer_limit,
+            swarm_seeds: g.swarm_seeds,
+            swarm_leechers: g.swarm_leechers,
+            uploaded: s.uploaded,
+            ratio: ratio_shown(s.ratio_percent, decimal),
+            popularity: popularity.map(|p| ratio_shown(p, decimal)),
+            seeding_ms: s.seeding_ms,
+            time_left_ms: s.time_left_ms,
+            complete_at: s.complete_at,
+            next_announce_ms: g.next_announce_ms,
+            session_down: g.session.down,
+            session_up: g.session.up,
+            wasted: g.session.wasted,
+            since_started: self.settings.borrow().torrent_session_from == SessionFrom::Started,
+            have: g.pieces.as_ref().map(piece_image::count),
+            created_by: origin.and_then(|o| o.created_by.clone()),
+            created_at: origin.and_then(|o| o.created_at),
+        }
     }
 
     /// Asks for the open tab's figures again unless that was just done.
@@ -258,7 +291,7 @@ impl Presenter {
             self.show_torrent_speed(w, d.id);
             return;
         }
-        {
+        let origin_known = {
             let mut tabs = self.tabs.borrow_mut();
             let asking = &mut tabs.asking;
             if !asking.filled {
@@ -271,13 +304,18 @@ impl Presenter {
             }
             asking.pending = true;
             asking.at = Some(Instant::now());
-        }
+            asking.origin.is_some()
+        };
         let (service, id) = (self.service.clone(), d.id);
         self.rt.spawn(async move {
             let figures = match tab {
                 TRACKERS => Figures::Trackers(service.torrent_trackers(id).ok()),
                 PEERS => Figures::Peers(service.torrent_peers(id).await),
                 PIECES => Figures::Pieces(service.torrent_pieces(id).await),
+                GENERAL => {
+                    let origin = if origin_known { None } else { service.torrent_origin(id) };
+                    Figures::General(service.torrent_general(id).await.map(Box::new), origin)
+                }
                 _ => Figures::Sharing(service.torrent_sharing(id)),
             };
             later(move |p| p.torrent_figures(id, tab, figures));
@@ -298,10 +336,22 @@ impl Presenter {
             Figures::Trackers(rows) => self.show_trackers(&st, id, rows.as_deref()),
             Figures::Peers(rows) => self.show_peers(&st, rows),
             Figures::Pieces(map) => self.show_pieces(&w, id, map.as_ref()),
-            Figures::Sharing(s) if tab == GENERAL => self.show_general_sharing(&w, id, s.as_ref()),
+            Figures::General(_, None) => {}
+            Figures::General(_, origin) => self.tabs.borrow_mut().asking.origin.clone_from(origin),
             Figures::Sharing(s) => self.show_sharing(&st, s.as_ref()),
         }
         self.tabs.borrow_mut().asking.last = Some(figures);
+        if tab == GENERAL {
+            self.show_general(&w, id);
+        }
+    }
+
+    fn show_general(&self, w: &AppWindow, id: DownloadId) {
+        let Some(d) = self.download(id).or_else(|| self.deleted_record(id)) else {
+            return;
+        };
+        let location = self.location_of(&d);
+        self.with_formats(|f| self.show_torrent_facts(w, &d, &location, f));
     }
 
     /// Shows the trackers or peers on screen again; asking for new ones so soon would upset their speeds.
@@ -474,30 +524,6 @@ impl Presenter {
         st.set_seeding_time(time(s.seeding_ms).into());
         st.set_time_left(s.time_left_ms.map_or_default(|ms| time(ms).into()));
         st.set_stopped(s.stopped.map_or_default(|r| texts().get(stop_text(r), &[]).into()));
-    }
-
-    /// How long it ran in all, and its ratio for each of those days.
-    fn show_general_sharing(&self, w: &AppWindow, id: DownloadId, s: Option<&SharingState>) {
-        const DAY_MS: u64 = 86_400_000;
-        let (Some(s), Some(d)) = (s, self.download(id)) else {
-            return;
-        };
-        let decimal = self.decimal();
-        let t = w.global::<crate::TorrentDetailState>();
-        let active = d.active_ms + s.seeding_ms;
-        let time = self.with_formats(|f| format::duration(active / 1000, f.units));
-        t.set_active(if active >= 1000 {
-            time.into()
-        } else {
-            SharedString::new()
-        });
-        t.set_upload(format::bytes(s.uploaded, decimal).into());
-        t.set_ratio(ratio_shown(s.ratio_percent, decimal).into());
-        // Less than an hour tells nothing about a day.
-        let popularity = (active >= DAY_MS / 24)
-            .then(|| u128::from(s.ratio_percent) * u128::from(DAY_MS) / u128::from(active))
-            .and_then(|p| u32::try_from(p).ok());
-        t.set_popularity(popularity.map_or_default(|p| ratio_shown(p, decimal).into()));
     }
 
     fn show_torrent_speed(&self, w: &AppWindow, id: DownloadId) {
@@ -800,9 +826,6 @@ fn clear(w: &AppWindow) {
     st.set_peers_line(SharedString::new());
     st.set_tracker_row(-1);
     st.set_peer_row(-1);
-    let t = w.global::<crate::TorrentDetailState>();
-    t.set_active(SharedString::new());
-    t.set_popularity(SharedString::new());
 }
 
 /// Puts the torrent's own choices into the fields once, so typing isn't overwritten later.

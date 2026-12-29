@@ -34,6 +34,7 @@ pub mod details;
 pub mod devices;
 mod diagnose;
 mod extension_offer;
+pub mod facts;
 mod language;
 pub mod pick;
 pub use language::{load_translations, log_unread};

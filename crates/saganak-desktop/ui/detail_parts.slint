@@ -141,10 +141,12 @@ export component StripButton inherits Rectangle {
 }
 
 component FactLabel inherits Text {
-    width: 128px;
+    in property <bool> at-end;
     color: Theme.on-surface-variant;
     font-size: Type.body;
-    wrap: word-wrap;
+    horizontal-alignment: root.at-end ? Locale.end : Locale.start;
+    wrap: root.at-end ? TextWrap.no-wrap : TextWrap.word-wrap;
+    overflow: root.at-end ? TextOverflow.elide : TextOverflow.clip;
 }
 
 /// A label and its value; the value can be selected and copied whole, also where it is cut short.
@@ -154,10 +156,17 @@ export component Fact inherits HorizontalLayout {
     in property <bool> mono;
     /// Shown in full over several lines instead of being cut short.
     in property <bool> wraps;
+    /// What the value means, for a screen reader.
+    in property <string> tip;
+    in property <length> label-width: 128px;
+    /// The label stands against the value and is cut short when it doesn't fit.
+    in property <bool> label-at-end;
+    out property <bool> cut: !root.wraps && shown.preferred-width > shown.width;
+    property <bool> known: root.value != "—";
     callback copy(string);
     spacing: 12px;
     vertical-stretch: 0;
-    if !Locale.rtl: FactLabel { text: root.label; }
+    if !Locale.rtl: FactLabel { width: root.label-width; at-end: root.label-at-end; text: root.label; }
     ContextMenuArea {
         horizontal-stretch: 1;
         min-width: 0px;
@@ -165,6 +174,7 @@ export component Fact inherits HorizontalLayout {
         Menu {
             MenuItem {
                 title: @tr("Copy");
+                enabled: root.known;
                 activated => { root.copy(root.value); }
             }
         }
@@ -186,6 +196,9 @@ export component Fact inherits HorizontalLayout {
                 height: parent.height;
                 text: root.value;
                 read-only: true;
+                enabled: root.known;
+                accessible-label: root.label;
+                accessible-description: root.tip;
                 single-line: false;
                 wrap: root.wraps ? TextWrap.char-wrap : TextWrap.no-wrap;
                 horizontal-alignment: Locale.start;
@@ -196,7 +209,85 @@ export component Fact inherits HorizontalLayout {
             }
         }
     }
-    if Locale.rtl: FactLabel { text: root.label; }
+    if Locale.rtl: FactLabel { width: root.label-width; at-end: root.label-at-end; text: root.label; }
+}
+
+export struct FactCell {
+    label: string,
+    value: string,
+    // What the value means, when the label doesn't tell.
+    tip: string,
+    mono: bool,
+    wraps: bool,
+}
+
+/// One fact of a table. Hovering it shows what it means, or the value in full when it is cut short.
+export component FactLine inherits Rectangle {
+    in property <FactCell> cell;
+    in property <length> label-width;
+    property <string> hint: root.cell.tip != "" ? root.cell.tip : root.cell.value;
+    callback copy(string);
+    vertical-stretch: 0;
+    fact := Fact {
+        label: root.cell.label;
+        value: root.cell.value;
+        tip: root.cell.tip;
+        mono: root.cell.mono;
+        wraps: root.cell.wraps;
+        label-width: root.label-width;
+        label-at-end: true;
+        copy(value) => { root.copy(value); }
+    }
+    if root.cell.tip != "" || fact.cut: Tooltip { text: @markdown("\{root.hint}"); }
+}
+
+/// Facts in one, two or three columns. They come in rows of three; in fewer columns the first two of each row stay
+/// together and the third ones follow below. The number of facts never leaves a remainder of 1 when divided by 3.
+export component FactTable inherits Rectangle {
+    in property <[FactCell]> cells;
+    in property <int> columns;
+    in property <length> label-width;
+    callback copy(string);
+    property <int> rows: ceil(root.cells.length / 3);
+    property <length> cell-width: (root.width - (root.columns - 1) * 24px) / root.columns;
+    pure function item(slot: int) -> int {
+        root.columns == 3 ? slot
+            : slot < 2 * root.rows ? floor(slot / 2) * 3 + mod(slot, 2)
+            : (slot - 2 * root.rows) * 3 + 2
+    }
+    height: ceil(root.cells.length / root.columns) * 22px;
+    vertical-stretch: 0;
+    for slot in root.cells.length: FactLine {
+        x: Locale.at(mod(slot, root.columns) * (root.cell-width + 24px), self.width, parent.width);
+        y: floor(slot / root.columns) * 22px;
+        width: root.cell-width;
+        height: 22px;
+        cell: root.cells[root.item(slot)];
+        label-width: root.label-width;
+        copy(value) => { root.copy(value); }
+    }
+}
+
+/// The name of a group of facts, with a line to the end of the row.
+export component FactTitle inherits Rectangle {
+    in property <string> text;
+    height: 22px;
+    vertical-stretch: 0;
+    title := Text {
+        x: Locale.at(0px, self.width, parent.width);
+        width: min(self.preferred-width, parent.width);
+        text: root.text;
+        color: Theme.on-surface;
+        font-size: Type.body;
+        font-weight: Type.semibold;
+        overflow: elide;
+    }
+    Rectangle {
+        x: Locale.at(title.width + 10px, self.width, parent.width);
+        width: max(0px, parent.width - title.width - 10px);
+        height: 1px;
+        background: Theme.outline-variant;
+    }
 }
 
 export component Section inherits Rectangle {

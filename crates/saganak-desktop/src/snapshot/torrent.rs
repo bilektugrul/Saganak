@@ -40,6 +40,7 @@ fn renders_the_torrent_details() {
 fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::download::Status;
 
+    use crate::app::facts;
     use crate::{DetailState, LogRow, TorrentDetailState};
 
     let f = formats();
@@ -49,13 +50,13 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
     )])));
     app.set_selected_id(4);
     let detail = DetailState::get(app);
-    crate::app::details::fill(&detail, &d, None, &f, r"C:\Users\User\Downloads\Sağanak");
+    let place = r"C:\Users\User\Downloads\Sağanak";
+    crate::app::details::fill(&detail, &d, None, &f, place);
+    let (moving, flow) = figures();
+    let cells = facts::of_torrent(&saganak_i18n::texts(), &d, Some(&moving), Some(flow), place, &f);
+    crate::app::details::show_cells(&detail, cells);
     let t = TorrentDetailState::get(app);
     t.set_torrent(true);
-    t.set_hash("c12fe1c06bba254a9dc9f519b335aa7c1367a88a".into());
-    t.set_files("7".into());
-    t.set_pieces("1200 × 1.0 MB".into());
-    t.set_peers("38 (19 seeds)".into());
     let log = |id, time: &str, message: &str| LogRow {
         id,
         time: time.into(),
@@ -79,6 +80,37 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
     t.set_tab(0);
     t.set_torrent(false);
     app.set_selected_id(-1);
+}
+
+#[cfg(feature = "torrent")]
+fn figures() -> (crate::app::facts::Moving, crate::app::facts::Flow) {
+    use crate::app::facts::{Flow, Moving, Peers};
+    let moving = Moving {
+        peers: Some(Peers {
+            connections: 41,
+            seeds: 19,
+            others: 19,
+        }),
+        peer_limit: 100,
+        swarm_seeds: Some(212),
+        swarm_leechers: Some(58),
+        uploaded: 1 << 30,
+        ratio: "0.20".into(),
+        popularity: Some("0.41".into()),
+        next_announce_ms: Some(27 * 60_000),
+        session_down: 3 << 30,
+        session_up: 400 << 20,
+        wasted: 12 << 20,
+        have: Some(750),
+        created_by: Some("mktorrent 1.1".into()),
+        ..Moving::default()
+    };
+    let flow = Flow {
+        down: Some(12 << 20),
+        up: 310 << 10,
+        left: Some(256),
+    };
+    (moving, flow)
 }
 
 #[cfg(feature = "torrent")]
