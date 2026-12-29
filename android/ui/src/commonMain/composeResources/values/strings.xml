@@ -1255,6 +1255,9 @@
     <string name="torrent_tab_sharing">Sharing</string>
     <string name="torrent_force_start">Start past the limits</string>
     <string name="torrent_recheck">Check files again</string>
+    <string name="torrent_recheck_title">Check the files again?</string>
+    <string name="torrent_recheck_text">Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while.</string>
+    <string name="torrent_recheck_yes">Check</string>
     <string name="torrent_reannounce">Ask trackers again</string>
     <string name="torrent_share_limits">Share limits</string>
     <string name="torrent_limits">Speed and peers</string>

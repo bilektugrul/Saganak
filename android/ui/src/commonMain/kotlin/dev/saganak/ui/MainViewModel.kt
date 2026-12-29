@@ -169,6 +169,14 @@ class MainViewModel(
         pauseConfirm.value = null
     }
 
+    /** The torrent whose files are read again once that is confirmed. */
+    val recheckConfirm = MutableStateFlow<Long?>(null)
+
+    fun confirmRecheck() {
+        recheckConfirm.value?.let { controller.torrents.recheckTorrents(listOf(it)) }
+        recheckConfirm.value = null
+    }
+
     private fun losesProgressOnPause(item: DownloadItem): Boolean =
         item.status.isRunning && item.resumeSupport == ResumeSupport.NOT_SUPPORTED &&
             (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0

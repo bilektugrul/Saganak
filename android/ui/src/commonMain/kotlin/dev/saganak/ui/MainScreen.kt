@@ -65,6 +65,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SyncDisabled
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Delete as DeleteOutlined
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -940,7 +941,7 @@ private fun ColumnScope.RowMenu(
     if (item.isTorrent) {
         if (item.status == DownloadStatus.COMPLETED) entry(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
         if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { torrents.forceTorrents(listOf(item.id)) }
-        entry(Res.string.torrent_recheck, Icons.Default.Refresh) { torrents.recheckTorrents(listOf(item.id)) }
+        entry(Res.string.torrent_recheck, Icons.Default.Refresh) { vm.recheckConfirm.value = item.id }
         entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
     } else {
         entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
@@ -1124,6 +1125,27 @@ fun PauseConfirmDialog(vm: MainViewModel) {
         },
         confirmButton = { TextButton(onClick = vm::confirmPause) { Text(stringResource(Res.string.pause_confirm_yes)) } },
         dismissButton = { TextButton(onClick = { vm.pauseConfirm.value = null }) { Text(stringResource(Res.string.pause_confirm_no)) } },
+    )
+}
+
+@Composable
+fun RecheckConfirmDialog(vm: MainViewModel) {
+    val id = vm.recheckConfirm.collectAsStateWithLifecycle().value ?: return
+    val all by vm.all.collectAsStateWithLifecycle()
+    val item = all.find { it.id == id } ?: return
+    AlertDialog(
+        onDismissRequest = { vm.recheckConfirm.value = null },
+        icon = { Icon(Icons.Outlined.VerifiedUser, null) },
+        title = { Text(stringResource(Res.string.torrent_recheck_title)) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.torrent_recheck_text))
+                Spacer(Modifier.height(8.dp))
+                Text(item.fileName, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        confirmButton = { TextButton(onClick = vm::confirmRecheck) { Text(stringResource(Res.string.torrent_recheck_yes)) } },
+        dismissButton = { TextButton(onClick = { vm.recheckConfirm.value = null }) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 

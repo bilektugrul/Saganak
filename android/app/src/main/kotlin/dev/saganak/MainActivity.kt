@@ -43,6 +43,7 @@ import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
 import dev.saganak.ui.Pages
 import dev.saganak.ui.PauseConfirmDialog
+import dev.saganak.ui.RecheckConfirmDialog
 import dev.saganak.ui.RequestsScreen
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
@@ -145,6 +146,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 PauseConfirmDialog(vm)
+                RecheckConfirmDialog(vm)
             }
             }
         }

@@ -199,7 +199,7 @@ private fun TorrentTopBar(
                 ) { vm.pause(ids) }
                 else -> action(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(ids) }
             }
-            action(Res.string.torrent_recheck, Icons.Outlined.VerifiedUser) { torrents.recheckTorrents(ids) }
+            action(Res.string.torrent_recheck, Icons.Outlined.VerifiedUser) { vm.recheckConfirm.value = item.id }
             Box {
                 action(Res.string.action_more, Icons.Default.MoreVert) { menu = true }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {

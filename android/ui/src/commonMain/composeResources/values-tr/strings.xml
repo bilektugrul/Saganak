@@ -1244,6 +1244,9 @@
     <string name="torrent_tab_sharing">Paylaşım</string>
     <string name="torrent_force_start">Sınırları aşarak başlat</string>
     <string name="torrent_recheck">Dosyaları yeniden denetle</string>
+    <string name="torrent_recheck_title">Dosyalar yeniden denetlensin mi?</string>
+    <string name="torrent_recheck_text">Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha indirilir. Bu biraz sürebilir.</string>
+    <string name="torrent_recheck_yes">Denetle</string>
     <string name="torrent_reannounce">İzleyicilere yeniden sor</string>
     <string name="torrent_share_limits">Paylaşım sınırları</string>
     <string name="torrent_limits">Hız ve eşler</string>
