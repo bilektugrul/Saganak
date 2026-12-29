@@ -56,6 +56,8 @@ data class DownloadItem(
     val speedLimit: Long = 0,
     /** Don't download on metered connections; added to the rule in settings. */
     val avoidMetered: Boolean = false,
+    /** Counts only with [allowedNetworks]. */
+    val avoidPublic: Boolean = false,
     /** The download's own connection rule; if null, the rule in settings applies. */
     val allowedNetworks: Set<NetType>? = null,
     /** The quality, audio tracks and subtitles to embed chosen for a stream; if null, the best quality and all audio tracks. */

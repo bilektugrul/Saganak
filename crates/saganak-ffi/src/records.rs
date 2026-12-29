@@ -228,6 +228,8 @@ pub struct FfiDownload {
     pub connections: i32,
     pub speed_limit: i64,
     pub avoid_metered: bool,
+    /// Counts only with `allowed_networks`.
+    pub avoid_public: bool,
     /// The download's own connection types; `None` follows the settings.
     pub allowed_networks: Option<Vec<String>>,
     pub stream: Option<FfiStreamChoice>,
@@ -362,10 +364,11 @@ impl From<saganak_net::zip::ZipEntry> for FfiZipEntry {
 
 impl From<&Download> for FfiDownload {
     fn from(d: &Download) -> Self {
-        let (avoid_metered, allowed_networks) = match &d.network {
-            NetworkChoice::Settings { avoid_metered } => (*avoid_metered, None),
+        let (avoid_metered, avoid_public, allowed_networks) = match &d.network {
+            NetworkChoice::Settings { avoid_metered } => (*avoid_metered, false, None),
             NetworkChoice::Own(rule) => (
                 rule.avoid_metered,
+                rule.avoid_public,
                 Some(rule.types.iter().map(|t| t.as_str().to_owned()).collect()),
             ),
         };
@@ -386,6 +389,7 @@ impl From<&Download> for FfiDownload {
             connections: i32::from(d.connections),
             speed_limit: int(d.speed_limit),
             avoid_metered,
+            avoid_public,
             allowed_networks,
             stream: d.stream.clone().map(Into::into),
             storage_kind: d.storage.kind.as_str().to_owned(),
@@ -425,7 +429,7 @@ impl From<FfiDownload> for Download {
             },
             Some(types) => NetworkChoice::Own(NetworkRule {
                 avoid_metered: f.avoid_metered,
-                avoid_public: false,
+                avoid_public: f.avoid_public,
                 types: types
                     .iter()
                     .filter_map(|t| t.parse::<NetType>().ok())
