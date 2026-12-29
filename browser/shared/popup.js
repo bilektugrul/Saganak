@@ -443,7 +443,7 @@ function showDeep(s) {
   if (!s) { box.hidden = true; return; }
   box.hidden = false;
   const found = s.found ? i18n("deepFound", s.found) : "";
-  $("deepText").textContent = s.running ? i18n("deepRunning", s.done, s.total, found)
+  $("deepText").textContent = s.running ? i18n("deepRunning", s.done, s.total + found)
     : i18n(s.cancelled ? "deepCancelled" : "deepDone", s.done, found);
   $("deepBar").style.width = s.total ? `${Math.min(100, Math.round((s.done / s.total) * 100))}%` : "0";
   $("deepStop").hidden = !s.running;

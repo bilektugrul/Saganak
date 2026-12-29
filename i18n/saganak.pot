@@ -17773,7 +17773,7 @@ msgstr ""
 
 #: browser/shared/_locales/en/messages.json
 msgctxt "ext:deepRunning"
-msgid "Scanning linked pages: $1/$2$3 (⇶ to stop)"
+msgid "Scanning linked pages: $1/$2 (⇶ to stop)"
 msgstr ""
 
 #: browser/shared/_locales/en/messages.json

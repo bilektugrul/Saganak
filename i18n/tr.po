@@ -17854,8 +17854,8 @@ msgstr " · $1 yeni öğe"
 
 #: browser/shared/_locales/en/messages.json
 msgctxt "ext:deepRunning"
-msgid "Scanning linked pages: $1/$2$3 (⇶ to stop)"
-msgstr "Bağlantılı sayfalar taranıyor: $1/$2$3 (durdurmak için ⇶)"
+msgid "Scanning linked pages: $1/$2 (⇶ to stop)"
+msgstr "Bağlantılı sayfalar taranıyor: $1/$2 (durdurmak için ⇶)"
 
 #: browser/shared/_locales/en/messages.json
 msgctxt "ext:deepCancelled"

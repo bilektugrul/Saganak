@@ -219,7 +219,7 @@
     "message": " · $1 new items"
   },
   "deepRunning": {
-    "message": "Scanning linked pages: $1/$2$3 (⇶ to stop)"
+    "message": "Scanning linked pages: $1/$2 (⇶ to stop)"
   },
   "deepCancelled": {
     "message": "Deep scan stopped: $1 pages$2"

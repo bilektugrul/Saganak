@@ -36,6 +36,12 @@ async function start(own, stored) {
   return { stored, run: (code) => vm.runInContext(code, context) };
 }
 
+for (const folder of fs.readdirSync(path.join(shared, "_locales"))) {
+  for (const [key, { message }] of Object.entries(read(`_locales/${folder}/messages.json`))) {
+    assert.doesNotMatch(message, /\$[\w@]+\$/, `Chrome reads a name between two dollar signs: ${folder} ${key}`);
+  }
+}
+
 (async () => {
   let ext = await start("en", {});
   assert.strictEqual(ext.run('i18n("copied", 3)'), read("_locales/en/messages.json").copied.message.replace("$1", "3"));
