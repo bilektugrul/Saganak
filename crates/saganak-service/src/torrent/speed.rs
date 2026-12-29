@@ -4,7 +4,7 @@
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
-use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::network::{NetType, NetworkState, TransferKind};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::budget::{Pool, share};
 use saganak_domain::torrent::upload_cap::{CapInput, Measure, ProbeAction, next_probe, note_measure, upload_cap};
@@ -17,6 +17,8 @@ use crate::service::{Inner, lock};
 
 const TICK: Duration = Duration::from_secs(1);
 const PROBE: Duration = Duration::from_secs(30);
+#[allow(clippy::cast_possible_truncation)]
+const LOWEST_METERED_KIB: u32 = (LOWEST_LIMIT / 1024) as u32;
 
 /// Where the app is connected, as far as an upload measurement is concerned: the kind and the local network's address.
 fn network_id(state: NetworkState) -> u64 {
@@ -42,7 +44,8 @@ struct Seen {
     now: Instant,
     now_ms: i64,
     network: u64,
-    metered: bool,
+    /// Only as much is uploaded as metered connections allow.
+    capped: bool,
     down: u64,
     up: u64,
 }
@@ -73,7 +76,7 @@ impl Uploads {
             };
         }
         self.best_down = self.best_down.max(seen.down);
-        let automatic = settings.torrent_upload_limit.is_none() && !seen.metered;
+        let automatic = settings.torrent_upload_limit.is_none() && !seen.capped;
         if !automatic {
             self.probe = None;
         }
@@ -100,9 +103,9 @@ impl Uploads {
         let cap = upload_cap(&CapInput {
             measured_up_bps: known.map(|m| m.best_bps),
             measured_down_bps: Some(self.best_down),
-            metered: seen.metered,
+            metered: seen.capped,
             user_cap: settings.torrent_upload_limit,
-            metered_cap_kib: settings.torrent_metered_upload_kib,
+            metered_cap_kib: settings.torrent_metered_upload_kib.max(LOWEST_METERED_KIB),
         });
         let at_cap = cap.is_some_and(|cap| seen.up >= cap / 10 * 9);
         self.at_cap_since = at_cap.then(|| self.at_cap_since.unwrap_or(seen.now));
@@ -204,7 +207,7 @@ impl Inner {
             now: Instant::now(),
             now_ms: now_ms(),
             network: network_id(network),
-            metered: network.connected && !network.unmetered,
+            capped: network.connected && (!network.unmetered || !self.network_permits(TransferKind::Share)),
             down,
             up,
         };
@@ -255,7 +258,7 @@ mod tests {
             now: start + Duration::from_secs(secs),
             now_ms: i64::try_from(secs).unwrap() * 1000,
             network: 5,
-            metered: false,
+            capped: false,
             down: 0,
             up,
         };
@@ -280,7 +283,7 @@ mod tests {
         };
         assert_eq!(uploads.next(elsewhere, &settings).0, Some(32 * 1024));
         let metered = Seen {
-            metered: true,
+            capped: true,
             ..at(162, 90_000)
         };
         assert_eq!(

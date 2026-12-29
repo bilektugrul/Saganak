@@ -173,6 +173,7 @@ fn run(
         connected: true,
         unmetered: true,
         kind: Some(NetType::Wired),
+        public: false,
     });
     let _network_watch = os::network::watch(network);
     let unread = app::load_translations();

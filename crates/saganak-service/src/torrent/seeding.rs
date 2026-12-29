@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, Status};
+use saganak_domain::network::TransferKind;
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
@@ -114,8 +115,7 @@ impl Inner {
                 settings.torrent_share_after
             },
             consented: self.remembered_share().map(|a| a != ShareAnswer::Never),
-            metered: !self.network.borrow().unmetered,
-            metered_seed: settings.torrent_seed_metered,
+            network_ok: self.network_permits(TransferKind::Share),
             background_ok: !self.torrent.background_lost.load(Ordering::Relaxed)
                 && (settings.torrent_seed_in_background || !self.platform.in_background()),
             global: settings.torrent_share_limits,

@@ -425,6 +425,7 @@ impl From<FfiDownload> for Download {
             },
             Some(types) => NetworkChoice::Own(NetworkRule {
                 avoid_metered: f.avoid_metered,
+                avoid_public: false,
                 types: types
                     .iter()
                     .filter_map(|t| t.parse::<NetType>().ok())

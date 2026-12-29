@@ -251,6 +251,7 @@ pub fn open_behind(dir: &Path, settings: Option<&Settings>, loopback: bool, rout
         connected: true,
         unmetered: true,
         kind: Some(NetType::Wired),
+        public: false,
     });
     let disk = Disk::new();
     let told = Arc::new(Told::default());

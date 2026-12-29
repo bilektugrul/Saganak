@@ -308,6 +308,7 @@ impl Form {
             NetworkChoice::Own(NetworkRule {
                 avoid_metered: self.avoid_metered,
                 types: self.networks.iter().copied().collect(),
+                ..NetworkRule::default()
             })
         } else {
             NetworkChoice::default()

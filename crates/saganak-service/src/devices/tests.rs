@@ -54,6 +54,7 @@ fn app(dir: &Path, name: &str) -> DownloadService {
         connected: false,
         unmetered: false,
         kind: None,
+        public: false,
     });
     DownloadService::start(ServiceConfig {
         db: Arc::new(Database::open(dir.join("saganak.db")).unwrap()),

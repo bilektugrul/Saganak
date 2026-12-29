@@ -247,6 +247,7 @@ mod tests {
             connected: true,
             unmetered: true,
             kind: None,
+            public: false,
         });
         std::mem::forget(sender);
         DownloadService::start(ServiceConfig {

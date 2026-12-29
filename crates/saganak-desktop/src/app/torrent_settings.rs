@@ -116,7 +116,7 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
         history_len: i32::from(s.torrent_save_history_len),
         share_after: index_of(&SHARING, &s.torrent_share_after),
         share_then: index_of(&ENDINGS, &limits.action),
-        metered_upload: int(s.torrent_metered_upload_kib),
+        metered_upload: int(s.torrent_metered_upload_kib.max(16)),
         max_seeds: i32::from(s.torrent_max_seeds),
         max_active: i32::from(s.torrent_max_active),
         slow_down: int(s.torrent_slow_down_kib),
@@ -210,7 +210,7 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
         "torrent-share-then" => {
             s.torrent_share_limits.action = at(ENDINGS.len()).map_or(LimitAction::StopSeeding, |i| ENDINGS[i]);
         }
-        "torrent-metered-upload" => s.torrent_metered_upload_kib = within(0, 256),
+        "torrent-metered-upload" => s.torrent_metered_upload_kib = within(16, 256),
         "torrent-max-seeds" => s.torrent_max_seeds = small(50),
         "torrent-max-active" => s.torrent_max_active = small(50),
         "torrent-slow-down" => s.torrent_slow_down_kib = within(1, 100),

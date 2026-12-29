@@ -372,6 +372,7 @@ impl DownloadService {
         let before = inner.settings();
         let mut after = before.clone();
         change(&mut after);
+        after.keep_old_names();
         if after == before {
             return after;
         }
@@ -2077,6 +2078,7 @@ mod tests {
             connected: true,
             unmetered: true,
             kind: None,
+            public: false,
         });
         let service = DownloadService::start(ServiceConfig {
             db,

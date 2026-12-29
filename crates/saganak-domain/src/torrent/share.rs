@@ -22,8 +22,8 @@ pub struct SharePolicy {
     pub after: ShareAfter,
     /// The user's answer when asked.
     pub consented: Option<bool>,
-    pub metered: bool,
-    pub metered_seed: bool,
+    /// The network rule for sharing allows the connection.
+    pub network_ok: bool,
     /// The app is visible, or may share while it isn't.
     pub background_ok: bool,
     pub global: ShareLimits,
@@ -92,7 +92,7 @@ pub fn seed_decision(f: &ShareFacts, p: &SharePolicy, choice: &ShareChoice) -> O
         (ShareAfter::Ask, None) => return Some(SeedStop::AwaitingConsent),
         (ShareAfter::Ask, Some(true)) | (ShareAfter::Always, _) => {}
     }
-    if p.metered && !p.metered_seed {
+    if !p.network_ok {
         return Some(SeedStop::Metered);
     }
     if !p.background_ok {
@@ -167,8 +167,7 @@ mod tests {
         SharePolicy {
             after: ShareAfter::Always,
             consented: None,
-            metered: false,
-            metered_seed: false,
+            network_ok: true,
             background_ok: true,
             global: ShareLimits {
                 ratio_percent: Some(100),
@@ -269,15 +268,15 @@ mod tests {
             ..policy()
         };
         assert_eq!(decide(never), Some(SeedStop::Declined));
-        let metered = SharePolicy {
-            metered: true,
+        let held = SharePolicy {
+            network_ok: false,
             background_ok: false,
             ..policy()
         };
-        assert_eq!(decide(metered), Some(SeedStop::Metered));
+        assert_eq!(decide(held), Some(SeedStop::Metered));
         let allowed = SharePolicy {
-            metered_seed: true,
-            ..metered
+            network_ok: true,
+            ..held
         };
         assert_eq!(decide(allowed), Some(SeedStop::Background));
         let startup = SharePolicy {

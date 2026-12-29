@@ -72,6 +72,7 @@ fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
         connected: true,
         unmetered: true,
         kind: Some(NetType::Wired),
+        public: false,
     });
     let done = Arc::new(Done::default());
     let hidden = Arc::default();

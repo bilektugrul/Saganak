@@ -486,6 +486,7 @@ mod tests {
             connected: false,
             unmetered: false,
             kind: None,
+            public: false,
         });
         DownloadService::start(crate::ServiceConfig {
             db: Arc::new(saganak_store::Database::open(dir.join("saganak.db")).unwrap()),
