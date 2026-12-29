@@ -93,6 +93,10 @@ pub struct Rect {
 }
 
 impl Rect {
+    pub const fn middle(self) -> (i32, i32) {
+        (self.x + self.width / 2, self.y + self.height / 2)
+    }
+
     /// Where something of this size goes to lie over the middle of `over`, kept inside this screen.
     pub fn place(self, over: Self, (width, height): (i32, i32)) -> (i32, i32) {
         let along = |start: i32, length: i32, from: i32, room: i32, size: i32| {

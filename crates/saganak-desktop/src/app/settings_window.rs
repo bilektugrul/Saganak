@@ -8,11 +8,12 @@ use std::time::Duration;
 use saganak_store::Database;
 use slint::{ComponentHandle, Global};
 
+use super::desktop::{rescale, when_ready};
 use super::settings_page::cat;
 use super::window_places::raise;
 use super::{Presenter, later};
 use crate::add_window::Rect;
-use crate::window_state::{Placement, SETTINGS, put_back};
+use crate::window_state::{self, Placement, SETTINGS, put_back};
 use crate::{DeviceStage, DevicesState, ExtensionState, LanguageState, SettingsJump, SettingsState, SettingsWindow};
 
 #[derive(Default)]
@@ -143,7 +144,7 @@ impl Presenter {
             p.maximize(w.window());
         }
         OPEN.with_borrow_mut(|o| o.placement = placement);
-        self.apply_ui_scale();
+        when_ready(w, |p, w| rescale(w.window(), p.factor_of(w.window()), false));
         self.paint_title_bars();
         raise(w.window());
     }
@@ -236,6 +237,7 @@ impl Presenter {
     fn connect_settings_window(self: &Rc<Self>, w: &SettingsWindow) {
         let on = &self.on();
         crate::menu_keys::install(&w.global());
+        window_state::watch(w.window(), |_| false);
         Self::connect_settings(&SettingsState::get(w), on);
         Self::connect_settings_tools(&SettingsState::get(w), on);
         Self::connect_devices(&DevicesState::get(w), on);

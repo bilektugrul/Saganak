@@ -66,7 +66,7 @@ impl Presenter {
         self.apply_ui_scale();
         let over = self.put_back_main_window();
         if let Some(w) = self.adding.window().filter(|w| w.window().is_visible()) {
-            add_window::put_back_add_window(&w, over, self.ui_factor());
+            add_window::put_back_add_window(&w, over, self.factor_over(over));
         }
         self.put_back_settings_window(over);
         self.put_back_update_window(over);

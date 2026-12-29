@@ -8,10 +8,11 @@ use i_slint_core::styled_text::get_raw_text;
 use saganak_service::{NoteBlock, NoteKind, NoteRun, VersionNotes};
 use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
 
+use super::desktop::{rescale, when_ready};
 use super::window_places::raise;
 use super::{Presenter, later};
 use crate::add_window::Rect;
-use crate::window_state::put_back;
+use crate::window_state::{self, put_back};
 use crate::{NoteLine, UpdateWindow, version};
 
 thread_local! {
@@ -144,13 +145,14 @@ impl Presenter {
             w.window().set_position(place);
         }
         let _ = w.show();
-        self.apply_ui_scale();
+        when_ready(&w, |p, w| rescale(w.window(), p.factor_of(w.window()), false));
         self.paint_title_bars();
         raise(w.window());
     }
 
     fn connect_update_window(self: &Rc<Self>, w: &UpdateWindow) {
         crate::menu_keys::install(&w.global());
+        window_state::watch(w.window(), |_| false);
         Self::connect_update(&w.global(), &self.on());
         w.set_own(version::name().into());
         w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));

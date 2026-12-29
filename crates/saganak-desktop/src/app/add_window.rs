@@ -1,12 +1,14 @@
 //! The window the add form and the link collector open in: made when there is something to add, let go with it.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use slint::{ComponentHandle, Global, LogicalSize, Model, ModelRc, PhysicalPosition, PhysicalSize, VecModel};
 
+use super::desktop::{rescale, when_ready};
 use super::{Presenter, later, paint_theme};
 use crate::add_window::{Rect, Shape, Sizes, fit, grown};
-use crate::window_state::put_back;
+use crate::window_state::{self, put_back};
 use crate::{AddWindow, CollectorState, DevicesState, Locale, Theme};
 
 #[derive(Default)]
@@ -92,7 +94,7 @@ fn physical(size: (f32, f32), scale: f32) -> (i32, i32) {
 
 /// The screen under the middle of `over`, or the main one.
 fn work_area_of(over: Option<Rect>) -> Option<Rect> {
-    crate::os::work_area(over.map(|r| (r.x + r.width / 2, r.y + r.height / 2)))
+    crate::os::work_area(over.map(Rect::middle))
 }
 
 /// How much of a screen there is in a window's own measure.
@@ -106,6 +108,7 @@ impl Presenter {
     pub(crate) fn make_add_window(&self) -> Option<AddWindow> {
         let w = AddWindow::new().ok()?;
         crate::menu_keys::install(&w.global());
+        window_state::watch(w.window(), |_| false);
         super::with_presenter(|p| p.connect_add_window(&w));
         w.window().on_close_requested(|| {
             later(|p| p.leave_add_window());
@@ -180,7 +183,7 @@ impl Presenter {
         } else {
             self.place_add_window(w, shape);
             let _ = w.show();
-            self.apply_ui_scale();
+            when_ready(w, Self::add_window_ready);
             self.paint_title_bars();
             #[cfg(windows)]
             if let Some(hwnd) = crate::os::hwnd(w.window()) {
@@ -201,7 +204,7 @@ impl Presenter {
         over: Option<Rect>,
     ) -> (PhysicalSize, Option<PhysicalPosition>) {
         let screen = work_area_of(over);
-        let scale = self.ui_factor();
+        let scale = self.factor_over(over);
         let size = fit(wanted, least, screen.map(|r| room(r, scale)));
         let place = screen.map(|s| {
             let (x, y) = s.place(over.unwrap_or(s), physical(size, scale));
@@ -212,16 +215,25 @@ impl Presenter {
 
     fn place_add_window(&self, w: &AddWindow, shape: Shape) {
         let over = self.main_rect();
-        let scale = self
-            .window()
-            .filter(|_| over.is_some())
-            .map_or_else(|| self.ui_factor(), |m| m.window().scale_factor());
+        let scale = self.factor_over(over);
         let (size, place) = kept_place(shape, over, scale);
         w.window().set_size(LogicalSize::new(size.0, size.1));
+        rescale(w.window(), scale, true);
         if let Some(place) = place {
             w.window().set_position(place);
         }
         note_given(shape, size);
+    }
+
+    /// Gives the window its scale; one that was opened before the scale of its screen was known gets its size again.
+    fn add_window_ready(self: &Rc<Self>, w: &AddWindow) {
+        let factor = self.factor_of(w.window());
+        rescale(w.window(), factor, false);
+        let given = FRAME.with_borrow(|f| f.given);
+        if changed(size_now(w), given) && !w.window().is_maximized() {
+            w.window()
+                .set_size(LogicalSize::new(given.0, given.1).to_physical(factor));
+        }
     }
 
     /// The form knows now what it shows: the window grows to it once, unless somebody gave it a size.

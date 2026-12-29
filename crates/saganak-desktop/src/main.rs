@@ -208,7 +208,7 @@ fn run(
     window_state::install_table(&window, &presenter, Arc::clone(&db));
     window_state::install_add_sizes(Arc::clone(&db));
     app::settings_window::use_database(Arc::clone(&db));
-    window_state::install_mouse_back(&window);
+    window_state::watch_main(&window);
     rt.spawn(async {
         capabilities::detect().await;
     });

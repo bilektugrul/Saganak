@@ -13,11 +13,13 @@ use slint::platform::WindowEvent;
 use slint::winit_030::WinitWindowAccessor;
 
 use super::{Presenter, window_places};
+use crate::add_window::Rect;
 use crate::adding::Request;
 use crate::os::clipboard_seq;
 use crate::os::taskbar::{Progress, Taskbar};
 use crate::os::tray::{self, TrayEvent};
 use crate::tray_menu::Command;
+use crate::window_state;
 use saganak_ipc::Message;
 
 #[derive(Default)]
@@ -102,6 +104,27 @@ pub fn rescale(window: &slint::Window, factor: f32, grows: bool) {
     }
 }
 
+/// Calls `then` once the system has made its own window for a shown one, which `show` only asks for.
+pub(super) fn when_ready<W: ComponentHandle + 'static>(
+    w: &W,
+    then: impl FnOnce(&std::rc::Rc<Presenter>, &W) + 'static,
+) {
+    let weak = w.as_weak();
+    let _ = slint::spawn_local(async move {
+        let Some(w) = weak.upgrade() else { return };
+        if w.window().winit_window().await.is_ok() && w.window().is_visible() {
+            crate::os::dpi::note_window(w.window().scale_factor());
+            super::with_presenter(|p| then(p, &w));
+        }
+    });
+}
+
+/// The interface size setting, in percent, on top of a screen's scale.
+#[allow(clippy::cast_possible_truncation)]
+fn scaled(screen: f64, ui_scale: u16) -> f32 {
+    (screen * f64::from(ui_scale) / 100.0) as f32
+}
+
 impl Presenter {
     pub fn show_window(&self) {
         let Some(w) = self.window() else { return };
@@ -111,13 +134,7 @@ impl Presenter {
             placement.maximize(w.window());
         }
         VISIBLE.set(true);
-        let weak = w.as_weak();
-        let _ = slint::spawn_local(async move {
-            let Some(w) = weak.upgrade() else { return };
-            if w.window().winit_window().await.is_ok() && VISIBLE.get() {
-                super::with_presenter(|p| p.window_ready(&w));
-            }
-        });
+        when_ready(&w, |p, w| p.window_ready(w));
         self.extension_window_shown();
         self.check_clipboard();
         self.check_missing();
@@ -127,11 +144,7 @@ impl Presenter {
 
     /// Does what needs the system's own window, which `show` only asks for.
     fn window_ready(&self, w: &crate::AppWindow) {
-        let first = crate::os::dpi::note_window(w.window().scale_factor());
-        let own_scale = self.settings.borrow().ui_scale != 100 || std::env::var_os("SLINT_SCALE_FACTOR").is_some();
-        if own_scale && (first || crate::os::dpi::SCALE_AT_START) {
-            self.apply_ui_scale();
-        }
+        self.apply_ui_scale();
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
             crate::os::raise(hwnd);
             let first = DESKTOP.with_borrow_mut(|d| {
@@ -282,7 +295,11 @@ impl Presenter {
                 at.y + (dy * scale).round() as i32,
             ));
         });
+        window_state::watch(mini.window(), |_| false);
         let _ = mini.show();
+        when_ready(&mini, |p, mini| {
+            rescale(mini.window(), p.factor_of(mini.window()), true)
+        });
         DESKTOP.with_borrow_mut(|d| d.mini = Some(mini));
         self.paint_mini();
         self.update_mini();
@@ -296,32 +313,46 @@ impl Presenter {
         self.apply_mini();
     }
 
-    /// The main screen's scale with the interface size setting on top of it.
-    pub(super) fn ui_factor(&self) -> f32 {
-        let ui = f32::from(self.settings.borrow().ui_scale) / 100.0;
-        #[allow(clippy::cast_possible_truncation)]
-        let system = crate::os::dpi::system_scale() as f32;
-        system * ui
+    /// The scale of the window's screen with the interface size setting on top of it.
+    pub(super) fn factor_of(&self, window: &slint::Window) -> f32 {
+        scaled(crate::os::dpi::scale_of(window), self.settings.borrow().ui_scale)
+    }
+
+    /// The scale of a window that opens over the middle of `over`, or on the main screen.
+    pub(super) fn factor_over(&self, over: Option<Rect>) -> f32 {
+        let screen = crate::os::dpi::scale_at(over.map(Rect::middle))
+            .or_else(|| self.window().map(|w| crate::os::dpi::scale_of(w.window())))
+            .unwrap_or_else(crate::os::dpi::system_scale);
+        scaled(screen, self.settings.borrow().ui_scale)
     }
 
     /// Scales the windows to the interface size setting right away.
     pub(super) fn apply_ui_scale(&self) {
-        let factor = self.ui_factor();
+        self.scale_windows(true);
+    }
+
+    /// Scales the windows to the screens they are on; the system resizes one that goes to another screen by itself.
+    pub fn follow_screens(&self) {
+        self.scale_windows(false);
+    }
+
+    fn scale_windows(&self, grow: bool) {
+        let scale = |window: &slint::Window, grows: bool| rescale(window, self.factor_of(window), grows);
         if let Some(w) = self.window() {
-            rescale(w.window(), factor, false);
+            scale(w.window(), false);
         }
         if let Some(w) = self.adding.window() {
-            rescale(w.window(), factor, !w.window().is_maximized());
+            scale(w.window(), grow && !w.window().is_maximized());
         }
         if let Some(w) = self.settings_window() {
-            rescale(w.window(), factor, false);
+            scale(w.window(), false);
         }
         if let Some(w) = self.update_window() {
-            rescale(w.window(), factor, false);
+            scale(w.window(), false);
         }
         DESKTOP.with_borrow(|d| {
             if let Some(mini) = &d.mini {
-                rescale(mini.window(), factor, true);
+                scale(mini.window(), grow);
             }
         });
     }
