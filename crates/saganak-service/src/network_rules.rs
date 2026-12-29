@@ -55,7 +55,7 @@ async fn changed<T>(receiver: &mut Option<watch::Receiver<T>>) {
         return;
     }
     *receiver = None;
-    std::future::pending().await;
+    std::future::pending::<()>().await;
 }
 
 /// The rule a download follows.
