@@ -10279,6 +10279,11 @@ msgid "Completed"
 msgstr "Bitiş"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_last_complete"
+msgid "Last seen complete"
+msgstr "Son tam görülme"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_tracker"
 msgid "Tracker"
 msgstr "İzleyici"

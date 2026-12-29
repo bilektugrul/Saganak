@@ -10234,6 +10234,11 @@ msgid "Completed"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:column_last_complete"
+msgid "Last seen complete"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_tracker"
 msgid "Tracker"
 msgstr ""

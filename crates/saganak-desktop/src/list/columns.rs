@@ -11,7 +11,7 @@ use saganak_torrent::bitv::hex_bytes;
 use super::Formats;
 
 /// The columns that can be added, in the order they appear, with the name of their title and their width.
-pub const EXTRAS: [(ListColumn, &str, u16); 20] = [
+pub const EXTRAS: [(ListColumn, &str, u16); 21] = [
     (ListColumn::Upload, "column_upload", 112),
     (ListColumn::Peers, "column_peers", 60),
     (ListColumn::Seeds, "column_seeds", 60),
@@ -27,6 +27,7 @@ pub const EXTRAS: [(ListColumn, &str, u16); 20] = [
     (ListColumn::UpLimit, "column_up_limit", 90),
     (ListColumn::QueuePos, "column_queue_pos", 50),
     (ListColumn::Completed, "column_completed", 90),
+    (ListColumn::LastSeenComplete, "column_last_complete", 126),
     (ListColumn::Tracker, "column_tracker", 150),
     (ListColumn::SavePath, "column_save_path", 180),
     (ListColumn::Private, "column_private", 60),
@@ -50,6 +51,7 @@ pub fn needs_sharing(columns: &[ListColumn]) -> bool {
                 | ListColumn::SeedingTime
                 | ListColumn::TimeActive
                 | ListColumn::Popularity
+                | ListColumn::LastSeenComplete
         )
     })
 }
@@ -130,6 +132,7 @@ pub fn text(column: ListColumn, d: &Download, x: &Facts<'_>, f: &Formats<'_>) ->
         ListColumn::Uploaded => x.sharing.map(|s| bytes(s.uploaded)),
         ListColumn::TimeActive => active.and_then(time),
         ListColumn::SeedingTime => x.sharing.and_then(|s| time(s.seeding_ms)),
+        ListColumn::LastSeenComplete => x.sharing.and_then(|s| s.complete_at).map(crate::detail::date),
         ListColumn::UpLimit => speed(spec.upload_limit),
         ListColumn::Tracker => x.hosts.and_then(|h| h.first().cloned()),
         ListColumn::Private => spec.private.then(|| x.yes.to_owned()),

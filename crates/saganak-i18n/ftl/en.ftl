@@ -443,6 +443,7 @@ column_down_limit = Down limit
 column_up_limit = Up limit
 column_queue_pos = #
 column_completed = Completed
+column_last_complete = Last seen complete
 column_tracker = Tracker
 column_save_path = Saved to
 column_private = Private
