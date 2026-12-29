@@ -295,7 +295,7 @@ impl Presenter {
                 at.y + (dy * scale).round() as i32,
             ));
         });
-        window_state::watch(mini.window(), |_| false);
+        window_state::watch(&mini, |_| false);
         let _ = mini.show();
         when_ready(&mini, |p, mini| {
             rescale(mini.window(), p.factor_of(mini.window()), true)

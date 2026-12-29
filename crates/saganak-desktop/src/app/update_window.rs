@@ -152,7 +152,7 @@ impl Presenter {
 
     fn connect_update_window(self: &Rc<Self>, w: &UpdateWindow) {
         crate::menu_keys::install(&w.global());
-        window_state::watch(w.window(), |_| false);
+        window_state::watch(w, |_| false);
         Self::connect_update(&w.global(), &self.on());
         w.set_own(version::name().into());
         w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));

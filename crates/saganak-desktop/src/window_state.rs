@@ -6,9 +6,11 @@ use std::rc::Rc;
 use saganak_domain::settings::{ListColumn, ListDensity, Settings};
 use saganak_store::Database;
 use serde::{Deserialize, Serialize};
-use slint::ComponentHandle;
 use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
 use slint::winit_030::{EventResult, WinitWindowAccessor};
+use slint::{ComponentHandle, Global};
+
+use crate::MenuKeys;
 
 /// The keys of the windows whose places are kept.
 pub const MAIN: &str = "desktop.window";
@@ -303,11 +305,23 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
 }
 
 /// Follows the system's events of a window, which has room for one listener only: a new screen's scale is taken over
-/// here, and `takes` tells whether it keeps an event from Slint.
-pub fn watch(window: &slint::Window, takes: impl Fn(&WindowEvent) -> bool + 'static) {
-    window.on_winit_window_event(move |_, event| {
-        if let WindowEvent::ScaleFactorChanged { .. } = event {
-            crate::app::later(|p| p.follow_screens());
+/// here, open menus close when another window gets the focus, and `takes` tells whether it keeps an event from Slint.
+pub fn watch<W>(w: &W, takes: impl Fn(&WindowEvent) -> bool + 'static)
+where
+    W: ComponentHandle + 'static,
+    for<'a> MenuKeys<'a>: Global<'a, W>,
+{
+    let weak = w.as_weak();
+    w.window().on_winit_window_event(move |_, event| {
+        match event {
+            WindowEvent::ScaleFactorChanged { .. } => crate::app::later(|p| p.follow_screens()),
+            WindowEvent::Focused(false) => {
+                if let Some(w) = weak.upgrade() {
+                    let keys = w.global::<MenuKeys<'_>>();
+                    keys.set_left(keys.get_left().wrapping_add(1));
+                }
+            }
+            _ => {}
         }
         if takes(event) {
             EventResult::PreventDefault
@@ -321,7 +335,7 @@ pub fn watch(window: &slint::Window, takes: impl Fn(&WindowEvent) -> bool + 'sta
 /// a button.
 pub fn watch_main(window: &crate::AppWindow) {
     let weak = window.as_weak();
-    watch(window.window(), move |event| {
+    watch(window, move |event| {
         if let WindowEvent::MouseInput {
             state: ElementState::Pressed,
             button: MouseButton::Back,

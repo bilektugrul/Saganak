@@ -108,7 +108,7 @@ impl Presenter {
     pub(crate) fn make_add_window(&self) -> Option<AddWindow> {
         let w = AddWindow::new().ok()?;
         crate::menu_keys::install(&w.global());
-        window_state::watch(w.window(), |_| false);
+        window_state::watch(&w, |_| false);
         super::with_presenter(|p| p.connect_add_window(&w));
         w.window().on_close_requested(|| {
             later(|p| p.leave_add_window());

@@ -587,6 +587,8 @@ export global MenuKeys {
     pure callback sub-of([SubMenu], /* entry */ string) -> int;
     /// A menu is never higher than the window.
     in-out property <length> window-height: 480px;
+    /// Counts how often the window lost the focus, which closes its open menus and lists.
+    in-out property <int> left;
 }
 
 component MenuPanel inherits Rectangle {
@@ -744,6 +746,8 @@ export component ContextMenu inherits PopupWindow {
         }
     }
     keys := FocusScope {
+        property <int> left: MenuKeys.left;
+        changed left => { root.close(); }
         function unfold(i: int) {
             root.sub = root.entries[i].sub ? MenuKeys.sub-of(root.submenus, root.entries[i].id) : -1;
             root.unfolded = root.sub >= 0 ? i : -1;
@@ -1496,6 +1500,8 @@ export component Dropdown inherits FieldBox {
         forward-focus: keys;
         property <int> at: root.current;
         keys := FocusScope {
+            property <int> left: MenuKeys.left;
+            changed left => { menu.close(); }
             accessible-role: list;
             accessible-delegate-focus: menu.at;
             function go(i: int) {

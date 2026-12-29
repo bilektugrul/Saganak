@@ -237,7 +237,7 @@ impl Presenter {
     fn connect_settings_window(self: &Rc<Self>, w: &SettingsWindow) {
         let on = &self.on();
         crate::menu_keys::install(&w.global());
-        window_state::watch(w.window(), |_| false);
+        window_state::watch(w, |_| false);
         Self::connect_settings(&SettingsState::get(w), on);
         Self::connect_settings_tools(&SettingsState::get(w), on);
         Self::connect_devices(&DevicesState::get(w), on);
