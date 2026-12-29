@@ -1403,6 +1403,7 @@ impl Presenter {
         bind!(w, on, on_clipboard_download, |p| p.clipboard_download());
         bind!(w, on, on_update_install, |p| p.update_install());
         bind!(w, on, on_update_later, |p| p.update_later());
+        bind!(w, on, on_update_page, |_p| Presenter::update_page());
         bind!(w, on, on_clipboard_ignore, |p| p.clipboard_ignore());
         #[cfg(feature = "torrent")]
         Self::connect_torrent_tabs(w, on);

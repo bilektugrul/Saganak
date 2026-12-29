@@ -213,11 +213,13 @@ export component AppWindow inherits Window {
     /// Links from another app are being dragged over the window.
     in property <bool> drop-hover;
     in property <string> update-version;
+    in property <int> update-changes;
     in property <float> update-progress: -1;
     in property <string> update-error;
     in property <bool> update-by-hand;
     callback update-install();
     callback update-later();
+    callback update-page();
     callback toggle-select(int);
     callback row-clicked(int, bool, bool);
     callback list-step(int, int, bool, bool);
@@ -556,11 +558,13 @@ export component AppWindow inherits Window {
                     requests-waiting: RequestsState.count;
                     open-requests => { root.section = 4; }
                     update-version: root.update-version;
+                    update-changes: root.update-changes;
                     update-progress: root.update-progress;
                     update-error: root.update-error;
                     update-by-hand: root.update-by-hand;
                     update-install => { root.update-install(); }
                     update-later => { root.update-later(); }
+                    update-page => { root.update-page(); }
                     open-detail(id) => { root.selected-id = id; }
                     toggle-select(id) => { root.toggle-select(id); }
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }

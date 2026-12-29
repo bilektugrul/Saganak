@@ -7,7 +7,7 @@ use std::rc::Rc;
 use saganak_domain::settings::UpdateChannel;
 use saganak_i18n::texts;
 use saganak_net::DownloadError;
-use saganak_service::{Installed, Release, UpdateAnswer, UpdateNote};
+use saganak_service::{Installed, LATEST_BUILD_PAGE, Release, UpdateAnswer, UpdateNote};
 use slint::SharedString;
 
 use super::{Presenter, later};
@@ -31,6 +31,16 @@ fn installed() -> Installed {
 fn offer_name(release: &Release) -> &str {
     let build = release.build.as_ref();
     build.map_or(release.version.as_str(), |b| b.commit.get(..7).unwrap_or(&b.commit))
+}
+
+/// How many commits a Latest Build is ahead of the running one; 0 for a release.
+fn changes(release: &Release, own: Option<u32>) -> i32 {
+    let ahead = release
+        .build
+        .as_ref()
+        .zip(own)
+        .map(|(b, own)| b.number.saturating_sub(own));
+    ahead.map_or(0, |n| i32::try_from(n).unwrap_or(i32::MAX))
 }
 
 /// What the settings say about a finished look; `own` is this build's name and `development` whether it is no release.
@@ -89,6 +99,7 @@ impl Presenter {
         let same = OFFER.with_borrow(|o| *o == offer);
         if let Some(w) = self.window() {
             w.set_update_version(offer.as_ref().map(offer_name).unwrap_or_default().into());
+            w.set_update_changes(offer.as_ref().map_or(0, |r| changes(r, version::build())));
             w.set_update_by_hand(!crate::os::update::can_install());
             if !same {
                 w.set_update_error(SharedString::new());
@@ -111,14 +122,26 @@ impl Presenter {
         }
     }
 
+    /// Opens the page that lists what is new in the offer.
+    pub(super) fn update_page() {
+        if let Some(release) = OFFER.with_borrow(Clone::clone) {
+            crate::platform::open_url(&release.page);
+        }
+    }
+
     /// Fetches the installer, starts it and quits so it can replace the running files; opens the release's page where
     /// that can't work.
     pub(super) fn update_install(self: &Rc<Self>) {
-        let Some(release) = OFFER.with(|o| o.borrow().clone()) else {
+        let Some(release) = OFFER.with_borrow(Clone::clone) else {
             return;
         };
         if !crate::os::update::can_install() {
-            crate::platform::open_url(&release.page);
+            let page = if release.build.is_some() {
+                LATEST_BUILD_PAGE
+            } else {
+                &release.page
+            };
+            crate::platform::open_url(page);
             return;
         }
         if let Some(w) = self.window() {
@@ -139,11 +162,19 @@ impl Presenter {
                     });
                 })
                 .await;
-            later(move |p| p.update_fetched(result));
+            later(move |p| p.update_fetched(&release, result));
         });
     }
 
-    fn update_fetched(&self, result: Result<PathBuf, DownloadError>) {
+    /// Installs what was fetched for `release`, unless something else is offered by now.
+    fn update_fetched(self: &Rc<Self>, release: &Release, result: Result<PathBuf, DownloadError>) {
+        if OFFER.with_borrow(|o| o.as_ref() != Some(release)) {
+            if let Some(w) = self.window() {
+                w.set_update_progress(-1.0);
+            }
+            return;
+        }
+        let gone = matches!(result, Err(DownloadError::Http { code: 404, .. }));
         let error = match result {
             Ok(path) if crate::os::update::install(&path) => {
                 crate::os::tray::remove();
@@ -158,6 +189,9 @@ impl Presenter {
             w.set_update_error(error.as_str().into());
         }
         self.with_settings(|st| st.set_update_status(error.into()));
+        if gone {
+            self.check_update(true);
+        }
     }
 }
 
@@ -178,6 +212,23 @@ mod tests {
             sha256: None,
             build,
         }
+    }
+
+    #[test]
+    fn counts_the_changes_of_a_build() {
+        let build = |number| {
+            release(Some(UpdateBuild {
+                number,
+                commit: String::new(),
+            }))
+        };
+        let counted = [
+            changes(&build(114), Some(100)),
+            changes(&build(u32::MAX), Some(1)),
+            changes(&build(114), None),
+            changes(&release(None), Some(100)),
+        ];
+        assert_eq!(counted, [14, i32::MAX, 0, 0]);
     }
 
     #[test]

@@ -14,6 +14,8 @@ component OfferBar inherits Rectangle {
     in property <string> text;
     in property <string> dismiss-text;
     in property <string> accept-text;
+    /// Another button before the two; none when empty.
+    in property <string> more-text;
     /// Hides the buttons while the accepted offer is at work.
     in property <bool> busy;
     /// A click anywhere on the bar accepts, not only on the button.
@@ -22,6 +24,7 @@ component OfferBar inherits Rectangle {
     in property <bool> wrong;
     callback dismiss();
     callback accept();
+    callback more();
     height: 36px;
     background: Theme.surface-container;
     if root.opens: StateLayer {
@@ -59,6 +62,7 @@ component OfferBar inherits Rectangle {
             overflow: elide;
             accessible-live-region: root.wrong ? AccessibleLiveness.polite : AccessibleLiveness.off;
         }
+        if !root.busy && root.more-text != "": Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.text; text: root.more-text; clicked => { root.more(); } }
         if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.text; text: root.dismiss-text; clicked => { root.dismiss(); } }
         if !root.busy: Button { y: (parent.height - self.height) / 2; height: 28px; kind: ButtonKind.outlined; text: root.accept-text; clicked => { root.accept(); } }
     }
@@ -118,6 +122,8 @@ export component DownloadsPane inherits Rectangle {
     }
     // A newer version to offer, and how far its installer has come (negative before it starts).
     in property <string> update-version;
+    /// How many changes a Latest Build brings; 0 for a release.
+    in property <int> update-changes;
     in property <float> update-progress: -1;
     /// Why the last try to update failed.
     in property <string> update-error;
@@ -125,6 +131,7 @@ export component DownloadsPane inherits Rectangle {
     in property <bool> update-by-hand;
     callback update-install();
     callback update-later();
+    callback update-page();
     in property <string> query;
     callback clear-query();
     /// Rows can be dragged to the queues of the sidebar.
@@ -205,14 +212,17 @@ export component DownloadsPane inherits Rectangle {
         }
         if root.update-version != "": OfferBar {
             icon: Icons.cloud-download-o;
-            title: @tr("Sağanak {} is available", root.update-version);
+            title: root.update-changes > 0 ? @tr("Latest Build {} is available", root.update-version) : @tr("Sağanak {} is available", root.update-version);
             text: root.update-progress >= 0 ? @tr("Downloading… {}%", Math.round(root.update-progress * 100))
                 : root.update-error != "" ? root.update-error
                 : root.update-by-hand ? @tr("This copy can't update itself; get the new one from its page.")
+                : root.update-changes > 0 ? @tr("{n} change. It downloads and installs; Sağanak closes while it does." | "{n} changes. It downloads and installs; Sağanak closes while it does." % root.update-changes)
                 : @tr("It downloads and installs; Sağanak closes while it does.");
             wrong: root.update-progress < 0 && root.update-error != "";
             busy: root.update-progress >= 0;
             dismiss-text: @tr("Later");
+            more-text: root.update-by-hand && root.update-changes == 0 ? "" : @tr("What changed");
+            more => { root.update-page(); }
             accept-text: root.update-by-hand ? @tr("Open page") : @tr("Update");
             dismiss => { root.update-later(); }
             accept => { root.update-install(); }

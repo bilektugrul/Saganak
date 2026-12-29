@@ -2810,6 +2810,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Latest Build {} is available"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Sağanak {} is available"
 msgstr ""
 
@@ -2825,7 +2830,18 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "{n} change. It downloads and installs; Sağanak closes while it does."
+msgid_plural "{n} changes. It downloads and installs; Sağanak closes while it does."
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "It downloads and installs; Sağanak closes while it does."
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "What changed"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint

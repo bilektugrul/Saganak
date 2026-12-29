@@ -1502,27 +1502,43 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_update_error(SharedString::new());
     app.set_update_by_hand(true);
     let by_hand = save(window, "list-update-by-hand.png", 1500, 760);
-    assert_eq!(offer_buttons(app, window), ["accept", "later"], "from right to left");
+    let two = offer_buttons(app, window, 1500.0);
     app.set_update_by_hand(false);
+    app.set_update_version("1a2b3c4".into());
+    app.set_update_changes(14);
+    save(window, "list-build-narrow.png", 720, 760);
+    let narrow = offer_buttons(app, window, 720.0);
+    let build = save(window, "list-build.png", 1500, 760);
+    let three = offer_buttons(app, window, 1500.0);
+    app.set_update_changes(0);
     app.set_update_version(SharedString::new());
+    let all: &[&str] = &["accept", "later", "page"];
+    assert_eq!(
+        [two.as_slice(), &narrow, &three],
+        [&all[..2], all, all],
+        "the buttons from right to left"
+    );
     let bar = app.global::<crate::Theme>().get_surface_container();
-    for pixels in [link, requests, update, error, by_hand] {
+    for pixels in [link, requests, update, error, by_hand, build] {
         check_offer_bar(&pixels, bar);
     }
 }
 
-/// What the buttons of the update's bar do, from right to left, in a window 1500 px wide.
-fn offer_buttons(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<&'static str> {
+/// What the buttons of the update's bar do, from right to left, in a window this wide.
+fn offer_buttons(app: &AppWindow, window: &MinimalSoftwareWindow, width: f32) -> Vec<&'static str> {
     let calls = Rc::new(std::cell::RefCell::new(Vec::new()));
     let log = Rc::clone(&calls);
     app.on_update_install(move || log.borrow_mut().push("accept"));
     let log = Rc::clone(&calls);
     app.on_update_later(move || log.borrow_mut().push("later"));
+    let log = Rc::clone(&calls);
+    app.on_update_page(move || log.borrow_mut().push("page"));
     for step in 0..32_u8 {
-        click(window, 1480.0 - 12.0 * f32::from(step), BAR + 18.0, 2);
+        click(window, width - 20.0 - 12.0 * f32::from(step), BAR + 18.0, 2);
     }
     app.on_update_install(|| {});
     app.on_update_later(|| {});
+    app.on_update_page(|| {});
     let mut seen = calls.take();
     seen.dedup();
     seen
