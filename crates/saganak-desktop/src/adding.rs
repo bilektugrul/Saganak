@@ -1110,10 +1110,10 @@ fn parse_schedule(date: &str, time: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use saganak_domain::download::ResumeSupport;
-    use saganak_net::ProbeResult;
+    use saganak_net::{DownloadError, NetCause, ProbeResult};
     use saganak_ytdlp::ExtractError;
 
-    use super::{Found, parse_schedule};
+    use super::{Found, error_kind, parse_schedule};
 
     #[test]
     fn a_plain_file_on_a_video_site_is_no_video() {
@@ -1149,5 +1149,31 @@ mod tests {
         let a = parse_schedule("16.12.2026", "21:00").unwrap_or_default();
         let b = parse_schedule("16.12.2026", "22:00").unwrap_or_default();
         assert_eq!(b - a, 3_600_000);
+    }
+
+    #[test]
+    fn a_failed_check_says_what_went_wrong() {
+        let http = |code| DownloadError::Http {
+            code,
+            message: "HTTP".into(),
+        };
+        let busy = DownloadError::Network {
+            message: "HTTP 503".into(),
+            cause: NetCause::Status,
+            http_code: 503,
+            retry_after: None,
+        };
+        let table = [
+            (http(404), (2, 404)),
+            (http(451), (3, 451)),
+            (busy, (3, 503)),
+            (DownloadError::network("refused", NetCause::Connect), (5, 0)),
+            (DownloadError::network("late", NetCause::Timeout), (6, 0)),
+            (DownloadError::network("closed", NetCause::Closed), (7, 0)),
+            (DownloadError::Unknown("other".into()), (0, 0)),
+        ];
+        for (error, expected) in table {
+            assert_eq!(error_kind(&error), expected, "{error:?}");
+        }
     }
 }
