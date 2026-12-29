@@ -74,6 +74,10 @@ object SettingsJson {
             bindAddress = o.text("bind_address") ?: d.bindAddress,
             receiveLinks = o.bool("receive_links", d.receiveLinks),
             acceptRequests = o.bool("accept_requests", d.acceptRequests),
+            acceptFiles = o.bool("accept_files", d.acceptFiles),
+            localSendLimit = o.long("local_send_limit", d.localSendLimit),
+            localReceiveLimit = o.long("local_receive_limit", d.localReceiveLimit),
+            localOverHotspot = o.bool("local_over_hotspot", d.localOverHotspot),
             autoResume = o.bool("auto_resume", d.autoResume),
             preallocate = o.bool("preallocate", d.preallocate),
             webReadyVideo = o.bool("web_ready_video", d.webReadyVideo),
@@ -263,6 +267,10 @@ object SettingsJson {
         o["bind_address"] = JsonPrimitive(s.bindAddress)
         o["receive_links"] = JsonPrimitive(s.receiveLinks)
         o["accept_requests"] = JsonPrimitive(s.acceptRequests)
+        o["accept_files"] = JsonPrimitive(s.acceptFiles)
+        o["local_send_limit"] = JsonPrimitive(s.localSendLimit)
+        o["local_receive_limit"] = JsonPrimitive(s.localReceiveLimit)
+        o["local_over_hotspot"] = JsonPrimitive(s.localOverHotspot)
         o["auto_resume"] = JsonPrimitive(s.autoResume)
         o["preallocate"] = JsonPrimitive(s.preallocate)
         o["web_ready_video"] = JsonPrimitive(s.webReadyVideo)

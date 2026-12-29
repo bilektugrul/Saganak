@@ -80,6 +80,10 @@ pub(crate) struct Inner {
     pub db: Arc<Database>,
     client: RwLock<HttpClient>,
     pub global_throttle: Arc<Throttle>,
+    /// Limits the files sent to paired devices.
+    pub(crate) local_send: Arc<Throttle>,
+    /// Limits the files received from them.
+    pub(crate) local_receive: Arc<Throttle>,
     pub(crate) running: Mutex<HashMap<DownloadId, Arc<Run>>>,
     pub(crate) pump_lock: Mutex<()>,
     pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
@@ -235,6 +239,8 @@ impl DownloadService {
         let page_slots = tokio::sync::Semaphore::new(config.platform.page_readers());
         let devices = crate::devices::Hub::open(config.platform.devices_file(), &log);
         let global_throttle = Arc::new(Throttle::new(settings.global_speed_limit));
+        let local_send = Arc::new(Throttle::new(settings.local_send_limit));
+        let local_receive = Arc::new(Throttle::new(settings.local_receive_limit));
         let settings = watch::Sender::new(settings);
         let inner = Arc::new(Inner {
             repo,
@@ -245,6 +251,8 @@ impl DownloadService {
             platform: config.platform,
             network: config.network,
             global_throttle,
+            local_send,
+            local_receive,
             settings,
             db: config.db,
             client: RwLock::new(client),
@@ -378,6 +386,12 @@ impl DownloadService {
         }
         inner.log.set_verbose(after.verbose_log);
         inner.global_throttle.set_rate(after.global_speed_limit);
+        if after.local_send_limit != before.local_send_limit {
+            inner.local_send.set_rate(after.local_send_limit);
+        }
+        if after.local_receive_limit != before.local_receive_limit {
+            inner.local_receive.set_rate(after.local_receive_limit);
+        }
         let identity = |s: &Settings| {
             s.effective_user_agent(saganak_domain::agents::for_platform(inner.platform.name()))
                 .to_owned()
@@ -1036,6 +1050,7 @@ impl DownloadService {
                 *current = saganak_domain::settings::Settings {
                     receive_links: current.receive_links,
                     accept_requests: current.accept_requests,
+                    accept_files: current.accept_files,
                     remote_control: current.remote_control,
                     remote_code: std::mem::take(&mut current.remote_code),
                     update_channel: current.update_channel,

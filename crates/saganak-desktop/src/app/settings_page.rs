@@ -213,6 +213,9 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.receive_links = d.receive_links;
             s.remote_control = d.remote_control;
             s.accept_requests = d.accept_requests;
+            s.accept_files = d.accept_files;
+            s.local_send_limit = d.local_send_limit;
+            s.local_receive_limit = d.local_receive_limit;
         }
         _ => {}
     }

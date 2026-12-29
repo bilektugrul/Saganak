@@ -119,6 +119,13 @@ data class Settings(
     val receiveLinks: Boolean = false,
     /** What the browser extension and other devices send starts without asking. */
     val acceptRequests: Boolean = false,
+    /** Files from paired devices are saved without asking. */
+    val acceptFiles: Boolean = false,
+    /** Bytes per second for all files sent to paired devices together; 0 for no limit. */
+    val localSendLimit: Long = 0,
+    val localReceiveLimit: Long = 0,
+    /** Files go over this phone's hotspot too, whatever its own connection is. */
+    val localOverHotspot: Boolean = false,
     val autoResume: Boolean = true,
     val preallocate: Boolean = true,
     /** Merged videos get their index at the start so they can play over the web before fully loaded; costs a rewrite of the file. */

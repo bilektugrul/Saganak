@@ -287,7 +287,10 @@ enum class SettingsCategory(val section: SettingsSection) {
                 dnsMode = d.dnsMode, dnsProvider = d.dnsProvider, dnsProtocol = d.dnsProtocol, dnsServers = d.dnsServers,
                 dnsTlsName = d.dnsTlsName, dnsDohUrl = d.dnsDohUrl, dnsNextdnsId = d.dnsNextdnsId, dnsFallback = d.dnsFallback,
             )
-            REMOTE -> settings.copy(receiveLinks = d.receiveLinks, acceptRequests = d.acceptRequests)
+            REMOTE -> settings.copy(
+                receiveLinks = d.receiveLinks, acceptRequests = d.acceptRequests, acceptFiles = d.acceptFiles,
+                localSendLimit = d.localSendLimit, localReceiveLimit = d.localReceiveLimit, localOverHotspot = d.localOverHotspot,
+            )
             LOGS, QUEUES, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
         }
     }

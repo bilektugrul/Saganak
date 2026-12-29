@@ -306,6 +306,14 @@ pub struct Settings {
     pub remote_control: bool,
     /// The remote control's pairing code; made when it is first turned on.
     pub remote_code: String,
+    /// Save files from paired devices without asking.
+    pub accept_files: bool,
+    /// Bytes per second for all files sent to paired devices together; 0 for no limit.
+    pub local_send_limit: u64,
+    /// The same for the files received from them.
+    pub local_receive_limit: u64,
+    /// Send and receive over this phone's hotspot too, whatever its own connection is (Android).
+    pub local_over_hotspot: bool,
     pub auto_resume: bool,
     pub preallocate: bool,
     /// Move a merged video's index to its start so it plays over the web before it has fully loaded.
@@ -557,6 +565,10 @@ impl Default for Settings {
             accept_requests: false,
             remote_control: false,
             remote_code: String::new(),
+            accept_files: false,
+            local_send_limit: 0,
+            local_receive_limit: 0,
+            local_over_hotspot: false,
             auto_resume: true,
             preallocate: true,
             web_ready_video: false,
