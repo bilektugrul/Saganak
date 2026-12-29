@@ -332,6 +332,16 @@ mod tests {
     }
 
     #[test]
+    fn titles_of_commits_stay_plain() {
+        let told = |title: &str| title_block(title).map(|b| (b.kind, b.depth, b.runs));
+        let item = |text: &str| Some((NoteKind::Item, 1, vec![run(text)]));
+        assert_eq!(told(" *a* [b](http://c) \u{202E}"), item("*a* [b](http://c)"));
+        assert_eq!(told(&"ş".repeat(200)), item(&"ş".repeat(200)));
+        assert_eq!(told(&"ş".repeat(250)), item(&format!("{}…", "ş".repeat(200))));
+        assert_eq!(told(" \u{202E} "), None);
+    }
+
+    #[test]
     fn reads_the_notes_of_a_release() {
         let notes =
             "A new look.\nIt is fast.\n\n**New design**\n- A `table` of downloads\n- Tabs\n\n**Fixes**\nMany.\n";

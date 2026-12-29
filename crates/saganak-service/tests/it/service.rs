@@ -1470,6 +1470,141 @@ async fn the_notes_of_missed_releases_come_with_the_offer() {
     assert_eq!(found.notes[1].blocks, saganak_service::read_notes("Fixes"));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_latest_build_comes_with_its_changes() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    publish_build(&server, b"installer");
+    let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
+    let sources = update_sources(&server);
+    let here = installed(Some(100));
+    let bare = app.service.check_update_at(&sources, &here, ".msi").await.unwrap();
+    assert_eq!((bare.notes, bare.changes), (Vec::new(), None));
+    let (commit, sum) = ("0123456789".repeat(4), "ab".repeat(32));
+    let json = format!(
+        r#"{{"format":1,"version":"0.8.0","number":110,"commit":"{commit}",
+        "changes":{{"since":0,"released":90,"list":[
+            {{"number":108,"title":"Add *this*"}},{{"number":101,"title":"Fix that"}},{{"number":100,"title":"Old"}}]}},
+        "files":[{{"name":"a.msi","arch":"universal","size":9,"sha256":"{sum}"}}]}}"#
+    );
+    server.put("/latest/windows.json", json);
+    let found = app.service.check_update_at(&sources, &here, ".msi").await.unwrap();
+    assert_eq!(found.changes, Some(2));
+    assert_eq!(found.notes.len(), 1);
+    assert_eq!(found.notes[0].version, "0123456");
+    let titles: Vec<&str> = found.notes[0].blocks.iter().map(|b| b.runs[0].text.as_str()).collect();
+    assert_eq!(titles, ["Add *this*", "Fix that"]);
+}
+
+/// The name of the offer and whether it is ignored.
+async fn offered(app: &App, sources: &UpdateSources, build: Option<u32>, extension: &str) -> (Option<String>, bool) {
+    let here = installed(build);
+    let found = app.service.check_update_at(sources, &here, extension).await.unwrap();
+    (found.offer.map(|o| o.id()), found.ignored)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ignored_release_stays_ignored_until_the_next_one() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let list = |version: &str| {
+        format!(
+            r#"[{{"tag_name":"v{version}","assets":[{{"name":"Saganak-{version}.dmg","browser_download_url":"m"}}]}}]"#
+        )
+    };
+    server.put("/releases", list("0.9.0"));
+    server.put("/releases/tag/v0.9.0", "page");
+    server.route("/api", |_, _| Reply::status(403));
+    let sources = update_sources(&server);
+    let limited = UpdateSources {
+        releases: format!("{}/api", server.base()),
+        newest_page: format!("{}/releases/tag/v0.9.0", server.base()),
+        ..update_sources(&server)
+    };
+    let first = start(dir.path(), ONLINE, |_| {});
+    let before = offered(&first, &sources, None, ".dmg").await;
+    first.service.ignore_update("v0.9.0");
+    let after = offered(&first, &sources, None, ".dmg").await;
+    first.service.shutdown().await;
+    drop(first);
+
+    let second = start(dir.path(), ONLINE, |_| {});
+    let restarted = offered(&second, &sources, None, ".dmg").await;
+    let by_page = offered(&second, &limited, None, ".dmg").await;
+    server.put("/releases", list("0.10.0"));
+    let newer = offered(&second, &sources, None, ".dmg").await;
+    let nine = Some("v0.9.0".to_owned());
+    assert_eq!(
+        [before, after, restarted, by_page, newer],
+        [
+            (nine.clone(), false),
+            (nine.clone(), true),
+            (nine.clone(), true),
+            (nine, true),
+            (Some("v0.10.0".to_owned()), false)
+        ],
+        "before, ignored, after a restart, by the page's address, the next release"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ignored_build_stays_ignored_until_the_next_one() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let build = |commit: &str| {
+        let sum = "ab".repeat(32);
+        format!(
+            r#"{{"format":1,"version":"0.8.0","number":110,"commit":"{commit}",
+            "files":[{{"name":"a.msi","arch":"universal","size":9,"sha256":"{sum}"}}]}}"#
+        )
+    };
+    let [one, two] = ["0123456789", "9876543210"].map(|c| c.repeat(4));
+    server.put("/releases", "[]");
+    server.put("/latest/windows.json", build(&one));
+    let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
+    let sources = update_sources(&server);
+    app.service.ignore_update(&format!("build:{one}"));
+    let ignored = offered(&app, &sources, Some(100), ".msi").await;
+    server.put("/latest/windows.json", build(&two));
+    let next = offered(&app, &sources, Some(100), ".msi").await;
+    assert_eq!(
+        [ignored, next],
+        [
+            (Some(format!("build:{one}")), true),
+            (Some(format!("build:{two}")), false)
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_installer_that_is_there_is_not_fetched_again() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let sum = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
+    let server = FileServer::start().await;
+    server.put("/app.msi", data.clone());
+    let app = start(dir.path(), ONLINE, |_| {});
+    let updates = dir.path().join("updates");
+    let known = installer_release(&server, data.len(), sum);
+    let unknown = saganak_service::Release {
+        sha256: None,
+        ..known.clone()
+    };
+    let path = app.service.download_update(&known, &updates, |_, _| {}).await.unwrap();
+    let mut damaged = data.clone();
+    damaged[100] ^= 1;
+    let mut hits = Vec::new();
+    for (release, there) in [(&known, &data), (&known, &damaged), (&unknown, &data)] {
+        std::fs::write(&path, there).unwrap();
+        server.reset_hits();
+        let again = app.service.download_update(release, &updates, |_, _| {}).await.unwrap();
+        assert_eq!(again, path);
+        assert_eq!(std::fs::read(&path).unwrap(), data);
+        hits.push(server.hits());
+    }
+    assert_eq!(hits, [0, 1, 1], "whole, damaged, without a sum to compare");
+}
+
 fn names_in(dir: &Path) -> BTreeSet<String> {
     std::fs::read_dir(dir)
         .unwrap()

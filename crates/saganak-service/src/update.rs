@@ -935,6 +935,163 @@ mod tests {
         assert_eq!(got, expected);
     }
 
+    fn changes(since: u32, released: u32, numbers: impl IntoIterator<Item = u32>) -> Changes {
+        let list = numbers.into_iter().map(|number| Change {
+            number,
+            title: format!("Change {number}"),
+        });
+        Changes {
+            since,
+            released,
+            list: list.collect(),
+        }
+    }
+
+    #[test]
+    fn a_build_lists_what_it_changes() {
+        // Build 110 is offered, and the running one is number 100.
+        let list = || (90..=112).rev();
+        let numbers = |numbers: std::ops::RangeInclusive<u32>| -> Vec<String> {
+            numbers.rev().map(|n| format!("Change {n}")).collect()
+        };
+        let older = saganak_i18n::texts().get("update_older_changes", &[]);
+        let cut = |mut lines: Vec<String>| {
+            lines.push(older.clone());
+            lines
+        };
+        let cases = [
+            (
+                "all of them",
+                changes(0, 95, list()),
+                false,
+                numbers(101..=110),
+                Some(10),
+            ),
+            (
+                "up to the running build",
+                changes(100, 95, list()),
+                false,
+                numbers(101..=110),
+                Some(10),
+            ),
+            (
+                "a list that ends early",
+                changes(105, 95, (106..=110).rev()),
+                false,
+                cut(numbers(106..=110)),
+                None,
+            ),
+            (
+                "nothing for this system",
+                changes(0, 95, [100, 99]),
+                false,
+                Vec::new(),
+                Some(0),
+            ),
+            (
+                "a release in between",
+                changes(0, 105, list()),
+                true,
+                numbers(106..=110),
+                None,
+            ),
+            (
+                "the list ends at that release",
+                changes(105, 105, list()),
+                true,
+                numbers(106..=110),
+                None,
+            ),
+            (
+                "that release without notes",
+                changes(0, 105, list()),
+                false,
+                numbers(101..=110),
+                Some(10),
+            ),
+        ];
+        for (what, changes, told, lines, count) in cases {
+            let Some(Latest::Offer(offer)) = read(&manifest("0.9.0", 110, "a.msi", "x86_64")) else {
+                panic!("an offer");
+            };
+            let nine = VersionNotes {
+                version: "0.9.0".into(),
+                blocks: read_notes("Nine"),
+            };
+            let answer = UpdateAnswer {
+                offer: Some(offer),
+                notes: if told { vec![nine] } else { Vec::new() },
+                ..UpdateAnswer::default()
+            };
+            let answer = with_changes(answer, Some(&changes), 100);
+            assert_eq!(answer.changes, count, "{what}");
+            let mut expected = Vec::new();
+            if !lines.is_empty() {
+                expected.push("0123456");
+            }
+            if told {
+                expected.push("0.9.0");
+            }
+            assert_eq!(versions(&answer.notes), expected, "{what}");
+            let blocks = answer
+                .notes
+                .iter()
+                .filter(|n| n.version == "0123456")
+                .flat_map(|n| &n.blocks);
+            let got: Vec<String> = blocks.map(|b| b.runs[0].text.clone()).collect();
+            assert_eq!(got, lines, "{what}");
+        }
+    }
+
+    #[test]
+    fn older_changes_lead_to_the_page() {
+        let offer = |build| UpdateAnswer {
+            offer: Some(Release {
+                page: "https://p".into(),
+                build,
+                ..release("0.9.0")
+            }),
+            ..UpdateAnswer::default()
+        };
+        let build = |number| {
+            Some(UpdateBuild {
+                number,
+                commit: commit(),
+            })
+        };
+        let many = changes(0, 0, (1..=300).rev());
+        let answer = with_changes(offer(build(300)), Some(&many), 1);
+        let blocks = &answer.notes[0].blocks;
+        assert_eq!((answer.changes, blocks.len()), (None, 201));
+        assert_eq!(blocks[200].runs[0].link.as_deref(), Some("https://p"));
+        assert_eq!(with_changes(offer(build(300)), None, 1), offer(build(300)));
+        assert_eq!(with_changes(offer(None), Some(&many), 1), offer(None));
+    }
+
+    #[test]
+    fn a_strange_list_of_changes_hides_no_offer() {
+        let good = manifest("0.8.0", 110, "a.msi", "x86_64");
+        let with = |list: &str| good.replacen('{', &format!(r#"{{"changes":{list},"#), 1);
+        let strange = [
+            "5",
+            "null",
+            "{}",
+            "[]",
+            r#"{"list":[{"number":"x"}]}"#,
+            r#"{"since":-1,"list":[]}"#,
+        ]
+        .map(with);
+        for json in strange.iter().chain([&good]) {
+            assert!(read_changes(json).is_none(), "{json}");
+            assert_eq!(read(json), read(&good), "{json}");
+        }
+        let listed = with(r#"{"since":3,"released":4,"list":[{"number":5,"title":"Fix it"}]}"#);
+        let read_as = read_changes(&listed).unwrap();
+        assert_eq!((read_as.since, read_as.released), (3, 4));
+        assert_eq!((read_as.list[0].number, read_as.list[0].title.as_str()), (5, "Fix it"));
+        assert_eq!(read(&listed), read(&good));
+    }
+
     #[test]
     fn a_strange_description_offers_nothing() {
         let good = manifest("0.8.0", 110, "a.msi", "x86_64");
