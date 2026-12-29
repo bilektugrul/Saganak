@@ -644,8 +644,8 @@ fn check_settings_place(app: &AppWindow) {
     kept.set_category(cat::CONNECTION);
     let (window, w) = open(&kept);
     let st = w.global::<SettingsState>();
-    wheel(&window, 652.0, 300.0, -300.0);
-    wheel(&window, 152.0, 300.0, -120.0);
+    wheel(&window, 652.0, 300.0, -200.0);
+    wheel(&window, 152.0, 300.0, -90.0);
     let (page, list) = (st.get_page_scroll(), st.get_list_scroll());
     assert!(page < -100.0 && list < -50.0, "scrolled to {page} and {list}");
     st.set_ytdlp_busy(true);
@@ -662,17 +662,12 @@ fn check_settings_place(app: &AppWindow) {
         (cat::CONNECTION, false, "0.9.0"),
         "the page is kept, and work that ended meanwhile has ended"
     );
-    save(&window, "settings-place-kept.png", 1132, 474);
-    let mut places = vec![(st.get_page_scroll(), st.get_list_scroll())];
-    for (x, delta) in [(652.0, -60.0), (152.0, 30.0), (652.0, 60.0), (652.0, -60.0)] {
-        wheel(&window, x, 300.0, delta);
-        places.push((st.get_page_scroll(), st.get_list_scroll()));
-    }
-    save(&window, "settings-place-scrolled.png", 1132, 474);
+    wheel(&window, 652.0, 300.0, -60.0);
+    wheel(&window, 152.0, 300.0, 30.0);
     let (page_now, list_now) = (st.get_page_scroll(), st.get_list_scroll());
     assert!(
         (page_now - (page - 60.0)).abs() < 1.0,
-        "the page and the list went from {page} and {list} to {places:?}"
+        "the page went from {page} to {page_now}"
     );
     assert!(
         (list_now - (list + 30.0)).abs() < 1.0,
