@@ -18408,13 +18408,13 @@ msgstr "Süresi doldu"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_accept_requests"
-msgid "Start incoming requests right away"
-msgstr "Gelen istekleri doğrudan başlat"
+msgid "Start incoming download requests right away"
+msgstr "Gelen indirme isteklerini doğrudan başlat"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_accept_requests_desc"
-msgid "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."
-msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler."
+msgid "Links sent by the browser extension and paired devices download without asking. Those that need a choice, or lead to a local address, still wait in Requests. Doesn't cover files."
+msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen bağlantılar sorulmadan indirilir. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler. Dosyaları kapsamaz."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:notif_request_from"
@@ -18547,14 +18547,54 @@ msgid "Compare it with the number on the screen of %1$s. If they differ, someone
 msgstr "%1$s cihazının ekranındaki numarayla karşılaştırın. Farklıysa araya başka biri girmiş olabilir."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:device_waits"
-msgid "What it sends waits in Requests until you accept it."
-msgstr "Gönderdikleri, siz kabul edene kadar İstekler'de bekler."
+msgctxt "android:settings_accept_files"
+msgid "Accept files from your devices right away"
+msgstr "Cihazlardan gelen dosyaları doğrudan al"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:device_starts"
-msgid "What it sends starts right away, as chosen in these settings."
-msgstr "Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar."
+msgctxt "android:settings_accept_files_desc"
+msgid "Files sent by your paired devices are saved without asking when there is room. While this is off, they wait in Requests."
+msgstr "Eşleştirilmiş cihazlarınızın gönderdiği dosyalar, yer varsa sorulmadan kaydedilir. Kapalıyken İstekler'de bekler."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_files"
+msgid "Files between your devices"
+msgstr "Cihazlar arası dosya aktarımı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_send_limit"
+msgid "Sending limit (KB/s)"
+msgstr "Gönderme sınırı (KB/s)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_send_limit_desc"
+msgid "Files sent to your devices together stay under this speed. Empty or 0 = unlimited"
+msgstr "Cihazlarınıza gönderilen dosyalar birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_receive_limit"
+msgid "Receiving limit (KB/s)"
+msgstr "Alma sınırı (KB/s)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_receive_limit_desc"
+msgid "Files received from your devices together stay under this speed. The total speed limit doesn't cover them."
+msgstr "Cihazlarınızdan alınan dosyalar birlikte bu hızın altında kalır. Toplam hız sınırı bunları kapsamaz."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_hotspot"
+msgid "Transfer over this phone's hotspot too"
+msgstr "Hotspot açıkken de aktar"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_local_hotspot_desc"
+msgid "While this phone shares its internet, files go straight between the two devices, not over mobile data."
+msgstr "Bu telefon internetini paylaşırken dosyalar mobil veriden gitmez, doğrudan iki cihaz arasında gider."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:device_follows"
+msgid "What it sends follows the settings on this page."
+msgstr "Gönderdikleri bu sayfadaki ayarlara göre karşılanır."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_turns_on"
@@ -20025,6 +20065,14 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:device_waits"
+#~ msgid "What it sends waits in Requests until you accept it."
+#~ msgstr "Gönderdikleri, siz kabul edene kadar İstekler'de bekler."
+
+#~ msgctxt "android:device_starts"
+#~ msgid "What it sends starts right away, as chosen in these settings."
+#~ msgstr "Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar."
 
 #~ msgctxt "desktop:DeviceDialog"
 #~ msgid "What it sends starts right away, as chosen in these settings."

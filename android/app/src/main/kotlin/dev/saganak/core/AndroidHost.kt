@@ -20,6 +20,7 @@ import dev.saganak.core.ffi.HostException
 import dev.saganak.service.DownloadService
 import dev.saganak.service.Notifier
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 
 /** What the Rust core asks of Android: notifications, staying alive, alarms and picked folders. */
@@ -71,6 +72,28 @@ class AndroidHost(
             .firstNotNullOfOrNull { route -> (route.gateway as? Inet4Address)?.takeUnless { it.isAnyLocalAddress } }
             ?.hostAddress
     }.getOrNull()
+
+    /** The networks this phone is a guest on are the system's; an interface of none of them is one it shares its internet over. */
+    @Suppress("DEPRECATION")
+    override fun onHotspot(address: String): Boolean = runCatching {
+        val peer = InetAddress.getByName(address) as Inet4Address
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val guest = connectivity.allNetworks.flatMap { network ->
+            val link = connectivity.getLinkProperties(network) ?: return@runCatching false
+            // A mobile network's IPv4 may run over an interface stacked on its own, named v4-….
+            listOf(link.interfaceName, "v4-${link.interfaceName}")
+        }
+        peer.isSiteLocalAddress && NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback && !it.isPointToPoint && it.name !in guest }
+            .flatMap { it.interfaceAddresses }
+            .any { own -> (own.address as? Inet4Address)?.isSiteLocalAddress == true && sameSubnet(own.address, peer, own.networkPrefixLength.toInt()) }
+    }.getOrDefault(false)
+
+    private fun sameSubnet(a: InetAddress, b: InetAddress, prefix: Int): Boolean {
+        if (prefix !in 8..32) return false
+        val bits = { ip: InetAddress -> ip.address.fold(0) { n, byte -> (n shl 8) or (byte.toInt() and 0xff) } }
+        return (bits(a) xor bits(b)) ushr (32 - prefix) == 0
+    }
 
     override fun multicast(on: Boolean) {
         runCatching { if (on) multicastLock?.acquire() else multicastLock?.release() }

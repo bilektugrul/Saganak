@@ -63,12 +63,6 @@ enum class TransferKind(val key: String) {
     SHARE("network_share"),
     RECEIVE("network_receive"),
     SEND("network_send"),
-    ;
-
-    companion object {
-        /** The others have nothing to rule over yet. */
-        val SHOWN = listOf(WEB, TORRENT, SHARE)
-    }
 }
 
 /** What a network can be: one of the types, and any of the others. */

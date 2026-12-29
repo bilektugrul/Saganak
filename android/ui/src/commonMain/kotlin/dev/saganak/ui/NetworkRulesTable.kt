@@ -79,7 +79,7 @@ fun networkName(column: NetColumn): StringResource = when (column) {
 /** The columns a phone can tell apart, and any other that fits the network or was changed: such a rule must be seen. */
 private fun shownColumns(rules: Map<TransferKind, NetworkRule>, fitting: List<NetColumn>): List<NetColumn> = NetColumn.entries.filter { column ->
     column == NetColumn.WIFI || column == NetColumn.CELLULAR || column == NetColumn.METERED || column in fitting ||
-        TransferKind.SHOWN.any { rules.getValue(it).allows(column) != DefaultNetworkRules.getValue(it).allows(column) }
+        TransferKind.entries.any { rules.getValue(it).allows(column) != DefaultNetworkRules.getValue(it).allows(column) }
 }
 
 /** Which transfers may run on which networks. On a narrow screen or with large text each row's networks go below it. */
@@ -97,7 +97,7 @@ internal fun NetworkRulesTable(
         Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).border(1.dp, colors.outlineVariant, MaterialTheme.shapes.medium)) {
             NetworkNow(network)
             if (!stacked) TableHead(columns, fitting)
-            for (kind in TransferKind.SHOWN) {
+            for (kind in TransferKind.entries) {
                 val rule = rules.getValue(kind)
                 val runs = network.connected && fitting.all(rule::allows)
                 HorizontalDivider()
@@ -225,8 +225,8 @@ private fun StackedRow(
 
 @Composable
 private fun RuleNotes(rules: Map<TransferKind, NetworkRule>, columns: List<NetColumn>) {
-    val metered = TransferKind.SHOWN.filter { kind -> rules.getValue(kind).let { it.allows(NetColumn.CELLULAR) && !it.allows(NetColumn.METERED) } }
-    val nowhere = TransferKind.SHOWN.filter { kind -> columns.none { it.type != null && rules.getValue(kind).allows(it) } }
+    val metered = TransferKind.entries.filter { kind -> rules.getValue(kind).let { it.allows(NetColumn.CELLULAR) && !it.allows(NetColumn.METERED) } }
+    val nowhere = TransferKind.entries.filter { kind -> columns.none { it.type != null && rules.getValue(kind).allows(it) } }
     for ((text, kinds) in listOf(Res.string.rule_note_mobile to metered, Res.string.rule_note_nowhere to nowhere)) {
         if (kinds.isEmpty()) continue
         val names = kinds.map { stringResource(rowName(it)) }

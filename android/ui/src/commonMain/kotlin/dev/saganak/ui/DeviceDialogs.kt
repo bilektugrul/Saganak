@@ -188,7 +188,7 @@ private fun NumberDialog(controller: DownloadController, settings: Settings, vie
                     .semantics { contentDescription = view.number.filter(Char::isDigit).toList().joinToString(" ") },
             )
             val small = MaterialTheme.typography.bodySmall
-            Text(stringResource(if (settings.acceptRequests) Res.string.device_starts else Res.string.device_waits), style = small)
+            Text(stringResource(Res.string.device_follows), style = small)
             if (!settings.receiveLinks) Text(stringResource(Res.string.device_turns_on), style = small)
         }
     },

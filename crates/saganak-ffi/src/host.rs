@@ -62,6 +62,8 @@ pub trait Host: Send + Sync {
     fn local_address(&self) -> Option<String>;
     /// The router's IPv4 address on the network in use.
     fn default_gateway(&self) -> Option<String>;
+    /// Whether the device at this IPv4 address is on the hotspot of this phone; false when that isn't certain.
+    fn on_hotspot(&self, address: String) -> bool;
     /// Holds or releases the lock that lets multicast through on Wi-Fi.
     fn multicast(&self, on: bool);
 
@@ -216,6 +218,10 @@ impl Platform for AndroidPlatform {
 
     fn local_address(&self) -> Option<Ipv4Addr> {
         self.host.local_address()?.parse().ok()
+    }
+
+    fn on_hotspot(&self, address: Ipv4Addr) -> bool {
+        self.host.on_hotspot(address.to_string())
     }
 
     fn router(&self) -> Router {

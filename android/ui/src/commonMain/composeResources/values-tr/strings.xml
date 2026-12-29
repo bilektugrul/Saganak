@@ -1453,8 +1453,8 @@
     <string name="request_state_accepted">Kabul edildi</string>
     <string name="request_state_rejected">Reddedildi</string>
     <string name="request_state_expired">Süresi doldu</string>
-    <string name="settings_accept_requests">Gelen istekleri doğrudan başlat</string>
-    <string name="settings_accept_requests_desc">Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler.</string>
+    <string name="settings_accept_requests">Gelen indirme isteklerini doğrudan başlat</string>
+    <string name="settings_accept_requests_desc">Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen bağlantılar sorulmadan indirilir. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler. Dosyaları kapsamaz.</string>
     <string name="notif_request_from">Gönderen: %1$s</string>
     <string name="notif_request_hidden">Bir indirme isteği bekliyor</string>
     <string name="request_choose">Seç…</string>
@@ -1481,8 +1481,16 @@
     <string name="device_connecting">Diğer cihaza bağlanılıyor…</string>
     <string name="device_compare">Numaralar aynı mı?</string>
     <string name="device_compare_desc">%1$s cihazının ekranındaki numarayla karşılaştırın. Farklıysa araya başka biri girmiş olabilir.</string>
-    <string name="device_waits">Gönderdikleri, siz kabul edene kadar İstekler'de bekler.</string>
-    <string name="device_starts">Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar.</string>
+    <string name="settings_accept_files">Cihazlardan gelen dosyaları doğrudan al</string>
+    <string name="settings_accept_files_desc">Eşleştirilmiş cihazlarınızın gönderdiği dosyalar, yer varsa sorulmadan kaydedilir. Kapalıyken İstekler'de bekler.</string>
+    <string name="settings_local_files">Cihazlar arası dosya aktarımı</string>
+    <string name="settings_local_send_limit">Gönderme sınırı (KB/s)</string>
+    <string name="settings_local_send_limit_desc">Cihazlarınıza gönderilen dosyalar birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız</string>
+    <string name="settings_local_receive_limit">Alma sınırı (KB/s)</string>
+    <string name="settings_local_receive_limit_desc">Cihazlarınızdan alınan dosyalar birlikte bu hızın altında kalır. Toplam hız sınırı bunları kapsamaz.</string>
+    <string name="settings_local_hotspot">Hotspot açıkken de aktar</string>
+    <string name="settings_local_hotspot_desc">Bu telefon internetini paylaşırken dosyalar mobil veriden gitmez, doğrudan iki cihaz arasında gider.</string>
+    <string name="device_follows">Gönderdikleri bu sayfadaki ayarlara göre karşılanır.</string>
     <string name="device_turns_on">Eşleştirme, “İstek al” ayarını açar ve açık bırakır. Böylece ağınızda eşleştirme kodunu bilen tarayıcı eklentileri de istek gönderebilir.</string>
     <string name="device_same">Aynı</string>
     <string name="device_not_same">Farklı</string>

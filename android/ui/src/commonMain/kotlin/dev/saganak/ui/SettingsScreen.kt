@@ -668,6 +668,7 @@ fun SettingsCategoryScreen(
                 SettingsCategory.REMOTE -> {
                     DevicesSection(vm, s)
                     LinkReceiverRows(s, vm::updateSettings)
+                    LocalTransferRows(s, vm::updateSettings)
                 }
                 SettingsCategory.BROWSER -> BrowserSection()
                 SettingsCategory.ABOUT -> AboutSection()
@@ -1215,20 +1216,27 @@ private fun ServerFact(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun SpeedSection(vm: MainViewModel, s: Settings, update: Update) {
-    var limit by remember(s.globalSpeedLimit == 0L) { mutableStateOf(if (s.globalSpeedLimit > 0) (s.globalSpeedLimit / 1024).toString() else "") }
+private fun LimitField(title: StringResource, description: StringResource, bytes: Long, onChange: (Long) -> Unit) {
+    var limit by remember(bytes == 0L) { mutableStateOf(if (bytes > 0) (bytes / 1024).toString() else "") }
     OutlinedTextField(
         value = limit,
         onValueChange = { v ->
             limit = v.filter { it.isDigit() }.take(8)
-            update { it.copy(globalSpeedLimit = (limit.toLongOrNull() ?: 0) * 1024) }
+            onChange((limit.toLongOrNull() ?: 0) * 1024)
         },
-        label = { Text(stringResource(Res.string.settings_global_limit)) },
-        supportingText = { Text(stringResource(Res.string.settings_global_limit_desc)) },
+        label = { Text(stringResource(title)) },
+        supportingText = { Text(stringResource(description)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
-        modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(Res.string.settings_global_limit)),
+        modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(title)),
     )
+}
+
+@Composable
+private fun SpeedSection(vm: MainViewModel, s: Settings, update: Update) {
+    LimitField(Res.string.settings_global_limit, Res.string.settings_global_limit_desc, s.globalSpeedLimit) { v ->
+        update { it.copy(globalSpeedLimit = v) }
+    }
     val network by vm.controller.network.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
@@ -1795,6 +1803,9 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
     ToggleRow(stringResource(Res.string.settings_accept_requests), s.acceptRequests, stringResource(Res.string.settings_accept_requests_desc)) { v ->
         update { it.copy(acceptRequests = v) }
     }
+    ToggleRow(stringResource(Res.string.settings_accept_files), s.acceptFiles, stringResource(Res.string.settings_accept_files_desc)) { v ->
+        update { it.copy(acceptFiles = v) }
+    }
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf(platform.linkReceiverCode()) }
     var address by remember { mutableStateOf(platform.linkReceiverAddress()) }
@@ -1813,6 +1824,22 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
     }
     NavRow(stringResource(Res.string.link_code_renew), stringResource(Res.string.link_code_renew_desc)) {
         scope.launch { code = platform.renewLinkReceiverCode() }
+    }
+}
+
+/** For files sent from here too, so they are there while requests aren't received. */
+@Composable
+private fun LocalTransferRows(s: Settings, update: Update) {
+    if (!LocalPlatformUi.current.linkReceiverSupported) return
+    Label(stringResource(Res.string.settings_local_files))
+    LimitField(Res.string.settings_local_send_limit, Res.string.settings_local_send_limit_desc, s.localSendLimit) { v ->
+        update { it.copy(localSendLimit = v) }
+    }
+    LimitField(Res.string.settings_local_receive_limit, Res.string.settings_local_receive_limit_desc, s.localReceiveLimit) { v ->
+        update { it.copy(localReceiveLimit = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_local_hotspot), s.localOverHotspot, stringResource(Res.string.settings_local_hotspot_desc)) { v ->
+        update { it.copy(localOverHotspot = v) }
     }
 }
 

@@ -46,6 +46,9 @@ impl Host for Quiet {
     fn default_gateway(&self) -> Option<String> {
         None
     }
+    fn on_hotspot(&self, _address: String) -> bool {
+        false
+    }
     fn multicast(&self, on: bool) {
         self.multicast.lock().unwrap_or_else(PoisonError::into_inner).push(on);
     }

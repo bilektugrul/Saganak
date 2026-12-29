@@ -1464,8 +1464,8 @@
     <string name="request_state_accepted">Accepted</string>
     <string name="request_state_rejected">Rejected</string>
     <string name="request_state_expired">Expired</string>
-    <string name="settings_accept_requests">Start incoming requests right away</string>
-    <string name="settings_accept_requests_desc">Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.</string>
+    <string name="settings_accept_requests">Start incoming download requests right away</string>
+    <string name="settings_accept_requests_desc">Links sent by the browser extension and paired devices download without asking. Those that need a choice, or lead to a local address, still wait in Requests. Doesn't cover files.</string>
     <string name="notif_request_from">From %1$s</string>
     <string name="notif_request_hidden">A download request is waiting</string>
     <string name="request_choose">Choose…</string>
@@ -1492,8 +1492,16 @@
     <string name="device_connecting">Connecting to the other device…</string>
     <string name="device_compare">Is it the same number?</string>
     <string name="device_compare_desc">Compare it with the number on the screen of %1$s. If they differ, someone else may be in between.</string>
-    <string name="device_waits">What it sends waits in Requests until you accept it.</string>
-    <string name="device_starts">What it sends starts right away, as chosen in these settings.</string>
+    <string name="settings_accept_files">Accept files from your devices right away</string>
+    <string name="settings_accept_files_desc">Files sent by your paired devices are saved without asking when there is room. While this is off, they wait in Requests.</string>
+    <string name="settings_local_files">Files between your devices</string>
+    <string name="settings_local_send_limit">Sending limit (KB/s)</string>
+    <string name="settings_local_send_limit_desc">Files sent to your devices together stay under this speed. Empty or 0 = unlimited</string>
+    <string name="settings_local_receive_limit">Receiving limit (KB/s)</string>
+    <string name="settings_local_receive_limit_desc">Files received from your devices together stay under this speed. The total speed limit doesn't cover them.</string>
+    <string name="settings_local_hotspot">Transfer over this phone's hotspot too</string>
+    <string name="settings_local_hotspot_desc">While this phone shares its internet, files go straight between the two devices, not over mobile data.</string>
+    <string name="device_follows">What it sends follows the settings on this page.</string>
     <string name="device_turns_on">Pairing turns on “Receive requests” and leaves it on. Browser extensions on your network that know the pairing code can then send requests too.</string>
     <string name="device_same">Same number</string>
     <string name="device_not_same">Not the same</string>
