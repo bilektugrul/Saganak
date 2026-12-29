@@ -11,6 +11,7 @@ use saganak_domain::request::RequestOptions;
 use saganak_engine::now_ms;
 use saganak_net::DownloadError;
 use saganak_net::zip::{self, Unpacker, ZipEntry};
+use tokio::sync::watch;
 
 use crate::job::storage_error;
 use crate::run::{Active, Run};
@@ -33,6 +34,12 @@ fn place(name: &str) -> Option<(Vec<String>, String)> {
     }
     let file = parts.pop()?;
     Some((parts, file))
+}
+
+async fn closed(network: &mut watch::Receiver<bool>) {
+    if network.wait_for(|on| !*on).await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 impl DownloadService {
@@ -92,6 +99,7 @@ impl Inner {
         );
         run.begin(&d.url, Active::Zip(Arc::clone(&progress)));
         self.set_status(&d, Status::Downloading);
+        let (mut network, gate) = self.network_gate(run);
         let ticker = self.live_ticker(run);
         let folder = files::sanitize(files::base_name_of(&d.file_name), "archive");
         let mut first = None;
@@ -108,27 +116,47 @@ impl Inner {
                 );
                 continue;
             };
-            let file_ref = self
-                .unpack(run, &d, &client, entry, &folder, &dirs, &name, &progress)
-                .await?;
+            let file_ref = loop {
+                let _ = network.wait_for(|on| *on).await;
+                let done = self
+                    .unpack(run, &d, &client, entry, &folder, &dirs, &name, &progress, &mut network)
+                    .await?;
+                if let Some(file_ref) = done {
+                    break file_ref;
+                }
+            };
             unpacked += entry.size;
             first.get_or_insert(file_ref);
         }
-        drop(ticker);
+        drop((ticker, gate));
         self.publish_live(run);
+        self.finish_zip(run, &d, &picked, &folder, first.as_deref(), unpacked);
+        Ok(())
+    }
+
+    fn finish_zip(
+        &self,
+        run: &Run,
+        d: &Download,
+        picked: &[ZipEntry],
+        folder: &str,
+        first: Option<&str>,
+        unpacked: u64,
+    ) {
+        let total: u64 = picked.iter().map(|e| e.compressed).sum();
         run.lock().active = None;
         let active = run.end_session();
         let Some(done) = self.repo.update(d.id, |x| {
             x.status = Status::Completed;
-            x.file_name.clone_from(&folder);
-            x.file_ref.clone_from(&first);
+            folder.clone_into(&mut x.file_name);
+            x.file_ref = first.map(str::to_owned);
             x.part_ref = None;
-            x.total_bytes = Some(progress.total);
-            x.downloaded_bytes = progress.total;
+            x.total_bytes = Some(total);
+            x.downloaded_bytes = total;
             x.active_ms = active;
             x.finished_at = Some(now_ms());
         }) else {
-            return Ok(());
+            return;
         };
         let seconds = (active / 1000).max(1);
         self.log.say(
@@ -143,9 +171,9 @@ impl Inner {
         self.stats
             .file_finished(&done, category.unwrap_or(FileCategory::Other), true);
         self.notifier.completed(&done);
-        Ok(())
     }
 
+    /// Unpacks one file; `None` when the network rule stopped it, and nothing of it is left.
     #[allow(clippy::too_many_arguments)]
     async fn unpack(
         &self,
@@ -157,7 +185,8 @@ impl Inner {
         dirs: &[String],
         name: &str,
         progress: &ZipProgress,
-    ) -> Result<String, DownloadError> {
+        network: &mut watch::Receiver<bool>,
+    ) -> Result<Option<String>, DownloadError> {
         let mut target = d.storage.clone();
         let mut sub: Vec<String> = target.sub_dir.iter().cloned().collect();
         sub.push(folder.to_owned());
@@ -182,7 +211,18 @@ impl Inner {
         };
         let mut read = 0u64;
         while read < entry.compressed {
-            let Some(chunk) = response.chunk().await? else {
+            let reply = tokio::select! {
+                biased;
+                () = closed(network) => None,
+                chunk = response.chunk() => Some(chunk?),
+            };
+            let Some(chunk) = reply else {
+                progress.downloaded.fetch_sub(read, Ordering::Relaxed);
+                drop(sink);
+                let _ = self.storage.delete(&target, &prepared.file_ref);
+                return Ok(None);
+            };
+            let Some(chunk) = chunk else {
                 return Err(DownloadError::network(
                     "The archive's reply ended early",
                     saganak_net::NetCause::Closed,
@@ -204,7 +244,7 @@ impl Inner {
             .storage
             .finish(&target, &prepared.file_ref, &prepared.name, policy)
             .map_err(|e| storage_error(&e))?;
-        Ok(done.file_ref)
+        Ok(Some(done.file_ref))
     }
 }
 

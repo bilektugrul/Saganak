@@ -57,6 +57,7 @@ fn make(server: &FileServer, sink: &Arc<MemorySink>, limit: Option<Duration>) ->
         progress: Arc::clone(&progress),
         throttles: Vec::new(),
         limit,
+        network: None,
     };
     (recorder, progress)
 }
