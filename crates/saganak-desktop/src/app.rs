@@ -558,14 +558,41 @@ impl Presenter {
     }
 
     fn changed(self: &Rc<Self>, d: &Download) {
-        {
+        let only_progress = {
             let mut s = self.state.borrow_mut();
-            match s.items.iter_mut().find(|x| x.id == d.id) {
-                Some(x) => x.clone_from(d),
-                None => s.items.push(d.clone()),
+            if let Some(x) = s.items.iter_mut().find(|x| x.id == d.id) {
+                let only_progress = list::only_progress(x, d);
+                x.clone_from(d);
+                only_progress
+            } else {
+                s.items.push(d.clone());
+                false
             }
+        };
+        if only_progress {
+            self.refresh_row(d);
+        } else {
+            self.queue_refresh();
         }
-        self.queue_refresh();
+    }
+
+    fn refresh_row(&self, d: &Download) {
+        if desktop::unseen() {
+            return;
+        }
+        let (row, selected) = {
+            let s = self.state.borrow();
+            let index = s.shown.get(&d.id).copied();
+            let row = index.map(|i| (i, self.with_formats(|f| list_row_with(d, &s, s.live.get(&d.id), f))));
+            (row, s.selection.selected.contains(&d.id))
+        };
+        if let Some((index, row)) = row.filter(|(i, _)| *i < self.rows.row_count()) {
+            self.rows.set_row_data(index, row);
+        }
+        if selected {
+            self.show_detail();
+            self.paint_summary();
+        }
     }
 
     fn removed(self: &Rc<Self>, ids: &[DownloadId]) {

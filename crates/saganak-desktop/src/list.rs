@@ -219,11 +219,21 @@ pub fn sorted_by(column: Option<SortOrder>, now: SortOrder, reversed: bool) -> i
     }
 }
 
+/// Whether only how far it has come differs, as in the records saved every few seconds while it runs.
+pub fn only_progress(old: &Download, new: &Download) -> bool {
+    let mut same = old.clone();
+    same.downloaded_bytes = new.downloaded_bytes;
+    same.progress_state.clone_from(&new.progress_state);
+    same.active_ms = new.active_ms;
+    same == *new
+}
+
 /// Whether the order changes while downloads run.
 pub const fn is_live(order: SortOrder) -> bool {
     matches!(
         order,
         SortOrder::Speed
+            | SortOrder::Progress
             | SortOrder::TimeLeft
             | SortOrder::Upload
             | SortOrder::Ratio
