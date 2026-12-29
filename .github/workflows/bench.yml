@@ -48,6 +48,7 @@ jobs:
       - name: Build the benchmark
         run: cargo test -p saganak-engine --release --test bench --no-run
       - name: Measure
+        shell: bash
         run: |
           sudo ip link set lo mtu 1500
           sudo ethtool -K lo tso off gso off gro off
@@ -84,6 +85,7 @@ jobs:
         with:
           shared-key: bench
       - name: Measure
+        shell: bash
         run: |
           cargo test -q -p saganak-service --release --lib -- \
             --ignored --exact --nocapture devices::tests::files::speed_between_devices | tee out.txt
@@ -106,6 +108,7 @@ jobs:
         with:
           shared-key: bench
       - name: Measure
+        shell: bash
         run: |
           cargo test -q -p saganak-engine --release --test split_bench -- --ignored --nocapture | tee out.txt
           {
