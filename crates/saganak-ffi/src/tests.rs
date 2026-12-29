@@ -623,3 +623,67 @@ fn the_first_and_the_last_progress_are_told() {
     let seen = told.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
     assert_eq!((seen.first(), seen.last()), (Some(&(1, 10)), Some(&(10, 10))));
 }
+
+#[test]
+fn files_of_a_device_need_room_and_name_their_device() {
+    use saganak_domain::requests::{Sender, SenderKind};
+    use saganak_service::{Offer, OfferedFile, RequestPayload};
+
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    core.set_network(false, false, None);
+    let sender = Sender {
+        kind: SenderKind::Device,
+        key: "dev:ab".into(),
+        name: "Desk".into(),
+    };
+    let file = |no: u32, size| OfferedFile {
+        no,
+        name: format!("{no}.mp4"),
+        size,
+        tag: "\"1-1\"".into(),
+    };
+    let payload = RequestPayload {
+        offer: Some(Offer {
+            uid: "cd".into(),
+            files: vec![file(0, 60), file(1, 40)],
+        }),
+        ..RequestPayload::default()
+    };
+    let id = core
+        .service
+        .receive_request(sender, Some("cd"), payload)
+        .unwrap_or_else(|e| panic!("{e}"))[0]
+        .0;
+    assert_eq!(
+        (core.requests()[0].kind.as_str(), core.requests()[0].items),
+        ("FILES", 2)
+    );
+    let links = core.request_links(id);
+    assert_eq!(
+        (links.names, links.sizes),
+        (vec!["0.mp4".to_owned(), "1.mp4".into()], vec![60, 40])
+    );
+    assert_eq!(core.request_message(id), None, "the add sheet can't take it");
+    let how = |kind: Option<&str>| FfiAcceptHow {
+        paused: true,
+        main_queue: false,
+        queue: None,
+        kind: kind.map(str::to_owned),
+        dir_ref: kind.map(|_| "content://tree".to_owned()),
+    };
+    // That folder has room for one byte.
+    let full = core.accept_requests(vec![id], how(Some("SAF")));
+    assert_eq!((full.accepted, full.no_room.len()), (0, 1));
+    assert_eq!((full.no_room[0].id, full.no_room[0].missing), (id, 99));
+    assert_eq!(core.accept_requests(vec![id], how(None)).accepted, 1);
+    let downloads = core.downloads();
+    assert_eq!(downloads.len(), 2);
+    assert!(
+        downloads
+            .iter()
+            .all(|d| d.from_device.as_deref() == Some("ab") && !d.waits_for_device)
+    );
+    core.rt.block_on(core.service.shutdown());
+}

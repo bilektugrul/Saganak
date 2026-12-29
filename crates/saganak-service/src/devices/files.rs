@@ -351,3 +351,75 @@ impl DownloadService {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn offered(no: u32, name: &str, size: u64, tag: &str) -> OfferedFile {
+        OfferedFile {
+            no,
+            name: name.into(),
+            size,
+            tag: tag.into(),
+        }
+    }
+
+    #[test]
+    fn a_name_from_another_device_is_one_plain_part_of_a_path() {
+        for (name, clean) in [
+            ("Report 1.pdf", "Report 1.pdf"),
+            (r"..\a", "_a"),
+            ("../../etc/passwd", "_.._etc_passwd"),
+            (r"C:\x.txt", "C__x.txt"),
+            ("CON.txt", "_CON.txt"),
+            ("a\u{202E}gpj.exe", "agpj.exe"),
+            ("a\u{200B}b.txt", "ab.txt"),
+            ("a\nb.txt", "a b.txt"),
+            ("name. . .", "name"),
+            ("\u{200B}", "file"),
+            ("..", "file"),
+            ("", "file"),
+        ] {
+            assert_eq!(clean_name(name), clean, "{name:?}");
+        }
+        let long = clean_name(&format!("{}.iso", "a".repeat(300)));
+        assert_eq!((long.len(), long.ends_with("a.iso")), (files::MAX_NAME_BYTES, true));
+        let endless = clean_name(&format!("a.{}", "b".repeat(300)));
+        assert_eq!(endless.len(), files::MAX_NAME_BYTES);
+    }
+
+    #[test]
+    fn an_offer_that_cant_be_right_is_refused() {
+        const TAG: &str = "\"1a-2b\"";
+        let good = offered(0, "a.txt", 5, TAG);
+        assert_eq!(checked_files(vec![good.clone()]), Some(vec![good.clone()]));
+        assert_eq!(checked_files(Vec::new()), None);
+        let many = |n: u32| (0..n).map(|no| offered(no, "a", 1, TAG)).collect();
+        assert_eq!(checked_files(many(100)).map(|f| f.len()), Some(100));
+        assert_eq!(checked_files(many(101)), None);
+        for second in [
+            offered(0, "b", 1, TAG),
+            offered(2, "b", 1, TAG),
+            offered(1, "b", u64::MAX, TAG),
+            offered(1, "b", i64::MAX.unsigned_abs(), TAG),
+        ] {
+            assert_eq!(checked_files(vec![good.clone(), second]), None);
+        }
+        for tag in [
+            "",
+            "1-1",
+            "W/\"1-1\"",
+            "\"1\"",
+            "\"-1\"",
+            "\"1-\"",
+            "\"1-1-1\"",
+            "\"A-1\"",
+            "\"1-1\"\r\nX: 1",
+            "\"1-1\r\nX: 1\"",
+            "\"12345678123456781-1\"",
+        ] {
+            assert_eq!(checked_files(vec![offered(0, "a", 1, tag)]), None, "{tag:?}");
+        }
+    }
+}

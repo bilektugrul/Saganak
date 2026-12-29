@@ -932,4 +932,23 @@ mod tests {
         );
         assert_eq!(clean("a\tb\r\nc "), "a b c");
     }
+
+    #[test]
+    fn the_limits_between_devices_are_typed_in_kb() {
+        for (typed, limit, shown) in [
+            ("", 0, ""),
+            ("0", 0, ""),
+            ("512", 512 * 1024, "512"),
+            ("1 000 KB", 1_024_000, "1000"),
+        ] {
+            assert_eq!(typed_kb(typed), limit, "{typed}");
+            assert_eq!(kb_text(limit), shown);
+        }
+        let mut s = Settings::default();
+        set_bool(&mut s, "accept-files", true);
+        assert!(s.accept_files && !s.accept_requests);
+        s.local_send_limit = 1;
+        s.local_receive_limit = 2;
+        assert_eq!(reset(cat::REMOTE, s), Settings::default());
+    }
 }

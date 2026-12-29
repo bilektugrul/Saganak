@@ -338,4 +338,32 @@ mod tests {
         assert_eq!(text, "C:\\dl\\a.torrent\nC:\\dl\\B.TORRENT");
         assert!(!offers_nothing(&text));
     }
+
+    #[test]
+    fn files_without_links_can_be_sent_when_there_is_a_device() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let film = dir.path().join("film.mkv");
+        let folder = dir.path().join("folder");
+        let list = dir.path().join("list.txt");
+        std::fs::write(&film, "film").unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(&list, "https://a.test/1").unwrap();
+
+        let both = vec![film.clone(), folder.clone()];
+        assert!(matches!(hovering(&both, true), Hover::Files(2)));
+        assert!(matches!(hovering(&both, false), Hover::None));
+        assert!(matches!(hovering(&[], true), Hover::None));
+        assert!(matches!(hovering(&[film.clone(), list.clone()], true), Hover::Links));
+
+        let Some(Dropped::Files(files)) = taken(both.clone(), true) else {
+            panic!("no files")
+        };
+        assert_eq!(files, std::slice::from_ref(&film), "folders are left out");
+        assert!(taken(both, false).is_none());
+        assert!(taken(vec![folder], true).is_none());
+        let Some(Dropped::Links(links)) = taken(vec![film, list], true) else {
+            panic!("no links")
+        };
+        assert_eq!(links.trim(), "https://a.test/1");
+    }
 }

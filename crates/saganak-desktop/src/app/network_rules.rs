@@ -333,4 +333,18 @@ mod tests {
         assert_eq!(stopped_by_metered(&table, &shown), [], "mobile data isn't shown");
         assert_eq!(stopped_everywhere(&table, &shown), [TransferKind::Web]);
     }
+
+    #[test]
+    fn files_between_devices_need_no_internet() {
+        let offline = NetworkState {
+            connected: false,
+            ..WIRED
+        };
+        let runs = |now| -> Vec<TransferKind> {
+            let rows = rows(&Settings::default(), now, NetColumn::ALL);
+            rows.iter().filter(|r| r.runs).map(|r| r.kind).collect()
+        };
+        assert_eq!(runs(offline), [TransferKind::Receive, TransferKind::Send]);
+        assert!(runs(WIRED).ends_with(&[TransferKind::Receive, TransferKind::Send]));
+    }
 }

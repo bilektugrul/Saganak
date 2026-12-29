@@ -447,4 +447,139 @@ mod tests {
         let left: Vec<String> = s.all().unwrap().into_iter().map(|r| r.uid).collect();
         assert_eq!(left, ["u4", "u1"]);
     }
+
+    fn file(no: u32, size: u64) -> SentFile {
+        SentFile {
+            no,
+            name: format!("{no}.bin"),
+            size,
+            tag: "\"1-1\"".into(),
+            place: format!("held:{no}"),
+            state: FileState::Waiting,
+            done: 0,
+            error: None,
+        }
+    }
+
+    /// An offer that arrived at its device.
+    fn delivered(s: &Sent<'_>, uid: &str, at: i64, files: &[SentFile]) {
+        s.insert_offer(&sent(uid, at).0, files).unwrap();
+        assert!(s.settle("aa", uid, SentState::Delivered, None).unwrap());
+    }
+
+    fn state(s: &Sent<'_>, uid: &str) -> SentState {
+        s.offered("aa", uid).unwrap().unwrap().1
+    }
+
+    #[test]
+    fn what_an_older_version_sent_is_no_offer() {
+        let update = crate::schema::MIGRATIONS
+            .iter()
+            .position(|sql| sql.contains("CREATE TABLE sent_files"))
+            .unwrap();
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        for sql in &crate::schema::MIGRATIONS[..update] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", update).unwrap();
+        conn.execute_batch(
+            "INSERT INTO sent_requests (uid, device_id, device_name, created_at, title, items, state) \
+             VALUES ('u1', 'aa', 'Pixel', 5, 'a.iso', 1, 'ACCEPTED');",
+        )
+        .unwrap();
+        crate::schema::migrate(&mut conn).unwrap();
+        let row = conn
+            .query_row(&format!("SELECT {COLUMNS}"), [], from_row)
+            .unwrap()
+            .unwrap();
+        assert_eq!((row.state, row.created_at, row.offer), (SentState::Accepted, 5, None));
+    }
+
+    #[test]
+    fn an_offer_adds_up_its_files() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        delivered(&s, "u1", 1, &[file(0, 10), file(1, 20), file(2, 30)]);
+        let offer = || s.all().unwrap()[0].offer.unwrap();
+        let whole = SentOffer {
+            files: 3,
+            size: 60,
+            ..SentOffer::default()
+        };
+        assert_eq!(offer(), whole);
+        s.set_done("u1", 0, 4).unwrap();
+        s.set_done("u1", 1, 999).unwrap();
+        assert_eq!(offer().done, 24, "never more than the file has");
+        assert!(s.set_file("u1", 0, FileState::Done, None).unwrap());
+        assert!(s.set_file("u1", 1, FileState::Failed, Some("storage")).unwrap());
+        assert!(!s.set_file("u1", 1, FileState::Failed, Some("storage")).unwrap());
+        assert!(s.set_file("u1", 2, FileState::Running, None).unwrap());
+        assert_eq!((offer().done, offer().failed), (30, false), "one is still under way");
+        assert!(s.set_file("u1", 2, FileState::Paused, None).unwrap());
+        assert!(offer().failed && offer().paused);
+        assert!(
+            !s.set_file("u1", 0, FileState::Running, None).unwrap(),
+            "it already arrived"
+        );
+        let states: Vec<FileState> = s.files("u1").unwrap().iter().map(|f| f.state).collect();
+        assert_eq!(states, [FileState::Done, FileState::Failed, FileState::Paused]);
+        assert_eq!(s.file("u1", 1).unwrap().unwrap().error.as_deref(), Some("storage"));
+        assert_eq!(s.file("u1", 3).unwrap(), None);
+        assert_eq!(s.offered("bb", "u1").unwrap(), None, "it wasn't offered to that device");
+    }
+
+    #[test]
+    fn an_offer_that_ended_stays_ended_and_is_told_once() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        delivered(&s, "u1", 1, &[file(0, 10)]);
+        assert!(s.offers_open().unwrap());
+        assert_eq!(s.open_places().unwrap(), ["held:0"]);
+        assert!(s.end("u1", SentState::Stopped, None, 9).unwrap());
+        assert!(!s.end("u1", SentState::Done, None, 9).unwrap());
+        assert!(!s.settle("aa", "u1", SentState::Accepted, None).unwrap());
+        assert_eq!(state(&s, "u1"), SentState::Stopped);
+        assert!(!s.offers_open().unwrap());
+        assert_eq!(s.open_places().unwrap(), Vec::<String>::new());
+        assert_eq!(s.ended("aa").unwrap(), ["u1"]);
+        assert_eq!(s.ended("bb").unwrap(), Vec::<String>::new());
+        s.end_told("bb", &["u1".into()]).unwrap();
+        assert_eq!(s.ended("aa").unwrap(), ["u1"], "another device can't say so");
+        s.end_told("aa", &["u1".into()]).unwrap();
+        assert_eq!(s.ended("aa").unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn offers_that_may_be_fetched_are_kept() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        for (uid, at) in [("open", 1), ("untold", 2), ("told", 3)] {
+            delivered(&s, uid, at, &[file(0, 10)]);
+        }
+        s.touch("open", 50).unwrap();
+        assert_eq!(s.stale(50).unwrap().len(), 2);
+        assert!(s.end("untold", SentState::Stopped, None, 60).unwrap());
+        assert!(s.end("told", SentState::Stopped, None, 60).unwrap());
+        s.end_told("aa", &["told".into()]).unwrap();
+        s.prune(55, 0).unwrap();
+        let left = || -> Vec<String> { s.all().unwrap().into_iter().map(|r| r.uid).collect() };
+        assert_eq!(left(), ["untold", "open"]);
+        assert_eq!(s.files("told").unwrap(), Vec::new(), "its files go with it");
+        assert_eq!(s.files("open").unwrap().len(), 1);
+        s.prune(100, 0).unwrap();
+        assert_eq!(left(), ["open"], "the device had long enough to be told");
+    }
+
+    #[test]
+    fn an_accepted_offer_keeps_the_note_that_it_is_blocked() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        s.insert_offer(&sent("u1", 1).0, &[file(0, 10)]).unwrap();
+        s.settle("aa", "u1", SentState::Delivered, Some("blocked")).unwrap();
+        s.settle("aa", "u1", SentState::Accepted, None).unwrap();
+        let error = || s.all().unwrap().remove(0).error;
+        assert_eq!(error().as_deref(), Some("blocked"));
+        s.touch("u1", 5).unwrap();
+        assert_eq!(error(), None, "it was reached");
+    }
 }

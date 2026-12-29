@@ -265,3 +265,29 @@ impl Presenter {
 fn still_open(times: u64) -> bool {
     OPEN.with_borrow(|o| o.times == times)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_added_once() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let file = |name: &str| ShareFile {
+            place: dir.path().join(name).to_string_lossy().into_owned(),
+            name: name.into(),
+        };
+        std::fs::write(dir.path().join("a.txt"), "text").unwrap();
+        std::fs::write(dir.path().join("b.txt"), "").unwrap();
+        std::fs::create_dir(dir.path().join("c")).unwrap();
+        for name in ["c", "missing"] {
+            assert_eq!(read(file(name)).map(|c| c.size), Err(name.to_owned()));
+        }
+        let more = |names: &[&str]| names.iter().filter_map(|n| read(file(n)).ok()).collect();
+        let mut files = Vec::new();
+        add_new(&mut files, more(&["a.txt", "a.txt"]));
+        add_new(&mut files, more(&["a.txt", "b.txt"]));
+        let sizes: Vec<(&str, u64)> = files.iter().map(|c| (c.file.name.as_str(), c.size)).collect();
+        assert_eq!(sizes, [("a.txt", 4), ("b.txt", 0)]);
+    }
+}

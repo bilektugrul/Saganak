@@ -1187,6 +1187,8 @@ async fn a_backup_leaves_the_pairing_code_alone() {
         s.remote_control = true;
         s.remote_code = "482913".into();
         s.accept_requests = true;
+        s.accept_files = true;
+        s.local_send_limit = 5000;
     });
     let text = app.service.export_backup(true, false, true);
     assert!(!text.contains("482913"), "{text}");
@@ -1201,7 +1203,8 @@ async fn a_backup_leaves_the_pairing_code_alone() {
     for backup in [&text, &older] {
         other.service.import_backup(backup, true, false, false).unwrap();
         let s = other.service.settings();
-        assert!(s.receive_links && !s.remote_control && !s.accept_requests);
+        assert!(s.receive_links && !s.remote_control && !s.accept_requests && !s.accept_files);
+        assert_eq!(s.local_send_limit, 5000);
         assert_eq!(s.remote_code, "111222");
     }
 }

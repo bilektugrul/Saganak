@@ -892,4 +892,11 @@ mod tests {
         s.reset_rules();
         assert_eq!(s, Settings::default());
     }
+
+    #[test]
+    fn older_settings_accept_no_files_and_set_no_limits() {
+        let s: Settings = serde_json::from_str(r#"{"receive_links":true,"accept_requests":true}"#).unwrap();
+        assert!(s.receive_links && s.accept_requests && !s.accept_files && !s.local_over_hotspot);
+        assert_eq!((s.local_send_limit, s.local_receive_limit), (0, 0));
+    }
 }

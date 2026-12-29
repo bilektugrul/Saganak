@@ -250,4 +250,15 @@ mod tests {
         assert!(!file.exists() && file.with_extension("json.bad").exists());
         assert!(Book::open(&file).unwrap().is_none());
     }
+
+    #[test]
+    fn a_device_from_an_older_file_has_not_said_whether_it_takes_files() {
+        let mut saved = serde_json::to_value(device("aa", "Pixel")).unwrap();
+        assert!(saved.as_object_mut().unwrap().remove("files").is_some());
+        assert_eq!(serde_json::from_value::<Device>(saved).unwrap(), device("aa", "Pixel"));
+        let mut asked = device("aa", "Pixel");
+        asked.files = Some(true);
+        let saved = serde_json::to_string(&asked).unwrap();
+        assert_eq!(serde_json::from_str::<Device>(&saved).unwrap(), asked);
+    }
 }

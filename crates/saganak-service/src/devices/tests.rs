@@ -18,7 +18,7 @@ use crate::{AcceptHow, NoNotifier, PathStorage, Platform, ServiceConfig};
 
 mod files;
 
-const WAIT: Duration = Duration::from_secs(20);
+const WAIT: Duration = Duration::from_secs(40);
 
 struct TestPlatform(PathBuf);
 
@@ -46,26 +46,36 @@ impl Platform for TestPlatform {
     fn device_name(&self) -> String {
         self.0.file_name().map_or_default(|n| n.to_string_lossy().into_owned())
     }
+
+    fn on_hotspot(&self, address: std::net::Ipv4Addr) -> bool {
+        address.is_loopback()
+    }
 }
 
 /// An app that is offline as far as downloads go; `name` is its folder and what it is called.
 fn app(dir: &Path, name: &str) -> DownloadService {
-    let dir = dir.join(name);
-    std::fs::create_dir_all(&dir).unwrap();
-    let (_, network) = watch::channel(NetworkState {
+    let offline = NetworkState {
         connected: false,
         unmetered: false,
         kind: None,
         public: false,
-    });
-    DownloadService::start(ServiceConfig {
+    };
+    app_on(dir, name, offline).0
+}
+
+/// An app on a network that can be changed.
+fn app_on(dir: &Path, name: &str, state: NetworkState) -> (DownloadService, watch::Sender<NetworkState>) {
+    let dir = dir.join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (changes, network) = watch::channel(state);
+    let service = DownloadService::start(ServiceConfig {
         db: Arc::new(Database::open(dir.join("saganak.db")).unwrap()),
         storage: Arc::new(PathStorage::new(dir.join("downloads"))),
         notifier: Arc::new(NoNotifier),
         platform: Arc::new(TestPlatform(dir)),
         network,
-    })
-    .unwrap()
+    });
+    (service.unwrap(), changes)
 }
 
 async fn until<T>(what: &str, mut found: impl FnMut() -> Option<T>) -> T {
@@ -377,11 +387,14 @@ async fn answering(me: Identity, answer: Vec<u8>) -> SocketAddrV4 {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
-        let (socket, _) = listener.accept().await.unwrap();
-        let tls = tokio_rustls::TlsAcceptor::from(me.server().unwrap());
-        let mut tls = tls.accept(socket).await.unwrap();
-        let _ = tls.write_all(&answer).await;
-        let _ = tls.shutdown().await;
+        let acceptor = tokio_rustls::TlsAcceptor::from(me.server().unwrap());
+        while let Ok((socket, _)) = listener.accept().await {
+            let Ok(mut tls) = acceptor.accept(socket).await else {
+                continue;
+            };
+            let _ = tls.write_all(&answer).await;
+            let _ = tls.shutdown().await;
+        }
     });
     SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, port)
 }

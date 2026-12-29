@@ -265,3 +265,79 @@ pub async fn read_body<S: AsyncRead + Unpin>(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use super::*;
+
+    /// The bytes 2 to 5 of a file of 10.
+    fn part(chunks: mpsc::Receiver<Bytes>, stopped: watch::Receiver<bool>) -> (FilePart, Arc<AtomicU64>) {
+        let sent = Arc::new(AtomicU64::new(0));
+        let count = Arc::clone(&sent);
+        let part = FilePart {
+            first: 2,
+            last: 5,
+            total: 10,
+            tag: "\"a-1\"".into(),
+            chunks,
+            sent: Box::new(move |n| {
+                count.fetch_add(n, Ordering::SeqCst);
+            }),
+            stopped,
+            place: Box::new(()),
+        };
+        (part, sent)
+    }
+
+    async fn written(part: FilePart) -> String {
+        let (mut near, mut far) = tokio::io::duplex(4096);
+        timeout(STEP, write_part(&mut near, part)).await.unwrap();
+        drop(near);
+        let mut out = String::new();
+        far.read_to_string(&mut out).await.unwrap();
+        out
+    }
+
+    const HEAD: &str = "HTTP/1.1 206 Partial Content\r\nContent-Type: application/octet-stream\r\n\
+        Content-Length: 4\r\nContent-Range: bytes 2-5/10\r\nETag: \"a-1\"\r\nConnection: close\r\n\r\n";
+
+    #[tokio::test]
+    async fn a_part_goes_out_whole_after_its_reader_is_done() {
+        let (to, chunks) = mpsc::channel(2);
+        let (stop, stopped) = watch::channel(false);
+        let (part, sent) = part(chunks, stopped);
+        to.send(Bytes::from_static(b"cd")).await.unwrap();
+        to.send(Bytes::from_static(b"ef")).await.unwrap();
+        drop((to, stop));
+        assert_eq!(written(part).await, format!("{HEAD}cdef"));
+        assert_eq!(sent.load(Ordering::SeqCst), 4);
+    }
+
+    #[tokio::test]
+    async fn a_part_that_cant_be_read_to_its_end_is_cut_short() {
+        let (to, chunks) = mpsc::channel(2);
+        let (_stop, stopped) = watch::channel(false);
+        let (part, sent) = part(chunks, stopped);
+        to.send(Bytes::from_static(b"cd")).await.unwrap();
+        drop(to);
+        assert_eq!(written(part).await, format!("{HEAD}cd"));
+        assert_eq!(sent.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn a_part_ends_once_it_is_stopped() {
+        let (to, chunks) = mpsc::channel(2);
+        let (stop, stopped) = watch::channel(false);
+        let (part, sent) = part(chunks, stopped);
+        to.send(Bytes::from_static(b"cd")).await.unwrap();
+        let writing = tokio::spawn(written(part));
+        while sent.load(Ordering::SeqCst) < 2 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        stop.send_replace(true);
+        assert_eq!(writing.await.unwrap(), format!("{HEAD}cd"));
+        assert!(to.is_closed(), "its reader ends too");
+    }
+}

@@ -138,3 +138,63 @@ impl<'a> Received<'a> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(device: &str, no: u32, download: i64) -> ReceivedFile {
+        ReceivedFile {
+            device_id: device.into(),
+            uid: "u1".into(),
+            no,
+            download: DownloadId(download),
+            state: FileState::Waiting,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn a_change_meanwhile_is_told_again() {
+        let db = Database::open_in_memory().unwrap();
+        let r = db.received();
+        r.insert_all(&[file("aa", 0, 1), file("aa", 1, 2), file("bb", 0, 3)], 5)
+            .unwrap();
+        let due = r.due("aa", 10).unwrap();
+        assert_eq!(due.len(), 2);
+        assert!(r.set(&due[0], FileState::Failed, Some("storage"), true, 6).unwrap());
+        assert!(!r.set(&due[0], FileState::Failed, Some("storage"), true, 7).unwrap());
+        r.told(&due).unwrap();
+        let left = r.due("aa", 10).unwrap();
+        assert_eq!(left, [r.of_download(DownloadId(1)).unwrap().unwrap()]);
+        assert_eq!(
+            (left[0].state, left[0].error.as_deref()),
+            (FileState::Failed, Some("storage"))
+        );
+        r.told(&left).unwrap();
+        assert_eq!(r.due("aa", 10).unwrap(), Vec::new());
+        assert_eq!(r.due("bb", 10).unwrap().len(), 1, "another device's");
+    }
+
+    #[test]
+    fn what_is_over_and_told_is_dropped() {
+        let db = Database::open_in_memory().unwrap();
+        let r = db.received();
+        let files = [file("aa", 0, 1), file("aa", 1, 2), file("aa", 2, 3)];
+        r.insert_all(&files, 5).unwrap();
+        for f in &files[..2] {
+            r.set(f, FileState::Done, None, true, 10).unwrap();
+        }
+        r.told(&[r.of_download(DownloadId(1)).unwrap().unwrap()]).unwrap();
+        r.prune(10).unwrap();
+        let left = |id| r.of_download(DownloadId(id)).unwrap().is_some();
+        assert_eq!([left(1), left(2), left(3)], [false, true, true]);
+        r.prune(11).unwrap();
+        assert_eq!([left(2), left(3)], [false, true], "it couldn't be told in time");
+        assert_eq!((r.all_open().unwrap().len(), r.of_device("aa").unwrap().len()), (1, 1));
+        r.insert_all(&[file("aa", 2, 9)], 12).unwrap();
+        assert!(!left(3) && left(9), "it goes over to its new download");
+        r.remove_device("aa").unwrap();
+        assert!(!left(9));
+    }
+}

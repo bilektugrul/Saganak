@@ -349,3 +349,72 @@ impl Inner {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use futures_util::StreamExt as _;
+    use tokio::io::AsyncWriteExt as _;
+
+    use super::*;
+
+    #[test]
+    fn an_address_names_the_device_the_offer_and_the_file() {
+        let url = device_url("ab12", "cd34", 7);
+        let file = DeviceFile {
+            device: "ab12".into(),
+            uid: "cd34".into(),
+            no: 7,
+        };
+        assert_eq!(parse_device_url(&url), Some(file));
+        for url in [
+            "https://ab12/cd34/7",
+            "device://ab12",
+            "device://ab12/cd34",
+            "device://ab12/cd34/x",
+            "device://ab12/cd34/7/8",
+            "device://ab12/c d/7",
+        ] {
+            assert_eq!(parse_device_url(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn the_pauses_grow_until_something_arrives() {
+        let mut wait = DeviceWait::new(0);
+        let mut pauses = || wait.pause().as_secs();
+        assert_eq!([pauses(), pauses(), pauses(), pauses()], [5, 15, 60, 60]);
+        wait.note(0);
+        assert_eq!(wait.pause().as_secs(), 60);
+        wait.note(1);
+        assert_eq!(wait.pause().as_secs(), 5);
+    }
+
+    #[tokio::test]
+    async fn what_arrived_is_handed_on_at_once() {
+        let (mut far, near) = tokio::io::duplex(1024);
+        let mut parts = gather(near, 10);
+        let early = tokio::time::timeout(Duration::from_millis(20), parts.next()).await;
+        assert!(early.is_err(), "nothing was sent yet");
+        far.write_all(b"abc").await.unwrap();
+        assert_eq!(parts.next().await.unwrap().unwrap(), "abc");
+        far.write_all(b"defghijkl").await.unwrap();
+        assert_eq!(
+            parts.next().await.unwrap().unwrap(),
+            "defghij",
+            "no more than was asked for"
+        );
+        assert!(parts.next().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_connection_that_ends_early_is_an_error() {
+        let (mut far, near) = tokio::io::duplex(1024);
+        let mut parts = gather(near, 10);
+        far.write_all(b"ab").await.unwrap();
+        drop(far);
+        assert_eq!(parts.next().await.unwrap().unwrap(), "ab");
+        let end = parts.next().await.unwrap();
+        assert!(matches!(end, Err(DownloadError::Network { .. })), "{end:?}");
+        assert!(parts.next().await.is_none());
+    }
+}

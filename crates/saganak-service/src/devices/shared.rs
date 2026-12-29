@@ -127,3 +127,49 @@ impl DownloadService {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write as _;
+    use std::time::{Duration, SystemTime};
+
+    use super::*;
+
+    #[test]
+    fn a_file_is_read_at_any_place() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let path = dir.path().join("a.bin");
+        std::fs::write(&path, (0..100).collect::<Vec<u8>>()).unwrap();
+        let shared = Shared::of(File::open(&path).unwrap()).unwrap();
+        assert_eq!(shared.size(), 100);
+        let mut buf = [0; 4];
+        for (from, bytes) in [(96, [96, 97, 98, 99]), (0, [0, 1, 2, 3]), (50, [50, 51, 52, 53])] {
+            shared.read_at(from, &mut buf).unwrap();
+            assert_eq!(buf, bytes);
+        }
+        let past = shared.read_at(97, &mut buf).unwrap_err();
+        assert_eq!(past.kind(), io::ErrorKind::UnexpectedEof);
+    }
+
+    #[test]
+    fn a_change_of_the_file_is_noticed() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let (path, other) = (dir.path().join("a.bin"), dir.path().join("b.bin"));
+        for path in [&path, &other] {
+            std::fs::write(path, b"abc").unwrap();
+        }
+        let shared = Shared::of(File::open(&path).unwrap()).unwrap();
+        assert!(shared.unchanged());
+        let mut writer = File::options().append(true).open(&path).unwrap();
+        writer.write_all(b"d").unwrap();
+        writer.sync_all().unwrap();
+        assert!(!shared.unchanged(), "it grew");
+
+        let shared = Shared::of(File::open(&other).unwrap()).unwrap();
+        let writer = File::options().write(true).open(&other).unwrap();
+        writer.set_modified(SystemTime::now() - Duration::from_mins(1)).unwrap();
+        assert!(!shared.unchanged(), "it was written with the same size");
+        let again = Shared::of(File::open(&other).unwrap()).unwrap();
+        assert_ne!(again.tag(), shared.tag());
+    }
+}
