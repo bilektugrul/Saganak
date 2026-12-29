@@ -73,6 +73,8 @@ import dev.saganak.core.ffi.FfiShareLimits
 import dev.saganak.core.ffi.FfiSharing
 import dev.saganak.core.ffi.FfiTorrentCallException
 import dev.saganak.core.ffi.FfiTorrentFileRow
+import dev.saganak.core.ffi.FfiTorrentGeneral
+import dev.saganak.core.ffi.FfiTorrentOrigin
 import dev.saganak.core.ffi.FfiTracker
 import dev.saganak.data.DownloadItem
 import dev.saganak.engine.Format
@@ -82,6 +84,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -112,6 +115,8 @@ internal class TorrentDetails {
     var peers by mutableStateOf(emptyList<FfiPeer>())
     var pieces by mutableStateOf<PieceGrid?>(null)
     var sharing by mutableStateOf<FfiSharing?>(null)
+    var general by mutableStateOf<FfiTorrentGeneral?>(null)
+    var origin by mutableStateOf<FfiTorrentOrigin?>(null)
 
     /** Raised after a change by the user, to read again at once. */
     var changes by mutableIntStateOf(0)
@@ -136,8 +141,7 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
             if (tab == TorrentTab.FILES) {
                 details.files = io { runCatching { torrents.torrentFiles(id) }.getOrDefault(emptyList()) }
             }
-            if (tab == TorrentTab.STATUS || tab == TorrentTab.INFO) details.sharing = io { torrents.torrentSharing(id) }
-            val again = running && tab != TorrentTab.STATUS && tab != TorrentTab.INFO
+            if (tab == TorrentTab.INFO && details.origin == null) details.origin = io { torrents.torrentOrigin(id) }
             var ordered = false
             do {
                 when (tab) {
@@ -154,11 +158,14 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
                     }
                     TorrentTab.PIECES -> details.pieces = io { torrents.torrentPieces(id)?.let(::pieceGrid) }
                     TorrentTab.SHARING -> details.sharing = io { torrents.torrentSharing(id) }
-                    TorrentTab.STATUS, TorrentTab.INFO -> Unit
+                    TorrentTab.STATUS, TorrentTab.INFO -> {
+                        details.sharing = io { torrents.torrentSharing(id) }
+                        details.general = io { torrents.torrentGeneral(id) }
+                    }
                 }
                 details.loaded += tab
-                if (again) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
-            } while (again)
+                if (running) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
+            } while (running)
         }
     }
 }
@@ -494,7 +501,7 @@ private fun stopLabel(stop: String) = when (stop) {
     else -> Res.string.torrent_stop_user
 }
 
-internal fun ratioText(percent: UInt) = "${percent / 100u}.${(percent % 100u).toString().padStart(2, '0')}"
+internal fun ratioText(percent: UInt): String = String.format(Locale.getDefault(), "%.2f", percent.toLong() / 100.0)
 
 internal fun shareLabel(choice: String) = when (choice) {
     "UNLIMITED" -> Res.string.torrent_share_unlimited

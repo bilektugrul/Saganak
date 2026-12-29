@@ -11333,11 +11333,6 @@ msgid "Single connection"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:info_multi"
-msgid "Multi-connection download"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:multi_supported"
 msgid "Supported"
 msgstr ""
@@ -11721,11 +11716,6 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:info_resume"
 msgid "Resume support"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:info_connections"
-msgid "Connections"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -17323,16 +17313,6 @@ msgid "Info hash"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_private"
-msgid "Private torrent"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_private_yes"
-msgid "Only its own trackers are used"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_tab_status"
 msgid "Status"
 msgstr ""
@@ -17348,13 +17328,8 @@ msgid "Downloaded"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_connected_peers"
-msgid "Connected peers"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_seeds"
-msgid "Seeds"
+msgid "Full sources"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -17896,6 +17871,241 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:link_receiver_stop"
 msgid "Stop receiving"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_transfer"
+msgid "Transfer"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_information"
+msgid "Information"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_limits"
+msgid "Limits"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_progress"
+msgid "Progress"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_active"
+msgid "Time active"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_down_speed"
+msgid "Download speed"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_up_speed"
+msgid "Upload speed"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_down_limit"
+msgid "Download limit"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_up_limit"
+msgid "Upload limit"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_popularity"
+msgid "Popularity"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_announce"
+msgid "Next announce"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_announce_in"
+msgid "in %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_announce_soon"
+msgid "in a minute"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_peers"
+msgid "Other peers"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_wasted"
+msgid "Wasted"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_complete"
+msgid "Last seen complete"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_never"
+msgid "Not seen yet"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_session"
+msgid "This session %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_average"
+msgid "Average %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_max"
+msgid "%1$d (max. %2$d)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_total"
+msgid "%1$d (%2$d in total)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_working"
+msgid "%1$d working"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_have"
+msgid "%1$d here"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_have_all"
+msgid "All here"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_yes"
+msgid "Yes"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_no"
+msgid "No"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_private"
+msgid "Private"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_private_yes"
+msgid "Yes"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_private_no"
+msgid "No"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_name"
+msgid "Name"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_magnet"
+msgid "Magnet"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_created"
+msgid "Created"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_created_by"
+msgid "Created by"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_multi"
+msgid "Several connections"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_server_date"
+msgid "Date on the server"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_session"
+msgid "“This session” counts from when Sağanak was opened."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_session_started"
+msgid "“This session” counts from when the torrent was last started."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_wasted"
+msgid "Data that came twice or was damaged since Sağanak was opened."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_wasted_started"
+msgid "Data that came twice or was damaged since the torrent was last started."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_seeds"
+msgid "Connected peers that have everything. The total comes from the trackers. These connections close when the download is done."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_popularity"
+msgid "The share ratio for each active day."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_complete"
+msgid "The last time a peer with everything was connected."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_announce"
+msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session"
+msgid "“This session” counts from"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session_opened"
+msgid "When Sağanak was opened"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session_started"
+msgid "When the torrent was last started"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session_started_desc"
+msgid "Pausing and resuming starts it over"
 msgstr ""
 
 #: android/app/src/main/res/values/strings.xml

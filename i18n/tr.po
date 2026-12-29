@@ -11380,11 +11380,6 @@ msgid "Single connection"
 msgstr "Tek bağlantı"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:info_multi"
-msgid "Multi-connection download"
-msgstr "Çok bağlantılı indirme"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:multi_supported"
 msgid "Supported"
 msgstr "Destekleniyor"
@@ -11770,11 +11765,6 @@ msgstr "Tür"
 msgctxt "android:info_resume"
 msgid "Resume support"
 msgstr "Devam desteği"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:info_connections"
-msgid "Connections"
-msgstr "Bağlantılar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:info_speed_limit"
@@ -17400,16 +17390,6 @@ msgid "Info hash"
 msgstr "Bilgi özeti"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_private"
-msgid "Private torrent"
-msgstr "Özel torrent"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_private_yes"
-msgid "Only its own trackers are used"
-msgstr "Yalnızca kendi izleyicileri kullanılır"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_tab_status"
 msgid "Status"
 msgstr "Durum"
@@ -17425,14 +17405,9 @@ msgid "Downloaded"
 msgstr "İndirilen"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_connected_peers"
-msgid "Connected peers"
-msgstr "Bağlı eşler"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_seeds"
-msgid "Seeds"
-msgstr "Kaynaklar"
+msgid "Full sources"
+msgstr "Tam kaynak"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_send"
@@ -17980,6 +17955,241 @@ msgstr "İstekler"
 msgctxt "android:link_receiver_stop"
 msgid "Stop receiving"
 msgstr "İstek almayı kapat"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_transfer"
+msgid "Transfer"
+msgstr "Aktarım"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_information"
+msgid "Information"
+msgstr "Bilgi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_limits"
+msgid "Limits"
+msgstr "Sınırlar"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_progress"
+msgid "Progress"
+msgstr "İlerleme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_active"
+msgid "Time active"
+msgstr "Etkin süre"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_down_speed"
+msgid "Download speed"
+msgstr "İndirme hızı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_up_speed"
+msgid "Upload speed"
+msgstr "Yükleme hızı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_down_limit"
+msgid "Download limit"
+msgstr "İndirme sınırı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_up_limit"
+msgid "Upload limit"
+msgstr "Yükleme sınırı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_popularity"
+msgid "Popularity"
+msgstr "Popülerlik"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_announce"
+msgid "Next announce"
+msgstr "Yeniden duyuru"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_announce_in"
+msgid "in %1$s"
+msgstr "%1$s sonra"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_announce_soon"
+msgid "in a minute"
+msgstr "1 dk içinde"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_peers"
+msgid "Other peers"
+msgstr "Diğer eşler"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_wasted"
+msgid "Wasted"
+msgstr "Boşa giden"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_complete"
+msgid "Last seen complete"
+msgstr "Son tam görülme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_never"
+msgid "Not seen yet"
+msgstr "Henüz görülmedi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_session"
+msgid "This session %1$s"
+msgstr "Bu oturum %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_average"
+msgid "Average %1$s"
+msgstr "Ortalama %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_max"
+msgid "%1$d (max. %2$d)"
+msgstr "%1$d (en çok %2$d)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_total"
+msgid "%1$d (%2$d in total)"
+msgstr "%1$d (toplam %2$d)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_working"
+msgid "%1$d working"
+msgstr "%1$d çalışıyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_have"
+msgid "%1$d here"
+msgstr "%1$d var"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_have_all"
+msgid "All here"
+msgstr "Tamamı var"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_yes"
+msgid "Yes"
+msgstr "Var"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_no"
+msgid "No"
+msgstr "Yok"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_private"
+msgid "Private"
+msgstr "Özel"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_private_yes"
+msgid "Yes"
+msgstr "Evet"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_private_no"
+msgid "No"
+msgstr "Hayır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_name"
+msgid "Name"
+msgstr "Ad"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_magnet"
+msgid "Magnet"
+msgstr "Magnet"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_created"
+msgid "Created"
+msgstr "Oluşturuldu"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_created_by"
+msgid "Created by"
+msgstr "Oluşturan"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_multi"
+msgid "Several connections"
+msgstr "Çok bağlantı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_server_date"
+msgid "Date on the server"
+msgstr "Sunucudaki tarih"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_session"
+msgid "“This session” counts from when Sağanak was opened."
+msgstr "“Bu oturum”, Sağanak açıldığından beri demektir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_session_started"
+msgid "“This session” counts from when the torrent was last started."
+msgstr "“Bu oturum”, torrent son başlatıldığından beri demektir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_wasted"
+msgid "Data that came twice or was damaged since Sağanak was opened."
+msgstr "Sağanak açıldığından beri iki kez gelen ya da bozuk çıkan veri."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_wasted_started"
+msgid "Data that came twice or was damaged since the torrent was last started."
+msgstr "Torrent son başlatıldığından beri iki kez gelen ya da bozuk çıkan veri."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_seeds"
+msgid "Connected peers that have everything. The total comes from the trackers. These connections close when the download is done."
+msgstr "Dosyanın tamamına sahip bağlı eşler. Toplamı izleyiciler söyler. İndirme bitince bu bağlantılar kapanır."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_popularity"
+msgid "The share ratio for each active day."
+msgstr "Etkin geçen her gün için paylaşım oranı."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_complete"
+msgid "The last time a peer with everything was connected."
+msgstr "Dosyanın tamamına sahip bir eşin son bağlı olduğu an."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_tip_announce"
+msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgstr "İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session"
+msgid "“This session” counts from"
+msgstr "“Bu oturum”un başlangıcı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session_opened"
+msgid "When Sağanak was opened"
+msgstr "Sağanak açıldığından beri"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session_started"
+msgid "When the torrent was last started"
+msgstr "Torrent son başlatıldığından beri"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_session_started_desc"
+msgid "Pausing and resuming starts it over"
+msgstr "Duraklatıp sürdürünce sıfırlanır"
 
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
@@ -19030,6 +19240,26 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:info_multi"
+#~ msgid "Multi-connection download"
+#~ msgstr "Çok bağlantılı indirme"
+
+#~ msgctxt "android:info_connections"
+#~ msgid "Connections"
+#~ msgstr "Bağlantılar"
+
+#~ msgctxt "android:torrent_private"
+#~ msgid "Private torrent"
+#~ msgstr "Özel torrent"
+
+#~ msgctxt "android:torrent_private_yes"
+#~ msgid "Only its own trackers are used"
+#~ msgstr "Yalnızca kendi izleyicileri kullanılır"
+
+#~ msgctxt "android:torrent_connected_peers"
+#~ msgid "Connected peers"
+#~ msgstr "Bağlı eşler"
 
 #~ msgctxt "desktop:Facts"
 #~ msgid "Location"
