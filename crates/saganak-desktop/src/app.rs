@@ -148,6 +148,12 @@ impl ListState {
         }
     }
 
+    /// Whether the details can show this download: it is still there, also when a filter hides it.
+    fn has_details(&self, id: i32) -> bool {
+        let id = id_of(id);
+        !self.undo.hidden.contains(&id) && self.items.iter().chain(&self.deleted).any(|d| d.id == id)
+    }
+
     /// The downloads to show, in order.
     fn sorted(&self, sort: (SortOrder, bool)) -> Vec<DownloadId> {
         let figures = |id| table::figures(self, id);
@@ -176,6 +182,15 @@ pub struct Presenter {
     tabs: RefCell<torrent_tabs::Tabs>,
     #[cfg(feature = "torrent")]
     speeds: RefCell<torrent_figures::Speeds>,
+}
+
+/// What the details show for a selection: its only download, all of them (-1) for none; several leave them as they are.
+fn detail_of(s: &Selection) -> Option<i32> {
+    if s.selected.is_empty() {
+        Some(-1)
+    } else {
+        s.single().map(ui_id)
+    }
 }
 
 fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Formats<'_>) -> DownloadRow {
@@ -594,7 +609,7 @@ impl Presenter {
     /// Changes the selection and redraws only the rows whose look changed.
     fn select(&self, change: impl FnOnce(&mut Selection, &[DownloadId])) {
         let Some(w) = self.window() else { return };
-        let (rows, count, single, focused) = {
+        let (rows, count, shown, focused) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
             let before = s.selection.clone();
@@ -612,7 +627,7 @@ impl Presenter {
                     .collect()
             });
             let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
-            (rows, s.selection.selected.len(), s.selection.single(), focused)
+            (rows, s.selection.selected.len(), detail_of(&s.selection), focused)
         };
         for (index, row) in rows {
             if index < self.rows.row_count() {
@@ -621,8 +636,8 @@ impl Presenter {
         }
         w.set_focused_row(focused.and_then(|r| i32::try_from(r).ok()).unwrap_or(-1));
         w.set_selected_count(i32::try_from(count).unwrap_or(i32::MAX));
-        if let Some(id) = single {
-            w.set_selected_id(ui_id(id));
+        if let Some(id) = shown {
+            w.set_selected_id(id);
         }
         self.paint_summary();
     }
@@ -685,11 +700,16 @@ impl Presenter {
         };
         #[cfg(feature = "torrent")]
         self.prepare_torrent_rows();
-        let (rows, selected, focused, deleted) = {
+        let (rows, selected, focused, deleted, detail) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
             let order = s.sorted(sort);
+            let chosen = s.selection.selected.len();
             s.selection.prune(&s.order, &order);
+            let left = s.selection.selected.len() < chosen;
+            let detail = detail_of(&s.selection)
+                .filter(|_| left)
+                .or_else(|| (!s.has_details(w.get_selected_id())).then(|| detail_of(&s.selection).unwrap_or(-1)));
             s.shown = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
             s.order = order;
             s.sorted_at = Some(Instant::now());
@@ -702,8 +722,11 @@ impl Presenter {
             });
             w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
             let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
-            (rows, s.selection.selected.len(), focused, s.deleted.len())
+            (rows, s.selection.selected.len(), focused, s.deleted.len(), detail)
         };
+        if let Some(id) = detail {
+            w.set_selected_id(id);
+        }
         if rows.len() == self.rows.row_count() {
             for (i, row) in rows.into_iter().enumerate() {
                 if self.rows.row_data(i).as_ref() != Some(&row) {
@@ -1363,10 +1386,12 @@ impl Presenter {
                 2 => DeleteMode::Files,
                 _ => DeleteMode::Record,
             };
-            p.clear_selection();
             if mode == DeleteMode::Record {
                 p.delete_later(ids);
             } else {
+                if mode == DeleteMode::RecordAndFiles {
+                    p.choose_after(&ids);
+                }
                 let service = p.service.clone();
                 p.rt.spawn(async move { service.delete(&ids, mode).await });
             }
@@ -1374,7 +1399,6 @@ impl Presenter {
         bind!(w, on, on_system_theme_changed, |p| p.apply_settings());
         bind!(w, on, on_restart_confirmed, |p| {
             let ids = p.take_pending();
-            p.clear_selection();
             let service = p.service.clone();
             p.rt.spawn(async move { service.restart(&ids).await });
         });

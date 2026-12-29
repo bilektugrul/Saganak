@@ -89,15 +89,20 @@ impl Presenter {
         };
         self.pause(&resume);
         let count = ids.len();
-        let next = next_after(&self.state.borrow().order, &ids);
+        self.choose_after(&ids);
         let earlier = self.state.borrow_mut().undo.start(ids, resume);
         self.delete_now(earlier);
         self.refresh();
+        let text = texts().get("snack_deleted", &[&count]);
+        self.snack(&text, SnackAction::Delete);
+    }
+
+    /// Chooses the download below the ones that are about to go.
+    pub(super) fn choose_after(&self, gone: &[DownloadId]) {
+        let next = next_after(&self.state.borrow().order, gone);
         if let Some(next) = next {
             self.select(|s, order| s.pick(order, next, super::Pick::Only));
         }
-        let text = texts().get("snack_deleted", &[&count]);
-        self.snack(&text, SnackAction::Delete);
     }
 
     /// Carries out a waiting delete now: when its time is up, on quit, or before the computer shuts down.
