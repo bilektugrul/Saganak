@@ -288,6 +288,32 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "detail-torrent-speed.png", 1180, 760);
     render_dialogs(app, window);
     render_menu(app, window);
+    check_sharing_menu(app, window);
+}
+
+/// A shared torrent's file is there already, so its menu opens it.
+#[cfg(feature = "torrent")]
+fn check_sharing_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let d = torrent(
+        4,
+        "Open Movie Pack",
+        saganak_domain::download::Status::Seeding,
+        8 << 30,
+        8 << 30,
+    );
+    let row = crate::app::ui_row(&d, None, false, false, &formats());
+    app.set_rows(ModelRc::new(VecModel::from(vec![row])));
+    settle(window, 50);
+    let picked = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = std::rc::Rc::clone(&picked);
+    app.on_row_menu(move |_, action| log.borrow_mut().push(action.into()));
+    let y = super::row_at(0);
+    for entry in [0.0, 1.0] {
+        super::right_click(window, 300.0, y);
+        super::click(window, 340.0, y + 4.0 + 28.0 * entry + 14.0, 1);
+    }
+    assert_eq!(*picked.borrow(), ["open", "folder"]);
+    app.on_row_menu(|_, _| {});
 }
 
 #[cfg(feature = "torrent")]

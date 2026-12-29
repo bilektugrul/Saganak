@@ -496,6 +496,27 @@ fn the_list_answers_keys_and_the_mouse() {
 fn the_row_menu_answers_keys() {
     let (window, app) = open_dark();
     check_menu_keys(&app, &window);
+    check_multi_menu(&app, &window);
+}
+
+#[test]
+fn enter_in_a_single_line_field_downloads() {
+    use slint::platform::Key;
+    let _main = open_dark();
+    let (window, w) = open_add(ThemeMode::Dark);
+    let add = w.global::<AddState>();
+    let submitted = Rc::new(std::cell::Cell::new(0));
+    let count = Rc::clone(&submitted);
+    add.on_submit(move || count.set(count.get() + 1));
+    add.set_link_count(1);
+    add.set_probe_state(3);
+    add.set_connections(8);
+    settle(&window, 100);
+    tab_until(&window, Key::UpArrow, || add.get_connections() == 9);
+    press(&window, Key::Return);
+    assert_eq!(submitted.get(), 1);
+    chord(&window, &[Key::Control], &SharedString::from(Key::Return));
+    assert_eq!(submitted.get(), 2, "Ctrl+Enter downloads once too");
 }
 
 #[test]
@@ -1280,6 +1301,36 @@ fn check_menu_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_categories_present(present);
 }
 
+/// The menu of several rows offers what one of them can do, and closes with the focus of the window.
+fn check_multi_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let one = item(51, "ubuntu.iso", Status::Downloading, 4 << 30, 1 << 30);
+    let two = item(52, "report.pdf", Status::Completed, 3 << 20, 3 << 20);
+    show(app, &[(one, None), (two, None)], comma(), tr_units());
+    app.set_selected_count(2);
+    app.set_focused_row(0);
+    app.set_selection_can_resume(false);
+    app.set_selection_can_pause(true);
+    let picked = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&picked);
+    app.on_selection_action(move |action| log.borrow_mut().push(action.into()));
+    let steps = Rc::new(std::cell::Cell::new(0));
+    let log = Rc::clone(&steps);
+    app.on_list_step(move |_, _, _, _| log.set(log.get() + 1));
+    app.invoke_restore_focus();
+    press(window, Key::Menu);
+    press(window, Key::Return);
+    assert_eq!(*picked.borrow(), ["pause"], "Resume is greyed out and passed over");
+    press(window, Key::Menu);
+    press(window, Key::DownArrow);
+    assert_eq!(steps.get(), 0, "the menu has the arrows");
+    let keys = app.global::<crate::MenuKeys>();
+    keys.set_left(keys.get_left() + 1);
+    settle(window, 50);
+    press(window, Key::DownArrow);
+    assert_eq!(steps.get(), 1, "the menu is closed");
+}
+
 fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let today = jiff::civil::date(2027, 1, 13);
     let cells: Vec<DayCell> = crate::calendar::grid_within(today.first_of_month(), Some(today), None)
@@ -1732,6 +1783,9 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let moved = Rc::new(std::cell::Cell::new(-2));
     let seen = Rc::clone(&moved);
     app.on_move_to_queue(move |q| seen.set(q));
+    let chosen = Rc::new(std::cell::Cell::new(0));
+    let count = Rc::clone(&chosen);
+    app.on_row_clicked(move |_, _, _| count.set(count.get() + 1));
     app.set_drag_data(slint::DataTransfer::from(SharedString::from("saganak-downloads")));
     let at = |x: f32, y: f32| {
         window.dispatch_event(WindowEvent::PointerMoved {
@@ -1745,6 +1799,8 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
         position: slint::LogicalPosition::new(600.0, row),
         button: PointerEventButton::Left,
     });
+    settle(window, 150);
+    assert_eq!(chosen.get(), 1, "a row is chosen before it is dragged");
     for x in [580.0, 500.0, 400.0, 300.0, 200.0] {
         at(x, row);
     }
@@ -1760,6 +1816,7 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     });
     settle(window, 100);
     assert_eq!(moved.get(), 1, "the row dropped on the named queue");
+    app.on_row_clicked(|_, _, _| {});
 }
 
 /// The bar above the list in the Normal density.
