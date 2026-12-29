@@ -711,11 +711,10 @@ impl DownloadService {
         };
         let build = self.latest_build(&sources.latest_build, number, &installed.reference, extension);
         let (releases, build) = tokio::join!(releases, build);
-        let (release, notes) = match releases {
-            Ok((release, notes)) => (Ok(release), notes),
-            Err(e) => (Err(e), Vec::new()),
-        };
-        Ok(crate::update::with_notes(crate::update::merge(release, build)?, notes))
+        let (release, notes) = crate::update::parted(releases);
+        let (build, changes) = crate::update::parted(build);
+        let answer = crate::update::with_notes(crate::update::merge(release, build)?, notes);
+        Ok(crate::update::with_changes(answer, changes.as_ref(), number))
     }
 
     /// The newest release later than `current`, and the notes of all later ones; when GitHub's API takes no more
@@ -744,23 +743,24 @@ impl DownloadService {
         }
     }
 
-    /// What the Latest Build in `folder` is to the running build `number`; none there is no failure.
+    /// What the Latest Build in `folder` is to the running build `number`, and its changes; none there is no failure.
     async fn latest_build(
         &self,
         folder: &str,
         number: u32,
         reference: &str,
         extension: &str,
-    ) -> Result<crate::update::Latest, DownloadError> {
+    ) -> Result<(crate::update::Latest, Option<crate::update::Changes>), DownloadError> {
         let Some(name) = crate::update::manifest_name(extension) else {
-            return Ok(crate::update::Latest::Missing);
+            return Ok((crate::update::Latest::Missing, None));
         };
         let text = match self.update_text(&format!("{folder}/{name}"), "application/json").await {
-            Err(DownloadError::Http { code: 404, .. }) => return Ok(crate::update::Latest::Missing),
+            Err(DownloadError::Http { code: 404, .. }) => return Ok((crate::update::Latest::Missing, None)),
             text => text?,
         };
-        crate::update::read_latest(&text, number, reference, extension, folder)
-            .ok_or_else(|| DownloadError::Unknown(saganak_i18n::texts().get("update_unreadable", &[])))
+        let latest = crate::update::read_latest(&text, number, reference, extension, folder)
+            .ok_or_else(|| DownloadError::Unknown(saganak_i18n::texts().get("update_unreadable", &[])))?;
+        Ok((latest, crate::update::read_changes(&text)))
     }
 
     async fn update_text(&self, url: &str, accept: &str) -> Result<String, DownloadError> {

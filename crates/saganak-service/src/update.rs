@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::release_notes::{MAX_BLOCKS, NoteBlock, VersionNotes, read_notes};
+use crate::release_notes::{MAX_BLOCKS, NoteBlock, VersionNotes, read_notes, title_block};
 
 pub const RELEASES_URL: &str = "https://api.github.com/repos/bilektugrul/Saganak/releases?per_page=30";
 
@@ -16,6 +16,8 @@ const NEWEST_PAGE: &str = "https://github.com/bilektugrul/Saganak/releases/lates
 const COMPARE_URL: &str = "https://github.com/bilektugrul/Saganak/compare";
 /// How many releases' notes are read at most.
 const MAX_VERSIONS: usize = 10;
+/// How many changes of a Latest Build are listed at most.
+const MAX_CHANGES: usize = 200;
 
 /// Where updates are looked for.
 pub struct UpdateSources {
@@ -70,6 +72,8 @@ pub struct UpdateAnswer {
     pub note: Option<UpdateNote>,
     /// The notes of every release after the running one, up to the offer; the newest first.
     pub notes: Vec<VersionNotes>,
+    /// How many changes a Latest Build lists; `None` when that isn't known.
+    pub changes: Option<u32>,
 }
 
 /// A newer release and its installer for this platform.
@@ -282,6 +286,32 @@ impl ManifestFile {
     }
 }
 
+/// The changes in the description of the Latest Build; numbered by the first build that has them.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Changes {
+    /// The list has every change with a higher number.
+    since: u32,
+    /// The number of the release the build comes after.
+    released: u32,
+    /// The newest first.
+    list: Vec<Change>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Change {
+    number: u32,
+    title: String,
+}
+
+/// The changes in a description, which `read_latest` reads without them; `None` when there are none to read.
+pub(crate) fn read_changes(json: &str) -> Option<Changes> {
+    #[derive(Deserialize)]
+    struct Described {
+        changes: Changes,
+    }
+    serde_json::from_str::<Described>(json).ok().map(|d| d.changes)
+}
+
 fn is_hex(text: &str, len: usize) -> bool {
     text.len() == len && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
@@ -386,6 +416,47 @@ pub(crate) fn with_notes(mut answer: UpdateAnswer, mut notes: Vec<VersionNotes>)
         answer.notes = notes;
     }
     answer
+}
+
+/// Lists what a Latest Build offer changes since the running build `own`, above the notes the answer has by now. What
+/// those notes already tell isn't listed.
+pub(crate) fn with_changes(mut answer: UpdateAnswer, changes: Option<&Changes>, own: u32) -> UpdateAnswer {
+    let Some((offer, build, changes)) = answer
+        .offer
+        .as_ref()
+        .and_then(|o| Some((o, o.build.as_ref()?, changes?)))
+    else {
+        return answer;
+    };
+    let told = answer.notes.iter().any(|n| n.version == offer.version);
+    let from = if told { own.max(changes.released) } else { own };
+    let mut blocks: Vec<NoteBlock> = changes
+        .list
+        .iter()
+        .filter(|c| from < c.number && c.number <= build.number)
+        .filter_map(|c| title_block(&c.title))
+        .collect();
+    let whole = from >= changes.since && blocks.len() <= MAX_CHANGES;
+    blocks.truncate(MAX_CHANGES);
+    let count = u32::try_from(blocks.len()).ok();
+    if !whole {
+        let older = saganak_i18n::texts().get("update_older_changes", &[]);
+        blocks.push(NoteBlock::link(older, &offer.page));
+    }
+    let version = build.commit.get(..7).unwrap_or(&build.commit).to_owned();
+    answer.changes = count.filter(|_| whole && answer.notes.is_empty());
+    if !blocks.is_empty() {
+        answer.notes.insert(0, VersionNotes { version, blocks });
+    }
+    answer
+}
+
+/// Parts a result from what came along with it.
+pub(crate) fn parted<A, B: Default, E>(result: Result<(A, B), E>) -> (Result<A, E>, B) {
+    match result {
+        Ok((a, b)) => (Ok(a), b),
+        Err(e) => (Err(e), B::default()),
+    }
 }
 
 /// The newest browser extension release (`ext-v…` tags) and its files.

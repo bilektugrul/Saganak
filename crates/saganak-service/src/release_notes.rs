@@ -5,6 +5,7 @@ use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 const MAX_CHARS: usize = 20_000;
 pub(crate) const MAX_BLOCKS: usize = 400;
 const MAX_DEPTH: u8 = 3;
+const MAX_TITLE: usize = 200;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NoteKind {
@@ -53,6 +54,13 @@ impl NoteBlock {
         }
     }
 
+    /// A paragraph that leads to `url`.
+    pub(crate) fn link(text: String, url: &str) -> Self {
+        let mut block = Self::plain(NoteKind::Paragraph, 0, text);
+        block.runs[0].link = safe_link(url);
+        block
+    }
+
     /// Says that more was left out.
     pub(crate) fn cut() -> Self {
         Self::plain(NoteKind::Paragraph, 0, "…".into())
@@ -82,6 +90,17 @@ pub fn read_notes(markdown: &str) -> Vec<NoteBlock> {
         blocks.push(NoteBlock::cut());
     }
     blocks
+}
+
+/// A commit's title as an item; it isn't read as Markdown. `None` when nothing of it can be shown.
+pub(crate) fn title_block(title: &str) -> Option<NoteBlock> {
+    let title = clean(title);
+    let mut left = title.trim().chars();
+    let mut text: String = left.by_ref().take(MAX_TITLE).collect();
+    if left.next().is_some() {
+        text.push('…');
+    }
+    (!text.is_empty()).then(|| NoteBlock::plain(NoteKind::Item, 1, text))
 }
 
 #[derive(Default)]

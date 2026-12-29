@@ -8877,6 +8877,11 @@ msgid "The Latest Build's description can't be read"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:update_older_changes"
+msgid "Older changes are on GitHub."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_converting"
 msgid "Making the { $a1 } file with ffmpeg"
 msgstr ""
