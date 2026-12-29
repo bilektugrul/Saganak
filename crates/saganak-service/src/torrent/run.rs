@@ -4,13 +4,15 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::files;
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::tiers::Tiers;
 use saganak_domain::torrent::{
-    FilePriority, FileReceipt, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
+    FilePriority, FileReceipt, RelPath, SeedCounters, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec,
+    WaitReason, layout,
 };
 use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
@@ -25,8 +27,12 @@ use saganak_torrent::{EngineHandle, Lease, LeaseKind};
 
 use super::checks::foreign_files;
 use super::trackers::tiers_of;
+use crate::network_rules::Hold;
 use crate::run::{Active, Run, StopReason};
 use crate::service::{Inner, lock};
+
+/// How long the network rule has to allow a held torrent before it goes on.
+const SETTLED: Duration = Duration::from_secs(3);
 
 pub(crate) struct TorrentProgress {
     pub have: AtomicU64,
@@ -37,6 +43,13 @@ pub(crate) struct TorrentProgress {
     /// Something came from other peers, so not all of it was here already.
     pub fetched: AtomicBool,
     pub key: HashKey,
+}
+
+/// How following a torrent ended: it is done, or its network rule holds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TorrentEnd {
+    Done,
+    Held,
 }
 
 /// Pauses the torrent in the engine when the run's future is dropped, unless it finished or the app is closing.
@@ -168,9 +181,9 @@ impl Inner {
         run: &Run,
         d: &Download,
         key: &str,
-    ) -> Result<Arc<Vec<u8>>, DownloadError> {
+    ) -> Result<Option<Arc<Vec<u8>>>, DownloadError> {
         if let Some(bytes) = self.known_torrent(key) {
-            return Ok(bytes);
+            return Ok(Some(bytes));
         }
         self.set_status(d, Status::Metadata);
         let handle = self
@@ -184,6 +197,10 @@ impl Inner {
                 self.cancel_torrent_lookup(request).await;
                 return Err(DownloadError::Torrent("stopped".into()));
             }
+            () = self.held_by_rule(run) => {
+                self.cancel_torrent_lookup(request).await;
+                return Ok(None);
+            }
         };
         let bytes = found.map_err(|e| DownloadError::Torrent(e.to_string()))?;
         self.log.say(
@@ -195,7 +212,7 @@ impl Inner {
             None,
         );
         self.save_torrent(key, None, &bytes);
-        Ok(bytes)
+        Ok(Some(bytes))
     }
 
     /// A torrent keeps the working names it started with when the setting changes.
@@ -284,31 +301,102 @@ impl Inner {
         false
     }
 
-    pub(crate) async fn run_torrent(self: &Arc<Self>, run: &Arc<Run>, d: Download) -> Result<(), DownloadError> {
-        let spec = d.torrent.clone().unwrap_or_default();
-        let key = hash_key(&spec)?;
-        let hex = spec.hash.map_or_else(String::new, |h| h.key());
-        if !self.pass_torrent_gate(&d) {
-            return Ok(());
+    /// Whether the network rule stops this running torrent. A lost connection doesn't: its peers come back by
+    /// themselves.
+    fn rule_holds(&self, run: &Run) -> bool {
+        run.stop_reason().is_none()
+            && self
+                .repo
+                .get(run.id)
+                .is_some_and(|d| matches!(self.hold_of(&d), Hold::Rule(_)))
+    }
+
+    async fn held_by_rule(&self, run: &Run) {
+        let mut rules = self.watch_rules();
+        while !self.rule_holds(run) {
+            rules.changed().await;
         }
-        let bytes = self.ensure_metadata(run, &d, &hex).await?;
-        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits())
-            .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+    }
+
+    /// Waits until the network rule allows the download and goes on allowing it: connecting to peers anew takes long,
+    /// so a network that comes and goes doesn't start it.
+    async fn wait_network_settled(&self, run: &Run) {
+        let settled = if self.platform.loopback_torrents() {
+            Duration::ZERO
+        } else {
+            SETTLED
+        };
+        loop {
+            self.wait_network(run).await;
+            tokio::time::sleep(settled).await;
+            if self.repo.get(run.id).is_none_or(|d| self.hold_of(&d) == Hold::None) {
+                return;
+            }
+        }
+    }
+
+    /// Runs a torrent to its end, pausing it in the engine while its network rule holds it.
+    pub(crate) async fn run_torrent_by_rule(
+        self: &Arc<Self>,
+        run: &Arc<Run>,
+        mut d: Download,
+    ) -> Result<(), DownloadError> {
+        while self.run_torrent(run, d).await? == TorrentEnd::Held {
+            self.wait_network_settled(run).await;
+            let Some(now) = self.repo.get(run.id) else {
+                return Ok(());
+            };
+            d = now;
+        }
+        Ok(())
+    }
+
+    /// Its files and folder; `None` when it can't start with them and waits for the user.
+    fn place_torrent(
+        &self,
+        d: &Download,
+        meta: &TorrentMeta,
+        spec: &TorrentSpec,
+    ) -> Result<Option<(Placing, SeedCounters)>, DownloadError> {
         let (files, counters) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
-        let paths = layout::paths(&meta, &spec, &files.renamed);
-        let wanted = wanted_files(&meta, &files.priorities);
+        let paths = layout::paths(meta, spec, &files.renamed);
+        let wanted = wanted_files(meta, &files.priorities);
         if wanted.is_empty() {
-            self.wait_torrent(&d, WaitReason::NoFilesSelected);
-            return Ok(());
+            self.wait_torrent(d, WaitReason::NoFilesSelected);
+            return Ok(None);
         }
         let backend = self
             .storage
             .torrent_backend(&d.storage)
             .map_err(|e| DownloadError::Storage(e.to_string()))?;
-        if self.others_in_the_way(&d, &spec, &paths, &wanted, &*backend) {
-            self.wait_torrent(&d, WaitReason::ForeignFiles);
-            return Ok(());
+        if self.others_in_the_way(d, spec, &paths, &wanted, &*backend) {
+            self.wait_torrent(d, WaitReason::ForeignFiles);
+            return Ok(None);
         }
+        let placing = Placing {
+            backend,
+            paths,
+            wanted,
+            files: Arc::new(Mutex::new(files)),
+        };
+        Ok(Some((placing, counters)))
+    }
+
+    async fn run_torrent(self: &Arc<Self>, run: &Arc<Run>, d: Download) -> Result<TorrentEnd, DownloadError> {
+        let spec = d.torrent.clone().unwrap_or_default();
+        let key = hash_key(&spec)?;
+        let hex = spec.hash.map_or_else(String::new, |h| h.key());
+        if !self.pass_torrent_gate(&d) {
+            return Ok(TorrentEnd::Done);
+        }
+        let Some(bytes) = self.ensure_metadata(run, &d, &hex).await? else {
+            return Ok(TorrentEnd::Held);
+        };
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits())
+            .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        let Some((placing, counters)) = self.place_torrent(&d, &meta, &spec)? else {
+            return Ok(TorrentEnd::Done);
+        };
         if spec.wait.is_some() {
             self.repo.update(d.id, |d| {
                 if let Some(t) = d.torrent.as_mut() {
@@ -317,11 +405,11 @@ impl Inner {
             });
         }
         let spec = self.with_extra_trackers(&d, &meta, spec);
-        let mut tiers = Tiers::new(&wanted, &files.priorities, now_ms());
-        let open = tiers.open(&wanted);
+        let mut tiers = Tiers::new(&placing.wanted, &lock(&placing.files).priorities, now_ms());
+        let open = tiers.open(&placing.wanted);
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
-        let files = Arc::new(Mutex::new(files));
+        let files = Arc::clone(&placing.files);
         let progress = Arc::new(TorrentProgress {
             have: AtomicU64::new(d.downloaded_bytes),
             arriving: AtomicU64::new(0),
@@ -334,12 +422,6 @@ impl Inner {
         run.begin(&d.url, Active::Torrent(Arc::clone(&progress)));
         run.count_time(false);
         let lease = engine.lease(LeaseKind::Torrent(key));
-        let placing = Placing {
-            backend,
-            paths,
-            wanted,
-            files: Arc::clone(&files),
-        };
         let add = AddSpec {
             open,
             ..self.add_spec(&d, &spec, key, relayed, placing)
@@ -362,7 +444,7 @@ impl Inner {
         let mut finished = self
             .follow_torrent(run, &d, &engine, &progress, (&meta, &mut tiers))
             .await?;
-        if self.settings().torrent_recheck_on_finish {
+        if finished.is_some() && self.settings().torrent_recheck_on_finish {
             engine
                 .call(|reply| Command::Recheck(key, reply))
                 .await
@@ -371,12 +453,27 @@ impl Inner {
                 .follow_torrent(run, &d, &engine, &progress, (&meta, &mut tiers))
                 .await?;
         }
+        let Some(finished) = finished else {
+            drop(guard);
+            self.leave_held(run);
+            return Ok(TorrentEnd::Held);
+        };
         guard.armed = false;
         drop(guard);
         self.finish_torrent(&finished, &meta, &spec, &progress, run.end_session());
-        Ok(())
+        Ok(TorrentEnd::Done)
     }
 
+    /// The torrent stays a running download without anything running.
+    fn leave_held(&self, run: &Run) {
+        let active = run.end_session();
+        run.lock().active = None;
+        self.repo.update_quiet(run.id, |d| d.active_ms = active);
+        self.live.send_if_modified(|live| live.remove(&run.id).is_some());
+        self.flush_torrent_counters();
+    }
+
+    /// The finished download, or `None` once its network rule holds it.
     async fn follow_torrent(
         &self,
         run: &Run,
@@ -384,8 +481,9 @@ impl Inner {
         engine: &EngineHandle,
         progress: &TorrentProgress,
         (meta, tiers): (&TorrentMeta, &mut Tiers),
-    ) -> Result<Download, DownloadError> {
+    ) -> Result<Option<Download>, DownloadError> {
         let mut rx = engine.snapshots();
+        let mut rules = self.watch_rules();
         let mut shown = None;
         loop {
             let snap = rx.borrow_and_update().get(&progress.key).cloned();
@@ -405,7 +503,7 @@ impl Inner {
                     return Err(DownloadError::Torrent(e.clone()));
                 }
                 if snap.finished && snap.state == EngineTorrentState::Live {
-                    return Ok(self.repo.get(d.id).unwrap_or_else(|| d.clone()));
+                    return Ok(Some(self.repo.get(d.id).unwrap_or_else(|| d.clone())));
                 }
                 if snap.state == EngineTorrentState::Live {
                     self.follow_tiers(d.id, engine, &snap, progress.key, (meta, tiers))
@@ -430,8 +528,15 @@ impl Inner {
                     }
                 }
             }
-            if rx.changed().await.is_err() {
-                return Err(DownloadError::Torrent("the torrent engine stopped".into()));
+            // Checking its files needs no network.
+            if !progress.checking.load(Ordering::Relaxed) && self.rule_holds(run) {
+                return Ok(None);
+            }
+            tokio::select! {
+                changed = rx.changed() => if changed.is_err() {
+                    return Err(DownloadError::Torrent("the torrent engine stopped".into()));
+                },
+                () = rules.changed() => {}
             }
         }
     }

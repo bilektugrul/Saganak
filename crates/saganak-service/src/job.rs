@@ -154,7 +154,7 @@ impl Inner {
     }
 
     /// Waits until the download's network rule lets it run.
-    async fn wait_network(&self, run: &Run) {
+    pub(crate) async fn wait_network(&self, run: &Run) {
         let mut rules = self.watch_rules();
         let Some(mut d) = self.repo.get(run.id) else { return };
         if self.network_allows(&d) {
@@ -378,7 +378,7 @@ impl Inner {
         self.begin_attempt(run, &d).await;
         #[cfg(feature = "torrent")]
         if d.torrent.is_some() {
-            return self.run_torrent(run, d).await;
+            return self.run_torrent_by_rule(run, d).await;
         }
         if !d.probed && d.page.is_none() {
             d = self.probe_download(d).await?;
