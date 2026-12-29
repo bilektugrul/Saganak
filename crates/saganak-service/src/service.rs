@@ -920,8 +920,8 @@ impl DownloadService {
         std::fs::rename(&part, path).map_err(store)
     }
 
-    /// Saves the release's installer into `dir`, reporting bytes received, and checks it; returns the file. Installers
-    /// of earlier updates in `dir` are removed.
+    /// Saves the release's installer into `dir`, reporting bytes received, and checks it; returns the file. One that is
+    /// already there whole isn't downloaded again; otherwise installers of earlier updates in `dir` are removed.
     pub async fn download_update(
         &self,
         release: &crate::Release,
@@ -930,8 +930,13 @@ impl DownloadService {
     ) -> Result<std::path::PathBuf, DownloadError> {
         let store = |e: std::io::Error| DownloadError::Storage(e.to_string());
         std::fs::create_dir_all(dir).map_err(store)?;
-        crate::update::clear_old_installers(dir);
         let path = crate::update::installer_path(dir, release);
+        if let Some(want) = &release.sha256
+            && saganak_helpers::verify::sha256_file(&path).is_ok_and(|sum| sum == *want)
+        {
+            return Ok(path);
+        }
+        crate::update::clear_old_installers(dir);
         let part = path.with_extension("part");
         let saved = self.save_installer(release, &part, progress).await;
         if let Err(e) = saved.and_then(|()| std::fs::rename(&part, &path).map_err(store)) {
