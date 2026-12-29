@@ -17,6 +17,8 @@ use crate::service::{Inner, lock};
 
 const TICK: Duration = Duration::from_secs(1);
 const PROBE: Duration = Duration::from_secs(30);
+#[allow(clippy::cast_possible_truncation)]
+const LOWEST_METERED_KIB: u32 = (LOWEST_LIMIT / 1024) as u32;
 
 /// Where the app is connected, as far as an upload measurement is concerned: the kind and the local network's address.
 fn network_id(state: NetworkState) -> u64 {
@@ -102,7 +104,7 @@ impl Uploads {
             measured_down_bps: Some(self.best_down),
             metered: seen.metered,
             user_cap: settings.torrent_upload_limit,
-            metered_cap_kib: settings.torrent_metered_upload_kib,
+            metered_cap_kib: settings.torrent_metered_upload_kib.max(LOWEST_METERED_KIB),
         });
         let at_cap = cap.is_some_and(|cap| seen.up >= cap / 10 * 9);
         self.at_cap_since = at_cap.then(|| self.at_cap_since.unwrap_or(seen.now));

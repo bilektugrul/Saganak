@@ -2211,7 +2211,7 @@ component Torrents inherits VerticalLayout {
             anchor: "torrents-metered-upload";
             title: @tr("Upload on metered connections");
             description: @tr("Other torrents need a little upload to download well");
-            minimum: 0;
+            minimum: 16;
             maximum: 256;
             value: SettingsState.torrent-more.metered-upload;
             suffix: " KB/s";

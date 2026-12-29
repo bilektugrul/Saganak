@@ -1351,7 +1351,7 @@ private fun TorrentSharing(s: Settings, update: Update) {
     ToggleRow(stringResource(Res.string.settings_torrent_share_metered), s.torrentSeedMetered) { v ->
         update { it.copy(torrentSeedMetered = v) }
     }
-    SliderRow(stringResource(Res.string.settings_torrent_metered_upload), s.torrentMeteredUploadKib, 0..256, " KB/s") { v ->
+    SliderRow(stringResource(Res.string.settings_torrent_metered_upload), s.torrentMeteredUploadKib.coerceAtLeast(16), 16..256, " KB/s") { v ->
         update { it.copy(torrentMeteredUploadKib = v) }
     }
 }
