@@ -9,6 +9,7 @@ use saganak_store::Database;
 use slint::{ComponentHandle, Global};
 
 use super::settings_page::cat;
+use super::window_places::raise;
 use super::{Presenter, later};
 use crate::add_window::Rect;
 use crate::window_state::{Placement, SETTINGS, put_back};
@@ -101,7 +102,7 @@ impl Presenter {
             if let Some(category) = category.filter(|_| !w.get_boxed()) {
                 SettingsJump::get(&w).invoke_open(category, "".into(), "".into());
             }
-            Self::raise_settings(&w);
+            raise(w.window());
             return;
         }
         let Some(main) = self.window() else { return };
@@ -144,7 +145,7 @@ impl Presenter {
         OPEN.with_borrow_mut(|o| o.placement = placement);
         self.apply_ui_scale();
         self.paint_title_bars();
-        Self::raise_settings(w);
+        raise(w.window());
     }
 
     /// Forgets where the window was, open or not.
@@ -163,7 +164,7 @@ impl Presenter {
         let Some(w) = self.settings_window() else { return };
         let (size, place) = self.first_place(Self::settings_first(&w), Self::settings_least(&w), over);
         put_back(w.window(), size, place);
-        Self::raise_settings(&w);
+        raise(w.window());
     }
 
     pub(super) fn settings_first(w: &SettingsWindow) -> (f32, f32) {
@@ -172,15 +173,6 @@ impl Presenter {
 
     pub(super) fn settings_least(w: &SettingsWindow) -> (f32, f32) {
         (w.get_least_width(), w.get_least_height())
-    }
-
-    fn raise_settings(w: &SettingsWindow) {
-        if w.window().is_minimized() {
-            w.window().set_minimized(false);
-        }
-        if let Some(hwnd) = crate::os::hwnd(w.window()) {
-            crate::os::raise(hwnd);
-        }
     }
 
     fn dress_settings_window(&self, w: &SettingsWindow) {

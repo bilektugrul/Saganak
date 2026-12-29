@@ -1518,7 +1518,7 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     update.set_error(SharedString::new());
     update.set_by_hand(true);
     let by_hand = save(window, "list-update-by-hand.png", 1500, 760);
-    let two = offer_buttons(app, window, 1500.0);
+    let hand = offer_buttons(app, window, 1500.0);
     update.set_by_hand(false);
     update.set_version("1a2b3c4".into());
     update.set_is_build(true);
@@ -1526,16 +1526,12 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "list-build-narrow.png", 720, 760);
     let narrow = offer_buttons(app, window, 720.0);
     let build = save(window, "list-build.png", 1500, 760);
-    let three = offer_buttons(app, window, 1500.0);
+    let wide = offer_buttons(app, window, 1500.0);
     update.set_is_build(false);
     update.set_changes(-1);
     update.set_version(SharedString::new());
-    let all: &[&str] = &["accept", "later", "page"];
-    assert_eq!(
-        [two.as_slice(), &narrow, &three],
-        [&all[..2], all, all],
-        "the buttons from right to left"
-    );
+    let all = ["accept", "later", "open"];
+    assert_eq!([hand, narrow, wide], [all; 3], "the buttons from right to left");
     let bar = app.global::<crate::Theme>().get_surface_container();
     for pixels in [link, requests, offered, error, by_hand, build] {
         check_offer_bar(&pixels, bar);
@@ -1551,13 +1547,13 @@ fn offer_buttons(app: &AppWindow, window: &MinimalSoftwareWindow, width: f32) ->
     let log = Rc::clone(&calls);
     update.on_later(move || log.borrow_mut().push("later"));
     let log = Rc::clone(&calls);
-    update.on_page(move || log.borrow_mut().push("page"));
+    update.on_open(move || log.borrow_mut().push("open"));
     for step in 0..32_u8 {
         click(window, width - 20.0 - 12.0 * f32::from(step), BAR + 18.0, 2);
     }
     update.on_install(|| {});
     update.on_later(|| {});
-    update.on_page(|| {});
+    update.on_open(|| {});
     let mut seen = calls.take();
     seen.dedup();
     seen

@@ -8085,6 +8085,77 @@ msgctxt "desktop:TorrentSpeedTab"
 msgid "The last two minutes"
 msgstr ""
 
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Downloading… {}%"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "This copy can't update itself; get the new one from its page."
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "It downloads and installs; Sağanak closes while it does."
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Software update"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Latest Build {} is available"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Sağanak {} is available"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Your build: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "You have {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "This build has no changes to list. All its commits are on GitHub."
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "The changes can't be shown here. You can read them on GitHub."
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Open on GitHub"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Open page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Update"
+msgstr ""
+
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:size_unknown"
 msgid "Size unknown"

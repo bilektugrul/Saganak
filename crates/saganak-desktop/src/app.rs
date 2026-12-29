@@ -77,6 +77,7 @@ pub mod torrent_settings;
 mod torrent_tabs;
 mod undo;
 pub mod update;
+pub mod update_window;
 pub mod ytdlp_page;
 
 thread_local! {
@@ -774,6 +775,7 @@ impl Presenter {
         self.paint_mini();
         self.repaint_add_window();
         self.repaint_settings_window();
+        self.repaint_update_window();
         self.paint_title_bars();
         self.apply_ui_scale();
         self.apply_remote();
@@ -1417,6 +1419,7 @@ impl Presenter {
         bind!(u, on, on_install, |p| p.update_install());
         bind!(u, on, on_later, |p| p.update_later());
         bind!(u, on, on_page, |_p| Presenter::update_page());
+        bind!(u, on, on_open, |p| p.open_update());
     }
 
     fn connect_extension(ext: &crate::ExtensionState<'_>, on: &On) {

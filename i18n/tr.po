@@ -8123,6 +8123,78 @@ msgctxt "desktop:TorrentSpeedTab"
 msgid "The last two minutes"
 msgstr "Son iki dakika"
 
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Downloading… {}%"
+msgstr "İndiriliyor… %{}"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "This copy can't update itself; get the new one from its page."
+msgstr "Bu kopya kendini güncelleyemiyor; yenisini sayfasından indirin."
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "It downloads and installs; Sağanak closes while it does."
+msgstr "İndirilip kurulur; kurulum sırasında Sağanak kapanır."
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Software update"
+msgstr "Güncelleme"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Latest Build {} is available"
+msgstr "{} son derlemesi çıktı"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Sağanak {} is available"
+msgstr "Sağanak {} çıktı"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] "{n} değişiklik"
+msgstr[1] "{n} değişiklik"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Your build: {}"
+msgstr "Sizdeki derleme: {}"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "You have {}"
+msgstr "Sizdeki sürüm: {}"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "This build has no changes to list. All its commits are on GitHub."
+msgstr "Bu derlemede listelenecek bir değişiklik yok. Bütün commit'ler GitHub'da."
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "The changes can't be shown here. You can read them on GitHub."
+msgstr "Değişiklikler burada gösterilemiyor. GitHub'da okuyabilirsiniz."
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Open on GitHub"
+msgstr "GitHub'da aç"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Open page"
+msgstr "Sayfayı aç"
+
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Update"
+msgstr "Güncelle"
+
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:size_unknown"
 msgid "Size unknown"

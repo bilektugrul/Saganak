@@ -23,6 +23,16 @@ pub(super) fn placement() -> Option<Placement> {
     MAIN.with_borrow(Clone::clone)
 }
 
+/// Brings an open window to the front.
+pub(super) fn raise(window: &slint::Window) {
+    if window.is_minimized() {
+        window.set_minimized(false);
+    }
+    if let Some(hwnd) = crate::os::hwnd(window) {
+        crate::os::raise(hwnd);
+    }
+}
+
 impl Presenter {
     /// Where the system's window is gone after hiding, tells the next one where to open: a maximized or minimized one
     /// would otherwise leave its size or place behind.
@@ -59,6 +69,7 @@ impl Presenter {
             add_window::put_back_add_window(&w, over, self.ui_factor());
         }
         self.put_back_settings_window(over);
+        self.put_back_update_window(over);
     }
 
     /// Returns where the main window is now, unless it is hidden; the window itself still tells its old place.

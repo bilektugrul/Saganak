@@ -7,15 +7,17 @@ use std::rc::Rc;
 use saganak_domain::settings::UpdateChannel;
 use saganak_i18n::texts;
 use saganak_net::DownloadError;
-use saganak_service::{Installed, LATEST_BUILD_PAGE, Release, UpdateAnswer, UpdateNote};
+use saganak_service::{Installed, LATEST_BUILD_PAGE, Release, UpdateAnswer, UpdateNote, VersionNotes};
 use slint::{ComponentHandle, SharedString};
 
+use super::update_window::note_lines;
 use super::{Presenter, later};
 use crate::{UpdateState, version};
 
 /// What is offered and how far it has come.
 struct Offered {
     release: Release,
+    notes: Vec<VersionNotes>,
     changes: Option<u32>,
     /// "Later" hides it until it is found again.
     put_off: bool,
@@ -116,36 +118,67 @@ impl Presenter {
         });
     }
 
-    /// Offers what a look found. The same offer found again stays as far as it is; anything else ends its download.
+    /// Offers what a look found. The same offer found again stays as far as it is, and keeps its notes when they can't
+    /// be read any more; anything else ends its download.
     fn show_offer(&self, answer: UpdateAnswer) {
         let id = answer.offer.as_ref().map(Release::id);
-        OFFER.with_borrow_mut(|offered| {
-            let same = offered.as_ref().map(|o| o.release.id()) == id;
-            if let (true, Some(o), Some(release)) = (same, offered.as_mut(), &answer.offer) {
-                o.put_off = false;
-                o.release = release.clone();
-                o.changes = answer.changes;
-                return;
-            }
-            if let Some(task) = offered.take().and_then(|o| o.fetching) {
+        let another = OFFER.with_borrow(|o| o.as_ref().map(|o| o.release.id()) != id);
+        let renewed = OFFER.with_borrow_mut(|offered| {
+            let kept = offered.take();
+            if another && let Some(task) = kept.as_ref().and_then(|o| o.fetching.as_ref()) {
                 task.abort();
             }
-            *offered = answer.offer.map(|release| Offered {
+            let Some(release) = answer.offer else { return false };
+            let mut fresh = Offered {
                 release,
+                notes: answer.notes,
                 changes: answer.changes,
                 put_off: false,
                 error: String::new(),
                 percent: None,
                 fetching: None,
-            });
+            };
+            let mut renewed = true;
+            if let Some(o) = kept.filter(|_| !another) {
+                renewed = !fresh.notes.is_empty() && fresh.notes != o.notes;
+                if fresh.notes.is_empty() && !o.notes.is_empty() {
+                    fresh.release = o.release;
+                    fresh.notes = o.notes;
+                    fresh.changes = o.changes;
+                }
+                fresh.error = o.error;
+                fresh.percent = o.percent;
+                fresh.fetching = o.fetching;
+            }
+            *offered = Some(fresh);
+            renewed
         });
         self.paint_update();
+        if renewed {
+            self.paint_notes(another);
+        }
     }
 
     fn paint_update(&self) {
-        if let Some(w) = self.window() {
-            OFFER.with_borrow(|o| paint(o.as_ref(), &w.global()));
+        if !Self::update_offered() {
+            self.close_update();
         }
+        OFFER.with_borrow(|o| {
+            if let Some(w) = self.window() {
+                paint(o.as_ref(), &w.global());
+            }
+            if let Some(w) = self.update_window() {
+                paint(o.as_ref(), &w.global());
+            }
+        });
+    }
+
+    pub(super) fn update_notes() -> Vec<crate::NoteLine> {
+        OFFER.with_borrow(|o| o.as_ref().map_or_else(Vec::new, |o| note_lines(&o.notes)))
+    }
+
+    pub(super) fn update_offered() -> bool {
+        OFFER.with_borrow(|o| o.as_ref().is_some_and(|o| !o.put_off))
     }
 
     fn change_offer(&self, change: impl FnOnce(&mut Offered)) {

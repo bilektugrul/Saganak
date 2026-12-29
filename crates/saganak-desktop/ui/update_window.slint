@@ -1,3 +1,10 @@
+import { Palette, ScrollView } from "std-widgets.slint";
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, Button, ButtonKind, LinearProgress, MenuKeys } from "components.slint";
+import { FormRow } from "form.slint";
+
 /// The offer of a newer Sağanak and how far it has come; every window has its own copy, all painted together from Rust.
 export global UpdateState {
     /// Empty when nothing is offered.
@@ -14,4 +21,240 @@ export global UpdateState {
     callback install();
     callback later();
     callback page();
+    /// Opens the window with the notes.
+    callback open();
+}
+
+/// A line of the notes: 0 a paragraph, 1 a heading, 2 an item, 3 the version the lines after it are of.
+export struct NoteLine {
+    kind: int,
+    depth: int,
+    /// Empty for headings and versions.
+    text: styled-text,
+    plain: string,
+}
+
+/// The notes are in English, so they keep their direction in every language.
+component NoteRow inherits Rectangle {
+    in property <NoteLine> line;
+    in property <bool> first;
+    callback link(string);
+    property <bool> title: root.line.kind == 1 || root.line.kind == 3;
+    property <length> above: root.first ? 0px : root.line.kind == 3 ? 28px : root.line.kind == 1 ? 12px
+        : root.line.kind == 0 && root.line.depth == 0 ? 6px : 4px;
+    property <length> indent: root.line.kind == 2 || root.line.depth > 0 ? max(1, root.line.depth) * 17px : 0px;
+    height: root.above + (root.title ? heading.preferred-height : words.preferred-height);
+    accessible-role: text;
+    accessible-label: root.line.plain;
+    if root.line.kind == 3 && !root.first: Rectangle { y: 14px; height: 1px; background: Theme.outline-variant; }
+    heading := Text {
+        x: 0;
+        y: root.above;
+        width: parent.width;
+        visible: root.title;
+        accessible-role: none;
+        text: root.title ? root.line.plain : "";
+        color: Theme.on-surface;
+        font-size: root.line.kind == 3 ? 15px : Type.body;
+        font-weight: Type.semibold;
+        horizontal-alignment: left;
+        wrap: word-wrap;
+    }
+    if root.line.kind == 2: Text {
+        x: root.indent - 13px;
+        y: root.above;
+        accessible-role: none;
+        text: "•";
+        color: Theme.on-surface;
+        font-size: Type.body;
+        horizontal-alignment: left;
+    }
+    words := StyledText {
+        x: root.indent;
+        y: root.above;
+        width: parent.width - root.indent;
+        visible: !root.title;
+        text: root.line.text;
+        default-color: Theme.on-surface;
+        default-font-size: Type.body;
+        link-color: Theme.primary;
+        horizontal-alignment: left;
+        link-clicked(url) => { root.link(url); }
+    }
+}
+
+/// What is new in the offered Sağanak, and the buttons to take it.
+export component UpdateWindow inherits Window {
+    in property <[NoteLine]> notes;
+    /// What the running build is called.
+    in property <string> own;
+    callback cancelled();
+    callback window-key(string);
+    callback open-link(string);
+    out property <length> scrolled: scroll.content-y;
+    out property <length> first-width: 600px;
+    out property <length> first-height: 616px;
+    out property <length> least-width: 460px;
+    out property <length> least-height: 360px;
+    property <bool> idle: UpdateState.progress < 0;
+    property <string> status: !root.idle ? @tr("Downloading… {}%", Math.round(UpdateState.progress * 100))
+        : UpdateState.error != "" ? UpdateState.error
+        : UpdateState.by-hand ? @tr("This copy can't update itself; get the new one from its page.")
+        : @tr("It downloads and installs; Sağanak closes while it does.");
+    title: @tr("Software update");
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: root.first-width;
+    preferred-height: root.first-height;
+    min-width: root.least-width;
+    min-height: root.least-height;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    public function to-top() { scroll.content-y = 0px; }
+    function move-to(place: length) {
+        scroll.content-y = clamp(place, min(0px, scroll.visible-height - scroll.content-height), 0px);
+    }
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
+    forward-focus: frame;
+    frame := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.cancelled(); return accept; }
+            if (e.modifiers.control) {
+                let k = e.text.to-lowercase();
+                if (k == "w") { root.cancelled(); return accept; }
+                if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
+                if (k == "-") { root.window-key("zoom-out"); return accept; }
+                if (k == "0") { root.window-key("zoom-reset"); return accept; }
+                if (k == "q") { root.window-key("quit"); return accept; }
+            }
+            if (e.text == Key.DownArrow) { root.move-to(scroll.content-y - 40px); return accept; }
+            if (e.text == Key.UpArrow) { root.move-to(scroll.content-y + 40px); return accept; }
+            if (e.text == Key.PageDown) { root.move-to(scroll.content-y - scroll.visible-height * 0.9); return accept; }
+            if (e.text == Key.PageUp) { root.move-to(scroll.content-y + scroll.visible-height * 0.9); return accept; }
+            if (e.text == Key.Home) { root.move-to(0px); return accept; }
+            if (e.text == Key.End) { root.move-to(-scroll.content-height); return accept; }
+            reject
+        }
+        head := Rectangle {
+            y: 0;
+            height: 64px;
+            Icon {
+                x: Locale.at(20px, self.width, parent.width);
+                size: 28px;
+                source: Icons.cloud-download-o;
+                colorize: Theme.primary;
+            }
+            Text {
+                x: Locale.at(60px, self.width, parent.width);
+                y: 12px;
+                width: parent.width - 80px;
+                text: UpdateState.is-build ? @tr("Latest Build {} is available", UpdateState.version) : @tr("Sağanak {} is available", UpdateState.version);
+                color: Theme.on-surface;
+                font-size: 15px;
+                font-weight: Type.semibold;
+                overflow: elide;
+            }
+            Text {
+                x: Locale.at(60px, self.width, parent.width);
+                y: 34px;
+                width: parent.width - 80px;
+                text: UpdateState.is-build && UpdateState.changes > 0 ? @tr("{n} change" | "{n} changes" % UpdateState.changes)
+                    : UpdateState.is-build ? @tr("Your build: {}", root.own) : @tr("You have {}", root.own);
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                overflow: elide;
+            }
+        }
+        scroll := ScrollView {
+            y: head.height;
+            width: parent.width;
+            height: parent.height - head.height - foot.height;
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.visible-width;
+            content-height: body.height;
+            body := VerticalLayout {
+                width: scroll.visible-width;
+                height: max(scroll.visible-height, self.min-height);
+                alignment: start;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                padding-left: 20px;
+                padding-right: 32px;
+                for note[i] in root.notes: NoteRow {
+                    line: note;
+                    first: i == 0;
+                    link(url) => { root.open-link(url); }
+                }
+            }
+        }
+        if root.notes.length == 0: Text {
+            x: 60px;
+            y: scroll.y;
+            width: parent.width - 120px;
+            height: scroll.height;
+            text: UpdateState.is-build && UpdateState.changes == 0 ? @tr("This build has no changes to list. All its commits are on GitHub.")
+                : @tr("The changes can't be shown here. You can read them on GitHub.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        Rectangle { y: head.height - 1px; height: 1px; background: Theme.outline-variant; }
+        foot := Rectangle {
+            y: parent.height - self.height;
+            height: 56px + Metrics.control + 26px;
+            Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+            Rectangle {
+                x: 20px;
+                y: 10px;
+                width: parent.width - 40px;
+                height: 40px;
+                accessible-role: text;
+                accessible-label: root.idle ? root.status : @tr("Downloading… {}%", Math.floor(Math.round(UpdateState.progress * 100) / 10) * 10);
+                accessible-live-region: AccessibleLiveness.polite;
+                Text {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    accessible-role: none;
+                    text: root.status;
+                    color: root.idle && UpdateState.error != "" ? Theme.error : Theme.on-surface-variant;
+                    font-size: Type.body;
+                    vertical-alignment: top;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                if !root.idle: LinearProgress { x: 0; y: 26px; width: parent.width; progress: UpdateState.progress; }
+            }
+            FormRow {
+                x: 20px;
+                y: parent.height - self.height - 14px;
+                width: parent.width - 40px;
+                if !UpdateState.by-hand || UpdateState.is-build: Button {
+                    kind: ButtonKind.text;
+                    has-icon: true;
+                    icon: Icons.open-in-new;
+                    text: @tr("Open on GitHub");
+                    clicked => { UpdateState.page(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                // A button that is disabled while it has the focus still answers Enter.
+                Button {
+                    kind: ButtonKind.filled;
+                    enabled: root.idle;
+                    text: UpdateState.by-hand ? @tr("Open page") : @tr("Update");
+                    clicked => { if (root.idle) { UpdateState.install(); } }
+                }
+            }
+        }
+    }
 }

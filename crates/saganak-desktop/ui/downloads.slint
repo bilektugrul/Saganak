@@ -210,8 +210,8 @@ export component DownloadsPane inherits Rectangle {
             wrong: UpdateState.progress < 0 && UpdateState.error != "";
             busy: UpdateState.progress >= 0;
             dismiss-text: @tr("Later");
-            more-text: UpdateState.by-hand && !UpdateState.is-build ? "" : @tr("What changed");
-            more => { UpdateState.page(); }
+            more-text: @tr("What changed");
+            more => { UpdateState.open(); }
             accept-text: UpdateState.by-hand ? @tr("Open page") : @tr("Update");
             dismiss => { UpdateState.later(); }
             accept => { UpdateState.install(); }
