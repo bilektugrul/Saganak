@@ -11,7 +11,7 @@ on:
     types: [published]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   SAGANAK_RELEASE: ${{ (github.event_name == 'release' || inputs.release) && '1' || '' }}
@@ -45,9 +45,22 @@ jobs:
         with:
           name: windows
           path: target/Saganak-*.msi
+
+  attach:
+    needs: windows
+    if: github.event_name == 'release'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: files
       - name: Attach to the release
-        if: github.event_name == 'release'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" target/Saganak-*.msi --clobber
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" files/* --clobber
