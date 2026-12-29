@@ -23,6 +23,8 @@ export global UpdateState {
     callback page();
     /// Opens the window with the notes.
     callback open();
+    /// Never offers this one by itself again.
+    callback ignore();
 }
 
 /// A line of the notes: 0 a paragraph, 1 a heading, 2 an item, 3 the version the lines after it are of.
@@ -247,12 +249,18 @@ export component UpdateWindow inherits Window {
                     clicked => { UpdateState.page(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                // A button that is disabled while it has the focus still answers Enter.
+                // Buttons that are disabled while they have the focus still answer Enter.
                 Button {
                     kind: ButtonKind.filled;
                     enabled: root.idle;
                     text: UpdateState.by-hand ? @tr("Open page") : @tr("Update");
                     clicked => { if (root.idle) { UpdateState.install(); } }
+                }
+                Button {
+                    kind: ButtonKind.outlined;
+                    enabled: root.idle;
+                    text: @tr("Ignore");
+                    clicked => { if (root.idle) { UpdateState.ignore(); } }
                 }
             }
         }

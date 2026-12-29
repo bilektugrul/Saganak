@@ -1420,6 +1420,7 @@ impl Presenter {
         bind!(u, on, on_later, |p| p.update_later());
         bind!(u, on, on_page, |_p| Presenter::update_page());
         bind!(u, on, on_open, |p| p.open_update());
+        bind!(u, on, on_ignore, |p| p.update_ignore());
     }
 
     fn connect_extension(ext: &crate::ExtensionState<'_>, on: &On) {

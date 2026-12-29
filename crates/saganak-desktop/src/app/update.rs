@@ -59,6 +59,12 @@ fn paint(offered: Option<&Offered>, to: &UpdateState<'_>) {
     to.set_by_hand(!crate::os::update::can_install());
 }
 
+/// Whether a finished look offers what it found: one nobody asked for keeps quiet about what is ignored and about a
+/// build with nothing to list.
+fn offers(answer: &UpdateAnswer, quiet: bool) -> bool {
+    answer.offer.is_some() && !(quiet && (answer.ignored || answer.changes == Some(0)))
+}
+
 fn percent_of(done: u64, total: u64) -> u8 {
     if total == 0 {
         return 0;
@@ -107,10 +113,11 @@ impl Presenter {
                 if ROUND.get() != round {
                     return;
                 }
-                if !quiet || matches!(&found, Ok(answer) if answer.offer.is_some()) {
-                    let status = status_text(&found, channel, version::name(), version::is_development());
-                    p.with_settings(|st| st.set_update_status(status.into()));
+                if quiet && !found.as_ref().is_ok_and(|answer| offers(answer, quiet)) {
+                    return;
                 }
+                let status = status_text(&found, channel, version::name(), version::is_development());
+                p.with_settings(|st| st.set_update_status(status.into()));
                 if let Ok(answer) = found {
                     p.show_offer(answer);
                 }
@@ -199,6 +206,18 @@ impl Presenter {
 
     pub(super) fn update_later(&self) {
         self.change_offer(|o| o.put_off = true);
+    }
+
+    /// Hides the offer for good; only a look somebody asks for finds it again.
+    pub(super) fn update_ignore(&self) {
+        let id = OFFER.with_borrow(|o| {
+            let o = o.as_ref().filter(|o| o.fetching.is_none())?;
+            Some(o.release.id())
+        });
+        if let Some(id) = id {
+            self.service.ignore_update(&id);
+            self.show_offer(UpdateAnswer::default());
+        }
     }
 
     /// Opens the page that lists what is new in the offer.

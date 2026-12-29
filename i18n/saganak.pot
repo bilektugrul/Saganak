@@ -8156,6 +8156,11 @@ msgctxt "desktop:UpdateWindow"
 msgid "Update"
 msgstr ""
 
+#: crates/saganak-desktop/ui/update_window.slint
+msgctxt "desktop:UpdateWindow"
+msgid "Ignore"
+msgstr ""
+
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:size_unknown"
 msgid "Size unknown"
