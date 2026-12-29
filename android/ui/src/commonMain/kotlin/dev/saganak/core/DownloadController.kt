@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The Rust download service: the queue, downloads, streams, settings, log and statistics live there. This class
@@ -116,12 +117,16 @@ class DownloadController private constructor() : Listener, SettingsSource {
     val whenDone: StateFlow<String> = _whenDone
 
     private val _update = MutableStateFlow<FfiRelease?>(null)
+    /** Counts the looks for updates, so that only the answer of the last one counts. */
+    private val updateRound = AtomicLong()
     /** A newer release or build with an APK, once a check found one. */
     val update: StateFlow<FfiRelease?> = _update
 
     /** What the chosen channel has that is newer than [installed]; the failure when the check could not be made. */
-    suspend fun checkUpdate(installed: FfiInstalled): Result<FfiUpdateAnswer> =
-        runCatching { core.checkUpdate(installed) }.readable().onSuccess { _update.value = it.offer }
+    suspend fun checkUpdate(installed: FfiInstalled): Result<FfiUpdateAnswer> {
+        val round = updateRound.incrementAndGet()
+        return runCatching { core.checkUpdate(installed) }.readable().onSuccess { if (updateRound.get() == round) _update.value = it.offer }
+    }
 
     fun dismissUpdate() {
         _update.value = null

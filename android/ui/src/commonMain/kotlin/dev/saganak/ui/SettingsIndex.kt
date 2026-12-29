@@ -18,6 +18,7 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_language, "language dil türkçe english"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_clipboard, "clipboard pano copy kopyala link"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.update_check_at_start, "update güncelleme version sürüm"),
+    SettingsEntry(SettingsCategory.GENERAL, Res.string.update_channel, "release channel update latest build beta kanal sürüm derleme güncelleme"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_stats_record, "statistics record privacy history istatistik kayıt gizlilik geçmiş"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.backup_title, "backup yedek export import dışa içe aktar"),
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_theme, "theme tema dark light koyu açık amoled"),

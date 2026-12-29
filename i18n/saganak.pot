@@ -13810,6 +13810,22 @@ msgid "Sağanak %1$s is available"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_build_available"
+msgid "Latest Build %1$s is available"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_changes"
+msgid "%1$d change"
+msgid_plural "%1$d changes"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_what_changed"
+msgid "What changed"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_hint"
 msgid "It downloads, then the system installer opens."
 msgstr ""
@@ -13847,6 +13863,51 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:update_none"
 msgid "You have the newest version (%1$s)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_build_none"
+msgid "You have the newest build (%1$s)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_no_build"
+msgid "There is no Latest Build for this device yet"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_unnumbered"
+msgid "This build has no number, so it can't be compared with the Latest Build"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_stay"
+msgid "You stay on this build until the next release"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_channel"
+msgid "Release channel"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_channel_release"
+msgid "Release"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_channel_release_desc"
+msgid "Finished versions with release notes. Recommended."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_channel_latest"
+msgid "Latest Build"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:update_channel_latest_desc"
+msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

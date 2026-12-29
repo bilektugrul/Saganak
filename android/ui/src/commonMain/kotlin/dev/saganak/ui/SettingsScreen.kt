@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import dev.saganak.core.DnsMode
 import dev.saganak.core.ProxyMode
 import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.saganak.data.DownloadQueue
@@ -93,6 +94,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import dev.saganak.core.ffi.FfiServerRecord
+import dev.saganak.core.ffi.FfiUpdateAnswer
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -135,6 +137,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,6 +157,7 @@ import dev.saganak.core.HelperStatus
 import dev.saganak.core.YtdlpInstall
 import dev.saganak.engine.Format
 import dev.saganak.data.ConflictPolicy
+import dev.saganak.data.UpdateChannel
 import dev.saganak.data.UpdateCheck
 import dev.saganak.data.YtdlpChannel
 import dev.saganak.data.ListDensity
@@ -728,26 +734,79 @@ private fun AppearanceSection(s: Settings, update: Update) {
     }
 }
 
+private fun updateChannelTitle(c: UpdateChannel) = when (c) {
+    UpdateChannel.RELEASE -> Res.string.update_channel_release
+    UpdateChannel.LATEST -> Res.string.update_channel_latest
+}
+
+private fun updateChannelDesc(c: UpdateChannel) = when (c) {
+    UpdateChannel.RELEASE -> Res.string.update_channel_release_desc
+    UpdateChannel.LATEST -> Res.string.update_channel_latest_desc
+}
+
+/** What a look for updates on [channel] found, in words. */
+private suspend fun updateStatus(answer: FfiUpdateAnswer, channel: UpdateChannel, platform: PlatformUi): String {
+    val offer = answer.offer
+    val build = offer?.build
+    return when {
+        build != null -> getString(Res.string.update_build_available, build.commit.take(7))
+        offer != null -> getString(Res.string.update_available, offer.version)
+        answer.note == "NO_BUILD" -> getString(Res.string.update_no_build)
+        answer.note == "UNNUMBERED" -> getString(Res.string.update_unnumbered)
+        channel == UpdateChannel.LATEST -> getString(Res.string.update_build_none, platform.appVersion)
+        platform.developmentBuild -> getString(Res.string.update_stay)
+        else -> getString(Res.string.update_none, platform.appVersion)
+    }
+}
+
+/** The channel updates come from; choosing one looks for updates on it. */
+@Composable
+private fun UpdateChannelRows(vm: MainViewModel, s: Settings) {
+    val platform = LocalPlatformUi.current
+    var status by remember { mutableStateOf("") }
+    var asked by remember { mutableIntStateOf(0) }
+    var looked by remember { mutableStateOf(s.updateChannel to 0) }
+    LaunchedEffect(s.updateChannel, asked) {
+        val look = s.updateChannel to asked
+        if (look == looked) return@LaunchedEffect
+        looked = look
+        status = ""
+        val found = vm.checkUpdate(platform.installed)
+        ensureActive()
+        status = found.fold(
+            onSuccess = { updateStatus(it, s.updateChannel, platform) },
+            onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
+        )
+    }
+    Column {
+        Label(stringResource(Res.string.update_channel))
+        for (c in UpdateChannel.entries) {
+            ChoiceRow(stringResource(updateChannelTitle(c)), stringResource(updateChannelDesc(c)), s.updateChannel == c) {
+                vm.updateSettings { it.copy(updateChannel = c) }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { asked++ }) { Text(stringResource(Res.string.update_check_now)) }
+            Text(
+                status,
+                Modifier.weight(1f).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Composable
 private fun GeneralSection(vm: MainViewModel, s: Settings) {
-    val platform = LocalPlatformUi.current
-    val scope = rememberCoroutineScope()
-    var updateStatus by remember { mutableStateOf<String?>(null) }
     LanguagePicker()
     ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         vm.updateSettings { it.copy(clipboardDetection = v) }
     }
-    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, updateStatus ?: stringResource(Res.string.update_check_desc)) { v ->
+    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, stringResource(Res.string.update_check_desc)) { v ->
         vm.updateSettings { it.copy(checkUpdates = v) }
     }
-    TextButton(onClick = {
-        scope.launch {
-            updateStatus = vm.checkUpdate(platform.installed).map { it.offer }.fold(
-                onSuccess = { r -> if (r == null) getString(Res.string.update_none, platform.appVersion) else getString(Res.string.update_available, r.version) },
-                onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
-            )
-        }
-    }) { Text(stringResource(Res.string.update_check_now)) }
+    UpdateChannelRows(vm, s)
     var confirmStats by remember { mutableStateOf(false) }
     ToggleRow(stringResource(Res.string.settings_stats_record), s.statsRecord, stringResource(Res.string.settings_stats_record_desc)) { v ->
         vm.updateSettings { it.copy(statsRecord = v) }

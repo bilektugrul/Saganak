@@ -696,6 +696,12 @@
     <string name="backup_failed">Yedek kaydedilemedi ya da okunamadı</string>
     <string name="backup_restored">Yedek geri yüklendi · %1$d indirme eklendi</string>
     <string name="update_available">Sağanak %1$s çıktı</string>
+    <string name="update_build_available">%1$s son derlemesi çıktı</string>
+    <plurals name="update_changes">
+        <item quantity="one">%1$d değişiklik</item>
+        <item quantity="other">%1$d değişiklik</item>
+    </plurals>
+    <string name="update_what_changed">Neler değişti</string>
     <string name="update_hint">İndirilir, ardından sistemin kurulum ekranı açılır.</string>
     <string name="update_downloading">İndiriliyor…</string>
     <string name="update_later">Sonra</string>
@@ -704,6 +710,15 @@
     <string name="update_check_desc">GitHub'da daha yeni bir Sağanak arar</string>
     <string name="update_check_now">Şimdi denetle</string>
     <string name="update_none">En yeni sürüm sizde (%1$s)</string>
+    <string name="update_build_none">En yeni derleme sizde (%1$s)</string>
+    <string name="update_no_build">Bu cihaz için henüz son derleme yok</string>
+    <string name="update_unnumbered">Bu derlemenin numarası yok, son derlemeyle karşılaştırılamıyor</string>
+    <string name="update_stay">Sonraki sürüme kadar bu derlemede kalırsınız</string>
+    <string name="update_channel">Sürüm kanalı</string>
+    <string name="update_channel_release">Yayınlanan sürüm</string>
+    <string name="update_channel_release_desc">Sürüm notlarıyla yayınlanan, tamamlanmış sürümler. Önerilir.</string>
+    <string name="update_channel_latest">Son derleme</string>
+    <string name="update_channel_latest_desc">Testlerden geçen en yeni derleme. Yarım özellikler ve yeni hatalar içerebilir; önce yedek alın.</string>
     <string name="update_failed">Güncellemeler denetlenemedi: %1$s</string>
     <string name="update_download_failed">Güncelleme indirilemedi: %1$s</string>
     <string name="settings_proxy">Vekil sunucu</string>

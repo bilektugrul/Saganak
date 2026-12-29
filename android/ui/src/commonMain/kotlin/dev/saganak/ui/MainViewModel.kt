@@ -37,6 +37,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -100,6 +103,12 @@ class MainViewModel(
                 val ids = items.mapTo(HashSet()) { it.id }
                 selection.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
             }
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            settings.map { it.updateChannel }.distinctUntilChanged().drop(1).collect { controller.dismissUpdate() }
         }
     }
 

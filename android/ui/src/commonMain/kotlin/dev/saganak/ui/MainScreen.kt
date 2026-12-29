@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
@@ -448,18 +449,23 @@ fun MainScreen(
             AnimatedVisibility(update != null) {
                 val r = update
                 if (r != null) UpdateBanner(
-                    version = r.version,
+                    release = r,
+                    installed = platform.installed.build,
                     busy = updating,
                     onUpdate = {
                         updating = true
                         updateScope.launch {
                             vm.downloadUpdate(r, platform.updateDir)
-                                .onSuccess { platform.installApk(it) }
-                                .onFailure { e -> platform.toast(getString(Res.string.update_download_failed, e.message ?: "")) }
+                                .onSuccess { if (vm.update.value == r) platform.installApk(it) }
+                                .onFailure { e ->
+                                    platform.toast(getString(Res.string.update_download_failed, e.message ?: ""))
+                                    if (r.build != null) vm.checkUpdate(platform.installed)
+                                }
                             updating = false
                         }
                     },
                     onLater = { vm.dismissUpdate() },
+                    onChanges = { uri.openUri(r.page) },
                 )
             }
             AnimatedVisibility(waiting > putOff) {
@@ -617,7 +623,9 @@ fun sortLabel(order: SortOrder) = stringResource(
 )
 
 @Composable
-private fun UpdateBanner(version: String, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit) {
+private fun UpdateBanner(release: FfiRelease, installed: UInt?, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit, onChanges: () -> Unit) {
+    val build = release.build
+    val title = if (build != null) stringResource(Res.string.update_build_available, build.commit.take(7)) else stringResource(Res.string.update_available, release.version)
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -625,8 +633,13 @@ private fun UpdateBanner(version: String, busy: Boolean, onUpdate: () -> Unit, o
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.SystemUpdate, null)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(stringResource(Res.string.update_available, version), style = MaterialTheme.typography.labelLarge)
+                Text(title, style = MaterialTheme.typography.labelLarge)
+                if (build != null && installed != null) {
+                    val changes = (build.number - installed).toInt()
+                    Text(pluralStringResource(Res.plurals.update_changes, changes, changes), style = MaterialTheme.typography.bodySmall)
+                }
                 Text(stringResource(if (busy) Res.string.update_downloading else Res.string.update_hint), style = MaterialTheme.typography.bodySmall)
+                if (!busy) TextButton(onClick = onChanges, contentPadding = PaddingValues(0.dp)) { Text(stringResource(Res.string.update_what_changed)) }
             }
             if (busy) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
