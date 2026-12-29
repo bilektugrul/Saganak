@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -623,6 +625,7 @@ fun sortLabel(order: SortOrder) = stringResource(
     }
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UpdateBanner(release: FfiRelease, installed: UInt?, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit, onChanges: () -> Unit) {
     val build = release.build
@@ -631,7 +634,7 @@ private fun UpdateBanner(release: FfiRelease, installed: UInt?, busy: Boolean, o
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
-        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = if (busy) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.SystemUpdate, null)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.labelLarge)
@@ -640,11 +643,12 @@ private fun UpdateBanner(release: FfiRelease, installed: UInt?, busy: Boolean, o
                     Text(pluralStringResource(Res.plurals.update_changes, changes, changes), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(stringResource(if (busy) Res.string.update_downloading else Res.string.update_hint), style = MaterialTheme.typography.bodySmall)
-                if (!busy) TextButton(onClick = onChanges, contentPadding = PaddingValues(0.dp)) { Text(stringResource(Res.string.update_what_changed)) }
             }
-            if (busy) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+        if (!busy) {
+            FlowRow(Modifier.padding(start = 40.dp, end = 8.dp, bottom = 4.dp)) {
+                TextButton(onClick = onChanges) { Text(stringResource(Res.string.update_what_changed)) }
                 TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
                 TextButton(onClick = onUpdate) { Text(stringResource(Res.string.update_install)) }
             }
