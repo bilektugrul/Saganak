@@ -336,10 +336,10 @@ export component DownloadLine inherits TableRow {
     accessible-role: list-item;
     accessible-label: root.item.name;
     accessible-description: root.gone ? root.gone-state
-        : Labels.status(root.item.status)
-            + (root.item.indeterminate || root.finished ? "" : " · " + @tr("Percent" => "{}%", floor(root.item.progress * 100 + 0.001)))
+        : root.state-text
+            + (root.item.indeterminate || root.finished || root.item.checking >= 0 ? "" : " · " + @tr("Percent" => "{}%", floor(root.item.progress * 100 + 0.001)))
             + (root.item.speed != "" ? " · " + root.item.speed : "")
-            + (root.item.eta != "" ? " · " + root.item.eta : "");
+            + (root.item.eta != "" && !root.item.recording ? " · " + root.item.eta : "");
     accessible-item-selectable: true;
     accessible-item-selected: root.item.selected;
     accessible-item-index: root.index;
