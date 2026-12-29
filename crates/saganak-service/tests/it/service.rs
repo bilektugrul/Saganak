@@ -11,7 +11,7 @@ use saganak_domain::log::LogFilter;
 use saganak_domain::network::{NetType, NetworkState};
 use saganak_domain::output::{Clip, Container};
 use saganak_domain::request::RequestOptions;
-use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_domain::settings::{DeleteMode, Settings, UpdateChannel};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_domain::stats::{StatsPeriod, StatsReport};
 use saganak_engine::now_ms;
@@ -1201,6 +1201,28 @@ async fn a_backup_leaves_the_pairing_code_alone() {
         assert!(s.receive_links && !s.remote_control && !s.accept_requests);
         assert_eq!(s.remote_code, "111222");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_leaves_the_update_channel_alone() {
+    let mut kept = Vec::new();
+    for (from, here) in [
+        (UpdateChannel::Latest, UpdateChannel::Release),
+        (UpdateChannel::Release, UpdateChannel::Latest),
+    ] {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let app = start(dir.path(), ONLINE, |s| {
+            s.update_channel = from;
+            s.max_concurrent = 7;
+        });
+        let text = app.service.export_backup(true, false, false);
+        let other_dir = saganak_tempdir::tempdir().unwrap();
+        let other = start(other_dir.path(), ONLINE, |s| s.update_channel = here);
+        other.service.import_backup(&text, true, false, false).unwrap();
+        let s = other.service.settings();
+        kept.push((s.update_channel, s.max_concurrent));
+    }
+    assert_eq!(kept, [(UpdateChannel::Release, 7), (UpdateChannel::Latest, 7)]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

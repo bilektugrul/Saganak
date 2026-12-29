@@ -65,6 +65,16 @@ text_enum! {
 }
 
 text_enum! {
+    /// What Sağanak offers as its own update: finished versions, or also the newest build that passed its tests.
+    #[derive(Default)]
+    pub enum UpdateChannel {
+        #[default]
+        Release = "RELEASE",
+        Latest = "LATEST",
+    }
+}
+
+text_enum! {
     /// How often to look for a newer helper program.
     #[derive(Default)]
     pub enum UpdateCheck {
@@ -338,6 +348,8 @@ pub struct Settings {
     pub default_queue: Option<String>,
     /// Look for a newer Sağanak on GitHub at start.
     pub check_updates: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub update_channel: UpdateChannel,
     /// Offer the browser extension at start while no browser has it.
     pub extension_offer_at_start: bool,
     /// The yt-dlp to use instead of Sağanak's own copy.
@@ -572,6 +584,7 @@ impl Default for Settings {
             queues: Vec::new(),
             default_queue: None,
             check_updates: true,
+            update_channel: UpdateChannel::Release,
             extension_offer_at_start: true,
             ytdlp_path: None,
             node_path: None,
@@ -702,6 +715,19 @@ mod tests {
         let partial: Settings = serde_json::from_str(r#"{"max_concurrent":5,"unknown_future_field":1}"#).unwrap();
         assert_eq!(partial.max_concurrent, 5);
         assert_eq!(partial.default_connections, 8);
+    }
+
+    #[test]
+    fn an_unknown_update_channel_means_releases() {
+        let channel = |json: &str| serde_json::from_str::<Settings>(json).unwrap().update_channel;
+        assert_eq!(
+            [
+                channel(r#"{"update_channel":"LATEST"}"#),
+                channel(r#"{"update_channel":"SOMETHING"}"#),
+                channel("{}"),
+            ],
+            [UpdateChannel::Latest, UpdateChannel::Release, UpdateChannel::Release]
+        );
     }
 
     #[test]

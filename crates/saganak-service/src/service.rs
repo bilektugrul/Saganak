@@ -914,7 +914,8 @@ impl DownloadService {
 
     /// Restores what the backup holds of what was asked for: the settings replace the current ones, and downloads
     /// not already in the list are added (unfinished ones paused), and so are statistics. Whether this device takes links, with which
-    /// code, and whether it asks first stay as they are. Returns how many downloads were added.
+    /// code, whether it asks first and which updates it is offered stay as they are. Returns how many downloads were
+    /// added.
     pub fn import_backup(
         &self,
         text: &str,
@@ -930,6 +931,7 @@ impl DownloadService {
                     accept_requests: current.accept_requests,
                     remote_control: current.remote_control,
                     remote_code: std::mem::take(&mut current.remote_code),
+                    update_channel: current.update_channel,
                     torrent_bind_adapter: current.torrent_bind_adapter.take(),
                     torrent_ip_filter_path: current.torrent_ip_filter_path.take(),
                     ..s

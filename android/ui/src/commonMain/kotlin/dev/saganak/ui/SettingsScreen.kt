@@ -208,7 +208,7 @@ enum class SettingsCategory(val section: SettingsSection) {
     fun reset(settings: Settings): Settings? {
         val d = DEFAULTS
         return when (this) {
-            GENERAL -> settings.copy(clipboardDetection = d.clipboardDetection, checkUpdates = d.checkUpdates, statsRecord = d.statsRecord)
+            GENERAL -> settings.copy(clipboardDetection = d.clipboardDetection, checkUpdates = d.checkUpdates, updateChannel = d.updateChannel, statsRecord = d.statsRecord)
             APPEARANCE -> settings.copy(
                 themeMode = d.themeMode, density = d.density, cornerRadius = d.cornerRadius, uiScale = d.uiScale,
                 showSegmentMap = d.showSegmentMap, dynamicColor = d.dynamicColor, accent = d.accent,

@@ -7,7 +7,7 @@ use saganak_domain::network::NetType;
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
 use saganak_domain::settings::{
     ConflictPolicy, DeleteMode, DnsMode, DnsProtocol, DnsProvider, ListColumn, ListDensity, ProxyMode, Settings,
-    ThemeMode, UserAgentPreset,
+    ThemeMode, UpdateChannel, UserAgentPreset,
 };
 use saganak_i18n::texts;
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -19,6 +19,7 @@ use crate::{AgentItem, LibraryItem, SearchEntry, SettingsState};
 const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
+const UPDATE_CHANNELS: [UpdateChannel; 2] = [UpdateChannel::Release, UpdateChannel::Latest];
 const DENSITIES: [ListDensity; 3] = [ListDensity::Compact, ListDensity::Normal, ListDensity::Comfortable];
 use super::shortcuts::SCALES;
 /// Square, slightly rounded and rounded corners.
@@ -128,6 +129,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.language = d.language;
             s.clipboard_detection = d.clipboard_detection;
             s.check_updates = d.check_updates;
+            s.update_channel = d.update_channel;
             s.stats_record = d.stats_record;
             s.close_to_tray = d.close_to_tray;
             s.prevent_sleep = d.prevent_sleep;
@@ -289,6 +291,7 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
                 .copied()
                 .unwrap_or(100);
         }
+        "update-channel" => s.update_channel = pick(&UPDATE_CHANNELS, v).unwrap_or_default(),
         "accent" => s.accent = u32::try_from(v).unwrap_or(0),
         "max-concurrent" => s.max_concurrent = small(v).max(1),
         "connections" => s.default_connections = u16::try_from(v).unwrap_or(8).max(1),
@@ -887,8 +890,13 @@ mod tests {
         set_int(&mut s, "corner", 2);
         assert_eq!(s.corner_radius, 32);
         set_bool(&mut s, "stats-record", false);
+        set_int(&mut s, "update-channel", 1);
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((s.stats_record, back.stats_record), (false, true));
+        assert_eq!(
+            (s.update_channel, back.update_channel),
+            (UpdateChannel::Latest, UpdateChannel::Release)
+        );
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
         assert_eq!(back.density, ListDensity::Normal);

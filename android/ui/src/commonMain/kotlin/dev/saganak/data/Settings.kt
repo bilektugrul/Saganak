@@ -71,6 +71,9 @@ val DefaultUserAgents: List<UserAgentPreset> = listOf(
     UserAgentPreset("curl", "curl/8.17.0"),
 )
 
+/** What is offered as an update of Sağanak: finished versions, or also the newest build that passed its tests. */
+enum class UpdateChannel { RELEASE, LATEST }
+
 /** Which of yt-dlp's builds to keep. */
 enum class YtdlpChannel { STABLE, NIGHTLY, MASTER }
 
@@ -129,6 +132,7 @@ data class Settings(
     val categorySubfolders: Boolean = false,
     val ownFolders: Boolean = false,
     val checkUpdates: Boolean = true,
+    val updateChannel: UpdateChannel = UpdateChannel.RELEASE,
     /** Stored for the desktop's start-up offer; the phone has no such window. */
     val extensionOfferAtStart: Boolean = true,
     val conflictPolicy: ConflictPolicy = ConflictPolicy.RENAME,
