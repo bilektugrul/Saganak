@@ -1292,7 +1292,23 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:DropCover"
+msgid "Drop to send"
+msgstr ""
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
 msgid "Drop links to download them"
+msgstr ""
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
+msgid "You choose the device next."
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint

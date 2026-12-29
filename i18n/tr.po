@@ -1309,8 +1309,25 @@ msgstr "İptal"
 
 #: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:DropCover"
+msgid "Drop to send"
+msgstr "Göndermek için bırakın"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
 msgid "Drop links to download them"
 msgstr "İndirmek için bağlantıları bırakın"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
+msgid "You choose the device next."
+msgstr "Hangi cihaza gideceğini sonra seçersiniz."
 
 #: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:ClearButton"

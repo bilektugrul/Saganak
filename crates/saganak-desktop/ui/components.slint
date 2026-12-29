@@ -904,8 +904,10 @@ export component ContextMenu inherits PopupWindow {
     }
 }
 
-/// Laid over the window while links are dragged over it.
+/// Laid over the window while links or files are dragged over it.
 export component DropCover inherits Rectangle {
+    /// How many files are to be sent to a device; 0 for links.
+    in property <int> files;
     background: #00000052;
     Rectangle {
         x: 24px;
@@ -921,14 +923,20 @@ export component DropCover inherits Rectangle {
             spacing: 12px;
             HorizontalLayout {
                 alignment: center;
-                Icon { size: 48px; source: Icons.link; colorize: Theme.on-primary-container; }
+                Icon { size: 48px; source: root.files > 0 ? Icons.devices-o : Icons.link; colorize: Theme.on-primary-container; }
             }
             Text {
-                text: @tr("Drop links to download them");
+                text: root.files > 0 ? @tr("Drop to send") : @tr("Drop links to download them");
                 horizontal-alignment: center;
                 color: Theme.on-primary-container;
                 font-size: Type.title;
                 font-weight: Type.semibold;
+            }
+            if root.files > 0: Text {
+                text: @tr("{n} file" | "{n} files" % root.files) + " · " + @tr("You choose the device next.");
+                horizontal-alignment: center;
+                color: Theme.on-primary-container;
+                font-size: Type.body;
             }
         }
     }

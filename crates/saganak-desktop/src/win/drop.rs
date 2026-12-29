@@ -1,5 +1,5 @@
-//! Links and link lists dropped onto a window from other apps: text, a browser's link, `.url`, `.txt` and `.torrent`
-//! files.
+//! What is dropped onto a window from other apps: links as text, a browser's link, `.url`, `.txt` and `.torrent` files,
+//! and other files for paired devices.
 
 #![allow(
     clippy::ref_as_ptr,
@@ -7,7 +7,7 @@
     reason = "in the code `#[implement]` writes"
 )]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use windows::Win32::Foundation::{HGLOBAL, HWND, POINTL};
@@ -25,10 +25,25 @@ use windows::core::{Ref, implement, w};
 /// Files larger than this are not read for links.
 const MAX_LIST: u64 = 1024 * 1024;
 
-/// What a drop hands back: whether something droppable hovers, and the dropped text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hover {
+    None,
+    Links,
+    /// How many files there are to send.
+    Files(usize),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Dropped {
+    Links(String),
+    Files(Vec<PathBuf>),
+}
+
 pub struct Handlers {
-    pub hover: Box<dyn Fn(bool)>,
-    pub dropped: Box<dyn Fn(String)>,
+    pub hover: Box<dyn Fn(Hover)>,
+    pub dropped: Box<dyn Fn(Dropped)>,
+    /// Whether files without links can be sent somewhere.
+    pub sends: Box<dyn Fn() -> bool>,
 }
 
 /// The address in an Internet Shortcut (`.url`) file.
@@ -53,7 +68,7 @@ fn is_torrent(path: &Path) -> bool {
 
 /// The text the dropped files give: the address of each `.url` file, the contents of each `.txt` file and the path of
 /// each `.torrent` file.
-pub fn files_text(paths: &[std::path::PathBuf]) -> String {
+pub fn files_text(paths: &[PathBuf]) -> String {
     let mut out = Vec::new();
     for path in paths {
         if is_torrent(path) {
@@ -79,8 +94,29 @@ fn too_big(path: &Path) -> bool {
 }
 
 /// Whether the files could carry links or are torrents.
-fn droppable_files(paths: &[std::path::PathBuf]) -> bool {
+fn droppable_files(paths: &[PathBuf]) -> bool {
     paths.iter().any(|p| is_torrent(p) || has_extension(p, &["url", "txt"]))
+}
+
+/// What files dragged over the window would do, by their names alone; looking at them could wait for a slow network.
+fn hovering(paths: &[PathBuf], sends: bool) -> Hover {
+    if droppable_files(paths) {
+        Hover::Links
+    } else if sends && !paths.is_empty() {
+        Hover::Files(paths.len())
+    } else {
+        Hover::None
+    }
+}
+
+/// The links in the dropped files, or the files themselves when there are none and they can be sent.
+fn taken(paths: Vec<PathBuf>, sends: bool) -> Option<Dropped> {
+    let text = files_text(&paths);
+    if !offers_nothing(&text) {
+        return Some(Dropped::Links(text));
+    }
+    let files: Vec<PathBuf> = paths.into_iter().filter(|p| sends && p.is_file()).collect();
+    (!files.is_empty()).then_some(Dropped::Files(files))
 }
 
 fn offers_nothing(text: &str) -> bool {
@@ -121,7 +157,7 @@ fn global_text(memory: HGLOBAL) -> Option<String> {
     }
 }
 
-fn global_files(memory: HGLOBAL) -> Vec<std::path::PathBuf> {
+fn global_files(memory: HGLOBAL) -> Vec<PathBuf> {
     // SAFETY: as in `global_text`; DragQueryFileW reads the locked DROPFILES block, each name into a buffer of the
     // length it reports.
     unsafe {
@@ -136,7 +172,7 @@ fn global_files(memory: HGLOBAL) -> Vec<std::path::PathBuf> {
             let len = DragQueryFileW(drop, i, None) as usize;
             let mut buf = vec![0u16; len + 1];
             let got = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
-            paths.push(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..got.min(len)])));
+            paths.push(PathBuf::from(String::from_utf16_lossy(&buf[..got.min(len)])));
         }
         let _ = GlobalUnlock(memory);
         paths
@@ -160,21 +196,21 @@ fn read(data: &IDataObject, cf: u16) -> Option<Read> {
 }
 
 impl Target {
-    /// The links' text, or the files that may hold links.
+    /// The links' text, or the files that may hold links or can be sent.
     fn content(&self, data: &IDataObject) -> Option<Read> {
         [self.link_format, CF_UNICODETEXT.0, CF_HDROP.0]
             .into_iter()
             .filter_map(|cf| read(data, cf))
             .find(|r| match r {
                 Read::Text(t) => !offers_nothing(t),
-                Read::Files(f) => droppable_files(f),
+                Read::Files(f) => hovering(f, (self.handlers.sends)()) != Hover::None,
             })
     }
 }
 
 enum Read {
     Text(String),
-    Files(Vec<std::path::PathBuf>),
+    Files(Vec<PathBuf>),
 }
 
 fn set_effect(effect: *mut DROPEFFECT, value: DROPEFFECT) {
@@ -192,9 +228,14 @@ impl IDropTarget_Impl for Target_Impl {
         _pt: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
-        let ok = data.as_ref().and_then(|d| self.content(d)).is_some();
-        set_effect(effect, if ok { DROPEFFECT_COPY } else { DROPEFFECT_NONE });
-        (self.handlers.hover)(ok);
+        let hover = match data.as_ref().and_then(|d| self.content(d)) {
+            Some(Read::Text(_)) => Hover::Links,
+            Some(Read::Files(f)) => hovering(&f, (self.handlers.sends)()),
+            None => Hover::None,
+        };
+        let none = hover == Hover::None;
+        set_effect(effect, if none { DROPEFFECT_NONE } else { DROPEFFECT_COPY });
+        (self.handlers.hover)(hover);
         Ok(())
     }
 
@@ -217,7 +258,7 @@ impl IDropTarget_Impl for Target_Impl {
     }
 
     fn DragLeave(&self) -> windows::core::Result<()> {
-        (self.handlers.hover)(false);
+        (self.handlers.hover)(Hover::None);
         Ok(())
     }
 
@@ -228,17 +269,17 @@ impl IDropTarget_Impl for Target_Impl {
         _pt: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
-        (self.handlers.hover)(false);
-        let text = match data.as_ref().and_then(|d| self.content(d)) {
-            Some(Read::Text(t)) => t,
-            Some(Read::Files(f)) => files_text(&f),
-            None => String::new(),
+        (self.handlers.hover)(Hover::None);
+        let dropped = match data.as_ref().and_then(|d| self.content(d)) {
+            Some(Read::Text(t)) => Some(Dropped::Links(t)),
+            Some(Read::Files(f)) => taken(f, (self.handlers.sends)()),
+            None => None,
         };
-        if offers_nothing(&text) {
-            set_effect(effect, DROPEFFECT_NONE);
-        } else {
+        if let Some(dropped) = dropped {
             set_effect(effect, DROPEFFECT_COPY);
-            (self.handlers.dropped)(text);
+            (self.handlers.dropped)(dropped);
+        } else {
+            set_effect(effect, DROPEFFECT_NONE);
         }
         Ok(())
     }
@@ -291,7 +332,7 @@ mod tests {
     #[cfg(feature = "torrent")]
     #[test]
     fn takes_torrent_files_by_their_path() {
-        let paths = [r"C:\dl\a.torrent", r"C:\dl\B.TORRENT", r"C:\dl\x.bin"].map(std::path::PathBuf::from);
+        let paths = [r"C:\dl\a.torrent", r"C:\dl\B.TORRENT", r"C:\dl\x.bin"].map(PathBuf::from);
         assert!(droppable_files(&paths[..1]));
         let text = files_text(&paths);
         assert_eq!(text, "C:\\dl\\a.torrent\nC:\\dl\\B.TORRENT");

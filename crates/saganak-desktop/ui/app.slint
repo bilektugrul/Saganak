@@ -223,6 +223,8 @@ export component AppWindow inherits Window {
     in property <string> clipboard-url;
     /// Links from another app are being dragged over the window.
     in property <bool> drop-hover;
+    /// How many of what hovers are files to send.
+    in property <int> drop-files;
     callback toggle-select(int);
     callback row-clicked(int, bool, bool);
     callback list-step(int, int, bool, bool);
@@ -931,5 +933,5 @@ export component AppWindow inherits Window {
         action: root.snack-action;
         action-clicked => { root.snack-clicked(); }
     }
-    if root.drop-hover: DropCover { }
+    if root.drop-hover: DropCover { files: root.drop-files; }
 }

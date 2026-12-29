@@ -616,26 +616,43 @@ impl Presenter {
     }
 }
 
-/// Opens the add form with links dropped from other apps, and shows a cover while they hover.
+/// Opens the add form with links dropped from other apps, or the box that sends files, and shows a cover while they
+/// hover.
 #[cfg(windows)]
 fn install_drop(w: &crate::AppWindow, hwnd: isize) {
+    use slint::Model;
+
+    use crate::os::drop::{Dropped, Hover};
+
     let hover = w.as_weak();
     let dropped = w.as_weak();
+    let sends = w.as_weak();
     crate::os::drop::install(
         hwnd,
         crate::os::drop::Handlers {
-            hover: Box::new(move |on| {
+            hover: Box::new(move |over| {
                 if let Some(w) = hover.upgrade() {
-                    w.set_drop_hover(on);
+                    let files = if let Hover::Files(n) = over { n } else { 0 };
+                    w.set_drop_files(i32::try_from(files).unwrap_or(i32::MAX));
+                    w.set_drop_hover(over != Hover::None);
                 }
             }),
-            dropped: Box::new(move |text| {
+            dropped: Box::new(move |what| {
                 let weak = dropped.clone();
-                slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-                    if let Some(w) = weak.upgrade() {
-                        w.invoke_add(text.into());
+                slint::Timer::single_shot(std::time::Duration::ZERO, move || match what {
+                    Dropped::Links(text) => {
+                        if let Some(w) = weak.upgrade() {
+                            w.invoke_add(text.into());
+                        }
                     }
+                    Dropped::Files(files) => super::with_presenter(|p| p.send_paths(files)),
                 });
+            }),
+            sends: Box::new(move || {
+                sends.upgrade().is_some_and(|w| {
+                    let any = w.global::<crate::DevicesState>().get_file_targets().row_count() > 0;
+                    any && (!w.get_modal_open() || w.global::<crate::SendFilesState>().get_open())
+                })
             }),
         },
     );
@@ -648,12 +665,17 @@ pub(super) fn install_add_drop(w: &crate::AddWindow, hwnd: isize) {
     crate::os::drop::install(
         hwnd,
         crate::os::drop::Handlers {
-            hover: Box::new(move |on| {
+            hover: Box::new(move |over| {
                 if let Some(w) = hover.upgrade() {
-                    w.set_drop_hover(on);
+                    w.set_drop_hover(over != crate::os::drop::Hover::None);
                 }
             }),
-            dropped: Box::new(|text| super::later(move |p| p.open_links(text))),
+            dropped: Box::new(|what| {
+                if let crate::os::drop::Dropped::Links(text) = what {
+                    super::later(move |p| p.open_links(text));
+                }
+            }),
+            sends: Box::new(|| false),
         },
     );
 }
