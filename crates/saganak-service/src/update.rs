@@ -120,9 +120,17 @@ pub fn newest_extension(json: &str) -> Option<ExtensionRelease> {
         .max_by_key(|r| parts(&r.version))
 }
 
-const ABIS: [&str; 4] = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"];
+/// How release file names end, and the Android ABI each ending is for.
+const ABIS: [(&str, &str); 6] = [
+    ("arm64-v8a", "arm64-v8a"),
+    ("arm64", "arm64-v8a"),
+    ("armeabi-v7a", "armeabi-v7a"),
+    ("armv7", "armeabi-v7a"),
+    ("x86_64", "x86_64"),
+    ("x86", "x86"),
+];
 
-/// The Android ABI this program was built for, as release file names spell it.
+/// The Android ABI this program was built for.
 fn own_abi() -> Option<&'static str> {
     match std::env::consts::ARCH {
         "aarch64" => Some("arm64-v8a"),
@@ -135,7 +143,9 @@ fn own_abi() -> Option<&'static str> {
 
 fn abi_of(name: &str) -> Option<&'static str> {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    ABIS.into_iter().find(|abi| stem.ends_with(&format!("-{abi}")))
+    ABIS.into_iter()
+        .find(|(ending, _)| stem.ends_with(&format!("-{ending}")))
+        .map(|(_, abi)| abi)
 }
 
 /// The installer to download: one built for this device's ABI, else one for every ABI.
@@ -221,6 +231,29 @@ mod tests {
         )
         .unwrap();
         assert!(pick_for(only_split, ".apk", Some("x86_64")).is_none());
+    }
+
+    #[test]
+    fn picks_the_installer_by_the_short_abi_names() {
+        let picked = [
+            Some("arm64-v8a"),
+            Some("armeabi-v7a"),
+            Some("x86_64"),
+            Some("x86"),
+            None,
+        ]
+        .map(|abi| {
+            let assets = serde_json::from_str::<Vec<GhAsset>>(
+                r#"[
+                {"name":"Saganak-0.8.0-arm64.apk","browser_download_url":"arm64"},
+                {"name":"Saganak-0.8.0-armv7.apk","browser_download_url":"armv7"},
+                {"name":"Saganak-0.8.0-x86_64.apk","browser_download_url":"x64"},
+                {"name":"Saganak-0.8.0.apk","browser_download_url":"all"}]"#,
+            )
+            .unwrap();
+            pick_for(assets, ".apk", abi).unwrap().browser_download_url
+        });
+        assert_eq!(picked, ["arm64", "armv7", "x64", "all", "all"]);
     }
 
     #[test]
