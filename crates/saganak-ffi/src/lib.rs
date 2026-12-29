@@ -123,6 +123,8 @@ pub trait Listener: Send + Sync {
     fn devices_changed(&self);
     /// Running downloads' progress, about twice a second.
     fn live(&self, stats: Vec<FfiLive>);
+    /// The files going to paired devices now, about once a second; empty when none do any more.
+    fn sending(&self, now: Vec<devices::FfiSending>);
     fn log_changed(&self);
     /// The connection changed; what keeps downloads waiting may be another network now.
     fn network_changed(&self);
@@ -716,6 +718,14 @@ fn forward(
             to.live(stats);
         }
     });
+    let mut flowing = service.sending();
+    let to = Arc::clone(listener);
+    let sending = rt.spawn(async move {
+        while flowing.changed().await.is_ok() {
+            let now = flowing.borrow_and_update().iter().map(Into::into).collect();
+            to.sending(now);
+        }
+    });
     let mut log = service.logger().version();
     let to = Arc::clone(listener);
     let logs = rt.spawn(async move {
@@ -737,7 +747,7 @@ fn forward(
             to.network_changed();
         }
     });
-    vec![changes, figures, logs, totals, connection]
+    vec![changes, figures, sending, logs, totals, connection]
 }
 
 /// Running the core's own tests needs no Android.

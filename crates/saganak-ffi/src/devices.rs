@@ -5,7 +5,9 @@ use std::sync::Arc;
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::SentRequest;
 use saganak_ipc::{AddMessage, Item};
-use saganak_service::{Device, DeviceKind, Found, PairView, RefusedFiles, sendable_item, sendable_torrent};
+use saganak_service::{
+    Device, DeviceKind, Found, PairView, RefusedFiles, SendingStats, sendable_item, sendable_torrent,
+};
 
 use crate::records::FfiDownload;
 use crate::{Core, CoreError, failed};
@@ -132,6 +134,31 @@ pub struct FfiSentOffer {
     pub done: u64,
     pub paused: bool,
     pub failed: bool,
+}
+
+/// Files on their way to a device.
+#[derive(uniffi::Record, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiSending {
+    /// That of [`FfiSent`].
+    pub id: i64,
+    pub done: u64,
+    pub total: u64,
+    /// Bytes per second.
+    pub speed: u64,
+    /// Whether a connection carries one of them now.
+    pub connected: bool,
+}
+
+impl From<(&i64, &SendingStats)> for FfiSending {
+    fn from((id, s): (&i64, &SendingStats)) -> Self {
+        Self {
+            id: *id,
+            done: s.done,
+            total: s.total,
+            speed: s.speed,
+            connected: s.connected,
+        }
+    }
 }
 
 /// Why no files were sent.

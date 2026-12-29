@@ -8,6 +8,7 @@ import dev.saganak.core.ffi.FfiFound
 import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.core.ffi.FfiRefusedFiles
+import dev.saganak.core.ffi.FfiSending
 import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRequest
@@ -94,6 +95,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _sent = MutableStateFlow<List<FfiSent>>(emptyList())
     /** What was sent to paired devices, newest first. */
     val sent: StateFlow<List<FfiSent>> = _sent.asStateFlow()
+    private val _sending = MutableStateFlow<Map<Long, FfiSending>>(emptyMap())
+    /** The files going to paired devices now, by the ids of [sent]. */
+    val sending: StateFlow<Map<Long, FfiSending>> = _sending.asStateFlow()
     private val _offersOpen = MutableStateFlow(false)
     /** Whether files are offered to a device that hasn't fetched them all. */
     val offersOpen: StateFlow<Boolean> = _offersOpen.asStateFlow()
@@ -465,6 +469,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     override fun live(stats: List<FfiLive>) {
         _live.value = stats.associate { it.id to it.toLive() }
+    }
+
+    override fun sending(now: List<FfiSending>) {
+        _sending.value = now.associateBy { it.id }
     }
 
     override fun torrentLive(changed: List<FfiTorrentLive>, removed: List<Long>) {

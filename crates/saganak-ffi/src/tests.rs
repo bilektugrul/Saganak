@@ -128,6 +128,7 @@ impl Listener for Quiet {
     fn requests_changed(&self) {}
     fn devices_changed(&self) {}
     fn live(&self, _stats: Vec<FfiLive>) {}
+    fn sending(&self, _now: Vec<crate::devices::FfiSending>) {}
     fn log_changed(&self) {}
     fn network_changed(&self) {}
     fn stats_changed(&self) {}

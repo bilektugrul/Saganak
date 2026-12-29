@@ -6,8 +6,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
-import android.net.wifi.WifiManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.saganak.app
@@ -26,8 +24,7 @@ import kotlinx.coroutines.launch
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var wakeLock: PowerManager.WakeLock? = null
-    private var wifiLock: WifiManager.WifiLock? = null
+    private val locks by lazy { TransferLocks(this, "Saganak:download") }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -35,7 +32,7 @@ class DownloadService : Service() {
         super.onCreate()
         isRunning = true
         if (!goForeground()) return
-        acquireLocks()
+        locks.hold(12 * 60 * 60 * 1000L)
         val controller = app.controller
         val notifier = app.notifier
         scope.launch {
@@ -84,22 +81,8 @@ class DownloadService : Service() {
         stopSelf()
     }
 
-    /** So the CPU and Wi-Fi don't sleep and slow the download while the screen is off. */
-    @Suppress("DEPRECATION")
-    private fun acquireLocks() {
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Saganak:download")
-            .apply { setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L) }
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-        else WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        wifiLock = applicationContext.getSystemService(WifiManager::class.java)
-            ?.createWifiLock(mode, "Saganak:download")
-            ?.apply { setReferenceCounted(false); acquire() }
-    }
-
     override fun onDestroy() {
-        runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
-        runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
+        locks.release()
         isRunning = false
         scope.cancel()
         super.onDestroy()
