@@ -672,8 +672,8 @@ mod tests {
         let r = request(1, "Photos", "example.com", 2);
         let mut kept = row(&r, &links, false);
         kept.selected = true;
-        assert!(row(&r, &links, false) != kept);
-        assert!(like_kept(row(&r, &links, false), Some(kept.clone())) == kept);
+        assert_ne!(row(&r, &links, false), kept);
+        assert_eq!(like_kept(row(&r, &links, false), Some(kept.clone())), kept);
         let other = request(2, "Photos", "example.com", 2);
         assert!(!like_kept(row(&other, &links, false), Some(kept)).selected);
     }
