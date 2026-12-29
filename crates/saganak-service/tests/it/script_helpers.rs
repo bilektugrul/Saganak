@@ -64,6 +64,7 @@ fn script_service(dir: &Path, readers: usize, settings: impl FnOnce(&mut Setting
         connected: true,
         unmetered: true,
         kind: None,
+        public: false,
     });
     DownloadService::start(ServiceConfig {
         db,

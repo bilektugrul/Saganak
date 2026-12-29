@@ -60,6 +60,7 @@ pub fn current() -> NetworkState {
             connected: false,
             unmetered: true,
             kind: None,
+            public: false,
         };
     };
     let connected = profile
@@ -82,6 +83,7 @@ pub fn current() -> NetworkState {
         connected,
         unmetered,
         kind: connected.then_some(kind),
+        public: false,
     }
 }
 

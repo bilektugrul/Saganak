@@ -59,6 +59,7 @@ mod tests {
             connected: true,
             unmetered: true,
             kind: Some(kind),
+            public: false,
         };
         assert!(wanted(&on, true, network(NetType::Wifi)));
         assert!(!wanted(&on, false, network(NetType::Wifi)));

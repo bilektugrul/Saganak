@@ -186,6 +186,7 @@ impl Core {
             connected: true,
             unmetered: true,
             kind: Some(NetType::Wifi),
+            public: false,
         });
         let storage = host::AndroidStorage {
             host: Arc::clone(&host),
@@ -340,6 +341,7 @@ impl Core {
             connected,
             unmetered,
             kind: kind.and_then(|k| k.parse().ok()),
+            public: false,
         };
         self.network.send_if_modified(|old| {
             let changed = *old != state;

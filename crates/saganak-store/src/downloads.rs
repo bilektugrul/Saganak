@@ -249,6 +249,7 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<(Download, bool)> {
         Some(names) => NetworkChoice::Own(NetworkRule {
             avoid_metered,
             types: parse_nets(&names),
+            ..NetworkRule::default()
         }),
     };
     let checksum = match row.get::<_, Option<String>>(26)? {
@@ -399,6 +400,7 @@ mod tests {
         d.network = NetworkChoice::Own(NetworkRule {
             avoid_metered: true,
             types: BTreeSet::from([NetType::Wifi]),
+            ..NetworkRule::default()
         });
         d.options = RequestOptions {
             user_agent: Some("UA".into()),

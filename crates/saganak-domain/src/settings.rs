@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
-use crate::network::NetworkRule;
+use crate::network::{NetColumn, NetType, NetworkRule, TransferKind};
 use crate::site_rules::SiteRule;
 use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, ShareAfter, ShareLimits, TorrentProxy};
 
@@ -266,7 +266,28 @@ pub struct Settings {
     pub default_connections: u16,
     /// Bytes per second; 0 for no limit.
     pub global_speed_limit: u64,
+    /// The rule of web downloads; the four below are `None` until a rule is changed, see [`Settings::rule`].
     pub network: NetworkRule,
+    #[serde(
+        deserialize_with = "crate::lenient::value_or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub network_torrent: Option<NetworkRule>,
+    #[serde(
+        deserialize_with = "crate::lenient::value_or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub network_share: Option<NetworkRule>,
+    #[serde(
+        deserialize_with = "crate::lenient::value_or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub network_receive: Option<NetworkRule>,
+    #[serde(
+        deserialize_with = "crate::lenient::value_or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub network_send: Option<NetworkRule>,
     pub auto_retries: u8,
     pub restart_non_resumable: bool,
     pub use_http2: bool,
@@ -437,7 +458,7 @@ pub struct Settings {
     #[serde(deserialize_with = "crate::lenient::or_default")]
     pub torrent_share_after: ShareAfter,
     pub torrent_share_limits: ShareLimits,
-    /// Share on metered connections too.
+    /// Share on metered connections too. Kept for older versions once `network_share` is set.
     pub torrent_seed_metered: bool,
     /// Share while the app isn't visible; phones only.
     pub torrent_seed_in_background: bool,
@@ -535,6 +556,10 @@ impl Default for Settings {
             default_connections: 8,
             global_speed_limit: 0,
             network: NetworkRule::default(),
+            network_torrent: None,
+            network_share: None,
+            network_receive: None,
+            network_send: None,
             auto_retries: 5,
             restart_non_resumable: true,
             use_http2: true,
@@ -689,6 +714,74 @@ impl Settings {
             .and_then(|name| self.user_agents.iter().find(|preset| preset.name == name))
             .map_or(platform, |preset| preset.value.as_str())
     }
+
+    /// The networks a kind of transfer may use. Rules that were never changed come from the settings before them.
+    pub fn rule(&self, kind: TransferKind) -> NetworkRule {
+        let saved = match kind {
+            TransferKind::Web => return self.network.clone(),
+            TransferKind::Torrent => &self.network_torrent,
+            TransferKind::Share => &self.network_share,
+            TransferKind::Receive => &self.network_receive,
+            TransferKind::Send => &self.network_send,
+        };
+        saved.clone().unwrap_or_else(|| match kind {
+            TransferKind::Web | TransferKind::Torrent => self.network.clone(),
+            TransferKind::Share => NetworkRule {
+                avoid_metered: !self.torrent_seed_metered,
+                ..NetworkRule::default()
+            },
+            TransferKind::Receive | TransferKind::Send => NetworkRule {
+                types: [NetType::Wired, NetType::Wifi].into(),
+                ..NetworkRule::default()
+            },
+        })
+    }
+
+    /// Changes one cell of the rules table and leaves the other rows as they are.
+    pub fn set_cell(&mut self, kind: TransferKind, column: NetColumn, on: bool) {
+        self.fill_rules();
+        let row = match kind {
+            TransferKind::Web => &mut self.network,
+            TransferKind::Torrent => self.network_torrent.get_or_insert_default(),
+            TransferKind::Share => self.network_share.get_or_insert_default(),
+            TransferKind::Receive => self.network_receive.get_or_insert_default(),
+            TransferKind::Send => self.network_send.get_or_insert_default(),
+        };
+        row.set(column, on);
+        self.keep_old_names();
+    }
+
+    /// Writes every rule out, so that changing one no longer changes another.
+    pub fn fill_rules(&mut self) {
+        let [torrent, share, receive, send] = [
+            TransferKind::Torrent,
+            TransferKind::Share,
+            TransferKind::Receive,
+            TransferKind::Send,
+        ]
+        .map(|kind| Some(self.rule(kind)));
+        self.network_torrent = torrent;
+        self.network_share = share;
+        self.network_receive = receive;
+        self.network_send = send;
+    }
+
+    /// Versions before the rules table read whether to share on metered connections from a setting of its own.
+    pub fn keep_old_names(&mut self) {
+        if let Some(share) = &self.network_share {
+            self.torrent_seed_metered = !share.avoid_metered;
+        }
+    }
+
+    pub fn reset_rules(&mut self) {
+        let fresh = Self::default();
+        self.network = fresh.network;
+        self.network_torrent = None;
+        self.network_share = None;
+        self.network_receive = None;
+        self.network_send = None;
+        self.torrent_seed_metered = fresh.torrent_seed_metered;
+    }
 }
 
 #[cfg(test)]
@@ -708,6 +801,7 @@ mod tests {
         settings.network = NetworkRule {
             avoid_metered: true,
             types: BTreeSet::from([NetType::Wired]),
+            ..NetworkRule::default()
         };
         settings.storage_dir = Some(r"C:\Downloads".into());
         let text = serde_json::to_string(&settings).unwrap();

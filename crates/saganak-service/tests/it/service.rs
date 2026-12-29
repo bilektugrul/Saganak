@@ -57,11 +57,13 @@ pub const ONLINE: NetworkState = NetworkState {
     connected: true,
     unmetered: true,
     kind: Some(NetType::Wired),
+    public: false,
 };
 pub const OFFLINE: NetworkState = NetworkState {
     connected: false,
     unmetered: false,
     kind: None,
+    public: false,
 };
 
 pub struct App {

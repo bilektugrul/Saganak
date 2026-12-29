@@ -58,6 +58,7 @@ mod tests {
             connected: false,
             unmetered: false,
             kind: None,
+            public: false,
         });
         let service = DownloadService::start(ServiceConfig {
             db,

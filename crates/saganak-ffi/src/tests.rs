@@ -160,6 +160,7 @@ fn a_download_crosses_both_ways_unchanged() {
     d.network = saganak_domain::download::NetworkChoice::Own(saganak_domain::network::NetworkRule {
         avoid_metered: true,
         types: [NetType::Wifi].into_iter().collect(),
+        ..saganak_domain::network::NetworkRule::default()
     });
     d.options.cookies = Some("k=v".into());
     let back: saganak_domain::download::Download = FfiDownload::from(&d).into();

@@ -63,6 +63,7 @@ mod tests {
             connected: true,
             unmetered: true,
             kind,
+            public: false,
         };
         let wired = on(Some(NetType::Wired));
         let off = NetworkState {

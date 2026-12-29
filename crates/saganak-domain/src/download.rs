@@ -173,6 +173,7 @@ impl NetworkChoice {
             Self::Own(rule) => rule.clone(),
             Self::Settings { avoid_metered } => NetworkRule {
                 avoid_metered: settings.avoid_metered || *avoid_metered,
+                avoid_public: settings.avoid_public,
                 types: settings.types.clone(),
             },
         }
@@ -391,8 +392,8 @@ mod tests {
     fn own_network_rule_replaces_settings_and_avoid_metered_adds_to_it() {
         let settings = NetworkRule::default();
         let wired = NetworkRule {
-            avoid_metered: false,
             types: BTreeSet::from([NetType::Wired]),
+            ..NetworkRule::default()
         };
         assert_eq!(NetworkChoice::Own(wired.clone()).effective(&settings), wired);
         assert!(

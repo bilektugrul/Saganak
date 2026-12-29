@@ -54,6 +54,7 @@ fn start_online(dir: &Path) -> (DownloadService, watch::Sender<NetworkState>) {
         connected: true,
         unmetered: true,
         kind: Some(NetType::Wired),
+        public: false,
     });
     let service = DownloadService::start(ServiceConfig {
         db,

@@ -48,6 +48,7 @@ fn start(dir: &Path) -> (DownloadService, Arc<Database>) {
         connected: true,
         unmetered: true,
         kind: Some(NetType::Wired),
+        public: false,
     });
     std::mem::forget(network);
     let service = DownloadService::start(ServiceConfig {
