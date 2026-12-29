@@ -221,3 +221,17 @@ pub fn open_url(url: &str) {
             .spawn();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::file_uri;
+
+    #[test]
+    fn file_addresses_escape_what_dbus_send_would_split() {
+        assert_eq!(file_uri(b"/home/a-b_c.d~e/x1"), "file:///home/a-b_c.d~e/x1");
+        assert_eq!(
+            file_uri("/a b/\u{15f},#%.zip".as_bytes()),
+            "file:///a%20b/%C5%9F%2C%23%25.zip"
+        );
+    }
+}

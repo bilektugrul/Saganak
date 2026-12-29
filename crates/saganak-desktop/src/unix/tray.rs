@@ -189,3 +189,15 @@ pub fn notify(title: &str, text: &str) {
 pub fn remove() {
     TRAY.take();
 }
+
+#[cfg(all(test, not(target_os = "macos")))]
+mod tests {
+    use super::shows_icons;
+
+    #[test]
+    fn only_a_registered_panel_shows_icons() {
+        assert!(shows_icons("method return time=1.2\n   variant       boolean true\n"));
+        assert!(!shows_icons("method return time=1.2\n   variant       boolean false\n"));
+        assert!(!shows_icons(""));
+    }
+}

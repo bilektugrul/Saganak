@@ -677,7 +677,7 @@ fn folder_in(dir: String, sub: Option<&str>) -> String {
 mod tests {
     use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
-    use super::shrunk;
+    use super::{folder_in, shrunk};
 
     fn picture(width: u32, height: u32, colors: [Rgba8Pixel; 2]) -> Image {
         let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
@@ -719,5 +719,14 @@ mod tests {
                 .iter()
                 .all(|p| *p == Rgba8Pixel::new(255, 255, 255, 127))
         );
+    }
+
+    #[test]
+    fn a_folder_within_a_folder_uses_the_separators_of_this_system() {
+        let expected = ["base", "a", "b"].join(std::path::MAIN_SEPARATOR_STR);
+        for sub in ["a/b", "a\\b", "/a/b/"] {
+            assert_eq!(folder_in("base".into(), Some(sub)), expected, "{sub}");
+        }
+        assert_eq!(folder_in("base".into(), None), "base");
     }
 }
