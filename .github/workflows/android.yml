@@ -95,11 +95,11 @@ jobs:
           mkdir -p target/apk
           if [ -n "$SAGANAK_RELEASE" ]; then
             cp "$out/app-universal-release.apk" "target/apk/Saganak-$version.apk"
-            cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64.apk"
-            cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armv7.apk"
+            cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64-v8a.apk"
+            cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armeabi-v7a.apk"
             cp "$out/app-x86_64-release.apk" "target/apk/Saganak-$version-x86_64.apk"
           else
-            cp "$out/app-release.apk" "target/apk/Saganak-$version-arm64.apk"
+            cp "$out/app-release.apk" "target/apk/Saganak-$version-arm64-v8a.apk"
           fi
           {
             echo '```'
