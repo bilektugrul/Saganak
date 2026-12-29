@@ -168,6 +168,7 @@ export component AppWindow inherits Window {
     in property <bool> selection-can-resume;
     in property <bool> selection-can-pause;
     in property <bool> selection-can-show;
+    in property <bool> selection-all-torrents;
     in property <string> selected-size;
     in property <string> status-count;
     in property <string> status-active;
@@ -524,6 +525,9 @@ export component AppWindow inherits Window {
                     tab-back: root.tab-back;
                     show-map: root.show-map;
                     selected-count: root.selected-count;
+                    selection-can-resume: root.selection-can-resume;
+                    selection-can-pause: root.selection-can-pause;
+                    selection-all-torrents: root.selection-all-torrents;
                     category-filter: root.category-filter;
                     status-filter: root.status-filter;
                     keep-deleted: root.keep-deleted;

@@ -652,6 +652,7 @@ impl Presenter {
             w.set_selection_can_resume(chosen.iter().any(|d| d.status.can_resume()));
             w.set_selection_can_pause(chosen.iter().any(|d| d.status.can_pause()));
             w.set_selection_can_show(chosen.len() == 1 && chosen[0].status == Status::Completed);
+            w.set_selection_all_torrents(!chosen.is_empty() && chosen.iter().all(|d| d.torrent.is_some()));
             let size: u64 = chosen.iter().map(|d| d.total_bytes.unwrap_or(d.downloaded_bytes)).sum();
             w.set_selected_size(self.bytes(size).into());
             if chosen.len() < 2 {

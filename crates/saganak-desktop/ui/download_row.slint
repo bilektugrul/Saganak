@@ -113,6 +113,10 @@ export global Labels {
         return s <= 6 || (s >= 11 && s <= 14);
     }
 
+    pure public function can-resume(s: int) -> bool {
+        return s == 7 || s == 9 || s == 10;
+    }
+
     pure public function error(e: int) -> string {
         if (e == 0) { return @tr("Network error; retry limit reached"); }
         if (e == 1) { return @tr("The link may have expired; refresh the link"); }
