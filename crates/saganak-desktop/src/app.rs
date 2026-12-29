@@ -261,6 +261,11 @@ fn segment_bars(parts: Vec<(f32, f32, bool)>) -> ModelRc<SegmentBar> {
     ModelRc::new(VecModel::from(bars))
 }
 
+/// Whether the download is whole on the disk; a shared torrent is too.
+fn has_file(d: &Download) -> bool {
+    matches!(d.status, Status::Completed | Status::Seeding) && d.file_ref.is_some()
+}
+
 pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: bool, f: &Formats<'_>) -> DownloadRow {
     let r = list::row(d, live, f);
     let scheduled = d
@@ -651,7 +656,7 @@ impl Presenter {
             let chosen: Vec<&Download> = source.iter().filter(|d| s.selection.selected.contains(&d.id)).collect();
             w.set_selection_can_resume(chosen.iter().any(|d| d.status.can_resume()));
             w.set_selection_can_pause(chosen.iter().any(|d| d.status.can_pause()));
-            w.set_selection_can_show(chosen.len() == 1 && chosen[0].status == Status::Completed);
+            w.set_selection_can_show(chosen.len() == 1 && has_file(chosen[0]));
             w.set_selection_all_torrents(!chosen.is_empty() && chosen.iter().all(|d| d.torrent.is_some()));
             let size: u64 = chosen.iter().map(|d| d.total_bytes.unwrap_or(d.downloaded_bytes)).sum();
             w.set_selected_size(self.bytes(size).into());
@@ -1069,7 +1074,7 @@ impl Presenter {
     }
 
     /// A double click: opens a finished file, finds a moved one, brings back a deleted record, or shows the
-    /// details of anything else.
+    /// details of anything else and goes to them when they already show.
     fn row_activated(self: &Rc<Self>, id: DownloadId) {
         if self.state.borrow().filter.status == StatusFilter::Deleted {
             self.restore(vec![id]);
@@ -1078,11 +1083,14 @@ impl Presenter {
         let Some(d) = self.download(id) else { return };
         if d.status == Status::Completed && self.is_missing(id) {
             self.locate(id);
-        } else if d.status == Status::Completed
+        } else if has_file(&d)
             && let Some(path) = Self::file_path(&d)
         {
             open_file(&path);
         } else if let Some(w) = self.window() {
+            if w.get_details_open() {
+                w.global::<DetailState>().set_focus_wanted(true);
+            }
             w.invoke_open_details(ui_id(id));
         }
     }

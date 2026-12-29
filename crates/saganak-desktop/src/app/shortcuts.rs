@@ -1,11 +1,11 @@
 //! Keyboard shortcuts for the download list and the window.
 
-use saganak_domain::download::{DownloadId, Status};
+use saganak_domain::download::DownloadId;
 use saganak_domain::settings::DeleteMode;
 use saganak_service::Move;
 use slint::ComponentHandle;
 
-use super::{Presenter, StatusFilter, later, ui_id};
+use super::{Presenter, StatusFilter, has_file, later, ui_id};
 use crate::platform::{open_file, show_in_folder};
 
 /// Where a "Move in the queue" entry or shortcut puts the waiting downloads.
@@ -82,7 +82,7 @@ impl Presenter {
                 let Some(d) = focus.and_then(|id| self.download(id)) else {
                     return;
                 };
-                if d.status != Status::Completed {
+                if !has_file(&d) {
                     return;
                 }
                 if let Some(path) = Self::file_path(&d) {

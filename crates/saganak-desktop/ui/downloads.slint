@@ -162,6 +162,7 @@ export component DownloadsPane inherits Rectangle {
     property <length> menu-x;
     property <length> menu-y;
     property <bool> menu-finished;
+    property <bool> menu-sharing;
     property <bool> menu-missing;
     property <bool> menu-can-pause;
     property <bool> menu-can-resume;
@@ -496,6 +497,7 @@ export component DownloadsPane inherits Rectangle {
         root.menu-row = row.id;
         root.menu-blocked = row.wait == 9;
         root.menu-finished = row.status == S.completed;
+        root.menu-sharing = row.status == 13;
         root.menu-missing = row.file-missing;
         root.menu-can-pause = root.menu-multi ? root.selection-can-pause : Labels.can-pause(row.status);
         root.menu-can-resume = root.menu-multi ? root.selection-can-resume : Labels.can-resume(row.status);
@@ -593,6 +595,8 @@ export component DownloadsPane inherits Rectangle {
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : [
+            { id: root.menu-sharing ? "open" : "", text: root.menu-sharing ? @tr("Open") : "", icon: Icons.open-in-new, shortcut: "Enter" },
+            { id: root.menu-sharing ? "folder" : "", text: root.menu-sharing ? @tr("Show in folder") : "", icon: Icons.folder-open-o, shortcut: "Ctrl+Shift+O" },
             { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow, shortcut: "Ctrl+R", off: !root.menu-can-resume },
             { id: "pause", text: @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P", off: !root.menu-can-pause },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
