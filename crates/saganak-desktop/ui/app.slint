@@ -87,7 +87,7 @@ export component AppWindow inherits Window {
         running: false;
         triggered => {
             self.running = false;
-            root.restore-focus();
+            if (!root.modal-open) { root.restore-focus(); }
         }
     }
     in-out property <int> selected-id: -1;
@@ -273,8 +273,9 @@ export component AppWindow inherits Window {
     callback pause-confirmed();
     callback dialog-dismissed();
 
+    /// Gives the focus back to the page: the list where there is one.
     public function restore-focus() {
-        keys.focus();
+        if (root.section == 0 && root.rows.length > 0) { pane.focus-list(); } else { keys.focus(); }
     }
 
     /// The mouse's back button: goes back to the downloads.
@@ -284,10 +285,6 @@ export component AppWindow inherits Window {
         }
     }
 
-    function leave-details() {
-        if (root.rows.length > 0) { pane.focus-list(); } else { root.restore-focus(); }
-    }
-
     public function focus-search() {
         commands.focus-search();
     }
@@ -295,7 +292,7 @@ export component AppWindow inherits Window {
     function close-search() {
         root.query = "";
         root.query-edited("");
-        root.leave-details();
+        root.restore-focus();
     }
 
     /// Shows a filter of the sidebar, from whichever page.
@@ -423,6 +420,7 @@ export component AppWindow inherits Window {
             if (e.text == Key.Escape && root.query != "" && root.selected-count == 0) { root.close-search(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
+            if (e.modifiers.control && (e.text == "z" || e.text == "Z")) { root.list-key("undo"); return accept; }
             if (e.text == Key.Delete && root.selected-count > 0) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
             if (e.text == Key.Escape && root.selected-count > 0) { root.clear-selection(); return accept; }
             reject
@@ -603,9 +601,9 @@ export component AppWindow inherits Window {
                     }
                     close => {
                         root.details-open = false;
-                        root.leave-details();
+                        root.restore-focus();
                     }
-                    leave => { root.leave-details(); }
+                    leave => { root.restore-focus(); }
                 }
                 if root.details-open: Rectangle {
                     property <length> thick: splitter.pressed ? 2px : 1px;

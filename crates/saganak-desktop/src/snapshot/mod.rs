@@ -958,6 +958,14 @@ fn follow_list_focus(app: &AppWindow, steps: &Rc<std::cell::RefCell<Vec<(i32, bo
     });
 }
 
+/// Takes the focus out of the list to the window itself, where Tab starts from.
+fn focus_window(app: &AppWindow) {
+    let rows = app.get_rows();
+    app.set_rows(ModelRc::default());
+    app.invoke_restore_focus();
+    app.set_rows(rows);
+}
+
 /// Tab reaches every filter in the sidebar, the bar and every row of the list; Shift+Tab goes back the same way.
 fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
@@ -997,7 +1005,7 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     follow_list_focus(app, &steps);
     app.on_list_type(|_| false);
 
-    app.invoke_restore_focus();
+    focus_window(app);
     let folds = app.global::<crate::SideFolds>();
     press(window, Key::Tab);
     press(window, Key::Space);
@@ -1172,7 +1180,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_snack_action(texts.get("snack_undo", &[]).into());
     app.set_snack_shown(true);
     save(window, "snackbar.png", 1180, 760);
-    app.invoke_restore_focus();
+    focus_window(app);
     for _ in 0..3 {
         press(window, slint::platform::Key::Tab);
     }
@@ -1192,7 +1200,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 922.0, 460.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     undone.set(false);
-    app.invoke_restore_focus();
+    focus_window(app);
     press(window, slint::platform::Key::Backtab);
     press(window, slint::platform::Key::Return);
     assert!(undone.get(), "Undo is the last Tab stop");
@@ -1372,7 +1380,7 @@ fn check_bars(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, Key::DownArrow);
     save(window, "menu-more.png", 1180, 760);
     press(window, Key::Return);
-    app.invoke_restore_focus();
+    focus_window(app);
     // The status bar comes last: Shift+Tab goes back to its limit.
     press(window, Key::Backtab);
     press(window, Key::Space);
