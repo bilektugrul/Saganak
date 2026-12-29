@@ -8,6 +8,7 @@ mod handles;
 mod motw;
 mod notes;
 mod parts;
+mod pending;
 mod space;
 
 use std::collections::BTreeSet;

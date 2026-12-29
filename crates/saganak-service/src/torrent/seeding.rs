@@ -9,7 +9,7 @@ use saganak_domain::network::TransferKind;
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
-use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
+use saganak_domain::torrent::{LimitAction, SeedCounters, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
 use saganak_torrent::command::Command;
 use saganak_torrent::snapshot::EngineTorrentState;
 use saganak_torrent::status::HashKey;
@@ -86,11 +86,15 @@ fn broken(e: impl std::fmt::Display) -> NotSharing {
 }
 
 impl Inner {
-    pub(super) fn share_facts(&self, d: &Download, spec: &TorrentSpec) -> ShareFacts {
-        let counters = self.torrent.seed_counters(d.id).unwrap_or_else(|| {
-            let kept = self.db.torrents().state(d.id).ok().flatten();
+    /// The torrent's sharing totals, also while it isn't in the engine.
+    pub(super) fn seed_counters_of(&self, id: DownloadId) -> SeedCounters {
+        self.torrent.seed_counters(id).unwrap_or_else(|| {
+            let kept = self.db.torrents().state(id).ok().flatten();
             kept.map_or_default(|(_, counters)| counters)
-        });
+        })
+    }
+
+    pub(super) fn share_facts(&self, d: &Download, spec: &TorrentSpec, counters: &SeedCounters) -> ShareFacts {
         ShareFacts {
             uploaded: counters.uploaded,
             downloaded: d.downloaded_bytes,
@@ -107,7 +111,7 @@ impl Inner {
     pub(super) fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
         let settings = self.settings();
         let spec = d.torrent.as_ref()?;
-        let facts = self.share_facts(d, spec);
+        let facts = self.share_facts(d, spec, &self.seed_counters_of(d.id));
         let policy = SharePolicy {
             after: if agreed {
                 ShareAfter::Always
@@ -161,9 +165,13 @@ impl Inner {
             self.share_without_end(id);
         }
         let Some(d) = self.repo.get(id) else { return };
-        let stop = self
-            .share_stop(&d, false)
-            .or_else(|| (!self.room_to_seed(false)).then_some(SeedStop::Waiting));
+        let stop = self.share_stop(&d, false).or_else(|| {
+            let full = !self.room_to_seed(false);
+            full.then(|| {
+                self.torrent.rest(id);
+                SeedStop::Waiting
+            })
+        });
         if let Some(stop) = stop {
             if running {
                 self.torrent_engine().pause_now(key);
@@ -234,6 +242,7 @@ impl Inner {
             return;
         }
         if self.mark_seeding(id, key) {
+            self.torrent.start(id);
             self.join_in_background(id, key);
         }
     }
@@ -481,9 +490,15 @@ impl Inner {
     /// Shares a finished torrent the user agreed to share, or notes what it waits for.
     pub(super) fn share_agreed(self: &Arc<Self>, id: DownloadId) {
         let Some(d) = self.repo.get(id) else { return };
+        if !waits(stop_of(&d)) {
+            self.torrent.rest(id);
+        }
         match self.share_stop(&d, true) {
             None if self.room_to_seed(is_forced(&d)) => self.start_seeding(id),
-            None => self.note_seed_stop(id, Some(SeedStop::Waiting)),
+            None => {
+                self.torrent.rest(id);
+                self.note_seed_stop(id, Some(SeedStop::Waiting));
+            }
             Some(stop) => {
                 self.note_seed_stop(id, Some(stop));
                 if matches!(stop, SeedStop::Limit(_)) {

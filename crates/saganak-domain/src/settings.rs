@@ -4,7 +4,7 @@ use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
 use crate::network::{NetColumn, NetType, NetworkRule, TransferKind};
 use crate::site_rules::SiteRule;
-use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, ShareAfter, ShareLimits, TorrentProxy};
+use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, SessionFrom, ShareAfter, ShareLimits, TorrentProxy};
 
 text_enum! {
     #[derive(Default)]
@@ -538,6 +538,8 @@ pub struct Settings {
     pub torrent_ip_filter_days: u8,
     /// Leave out trackers in the block list too.
     pub torrent_ip_filter_trackers: bool,
+    /// What "this session" counts from in a torrent's details.
+    pub torrent_session_from: SessionFrom,
 }
 
 /// Whether the torrent port is opened on the router of a network Windows calls public.
@@ -714,6 +716,7 @@ impl Default for Settings {
             torrent_ip_filter_url: String::new(),
             torrent_ip_filter_days: 7,
             torrent_ip_filter_trackers: false,
+            torrent_session_from: SessionFrom::Opened,
         }
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,9 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
@@ -68,9 +65,11 @@ import dev.saganak.core.DeleteMode
 import dev.saganak.core.ffi.FfiTorrentLive
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
+import dev.saganak.data.SessionFrom
 import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -251,49 +250,121 @@ private fun StatusPage(
     val downloaded = downloadedOf(item, running)
     val total = item.totalBytes
     val wait = item.torrent?.wait?.takeIf { item.status == DownloadStatus.WAITING_NETWORK || item.status == DownloadStatus.PAUSED }
-    val uploaded = live?.uploaded ?: details.sharing?.uploaded
-    val ratio = live?.ratioPercent ?: details.sharing?.ratioPercent
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side)).padding(horizontal = 16.dp)) {
         Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (missing) MissingCard(onFind, onRestart, onRemove)
             ErrorCard(item, verified = true, onVerify = {})
-            SummaryCard(item, live, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
+            SummaryCard(item, live, details.bar, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
         }
-        FigureRow(
-            stringResource(Res.string.torrent_downloaded) to
-                if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded),
-            stringResource(Res.string.torrent_uploaded) to (uploaded?.let { Format.bytes(it.toLong()) } ?: "—"),
-        )
-        HorizontalDivider()
-        FigureRow(
-            stringResource(Res.string.torrent_connected_peers) to (live?.peers?.toString() ?: "—"),
-            stringResource(Res.string.torrent_seeds) to (live?.seeds?.toString() ?: "—"),
-        )
-        HorizontalDivider()
-        FigureRow(
-            stringResource(Res.string.torrent_ratio_label) to (ratio?.let(::ratioText) ?: "—"),
-            stringResource(Res.string.torrent_shared_for) to (details.sharing?.let { durationText(it.seedingMs.toLong() / 1000) } ?: "—"),
-        )
-        HorizontalDivider()
-        FigureRow(
-            stringResource(Res.string.info_created) to formatDate(item.createdAt),
-            stringResource(Res.string.info_finished) to if (item.finishedAt > 0) formatDate(item.finishedAt) else "—",
-        )
-        piecesText(item)?.let {
-            HorizontalDivider()
-            FigureRow(stringResource(Res.string.torrent_tab_pieces) to it)
-        }
+        FigureTitle(stringResource(Res.string.figure_transfer))
+        FigureTable(transferFigures(item, live, details, downloaded))
     }
 }
 
-/** The torrent's name, state, progress and speeds. */
+private const val MINUTE_MS = 60_000L
+private const val HOUR_MS = 60 * MINUTE_MS
+
+/** An average over less time than this says nothing. */
+private const val LEAST_AVERAGE_MS = 10_000L
+
+/** Downloading beside uploading, then the peers. */
 @Composable
-private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, downloaded: Long, wait: String?, onUseExisting: () -> Unit) {
+private fun transferFigures(item: DownloadItem, live: FfiTorrentLive?, details: TorrentDetails, downloaded: Long): List<Figure> {
+    val sharing = details.sharing
+    val general = details.general
+    val flow = live?.takeIf { item.status == DownloadStatus.DOWNLOADING || item.status.isSeeding }
+    val sinceStart = LocalSettings.current.torrentSessionFrom == SessionFrom.STARTED
+    val sessionTip = stringResource(if (sinceStart) Res.string.figure_tip_session_started else Res.string.figure_tip_session)
+    val uploaded = (live?.uploaded ?: sharing?.uploaded)?.toLong()
+    val ratio = live?.ratioPercent ?: sharing?.ratioPercent
+    val seedingMs = sharing?.seedingMs?.toLong() ?: 0L
+    val activeMs = item.activeMs + seedingMs
+    val unlimited = stringResource(Res.string.unlimited)
+
+    @Composable
+    fun time(ms: Long) = if (ms < 1000) "—" else durationText(ms / 1000)
+
+    @Composable
+    fun session(bytes: ULong?) = bytes?.takeIf { general != null && general.sessionDown + general.sessionUp > 0uL }
+        ?.let { stringResource(Res.string.figure_session, Format.bytes(it.toLong())) }
+
+    @Composable
+    fun average(bytes: Long, ms: Long) =
+        if (item.torrent?.useExisting == true || ms < LEAST_AVERAGE_MS || bytes <= 0) null
+        else stringResource(Res.string.figure_average, speedText((bytes.toDouble() * 1000 / ms).toLong()))
+
+    @Composable
+    fun total(here: Long, all: Long) = when {
+        here >= 0 && all >= 0 -> stringResource(Res.string.figure_total, here.toInt(), all.toInt())
+        else -> maxOf(here, all).takeIf { it >= 0 }?.toString() ?: "—"
+    }
+
+    @Composable
+    fun announce(ms: Long): String {
+        if (ms < 0) return "—"
+        if (ms < MINUTE_MS) return stringResource(Res.string.figure_announce_soon)
+        val minutes = (ms + MINUTE_MS / 2) / MINUTE_MS
+        val time = if (minutes < 60) "$minutes ${stringResource(Res.string.unit_minute)}" else durationText(minutes * 60)
+        return stringResource(Res.string.figure_announce_in, time)
+    }
+
+    val down = flow?.down?.toLong() ?: 0L
+    val left = when {
+        item.status.isSeeding -> sharing?.timeLeftMs ?: -1L
+        flow != null && down > 0 && item.totalBytes > downloaded -> ((item.totalBytes - downloaded) / down).coerceAtLeast(1) * 1000
+        else -> -1L
+    }
+    val popularity = ratio?.takeIf { activeMs >= HOUR_MS }?.let { (it.toLong() * 24 * HOUR_MS / activeMs).toUInt() }
+    return listOf(
+        Figure(stringResource(Res.string.figure_active), time(activeMs)),
+        Figure(stringResource(Res.string.detail_eta), time(left)),
+        Figure(stringResource(Res.string.torrent_downloaded), Format.bytes(downloaded), session(general?.sessionDown), sessionTip),
+        Figure(stringResource(Res.string.torrent_uploaded), uploaded?.let { Format.bytes(it) } ?: "—", session(general?.sessionUp), sessionTip),
+        Figure(
+            stringResource(Res.string.figure_down_speed), if (flow != null && !item.status.isSeeding) speedText(down) else "—",
+            average(downloaded, item.activeMs),
+        ),
+        Figure(stringResource(Res.string.figure_up_speed), flow?.let { speedText(it.up.toLong()) } ?: "—", average(uploaded ?: 0L, activeMs)),
+        Figure(stringResource(Res.string.figure_down_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else unlimited),
+        Figure(
+            stringResource(Res.string.figure_up_limit),
+            sharing?.let { s -> if (s.uploadLimit > 0uL) speedText(s.uploadLimit.toLong()) else unlimited } ?: "—",
+        ),
+        Figure(stringResource(Res.string.torrent_ratio_label), ratio?.let(::ratioText) ?: "—"),
+        Figure(
+            stringResource(Res.string.figure_popularity), popularity?.let(::ratioText) ?: "—",
+            tip = stringResource(Res.string.figure_tip_popularity),
+        ),
+        Figure(stringResource(Res.string.torrent_shared_for), time(seedingMs)),
+        Figure(stringResource(Res.string.figure_announce), announce(general?.nextAnnounceMs ?: -1L), tip = stringResource(Res.string.figure_tip_announce)),
+        Figure(
+            stringResource(Res.string.detail_connections),
+            general?.takeIf { it.connections >= 0 }?.let { stringResource(Res.string.figure_max, it.connections.toInt(), it.peerLimit.toInt()) } ?: "—",
+        ),
+        Figure(
+            stringResource(Res.string.torrent_seeds), total(general?.seeds ?: -1L, general?.swarmSeeds ?: -1L),
+            tip = stringResource(Res.string.figure_tip_seeds),
+        ),
+        Figure(stringResource(Res.string.figure_peers), total(general?.others ?: -1L, general?.swarmLeechers ?: -1L)),
+        Figure(
+            stringResource(Res.string.figure_wasted), general?.let { Format.bytes(it.wasted.toLong()) } ?: "—",
+            tip = stringResource(if (sinceStart) Res.string.figure_tip_wasted_started else Res.string.figure_tip_wasted),
+        ),
+        Figure(
+            stringResource(Res.string.figure_complete),
+            general?.let { if (it.completeAt > 0) formatDate(it.completeAt) else stringResource(Res.string.figure_never) } ?: "—",
+            tip = stringResource(Res.string.figure_tip_complete),
+        ),
+    )
+}
+
+/** The torrent's state and progress. */
+@Composable
+private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, bar: PieceGrid?, downloaded: Long, wait: String?, onUseExisting: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val total = item.totalBytes
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainer) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleLarge, color = colors.primary) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     Surface(shape = CircleShape, color = colors.surfaceContainerHighest) {
@@ -305,7 +376,17 @@ private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, downloaded: L
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 )
             }
-            TorrentProgress(item.status, live, downloaded, total)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(Res.string.figure_progress), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                )
+                Text(
+                    if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            TorrentProgress(item.status, live, bar, downloaded, total)
             wait?.let { Text(stringResource(waitLabel(it)), style = MaterialTheme.typography.bodyMedium, color = colors.error) }
             if (wait == "ForeignFiles") FilledTonalButton(onClick = onUseExisting) { Text(stringResource(Res.string.torrent_error_use_existing)) }
         }
@@ -315,43 +396,47 @@ private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, downloaded: L
 private fun piecesText(item: DownloadItem): String? =
     item.torrent?.takeIf { it.pieces > 0u }?.let { "${it.pieces} × ${Format.bytes(it.pieceLength.toLong())}" }
 
-/** Labelled values at both ends of a row, or below each other when the text is large. */
 @Composable
-private fun FigureRow(vararg figures: Pair<String, String>) {
-    val modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
-
-    @Composable
-    fun figure(figure: Pair<String, String>, end: Boolean, modifier: Modifier) =
-        Column(modifier, Arrangement.spacedBy(4.dp), if (end) Alignment.End else Alignment.Start) {
-            val align = if (end) TextAlign.End else TextAlign.Start
-            FigureLabel(figure.first)
-            Text(figure.second, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
-        }
-    if (LocalDensity.current.fontScale > 1.3f) {
-        Column(modifier, Arrangement.spacedBy(14.dp)) { figures.forEach { figure(it, false, Modifier) } }
-    } else Row(modifier, Arrangement.spacedBy(16.dp)) {
-        figures.forEachIndexed { i, it -> figure(it, i > 0, Modifier.weight(1f)) }
-    }
+private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, bar: PieceGrid?, downloaded: Long, total: Long) {
+    val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val checking = live?.checking ?: -1
+    val size = Modifier.fillMaxWidth().height(8.dp)
+    if (bar != null && checking < 0) PieceBar(bar, size) else LinearProgressIndicator(
+        progress = { if (checking >= 0) checking / 1000f else done },
+        modifier = size,
+        drawStopIndicator = {},
+    )
+    if (checking >= 0) Text(
+        stringResource(if (status == DownloadStatus.MOVING) Res.string.torrent_moving else Res.string.torrent_checking, checking / 10),
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
-private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, downloaded: Long, total: Long) {
-    val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
-    val checking = live?.checking ?: -1
-    LinearProgressIndicator(
-        progress = { if (checking >= 0) checking / 1000f else done },
-        modifier = Modifier.fillMaxWidth().height(8.dp),
-        drawStopIndicator = {},
+private fun infoFigures(item: DownloadItem, details: TorrentDetails): List<Figure> {
+    val torrent = item.torrent
+    val total = torrent?.pieces?.toInt() ?: 0
+    val pieces = details.general?.pieces
+    val have = remember(pieces) { pieces?.have?.sumOf { (it.toInt() and 0xff).countOneBits() } }
+    val origin = details.origin
+    return listOf(
+        Figure(stringResource(Res.string.info_size), if (item.totalBytes >= 0) Format.bytes(item.totalBytes) else "—"),
+        Figure(stringResource(Res.string.torrent_tab_files), torrent?.files?.takeIf { it > 0u }?.toString() ?: "—"),
+        Figure(
+            stringResource(Res.string.torrent_tab_pieces), piecesText(item) ?: "—",
+            have?.takeIf { total > 0 }?.let {
+                if (it >= total) stringResource(Res.string.figure_have_all) else stringResource(Res.string.figure_have, it)
+            },
+        ),
+        Figure(
+            stringResource(Res.string.figure_private),
+            stringResource(if (torrent?.private == true) Res.string.figure_private_yes else Res.string.figure_private_no),
+        ),
+        Figure(stringResource(Res.string.info_created), formatDate(item.createdAt)),
+        Figure(stringResource(Res.string.info_finished), if (item.finishedAt > 0) formatDate(item.finishedAt) else "—"),
+        Figure(stringResource(Res.string.figure_created), origin?.createdAt?.takeIf { it > 0 }?.let(::formatDate) ?: "—"),
+        Figure(stringResource(Res.string.figure_created_by), origin?.createdBy ?: "—"),
     )
-    val style = MaterialTheme.typography.bodyMedium
-    if (checking >= 0) return Text(stringResource(if (status == DownloadStatus.MOVING) Res.string.torrent_moving else Res.string.torrent_checking, checking / 10), style = style)
-    val down = live?.down?.toLong() ?: 0L
-    val up = "${speedText(live?.up?.toLong() ?: 0L)} ↑"
-    val left = (total - downloaded).coerceAtLeast(0)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (status.isSeeding) up else "${speedText(down)} ↓  •  $up", Modifier.weight(1f), style = style)
-        if (!status.isSeeding && down > 0 && left > 0) Text(durationText(left / down), style = style)
-    }
 }
 
 @Composable
@@ -365,8 +450,8 @@ private fun InfoPage(
     val unlimited = stringResource(Res.string.unlimited)
 
     @Composable
-    fun row(label: StringResource, value: String, copy: Boolean = false) =
-        InfoRow(stringResource(label), value, mono = copy, strong = true, onLongClick = if (copy) ({ platform.copy(value) }) else null)
+    fun row(label: StringResource, value: String, mono: Boolean = false) =
+        InfoRow(stringResource(label), value, mono = mono, strong = true, onLongClick = { platform.copy(value) })
 
     @Composable
     fun choice(label: StringResource, value: String, onClick: () -> Unit) {
@@ -384,22 +469,19 @@ private fun InfoPage(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side))) {
+        val inset = Modifier.padding(horizontal = 16.dp)
+        FigureTitle(stringResource(Res.string.figure_information), inset)
+        FigureTable(infoFigures(item, details), inset)
+        row(Res.string.figure_name, item.fileName)
         row(Res.string.info_location, platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            FigureRow(
-                stringResource(Res.string.info_size) to if (item.totalBytes >= 0) Format.bytes(item.totalBytes) else stringResource(Res.string.size_unknown),
-                stringResource(Res.string.torrent_tab_files) to (torrent?.files?.takeIf { it > 0u }?.toString() ?: "—"),
-            )
-        }
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        torrent?.hash?.let { row(Res.string.torrent_hash, it, mono = true) }
+        torrent?.magnet?.let { row(Res.string.figure_magnet, it, mono = true) }
+        torrent?.comment?.takeIf { it.isNotBlank() }?.let { row(Res.string.torrent_comment, it) }
+        FigureTitle(stringResource(Res.string.figure_limits), inset)
         val down = if (item.speedLimit > 0) speedText(item.speedLimit) else unlimited
         val up = sharing?.uploadLimit?.toLong()?.takeIf { it > 0 }?.let { speedText(it) } ?: unlimited
         choice(Res.string.torrent_limits, "$down ↓  •  $up ↑", onLimits)
         choice(Res.string.torrent_share_limits, sharing?.let { stringResource(shareLabel(it.choice)) } ?: "—", onShareLimits)
-        if (torrent?.private == true) row(Res.string.torrent_private, stringResource(Res.string.torrent_private_yes))
-        torrent?.hash?.let { row(Res.string.torrent_hash, it, copy = true) }
-        row(Res.string.info_url, item.url, copy = true)
-        torrent?.comment?.takeIf { it.isNotBlank() }?.let { row(Res.string.torrent_comment, it) }
         Box(Modifier.padding(16.dp)) { LogCard(vm, item.id, onOpenLog) }
     }
 }

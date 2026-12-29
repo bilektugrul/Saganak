@@ -1,6 +1,7 @@
 package dev.saganak.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -54,12 +56,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -73,6 +81,8 @@ import dev.saganak.core.ffi.FfiShareLimits
 import dev.saganak.core.ffi.FfiSharing
 import dev.saganak.core.ffi.FfiTorrentCallException
 import dev.saganak.core.ffi.FfiTorrentFileRow
+import dev.saganak.core.ffi.FfiTorrentGeneral
+import dev.saganak.core.ffi.FfiTorrentOrigin
 import dev.saganak.core.ffi.FfiTracker
 import dev.saganak.data.DownloadItem
 import dev.saganak.engine.Format
@@ -82,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,8 +110,8 @@ internal enum class TorrentTab(val title: StringResource, val watch: String?) {
 private const val REFRESH_MS = 2_000L
 private const val TRACKER_REFRESH_MS = 10_000L
 
-/** How full each of the map's [cells] is, 0 to 1. */
-internal data class PieceGrid(val done: Int, val total: Int, val cells: List<Float>)
+/** How full each of the map's [cells] is, 0 to 1, and in which of them a piece is on its way. */
+internal data class PieceGrid(val done: Int, val total: Int, val cells: List<Float>, val arriving: Set<Int>)
 
 /** What the tabs show; kept while another tab is open. */
 @Stable
@@ -112,6 +123,10 @@ internal class TorrentDetails {
     var peers by mutableStateOf(emptyList<FfiPeer>())
     var pieces by mutableStateOf<PieceGrid?>(null)
     var sharing by mutableStateOf<FfiSharing?>(null)
+    var general by mutableStateOf<FfiTorrentGeneral?>(null)
+    /** The pieces of [general] as one line. */
+    var bar by mutableStateOf<PieceGrid?>(null)
+    var origin by mutableStateOf<FfiTorrentOrigin?>(null)
 
     /** Raised after a change by the user, to read again at once. */
     var changes by mutableIntStateOf(0)
@@ -136,8 +151,7 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
             if (tab == TorrentTab.FILES) {
                 details.files = io { runCatching { torrents.torrentFiles(id) }.getOrDefault(emptyList()) }
             }
-            if (tab == TorrentTab.STATUS || tab == TorrentTab.INFO) details.sharing = io { torrents.torrentSharing(id) }
-            val again = running && tab != TorrentTab.STATUS && tab != TorrentTab.INFO
+            if (tab == TorrentTab.INFO && details.origin == null) details.origin = io { torrents.torrentOrigin(id) }
             var ordered = false
             do {
                 when (tab) {
@@ -152,13 +166,21 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
                         // The first answer has no speeds to sort by yet.
                         ordered = ordered || now.any { it.downBps + it.upBps > 0uL }
                     }
-                    TorrentTab.PIECES -> details.pieces = io { torrents.torrentPieces(id)?.let(::pieceGrid) }
+                    TorrentTab.PIECES -> details.pieces = io { torrents.torrentPieces(id)?.let { pieceGrid(it, PIECE_COLUMNS * PIECE_ROWS) } }
                     TorrentTab.SHARING -> details.sharing = io { torrents.torrentSharing(id) }
-                    TorrentTab.STATUS, TorrentTab.INFO -> Unit
+                    TorrentTab.STATUS, TorrentTab.INFO -> {
+                        details.sharing = io { torrents.torrentSharing(id) }
+                        val (general, bar) = io {
+                            val now = torrents.torrentGeneral(id)
+                            now to now?.pieces?.let { pieceGrid(it, BAR_CELLS) }
+                        }
+                        details.general = general
+                        details.bar = bar
+                    }
                 }
                 details.loaded += tab
-                if (again) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
-            } while (again)
+                if (running) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
+            } while (running)
         }
     }
 }
@@ -439,6 +461,7 @@ private fun PeerRow(peer: FfiPeer, onBan: () -> Unit) {
 
 private const val PIECE_COLUMNS = 40
 private const val PIECE_ROWS = 25
+private const val BAR_CELLS = 300
 
 /** How full each of the grid's cells is, 0 to 1; a cell stands for one or more pieces. */
 internal fun pieceCells(have: ByteArray, total: Int, cells: Int): List<Float> {
@@ -451,9 +474,19 @@ internal fun pieceCells(have: ByteArray, total: Int, cells: Int): List<Float> {
     }
 }
 
-private fun pieceGrid(map: FfiPieces): PieceGrid {
+/** The cells of [pieceCells] that the pieces in [arriving] belong to. */
+internal fun arrivingCells(arriving: List<UInt>, total: Int, cells: Int): Set<Int> {
+    val count = minOf(total, cells)
+    // The cell whose range in pieceCells holds the piece.
+    return arriving.filter { it.toLong() < total }.mapTo(mutableSetOf()) { (((it.toLong() + 1) * count - 1) / total).toInt() }
+}
+
+private fun pieceGrid(map: FfiPieces, cells: Int): PieceGrid {
     val total = map.total.toInt()
-    return PieceGrid(map.have.sumOf { (it.toInt() and 0xff).countOneBits() }, total, pieceCells(map.have, total, PIECE_COLUMNS * PIECE_ROWS))
+    return PieceGrid(
+        map.have.sumOf { (it.toInt() and 0xff).countOneBits() }, total,
+        pieceCells(map.have, total, cells), arrivingCells(map.arriving, total, cells),
+    )
 }
 
 @Composable
@@ -465,6 +498,7 @@ internal fun PiecesPage(details: TorrentDetails, side: Dp) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PieceMap(grid: PieceGrid) {
     val cells = grid.cells
@@ -474,12 +508,46 @@ private fun PieceMap(grid: PieceGrid) {
     )
     val full = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
+    val coming = MaterialTheme.colorScheme.tertiary
     val rows = (cells.size + PIECE_COLUMNS - 1) / PIECE_COLUMNS
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(10.dp * rows)) {
         val w = size.width / PIECE_COLUMNS
         val h = size.height / rows
         cells.forEachIndexed { i, part ->
-            drawRect(lerp(empty, full, part), Offset(i % PIECE_COLUMNS * w, i / PIECE_COLUMNS * h), Size(w - 1.dp.toPx(), h - 1.dp.toPx()))
+            val color = if (i in grid.arriving && part < 1f) coming else lerp(empty, full, part)
+            drawRect(color, Offset(i % PIECE_COLUMNS * w, i / PIECE_COLUMNS * h), Size(w - 1.dp.toPx(), h - 1.dp.toPx()))
+        }
+    }
+    FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Legend(full, Res.string.torrent_piece_here)
+        Legend(coming, Res.string.torrent_piece_arriving)
+        Legend(empty, Res.string.torrent_piece_missing)
+    }
+}
+
+@Composable
+private fun Legend(color: Color, text: StringResource) = Row(
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    Box(Modifier.size(12.dp).background(color, MaterialTheme.shapes.extraSmall))
+    Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Which pieces are here, as one line from the first to the last. */
+@Composable
+internal fun PieceBar(grid: PieceGrid, modifier: Modifier) {
+    val full = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
+    val coming = MaterialTheme.colorScheme.tertiary
+    val said = stringResource(Res.string.torrent_pieces_line, grid.done, grid.total)
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier.clip(CircleShape).background(empty).semantics { contentDescription = said }) {
+        val w = size.width / grid.cells.size.coerceAtLeast(1)
+        grid.cells.forEachIndexed { i, part ->
+            val color = if (i in grid.arriving && part < 1f) coming else lerp(empty, full, part)
+            val place = if (mirrored) grid.cells.size - 1 - i else i
+            // A little wider, so no line shows between two cells.
+            if (color != empty) drawRect(color, Offset(place * w, 0f), Size(w + 0.5f, size.height))
         }
     }
 }
@@ -494,7 +562,7 @@ private fun stopLabel(stop: String) = when (stop) {
     else -> Res.string.torrent_stop_user
 }
 
-internal fun ratioText(percent: UInt) = "${percent / 100u}.${(percent % 100u).toString().padStart(2, '0')}"
+internal fun ratioText(percent: UInt): String = String.format(Locale.getDefault(), "%.2f", percent.toLong() / 100.0)
 
 internal fun shareLabel(choice: String) = when (choice) {
     "UNLIMITED" -> Res.string.torrent_share_unlimited

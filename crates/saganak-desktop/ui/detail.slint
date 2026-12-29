@@ -4,6 +4,7 @@ import { Icons } from "icons.slint";
 import { DialogBox, SegmentBar, TextField, Dropdown, Icon } from "components.slint";
 import { Form, FormRow, NumberLine } from "form.slint";
 import { LogRow } from "logs.slint";
+import { FactCell } from "detail_parts.slint";
 
 export struct SelectionSummary {
     count: int,
@@ -58,7 +59,6 @@ export global DetailState {
     in property <[LogRow]> log-rows;
     callback show-all-logs();
     in property <bool> found;
-    in property <string> name;
     in property <int> category;
     in property <int> status;
     in property <int> error-kind: -1;
@@ -67,7 +67,6 @@ export global DetailState {
     // A finished picture, shown above the figures.
     in property <bool> has-preview;
     in property <image> preview;
-    in property <string> mirrors;
     in property <bool> can-pause;
     in property <bool> is-stream;
     in property <bool> review;
@@ -88,9 +87,6 @@ export global DetailState {
     in property <bool> running;
     in property <string> speed;
     in property <string> average-speed;
-    in property <string> eta;
-    in property <bool> recording;
-    in property <string> connections;
     // The speed graph as path commands over a box `history-width` wide and 1.05 high.
     in property <string> history-path;
     in property <int> history-width;
@@ -134,26 +130,13 @@ export global DetailState {
     in property <bool> range-throttled;
 
     in property <int> http-code;
-    in property <string> reply;
 
-    in property <string> url;
-    in property <string> final-url;
-    in property <string> size;
-    in property <string> mime;
-    in property <int> resume;
-    in property <int> single;
-    in property <int> connection-count;
-    in property <string> speed-limit;
-    in property <string> location;
-    in property <string> etag;
-    in property <string> last-modified;
-    in property <string> created;
-    in property <string> finished;
+    /// The cells of the General tab's table: what moves, what it is, and what takes a whole row.
+    in property <[FactCell]> transfer;
+    in property <[FactCell]> info;
+    in property <[FactCell]> lines;
     /// When its record was deleted; empty outside Deleted.
     in property <string> deleted;
-    in property <string> hash-name;
-    in property <string> hash;
-    in property <int> checksum-ok: -1;
 
     callback act(string);
     callback copy(string);

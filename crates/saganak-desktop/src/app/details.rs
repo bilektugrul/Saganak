@@ -11,6 +11,7 @@ use saganak_i18n::texts;
 use saganak_service::{LiveStats, RefreshResult};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use super::facts::{self, Cells};
 use super::table::RESORT_EVERY;
 use super::{Presenter, id_of, keep_rows, later};
 use crate::detail::{self, Part, PartSort, Parts, SourceLine};
@@ -167,7 +168,7 @@ impl Presenter {
         self.show_detail();
     }
 
-    fn deleted_record(&self, id: DownloadId) -> Option<Download> {
+    pub(super) fn deleted_record(&self, id: DownloadId) -> Option<Download> {
         self.state.borrow().deleted.iter().find(|d| d.id == id).cloned()
     }
 
@@ -193,46 +194,24 @@ impl Presenter {
     #[cfg_attr(not(feature = "torrent"), allow(clippy::unused_self))]
     fn show_torrent_general(&self, window: &crate::AppWindow, d: &Download, f: &Formats<'_>) {
         let t = window.global::<crate::TorrentDetailState>();
-        let Some(spec) = d.torrent.as_ref() else {
+        if d.torrent.is_none() {
             t.set_torrent(false);
             #[cfg(feature = "torrent")]
             self.leave_torrent_tab();
             return;
-        };
+        }
         t.set_torrent(true);
-        let hash = spec
-            .hash
-            .as_ref()
-            .map_or_default(saganak_domain::torrent::InfoHash::key);
-        t.set_hash(hash.into());
-        t.set_files(spec.files.to_string().into());
-        t.set_pieces(
-            format!(
-                "{} × {}",
-                spec.pieces,
-                format::bytes(u64::from(spec.piece_length), f.decimal)
-            )
-            .into(),
-        );
-        t.set_private(spec.private);
-        t.set_magnet(
-            spec.hash
-                .as_ref()
-                .map_or_default(|h| saganak_domain::torrent::magnet::bare(h, Some(&spec.name)))
-                .into(),
-        );
+        let location = self.location_of(d);
         #[cfg(feature = "torrent")]
         {
-            let s = self.state.borrow();
-            let live = s.torrents.get(&d.id);
-            t.set_peers(
-                live.map_or_default(|l| texts().get("torrent_peers_seeds", &[&l.peers, &l.seeds]))
-                    .into(),
-            );
-            self.fill_torrent_card(window, d, live.map(AsRef::as_ref), f);
-            drop(s);
             self.show_torrent_tab(d);
+            self.show_torrent_facts(window, d, &location, f);
         }
+        #[cfg(not(feature = "torrent"))]
+        show_cells(
+            &window.global(),
+            facts::of_torrent(&texts(), d, None, None, &location, f),
+        );
     }
 
     pub(super) fn location_of(&self, d: &Download) -> String {
@@ -484,12 +463,18 @@ fn fill_sources(s: &DetailState<'_>, mut sources: Vec<SourceLine>) {
     });
 }
 
-/// Puts a download's details into the pane's properties.
+/// Rows that stay the same are left alone, so what is selected in them stays selected.
+pub fn show_cells(s: &DetailState<'_>, cells: Cells) {
+    keep_rows(&s.get_transfer(), cells.transfer, |m| s.set_transfer(m));
+    keep_rows(&s.get_info(), cells.info, |m| s.set_info(m));
+    keep_rows(&s.get_lines(), cells.lines, |m| s.set_lines(m));
+}
+
+/// Puts a download's details into the pane's properties; the table of a torrent is filled by its own figures.
 pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, location: &str) {
     let mut x = detail::build(d, live, f, Instant::now());
     let retrying = d.status == Status::Connecting && d.failure.is_some();
     s.set_found(true);
-    s.set_name(text(&d.file_name));
     s.set_category(list::category_index(d.category()));
     s.set_status(list::status_index(d.status));
     s.set_error_kind(if d.status == Status::Failed || !retrying {
@@ -511,9 +496,6 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_running(x.running);
     s.set_speed(text(&x.speed));
     s.set_average_speed(text(&x.average));
-    s.set_eta(text(&x.eta));
-    s.set_recording(x.recording);
-    s.set_connections(text(&x.connections));
     s.set_history_path(text(&detail::graph_path(&x.history)));
     s.set_history_width(i32::try_from(x.history.len()).unwrap_or(0));
 
@@ -560,26 +542,10 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_server_limit(x.server_limit);
     s.set_range_throttled(x.range_throttled);
     s.set_http_code(x.http_code);
-    s.set_reply(text(&x.reply));
-
-    s.set_url(text(&d.url));
-    s.set_mirrors(d.mirrors.join("\n").into());
-    s.set_final_url(text(d.final_url.as_deref().filter(|u| *u != d.url).unwrap_or_default()));
-    s.set_size(text(&x.size));
-    s.set_mime(text(d.mime_type.as_deref().unwrap_or_default()));
-    s.set_resume(x.resume);
-    s.set_single(x.single);
-    s.set_connection_count(i32::from(d.connections));
-    s.set_speed_limit(text(&x.speed_limit));
-    s.set_location(text(location));
-    s.set_etag(text(d.etag.as_deref().unwrap_or_default()));
-    s.set_last_modified(text(d.last_modified.as_deref().unwrap_or_default()));
-    s.set_created(text(&x.created));
-    s.set_finished(text(&x.finished));
     s.set_deleted(d.deleted_at.map_or_default(detail::date).into());
-    s.set_hash_name(text(&x.hash_name));
-    s.set_hash(text(&x.hash));
-    s.set_checksum_ok(x.checksum_ok);
+    if d.torrent.is_none() {
+        show_cells(s, facts::of_file(&texts(), d, &x, location, f));
+    }
 }
 
 /// Pictures larger than this aren't previewed.

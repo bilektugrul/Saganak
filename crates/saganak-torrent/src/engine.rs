@@ -622,12 +622,7 @@ impl Actor {
                 let wanted = p.wanted.read().unwrap_or_else(PoisonError::into_inner);
                 count_all(&mut snap, &wanted, &handle.stats().file_progress, &known.sizes);
             }
-            if let Some(live) = handle.live() {
-                let counters = live.stats_snapshot();
-                let came = (counters.fetched_bytes, counters.downloaded_and_checked_bytes);
-                let missing = snap.selected.saturating_sub(snap.have);
-                snap.arriving = known.arriving.count(came, known.piece, snap.peers.connected, missing);
-            }
+            count_arriving(&mut snap, &handle, known, self.registry.arriving(key).1);
             if let Some(until) = known.settling {
                 if snap.state == EngineTorrentState::Initializing
                     && Instant::now() < until
@@ -860,6 +855,17 @@ fn count_all(snap: &mut TorrentSnapshot, wanted: &BTreeSet<u32>, progress: &[u64
     snap.finished = false;
 }
 
+fn count_arriving(snap: &mut TorrentSnapshot, handle: &Arc<ManagedTorrent>, known: &mut Known, unfinished: u64) {
+    let Some(live) = handle.live() else { return };
+    let counters = live.stats_snapshot();
+    let came = (counters.fetched_bytes, counters.downloaded_and_checked_bytes);
+    let missing = snap.selected.saturating_sub(snap.have);
+    snap.arriving = known.arriving.count(came, known.piece, snap.peers.connected, missing);
+    snap.fetched_session = counters.fetched_bytes;
+    snap.downloaded_session = counters.downloaded_and_checked_bytes;
+    snap.unfinished = unfinished;
+}
+
 fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     let (state, checked) = handle.with_state(|s| match s {
         ManagedTorrentState::Initializing(i) => (EngineTorrentState::Initializing, i.get_checked_bytes()),
@@ -878,6 +884,8 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
         up_bps: 0,
         uploaded_session: 0,
         downloaded_session: 0,
+        fetched_session: 0,
+        unfinished: 0,
         peers: PeerCounts::default(),
         finished: false,
         open_done: false,
@@ -908,6 +916,7 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     } else if snap.state == EngineTorrentState::Paused {
         let totals = handle.stats();
         snap.have = totals.progress_bytes;
+        snap.selected = totals.total_bytes;
         snap.finished = totals.finished;
     }
     snap

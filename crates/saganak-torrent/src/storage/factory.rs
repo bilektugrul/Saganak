@@ -10,14 +10,17 @@ use std::sync::{Arc, PoisonError, RwLock};
 use librqbit::storage::filesystem::FilesystemStorageFactory;
 use librqbit::storage::{BoxStorageFactory, StorageFactory, StorageFactoryExt as _, TorrentStorage};
 use librqbit::{ManagedTorrentShared, TorrentMetadata};
+use librqbit_core::lengths::ValidPieceIndex;
 use saganak_domain::torrent::{FileDone, FileReceipt};
 
+use super::pending::{Geometry, Pending};
 use super::space::{GIVE_UP_AFTER, RETRY_EVERY, with_space};
 use super::{HandleBudget, Notes, OpenMode, StorageNote, TorrentPlacement};
 use crate::status::HashKey;
 
 pub struct StorageRegistry {
     map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
+    pending: RwLock<HashMap<HashKey, (Arc<Geometry>, Arc<Pending>)>>,
     pub handles: HandleBudget,
     /// Finished files leave the system's memory cache.
     pub release_cache: AtomicBool,
@@ -28,6 +31,7 @@ impl StorageRegistry {
     pub fn new(handles: HandleBudget) -> Arc<Self> {
         Arc::new(Self {
             map: RwLock::new(HashMap::new()),
+            pending: RwLock::new(HashMap::new()),
             handles,
             release_cache: AtomicBool::new(false),
             notes: Notes::default(),
@@ -44,11 +48,24 @@ impl StorageRegistry {
 
     pub fn unregister(&self, key: &HashKey) {
         self.map.write().unwrap_or_else(PoisonError::into_inner).remove(key);
+        self.pending.write().unwrap_or_else(PoisonError::into_inner).remove(key);
         self.handles.close(key);
     }
 
     pub(crate) fn clear(&self) {
         self.map.write().unwrap_or_else(PoisonError::into_inner).clear();
+        self.pending.write().unwrap_or_else(PoisonError::into_inner).clear();
+    }
+
+    /// The pieces that began to come but aren't checked yet, and the bytes they hold.
+    pub(crate) fn arriving(&self, key: &HashKey) -> (Vec<u32>, u64) {
+        let pending = self
+            .pending
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(key)
+            .cloned();
+        pending.map_or_default(|(geometry, pending)| pending.look(&geometry))
     }
 
     /// Moves what the parts folder kept for a file the user now wants to its place.
@@ -83,12 +100,25 @@ pub struct SaganakStorageFactory(pub Arc<StorageRegistry>);
 impl StorageFactory for SaganakStorageFactory {
     type Storage = SaganakStorage;
 
-    fn create(&self, shared: &ManagedTorrentShared, _metadata: &TorrentMetadata) -> anyhow::Result<SaganakStorage> {
+    fn create(&self, shared: &ManagedTorrentShared, metadata: &TorrentMetadata) -> anyhow::Result<SaganakStorage> {
         let key = shared.info_hash.0;
         let placement = self.0.get(&key).ok_or_else(|| anyhow::anyhow!("not registered"))?;
+        let geometry = Arc::new(Geometry::new(
+            metadata.file_infos.iter().map(|f| f.offset_in_torrent).collect(),
+            u64::from(metadata.lengths().default_piece_length()),
+            metadata.lengths().total_length(),
+        ));
+        let pending = Arc::new(Pending::default());
+        self.0
+            .pending
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key, (Arc::clone(&geometry), Arc::clone(&pending)));
         Ok(SaganakStorage {
             key,
             placement,
+            geometry,
+            pending,
             registry: Arc::clone(&self.0),
             alive: Arc::new(AtomicBool::new(true)),
         })
@@ -107,6 +137,8 @@ impl StorageFactory for SaganakStorageFactory {
 pub struct SaganakStorage {
     key: HashKey,
     placement: Arc<TorrentPlacement>,
+    geometry: Arc<Geometry>,
+    pending: Arc<Pending>,
     registry: Arc<StorageRegistry>,
     alive: Arc<AtomicBool>,
 }
@@ -221,7 +253,18 @@ impl TorrentStorage for SaganakStorage {
     fn pwrite_all_vectored(&self, file_id: usize, offset: u64, bufs: [IoSlice<'_>; 2]) -> anyhow::Result<usize> {
         self.pwrite_all(file_id, offset, &bufs[0])?;
         self.pwrite_all(file_id, offset + bufs[0].len() as u64, &bufs[1])?;
-        Ok(bufs[0].len() + bufs[1].len())
+        let written = bufs[0].len() + bufs[1].len();
+        if written > 0
+            && let Some(at) = self.geometry.at(file_id, offset)
+        {
+            self.pending.wrote(&self.geometry, at);
+        }
+        Ok(written)
+    }
+
+    fn on_piece_completed(&self, piece: ValidPieceIndex) -> anyhow::Result<()> {
+        self.pending.done(piece.get());
+        Ok(())
     }
 
     // Deleting is the app's job, with its own records of which files it made.
@@ -258,6 +301,8 @@ impl TorrentStorage for SaganakStorage {
     fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
         self.alive.store(false, Ordering::Release);
         self.registry.handles.close(&self.key);
+        // librqbit asks for unfinished pieces from their start again.
+        self.pending.clear();
         let placement = self
             .registry
             .get(&self.key)
@@ -265,6 +310,8 @@ impl TorrentStorage for SaganakStorage {
         Ok(Box::new(Self {
             key: self.key,
             placement,
+            geometry: Arc::clone(&self.geometry),
+            pending: Arc::clone(&self.pending),
             registry: Arc::clone(&self.registry),
             alive: Arc::new(AtomicBool::new(true)),
         }))

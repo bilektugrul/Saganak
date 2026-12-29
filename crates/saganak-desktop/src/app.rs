@@ -34,6 +34,7 @@ pub mod details;
 pub mod devices;
 mod diagnose;
 mod extension_offer;
+pub mod facts;
 mod language;
 mod network_rules;
 pub mod pick;
@@ -92,7 +93,7 @@ thread_local! {
 }
 
 #[cfg(all(test, feature = "torrent"))]
-pub use torrent_figures::show_piece_map;
+pub use torrent_figures::{show_piece_bar, show_piece_map};
 
 /// Runs `f` with the presenter on the interface thread.
 pub(crate) fn with_presenter(f: impl FnOnce(&Rc<Presenter>)) {

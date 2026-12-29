@@ -11,6 +11,8 @@ enum class ContentLayout { ORIGINAL, SUBFOLDER, NO_SUBFOLDER }
 enum class MergeTrackers { ASK, ALWAYS, NEVER }
 enum class ShareAfter { ASK, ALWAYS, NEVER }
 enum class LimitAction { STOP_SEEDING, REMOVE, REMOVE_WITH_FILES, SUPER_SEED }
+/** What "this session" counts from in a torrent's details: the app's start or the torrent's own last one. */
+enum class SessionFrom { OPENED, STARTED }
 enum class TorrentProxy { IF_SOCKS, REQUIRED, TRACKERS_ONLY, NEVER }
 
 /** When a finished torrent stops being shared; `null` for no such limit. */
@@ -244,6 +246,7 @@ data class Settings(
     val torrentBdecodeTokens: Int = 10_000_000,
     val torrentMaxHttpAnnounces: Int = 64,
     val torrentStopTrackerTimeoutSecs: Int = 2,
+    val torrentSessionFrom: SessionFrom = SessionFrom.OPENED,
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

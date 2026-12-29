@@ -17,6 +17,8 @@ pub struct FfiTorrentSummary {
     /// Why it waits, as in `WaitReason`: `Network`, `DiskAlmostFull`…
     pub wait: Option<String>,
     pub comment: Option<String>,
+    /// It took over files that were there already.
+    pub use_existing: bool,
 }
 
 impl From<&TorrentSpec> for FfiTorrentSummary {
@@ -36,6 +38,7 @@ impl From<&TorrentSpec> for FfiTorrentSummary {
                 .map(|h| saganak_domain::torrent::magnet::bare(h, Some(&t.name))),
             wait: t.wait.map(|w| format!("{w:?}")),
             comment: t.comment.clone(),
+            use_existing: t.use_existing,
         }
     }
 }

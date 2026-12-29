@@ -4,6 +4,8 @@ use std::net::IpAddr;
 
 use crate::bencode;
 
+const WEEK_SECS: i64 = 604_800;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Heard {
     /// When the tracker answered, or failed to; Unix milliseconds.
@@ -16,12 +18,25 @@ pub struct Heard {
     pub downloaded: Option<u32>,
     /// The address the tracker sees us at.
     pub external_ip: Option<IpAddr>,
+    /// When the engine asks it next; Unix milliseconds.
+    pub next_ms: Option<i64>,
 }
 
 /// Four bytes for IPv4, sixteen for IPv6.
 fn address(bytes: &[u8]) -> Option<IpAddr> {
     let four = <[u8; 4]>::try_from(bytes).map(IpAddr::from);
     four.or_else(|_| <[u8; 16]>::try_from(bytes).map(IpAddr::from)).ok()
+}
+
+/// The engine waits this long after an answer; one without peers or an interval counts as failed there.
+fn next_after(root: &bencode::Value<'_>, at_ms: i64) -> Option<i64> {
+    let seconds = |key| root.get(key).and_then(bencode::Value::int);
+    root.get("peers")?;
+    let interval = seconds("interval")?;
+    let wait = seconds("min interval").unwrap_or(interval);
+    (1..=WEEK_SECS)
+        .contains(&wait)
+        .then(|| at_ms.saturating_add(wait * 1000))
 }
 
 pub fn read(answer: Option<&(u16, Vec<u8>)>, at_ms: i64) -> Heard {
@@ -51,8 +66,11 @@ pub fn read(answer: Option<&(u16, Vec<u8>)>, at_ms: i64) -> Heard {
             .and_then(bencode::Value::int)
             .and_then(|n| u32::try_from(n).ok())
     };
+    let failure = text("failure reason").or_else(|| (*status != 200).then(|| format!("HTTP {status}")));
+    let next_ms = failure.is_none().then(|| next_after(&root, at_ms)).flatten();
     Heard {
-        failure: text("failure reason").or_else(|| (*status != 200).then(|| format!("HTTP {status}"))),
+        failure,
+        next_ms,
         warning: text("warning message"),
         seeds: count("complete"),
         leechers: count("incomplete"),
@@ -88,5 +106,22 @@ mod tests {
         assert_eq!(hear(503, b"<html>").failure.as_deref(), Some("HTTP 503"));
         assert_eq!(hear(200, b"<html>").failure.as_deref(), Some("unreadable answer"));
         assert_eq!(read(None, 7).failure.as_deref(), Some("no answer"));
+    }
+
+    #[test]
+    fn the_next_announce_follows_the_answer() {
+        let next = |status, body: &[u8]| read(Some(&(status, body.to_vec())), 7).next_ms;
+        assert_eq!(next(200, b"d8:intervali60e5:peers0:e"), Some(60_007));
+        assert_eq!(next(200, b"d8:intervali60e12:min intervali30e5:peers0:e"), Some(30_007));
+        for unknown in [
+            b"d8:intervali60ee".as_slice(),
+            b"d5:peers0:e",
+            b"d8:intervali0e5:peers0:e",
+            b"d8:intervali604801e5:peers0:e",
+            b"d14:failure reason4:busy8:intervali60e5:peers0:e",
+        ] {
+            assert_eq!(next(200, unknown), None, "{}", String::from_utf8_lossy(unknown));
+        }
+        assert_eq!(next(503, b"d8:intervali60e5:peers0:e"), None);
     }
 }

@@ -258,6 +258,7 @@ impl Inner {
                 lock(&self.torrent.blobs).remove(&hash.key());
             }
             let _ = self.db.torrents().delete_state(d.id);
+            self.torrent.forget_session(d.id);
         }
     }
 }

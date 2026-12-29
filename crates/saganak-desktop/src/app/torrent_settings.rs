@@ -1,7 +1,7 @@
 //! The Torrents and `BitTorrent` settings pages, and the `BitTorrent` group on the Connection page.
 
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::{ContentLayout, LimitAction, PeerProtocol, ShareAfter, TorrentProxy};
+use saganak_domain::torrent::{ContentLayout, LimitAction, PeerProtocol, SessionFrom, ShareAfter, TorrentProxy};
 #[cfg(feature = "torrent")]
 use saganak_service::torrent::PortMapping;
 #[cfg(feature = "torrent")]
@@ -32,6 +32,7 @@ const PROXIES: [TorrentProxy; 4] = [
     TorrentProxy::TrackersOnly,
     TorrentProxy::Never,
 ];
+const SESSIONS: [SessionFrom; 2] = [SessionFrom::Opened, SessionFrom::Started];
 
 fn index_of<T: PartialEq>(list: &[T], value: &T) -> i32 {
     list.iter()
@@ -122,6 +123,7 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
         slow_up: int(s.torrent_slow_up_kib),
         slow_secs: int(s.torrent_slow_secs),
         proxy: index_of(&PROXIES, &s.torrent_proxy),
+        session_from: index_of(&SESSIONS, &s.torrent_session_from),
         share_ratio: limits
             .ratio_percent
             .map_or_else(String::new, |p| ratio_shown(p, decimal))
@@ -215,6 +217,9 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
         "torrent-slow-up" => s.torrent_slow_up_kib = within(1, 100),
         "torrent-slow-secs" => s.torrent_slow_secs = within(10, 600),
         "torrent-proxy" => s.torrent_proxy = at(PROXIES.len()).map_or(TorrentProxy::IfSocks, |i| PROXIES[i]),
+        "torrent-session-from" => {
+            s.torrent_session_from = at(SESSIONS.len()).map_or(SessionFrom::Opened, |i| SESSIONS[i])
+        }
         "torrent-peers" => s.torrent_max_peers_per_torrent = u16::try_from(clamped(10, 500)).unwrap_or(100),
         _ => return torrent_network::set_int(s, key, v),
     }
@@ -253,6 +258,7 @@ pub fn reset_torrents(s: &mut Settings, d: &Settings) {
     s.torrent_notify_errors = d.torrent_notify_errors;
     s.torrent_links_as_files = d.torrent_links_as_files;
     s.torrent_leave_magnets = d.torrent_leave_magnets;
+    s.torrent_session_from = d.torrent_session_from;
 }
 
 pub fn reset_bittorrent(s: &mut Settings, d: &Settings) {
@@ -415,6 +421,17 @@ mod tests {
         assert_eq!(s.torrent_port, 0);
         assert!((20_000..60_000).contains(&random_port()));
         assert!(!set_bool(&mut s, "nothing", true));
+    }
+
+    #[test]
+    fn a_session_counts_from_what_was_picked() {
+        let mut s = Settings::default();
+        assert_eq!(more(&s, '.').session_from, 0);
+        assert!(set_int(&mut s, "torrent-session-from", 1));
+        assert_eq!(s.torrent_session_from, SessionFrom::Started);
+        assert_eq!(more(&s, '.').session_from, 1);
+        reset_torrents(&mut s, &Settings::default());
+        assert_eq!(s.torrent_session_from, SessionFrom::Opened);
     }
 
     #[test]

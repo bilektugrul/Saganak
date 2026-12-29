@@ -361,6 +361,7 @@ export component PiecesTab inherits ScrollView {
             Text { horizontal-stretch: 1; min-width: 0px; text: TorrentTabsState.pieces-line; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
             Legend { text: @tr("Here"); tint: Theme.primary; }
             Legend { text: @tr("Partly"); tint: Theme.primary.mix(Theme.surface-container-highest, 0.5); }
+            Legend { text: @tr("Arriving"); tint: Theme.tertiary; }
             Legend { text: @tr("Missing"); tint: Theme.surface-container-highest; }
         }
         Image {

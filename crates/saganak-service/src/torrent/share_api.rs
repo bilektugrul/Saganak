@@ -19,6 +19,8 @@ pub struct SharingState {
     pub time_left_ms: Option<u64>,
     /// Why a finished one isn't shared.
     pub stopped: Option<SeedStop>,
+    /// When a peer with every piece was last connected; Unix milliseconds.
+    pub complete_at: Option<i64>,
 }
 
 impl DownloadService {
@@ -26,7 +28,8 @@ impl DownloadService {
         let inner = &self.inner;
         let d = inner.repo.get(id)?;
         let spec = d.torrent.as_ref()?;
-        let facts = inner.share_facts(&d, spec);
+        let counters = inner.seed_counters_of(id);
+        let facts = inner.share_facts(&d, spec, &counters);
         let limits = match spec.share {
             ShareChoice::Global => Some(inner.settings().torrent_share_limits),
             ShareChoice::Unlimited => None,
@@ -41,6 +44,7 @@ impl DownloadService {
                 .filter(|_| d.status == Status::Seeding && !spec.force_start)
                 .and_then(|l| seed_eta_ms(&facts, &l, up)),
             stopped: spec.seed_stop.filter(|_| d.status == Status::Completed),
+            complete_at: Some(counters.complete_at).filter(|at| *at > 0),
         })
     }
 

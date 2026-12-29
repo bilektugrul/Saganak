@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.saganak.core.MergeProgress
+import dev.saganak.core.LiveStats
 import dev.saganak.core.MergeStage
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -86,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -120,7 +122,9 @@ import androidx.compose.material.icons.automirrored.filled.List
 import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.launch
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -316,49 +320,7 @@ fun DetailScreen(
 
             ErrorCard(item, verified, onVerify)
 
-            // Details
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    InfoRow(stringResource(Res.string.info_url), item.url, mono = true, onLongClick = { platform.copy(item.url) })
-                    val finalUrl = item.finalUrl
-                    if (finalUrl != null && finalUrl != item.url) {
-                        InfoRow(stringResource(Res.string.info_final_url), finalUrl, mono = true, onLongClick = { platform.copy(finalUrl) })
-                    }
-                    if (item.mirrors.isNotEmpty()) InfoRow(stringResource(Res.string.info_mirrors), item.mirrors.joinToString("\n"), mono = true)
-                    InfoRow(stringResource(Res.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(Res.string.size_unknown))
-                    InfoRow(stringResource(Res.string.info_type), item.mimeType ?: "—")
-                    InfoRow(
-                        stringResource(Res.string.info_resume), stringResource(
-                            when (item.resumeSupport) {
-                                ResumeSupport.SUPPORTED -> Res.string.resume_supported
-                                ResumeSupport.NOT_SUPPORTED -> Res.string.resume_not_supported
-                                ResumeSupport.UNKNOWN -> Res.string.resume_unknown
-                            }
-                        )
-                    )
-                    if (item.probed) {
-                        InfoRow(
-                            stringResource(Res.string.info_multi),
-                            item.singleReason()?.let { stringResource(Res.string.single_title) + ". " + singleReasonText(it) }
-                                ?: stringResource(Res.string.multi_supported),
-                        )
-                    }
-                    InfoRow(stringResource(Res.string.info_connections), pluralStringResource(Res.plurals.connections, item.connections, item.connections))
-                    InfoRow(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited))
-                    InfoRow(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
-                    item.etag?.let { InfoRow("ETag", it, mono = true) }
-                    item.lastModified?.let { InfoRow("Last-Modified", it) }
-                    InfoRow(stringResource(Res.string.info_created), formatDate(item.createdAt))
-                    if (item.finishedAt > 0) InfoRow(stringResource(Res.string.info_finished), formatDate(item.finishedAt))
-                    val checksumActual = item.checksumActual
-                    if (checksumActual != null) {
-                        InfoRow(item.checksumType?.algorithm ?: "Hash", checksumActual, mono = true)
-                        item.checksumVerified?.let {
-                            InfoRow(stringResource(Res.string.info_checksum), stringResource(if (it) Res.string.checksum_ok else Res.string.checksum_bad))
-                        }
-                    }
-                }
-            }
+            FileFigures(item, live)
             LogCard(vm, item.id, onOpenLog)
         }
 
@@ -379,6 +341,81 @@ fun DetailScreen(
         if (editMirrors) MirrorsDialog(vm, item) { editMirrors = false }
     }
 }
+
+/** The figures of a download as a table, with what is too long for it in rows of their own. */
+@Composable
+private fun FileFigures(item: DownloadItem, live: LiveStats?) {
+    val platform = LocalPlatformUi.current
+
+    @Composable
+    fun row(label: String, value: String, mono: Boolean = false) = InfoRow(label, value, mono, inset = 0.dp) { platform.copy(value) }
+    Column {
+        FigureTitle(stringResource(Res.string.figure_transfer))
+        FigureTable(fileTransfer(item, live))
+        FigureTitle(stringResource(Res.string.figure_information))
+        FigureTable(fileInfo(item))
+        row(stringResource(Res.string.figure_name), item.fileName)
+        row(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
+        row(stringResource(Res.string.info_url), item.url, mono = true)
+        item.finalUrl?.takeIf { it != item.url }?.let { row(stringResource(Res.string.info_final_url), it, mono = true) }
+        if (item.mirrors.isNotEmpty()) row(stringResource(Res.string.info_mirrors), item.mirrors.joinToString("\n"), mono = true)
+        item.singleReason()?.let { row(stringResource(Res.string.figure_multi), singleReasonText(it)) }
+        item.etag?.let { row("ETag", it, mono = true) }
+        item.checksumActual?.let { row(item.checksumType?.algorithm ?: "Hash", it, mono = true) }
+        item.checksumVerified?.let {
+            row(stringResource(Res.string.info_checksum), stringResource(if (it) Res.string.checksum_ok else Res.string.checksum_bad))
+        }
+    }
+}
+
+@Composable
+private fun fileTransfer(item: DownloadItem, live: LiveStats?): List<Figure> = listOf(
+    Figure(stringResource(Res.string.figure_active), if (item.activeMs >= 1000) durationText(item.activeMs / 1000) else "—"),
+    if (live?.recording == true) Figure(stringResource(Res.string.live_recorded), Format.clock(live.recordingMs))
+    else Figure(stringResource(Res.string.detail_eta), live?.eta?.takeIf { it >= 0 }?.let { durationText(it) } ?: "—"),
+    Figure(
+        stringResource(Res.string.detail_speed), live?.let { speedText(it.speed) } ?: "—",
+        live?.average?.takeIf { it > 0 }?.let { stringResource(Res.string.figure_average, speedText(it)) },
+    ),
+    Figure(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited)),
+    Figure(
+        stringResource(Res.string.detail_connections), item.connections.toString(),
+        live?.let { stringResource(Res.string.figure_working, it.connections) },
+    ),
+    Figure(
+        stringResource(Res.string.info_resume),
+        when (item.resumeSupport) {
+            ResumeSupport.SUPPORTED -> stringResource(Res.string.figure_yes)
+            ResumeSupport.NOT_SUPPORTED -> stringResource(Res.string.figure_no)
+            ResumeSupport.UNKNOWN -> "—"
+        },
+    ),
+)
+
+@Composable
+private fun fileInfo(item: DownloadItem): List<Figure> = listOf(
+    Figure(
+        stringResource(Res.string.info_size), if (item.totalBytes >= 0) Format.bytes(item.totalBytes) else "—",
+        item.totalBytes.takeIf { it >= 1024 }?.let { "$it B" },
+    ),
+    Figure(stringResource(Res.string.info_type), item.mimeType ?: "—"),
+    Figure(stringResource(Res.string.info_created), formatDate(item.createdAt)),
+    Figure(stringResource(Res.string.info_finished), if (item.finishedAt > 0) formatDate(item.finishedAt) else "—"),
+    Figure(
+        stringResource(Res.string.figure_multi),
+        when {
+            !item.probed -> "—"
+            item.singleReason() == null -> stringResource(Res.string.multi_supported)
+            else -> stringResource(Res.string.figure_no)
+        },
+    ),
+    Figure(stringResource(Res.string.figure_server_date), item.lastModified?.let(::serverDate) ?: "—"),
+)
+
+/** The server's own way of writing a date, in the user's. */
+private fun serverDate(text: String): String = runCatching {
+    SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).parse(text)?.let { formatDate(it.time) }
+}.getOrNull() ?: text
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -545,7 +582,7 @@ internal fun FigureLabel(text: String) = Text(text, style = MaterialTheme.typogr
 /** Long values (signed links etc.) are shortened to two lines; "Show all" expands and collapses them. */
 @Composable
 internal fun InfoRow(
-    label: String, value: String, mono: Boolean = false, strong: Boolean = false, onLongClick: (() -> Unit)? = null,
+    label: String, value: String, mono: Boolean = false, strong: Boolean = false, inset: Dp = 16.dp, onLongClick: (() -> Unit)? = null,
 ) {
     var expanded by remember(value) { mutableStateOf(false) }
     var overflows by remember(value) { mutableStateOf(false) }
@@ -555,7 +592,7 @@ internal fun InfoRow(
         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
     )
     Column(
-        rowModifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (strong) 14.dp else 6.dp),
+        rowModifier.fillMaxWidth().padding(horizontal = inset, vertical = if (strong) 14.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(if (strong) 4.dp else 0.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -588,7 +625,7 @@ internal fun InfoRow(
             )
         }
     }
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    HorizontalDivider(Modifier.padding(horizontal = inset), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 }
 
 private const val COLLAPSED_LINES = 2

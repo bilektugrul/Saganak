@@ -147,6 +147,17 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// What "this session" counts from in a torrent's details.
+    #[derive(Default)]
+    pub enum SessionFrom {
+        #[default]
+        Opened = "OPENED",
+        /// Pausing and resuming starts it over.
+        Started = "STARTED",
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PieceOrder {
     #[default]

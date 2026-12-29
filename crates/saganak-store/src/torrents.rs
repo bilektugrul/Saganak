@@ -74,7 +74,8 @@ impl<'a> Torrents<'a> {
         let conn = self.db.conn();
         let row = conn
             .prepare_cached(
-                "SELECT priorities, renamed, done, uploaded, seeding_ms, idle_ms FROM torrent_state WHERE download_id = ?1",
+                "SELECT priorities, renamed, done, uploaded, seeding_ms, idle_ms, complete_at FROM torrent_state
+                 WHERE download_id = ?1",
             )?
             .query_row([id.0], |row| {
                 Ok((
@@ -84,10 +85,11 @@ impl<'a> Torrents<'a> {
                     row.get::<_, i64>(3)?,
                     row.get::<_, i64>(4)?,
                     row.get::<_, i64>(5)?,
+                    row.get::<_, i64>(6)?,
                 ))
             })
             .optional()?;
-        let Some((priorities, renamed, done, uploaded, seeding_ms, idle_ms)) = row else {
+        let Some((priorities, renamed, done, uploaded, seeding_ms, idle_ms, complete_at)) = row else {
             return Ok(None);
         };
         let files = TorrentFiles {
@@ -102,6 +104,7 @@ impl<'a> Torrents<'a> {
             uploaded: back(uploaded),
             seeding_ms: back(seeding_ms),
             idle_ms: back(idle_ms),
+            complete_at,
         };
         Ok(Some((files, counters)))
     }
@@ -141,10 +144,17 @@ impl<'a> Torrents<'a> {
         let tx = conn.transaction()?;
         {
             let mut statement = tx.prepare_cached(
-                "UPDATE torrent_state SET uploaded = ?2, seeding_ms = ?3, idle_ms = ?4 WHERE download_id = ?1",
+                "UPDATE torrent_state SET uploaded = ?2, seeding_ms = ?3, idle_ms = ?4, complete_at = ?5
+                 WHERE download_id = ?1",
             )?;
             for (id, c) in rows {
-                statement.execute(params![id.0, count(c.uploaded), count(c.seeding_ms), count(c.idle_ms)])?;
+                statement.execute(params![
+                    id.0,
+                    count(c.uploaded),
+                    count(c.seeding_ms),
+                    count(c.idle_ms),
+                    c.complete_at
+                ])?;
             }
         }
         tx.commit()?;
@@ -236,6 +246,7 @@ mod tests {
             uploaded: 5,
             seeding_ms: 6,
             idle_ms: 7,
+            complete_at: 8,
         };
         t.put_counters(&[(id, counters)]).unwrap();
         let (read, read_counters) = t.state(id).unwrap().unwrap();
@@ -280,6 +291,7 @@ mod tests {
                         uploaded: 1,
                         seeding_ms: 2,
                         idle_ms: 3,
+                        complete_at: 4,
                     },
                 )
             })

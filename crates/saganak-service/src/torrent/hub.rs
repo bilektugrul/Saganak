@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use saganak_domain::download::DownloadId;
-use saganak_domain::torrent::{SeedCounters, TorrentFiles};
+use saganak_domain::torrent::{SeedCounters, SessionFrom, TorrentFiles};
+use saganak_engine::now_ms;
 use saganak_torrent::EngineHandle;
 use saganak_torrent::config::EngineConfig;
 use saganak_torrent::snapshot::Snapshots;
@@ -16,6 +17,7 @@ use tokio::sync::watch;
 use super::coalesce::{self, Dirty};
 use super::live::{TorrentLive, from_snapshot};
 use super::mapping::PortMapping;
+use super::session::{Session, SessionTotals};
 use super::traffic;
 use crate::service::{Inner, lock};
 
@@ -62,6 +64,11 @@ impl Counters {
             ..self.base
         };
     }
+
+    const fn seen_complete(&mut self, at: i64) {
+        self.base.complete_at = at;
+        self.latest.complete_at = at;
+    }
 }
 
 pub(crate) struct TorrentHub {
@@ -69,6 +76,8 @@ pub(crate) struct TorrentHub {
     pub registry: Arc<StorageRegistry>,
     files: Mutex<HashMap<DownloadId, Arc<Mutex<TorrentFiles>>>>,
     counters: Mutex<HashMap<DownloadId, Counters>>,
+    /// Kept while the torrent is out of the engine, until it is deleted for good.
+    sessions: Mutex<HashMap<DownloadId, Session>>,
     keys: Mutex<HashMap<HashKey, DownloadId>>,
     saved: Mutex<HashMap<DownloadId, Instant>>,
     traffic: Mutex<HashMap<HashKey, (u64, u64)>>,
@@ -111,6 +120,7 @@ impl TorrentHub {
             registry: StorageRegistry::new(HandleBudget::for_this_system()),
             files: Mutex::default(),
             counters: Mutex::default(),
+            sessions: Mutex::default(),
             keys: Mutex::default(),
             saved: Mutex::default(),
             traffic: Mutex::default(),
@@ -142,7 +152,10 @@ impl TorrentHub {
     pub fn bind(&self, id: DownloadId, key: HashKey, files: Arc<Mutex<TorrentFiles>>, counters: SeedCounters) {
         lock(&self.keys).insert(key, id);
         lock(&self.files).insert(id, files);
-        lock(&self.counters).insert(
+        let mut all = lock(&self.counters);
+        // What was last written may be a minute old.
+        let counters = all.get(&id).map_or(counters, |c| c.latest);
+        all.insert(
             id,
             Counters {
                 base: counters,
@@ -195,10 +208,14 @@ impl TorrentHub {
         let mut counters = lock(&self.counters);
         let mut built = Vec::with_capacity(snaps.len());
         let mut progress = Vec::new();
+        let now = now_ms();
         for (key, snap) in snaps {
             let Some(&id) = keys.get(key) else { continue };
             let entry = counters.entry(id).or_default();
             entry.uploaded(snap.uploaded_session);
+            if snap.peers.seeders > 0 {
+                entry.seen_complete(now);
+            }
             built.push((id, from_snapshot(snap, &entry.base)));
             progress.push((id, snap.have, snap.finished));
         }
@@ -234,6 +251,46 @@ impl TorrentHub {
         }
     }
 
+    fn count_sessions(&self, snaps: &Snapshots, moved: &[traffic::Moved]) {
+        let keys = lock(&self.keys).clone();
+        let mut sessions = lock(&self.sessions);
+        for m in moved {
+            if let Some(id) = keys.get(&m.key) {
+                sessions.entry(*id).or_default().moved(m.down, m.up);
+            }
+        }
+        for (key, snap) in snaps {
+            if let Some(id) = keys.get(key) {
+                let session = sessions.entry(*id).or_default();
+                session.look(snap.fetched_session, snap.downloaded_session, snap.unfinished);
+            }
+        }
+    }
+
+    /// The torrent was paused, or waits for its turn; its next start is a new one.
+    pub fn rest(&self, id: DownloadId) {
+        if let Some(session) = lock(&self.sessions).get_mut(&id) {
+            session.rest();
+        }
+    }
+
+    pub fn start(&self, id: DownloadId) {
+        if let Some(session) = lock(&self.sessions).get_mut(&id) {
+            session.start();
+        }
+    }
+
+    pub fn session_totals(&self, id: DownloadId, from: SessionFrom) -> SessionTotals {
+        lock(&self.sessions).get(&id).map_or_default(|s| match from {
+            SessionFrom::Opened => s.since_opened(),
+            SessionFrom::Started => s.since_started(),
+        })
+    }
+
+    pub fn forget_session(&self, id: DownloadId) {
+        lock(&self.sessions).remove(&id);
+    }
+
     pub fn counters_to_save(&self) -> Vec<(DownloadId, SeedCounters)> {
         lock(&self.counters).iter().map(|(id, c)| (*id, c.latest)).collect()
     }
@@ -264,7 +321,9 @@ impl Inner {
     }
 
     fn on_snapshots(self: &Arc<Self>, snaps: &Snapshots) {
-        for moved in traffic::deltas(&mut lock(&self.torrent.traffic), snaps) {
+        let all_moved = traffic::deltas(&mut lock(&self.torrent.traffic), snaps);
+        self.torrent.count_sessions(snaps, &all_moved);
+        for moved in all_moved {
             if self.torrent.id_of(&moved.key).is_some() {
                 self.stats.add_bytes(traffic::DOMAIN_URL, moved.down, moved.speed);
                 self.stats.add_uploaded(traffic::DOMAIN_URL, moved.up);
@@ -437,6 +496,8 @@ mod tests {
             up_bps: 0,
             uploaded_session: 0,
             downloaded_session: have,
+            fetched_session: have,
+            unfinished: 0,
             peers: PeerCounts::default(),
             finished: false,
             open_done: false,
@@ -471,6 +532,58 @@ mod tests {
         assert!(!Arc::ptr_eq(&first[&b], &second[&b]));
         hub.unbind(a);
         assert!(!hub.live.borrow().contains_key(&a));
+    }
+
+    #[test]
+    fn the_last_complete_copy_is_remembered() {
+        let hub = TorrentHub::new();
+        let id = DownloadId(1);
+        hub.bind(id, [1; 20], Arc::default(), SeedCounters::default());
+        let look = |seeders, uploaded_session| {
+            let snap = TorrentSnapshot {
+                peers: PeerCounts {
+                    seeders,
+                    ..PeerCounts::default()
+                },
+                uploaded_session,
+                ..snap(10)
+            };
+            hub.apply(&[([1; 20], snap)].into());
+            hub.count_seeding(id, Duration::from_secs(1));
+            hub.seed_counters(id).unwrap().complete_at
+        };
+        assert_eq!(look(0, 0), 0);
+        let seen = look(1, 0);
+        assert!(seen > 0);
+        assert_eq!(look(0, 500), seen, "uploads and shared time leave it alone");
+    }
+
+    #[test]
+    fn a_session_outlives_the_engines_part_in_it() {
+        let hub = TorrentHub::new();
+        let id = DownloadId(1);
+        hub.bind(id, [1; 20], Arc::default(), SeedCounters::default());
+        let moved = traffic::Moved {
+            key: [1; 20],
+            down: 10,
+            up: 3,
+            speed: 0,
+        };
+        let stranger = traffic::Moved { key: [2; 20], ..moved };
+        hub.count_sessions(&[([1; 20], snap(10))].into(), &[moved, stranger]);
+        hub.unbind(id);
+        let totals = SessionTotals {
+            down: 10,
+            up: 3,
+            wasted: 0,
+        };
+        assert_eq!(hub.session_totals(id, SessionFrom::Opened), totals);
+        hub.rest(id);
+        hub.start(id);
+        assert_eq!(hub.session_totals(id, SessionFrom::Opened), totals);
+        assert_eq!(hub.session_totals(id, SessionFrom::Started), SessionTotals::default());
+        hub.forget_session(id);
+        assert_eq!(hub.session_totals(id, SessionFrom::Opened), SessionTotals::default());
     }
 
     #[test]

@@ -168,6 +168,7 @@ pub struct Detail {
     pub connections: String,
     /// Bytes downloaded over the time spent downloading.
     pub average: String,
+    pub active_ms: u64,
     /// Recent speeds scaled to the highest, oldest first.
     pub history: Vec<f32>,
     pub merge: Option<Merge>,
@@ -177,7 +178,6 @@ pub struct Detail {
     pub http_code: i32,
     pub reply: String,
     pub size: String,
-    pub speed_limit: String,
     pub created: String,
     pub finished: String,
     /// 0 supported, 1 not supported, 2 unknown.
@@ -652,6 +652,7 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         average: live.filter(|l| l.active_ms >= 1000).map_or_else(String::new, |l| {
             format::speed(l.downloaded * 1000 / l.active_ms, f.bits, f.decimal)
         }),
+        active_ms: live.map_or(d.active_ms, |l| l.active_ms),
         history: live.map_or_else(Vec::new, |l| {
             l.history.iter().map(|v| *v as f32 / peak as f32).collect()
         }),
@@ -666,11 +667,6 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         size: d
             .total_bytes
             .map_or_else(String::new, |n| format!("{} ({n} B)", format::bytes(n, f.decimal))),
-        speed_limit: if d.speed_limit > 0 {
-            format::speed(d.speed_limit, f.bits, f.decimal)
-        } else {
-            String::new()
-        },
         created: date(d.created_at),
         finished: d.finished_at.map_or_else(String::new, date),
         resume: match d.resume_support {

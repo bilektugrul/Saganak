@@ -160,6 +160,7 @@ CREATE TABLE sent_requests (
 ALTER TABLE files ADD COLUMN download_id INTEGER;
 CREATE INDEX files_download ON files (download_id) WHERE download_id IS NOT NULL;
 ",
+    "ALTER TABLE torrent_state ADD COLUMN complete_at INTEGER NOT NULL DEFAULT 0;",
     r"
 ALTER TABLE sent_requests ADD COLUMN offer INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE sent_requests ADD COLUMN touched_at INTEGER;
