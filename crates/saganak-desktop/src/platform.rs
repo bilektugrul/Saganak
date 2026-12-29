@@ -127,13 +127,53 @@ pub fn show_in_folder(path: &Path) {
     }
 }
 
-/// Opens the file's folder; Linux file managers have no common way to select the file.
+/// Opens the file's folder with the file selected where the file manager can do that, or just the folder.
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn show_in_folder(path: &Path) {
-    let folder = if path.is_dir() { Some(path) } else { path.parent() };
-    if let Some(folder) = folder.filter(|f| f.is_dir()) {
-        let _ = Command::new("xdg-open").arg(folder).spawn();
-    }
+    let path = path.to_owned();
+    std::thread::spawn(move || {
+        if path.exists() && select_in_folder(&path) {
+            return;
+        }
+        let folder = if path.is_dir() { Some(&*path) } else { path.parent() };
+        if let Some(folder) = folder.filter(|f| f.is_dir()) {
+            let _ = Command::new("xdg-open").arg(folder).spawn();
+        }
+    });
+}
+
+/// Asks the desktop's file manager to select the file and waits for its answer.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn select_in_folder(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    Command::new("dbus-send")
+        .args([
+            "--session",
+            "--print-reply",
+            "--reply-timeout=2000",
+            "--dest=org.freedesktop.FileManager1",
+            "--type=method_call",
+            "/org/freedesktop/FileManager1",
+            "org.freedesktop.FileManager1.ShowItems",
+        ])
+        .arg(format!("array:string:{}", file_uri(path.as_os_str().as_bytes())))
+        .arg("string:")
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
+/// The address of a file; `dbus-send` splits lists at commas, so they are encoded too.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+fn file_uri(path: &[u8]) -> String {
+    use std::fmt::Write;
+    path.iter().fold("file://".to_owned(), |mut uri, &byte| {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+            uri.push(char::from(byte));
+        } else {
+            let _ = write!(uri, "%{byte:02X}");
+        }
+        uri
+    })
 }
 
 /// Opens a file that just finished; a program is only shown, as nobody is there to see it start.
