@@ -7,6 +7,7 @@ mod language;
 mod requests;
 mod showcase;
 mod torrent;
+mod update;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -1537,6 +1538,30 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     for pixels in [link, requests, offered, error, by_hand, build] {
         check_offer_bar(&pixels, bar);
     }
+    check_update_bar(app, window);
+}
+
+/// A click beside the buttons of the update's bar opens the notes, also while it downloads.
+fn check_update_bar(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let update = app.global::<crate::UpdateState>();
+    let calls = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = Rc::clone(&calls);
+    update.on_open(move || log.borrow_mut().push("open"));
+    let log = Rc::clone(&calls);
+    update.on_install(move || log.borrow_mut().push("install"));
+    update.set_version("0.5.1".into());
+    settle(window, 50);
+    click(window, 900.0, BAR + 18.0, 1);
+    assert_eq!(*calls.borrow(), ["open"]);
+    update.set_progress(0.4);
+    settle(window, 50);
+    click(window, 900.0, BAR + 18.0, 1);
+    assert_eq!(*calls.borrow(), ["open", "open"]);
+    update.on_open(|| {});
+    update.on_install(|| {});
+    update.set_progress(-1.0);
+    update.set_version(SharedString::new());
+    leave(window);
 }
 
 /// What the buttons of the update's bar do, from right to left, in a window this wide.

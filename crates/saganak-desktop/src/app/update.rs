@@ -319,6 +319,35 @@ mod tests {
     }
 
     #[test]
+    fn a_quiet_look_keeps_what_nobody_wants_to_itself() {
+        let answer = |ignored, changes| UpdateAnswer {
+            offer: Some(release(None)),
+            ignored,
+            changes,
+            ..UpdateAnswer::default()
+        };
+        let mut shown = Vec::new();
+        for ignored in [false, true] {
+            for changes in [None, Some(0), Some(3)] {
+                let answer = answer(ignored, changes);
+                assert!(offers(&answer, false), "a look somebody asked for");
+                if offers(&answer, true) {
+                    shown.push((ignored, changes));
+                }
+            }
+        }
+        assert_eq!(shown, [(false, None), (false, Some(3))]);
+        assert!([true, false].iter().all(|q| !offers(&UpdateAnswer::default(), *q)));
+    }
+
+    #[test]
+    fn the_progress_stays_within_a_hundred() {
+        let cases = [(0, 0), (5, 0), (0, 10), (1, 3), (10, 10), (20, 10), (u64::MAX, 1)];
+        let percents = cases.map(|(done, total)| percent_of(done, total));
+        assert_eq!(percents, [0, 0, 0, 33, 100, 100, 100]);
+    }
+
+    #[test]
     fn the_status_says_what_was_found() {
         use UpdateChannel::{Latest, Release as Releases};
         let build = UpdateBuild {

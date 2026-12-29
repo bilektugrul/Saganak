@@ -207,3 +207,86 @@ fn first(w: &UpdateWindow) -> (f32, f32) {
 fn least(w: &UpdateWindow) -> (f32, f32) {
     (w.get_least_width(), w.get_least_height())
 }
+
+#[cfg(test)]
+mod tests {
+    use saganak_service::read_notes;
+
+    use super::*;
+
+    fn run(text: &str) -> NoteRun {
+        NoteRun {
+            text: text.into(),
+            ..NoteRun::default()
+        }
+    }
+
+    fn notes(version: &str, markdown: &str) -> VersionNotes {
+        VersionNotes {
+            version: version.into(),
+            blocks: read_notes(markdown),
+        }
+    }
+
+    #[test]
+    fn several_versions_stand_under_their_names() {
+        let nine = notes("0.9.0", "New look.\n\n**Fixes**\n- One\n  - Two");
+        let eight = notes("0.8.1", "Eight");
+        let told = |notes: &[VersionNotes]| -> Vec<(i32, i32, String)> {
+            let lines = note_lines(notes);
+            lines.iter().map(|l| (l.kind, l.depth, l.plain.to_string())).collect()
+        };
+        let line = |kind, depth, text: &str| (kind, depth, text.to_owned());
+        let first = [
+            line(0, 0, "New look."),
+            line(1, 0, "Fixes"),
+            line(2, 1, "One"),
+            line(2, 2, "Two"),
+        ];
+        assert_eq!(told(std::slice::from_ref(&nine)), first);
+        let mut both = vec![line(3, 0, "0.9.0")];
+        both.extend(first);
+        both.extend([line(3, 0, "0.8.1"), line(0, 0, "Eight")]);
+        assert_eq!(told(&[nine, eight]), both);
+        assert!(told(&[]).is_empty());
+    }
+
+    #[test]
+    fn marks_in_the_text_stay_text() {
+        let code = NoteRun {
+            code: true,
+            ..run("a`b")
+        };
+        let bold = NoteRun {
+            bold: true,
+            ..run("(x)")
+        };
+        for runs in [
+            vec![run("a_b*c")],
+            vec![run("1. x")],
+            vec![run("- x")],
+            vec![run("# x &amp; <b>")],
+            vec![run("a"), bold, run("b")],
+            vec![run("see "), code],
+            Vec::new(),
+        ] {
+            assert_eq!(get_raw_text(&styled(&runs)), plain(&runs));
+        }
+    }
+
+    #[test]
+    fn looks_and_links_are_kept() {
+        let bold = NoteRun { bold: true, ..run("a") };
+        let link = NoteRun {
+            link: Some("https://example.com/a?b=1".into()),
+            ..run("page")
+        };
+        let markdown = |text: &str| StyledText::from_markdown(text).unwrap();
+        assert_eq!(styled(&[bold, run(" b")]), markdown("**a** b"));
+        assert_eq!(
+            styled(&[run("the "), link]),
+            markdown("the [page](<https://example.com/a?b=1>)")
+        );
+        assert_ne!(markdown("**a** b"), StyledText::from_plain_text("a b"));
+    }
+}

@@ -125,4 +125,5 @@ fn renders_mirrored_screens() {
     render_collector();
     render_extension_offer(&app, &window);
     render_add(&app);
+    update::render_update();
 }
