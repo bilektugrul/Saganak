@@ -515,12 +515,19 @@ export component LinearProgress inherits Rectangle {
         border-radius: root.height / 2;
         background: root.tint;
     }
-    if root.indeterminate: Rectangle {
-        property <float> phase: mod(animation-tick() / 1500ms, 1);
+    if root.indeterminate: part := Rectangle {
+        // Steps cost far less than an animation, which draws the window at every frame.
+        property <int> step;
+        property <float> phase: Theme.reduce-motion ? 0.5 : self.step / 15;
         x: Locale.at((root.width * 1.4) * self.phase - root.width * 0.4, self.width, root.width);
         width: root.width * 0.4;
         border-radius: root.height / 2;
         background: root.tint;
+        Timer {
+            interval: 100ms;
+            running: !Theme.reduce-motion;
+            triggered => { part.step = part.step >= 14 ? 0 : part.step + 1; }
+        }
     }
 }
 
@@ -1616,8 +1623,14 @@ export component Dropdown inherits FieldBox {
 /// An indeterminate circular progress indicator.
 export component Spinner inherits Rectangle {
     in property <length> size: 20px;
+    property <int> step;
     width: root.size;
     height: root.size;
+    Timer {
+        interval: 100ms;
+        running: !Theme.reduce-motion;
+        triggered => { root.step = root.step >= 9 ? 0 : root.step + 1; }
+    }
     Path {
         width: root.size;
         height: root.size;
@@ -1626,7 +1639,7 @@ export component Spinner inherits Rectangle {
         stroke: Theme.primary;
         stroke-width: 2.5px;
         commands: "M 12 2.5 A 9.5 9.5 0 1 1 2.5 12";
-        transform-rotation: mod(animation-tick() / 1ms, 1000) * 0.36deg;
+        transform-rotation: root.step * 36deg;
     }
 }
 

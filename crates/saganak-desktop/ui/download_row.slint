@@ -252,8 +252,8 @@ component ProgressCell inherits Rectangle {
         x: Locale.at(Table.pad, self.width, parent.width);
         width: root.bar-width;
         height: 5px;
-        progress: root.item.progress;
-        indeterminate: root.item.indeterminate;
+        progress: root.item.recording ? 1 : root.item.progress;
+        indeterminate: root.item.indeterminate && !root.item.recording;
         tint: root.tint;
         track: Theme.outline-variant;
     }
