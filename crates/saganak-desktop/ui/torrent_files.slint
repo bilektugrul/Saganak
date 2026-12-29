@@ -137,15 +137,22 @@ export component FileRow inherits TableRow {
             source: root.item.folder ? Icons.folder-o : Icons.insert-drive-file-o;
             colorize: Theme.on-surface-variant;
         }
-        if !root.editing: Text {
+        if !root.editing: Rectangle {
             x: Locale.at(root.indent + 80px, self.width, parent.width);
             width: max(0px, parent.width - root.indent - 88px);
             height: 100%;
-            text: root.item.name;
-            color: root.tint;
-            font-size: Type.body;
-            overflow: elide;
-            vertical-alignment: center;
+            label := Text {
+                width: 100%;
+                height: 100%;
+                text: root.item.name;
+                color: root.tint;
+                font-size: Type.body;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if label.preferred-width > label.width: Tooltip {
+                text: @markdown("\{root.item.name}");
+            }
         }
         if root.editing: NameBox {
             x: Locale.at(root.indent + 76px, self.width, parent.width);

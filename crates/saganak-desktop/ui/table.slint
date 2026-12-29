@@ -56,13 +56,14 @@ component HeaderCell inherits Rectangle {
     /// The title is carried to another place, and let go there.
     callback carried(length, /* let go */ bool);
     property <bool> sorted: root.column.sorted != 0;
+    property <length> room: root.width - 2 * Table.pad - (root.sorted ? 16px : 0px);
     accessible-role: button;
     accessible-label: root.column.title;
     accessible-action-default => { root.sort(); }
     background: touch.has-hover && root.column.sortable ? Theme.on-surface.with-alpha(0.08) : transparent;
     label := Text {
         x: Locale.at(root.column.at-end ? parent.width - Table.pad - self.width : Table.pad, self.width, parent.width);
-        width: max(0px, min(self.preferred-width, parent.width - 2 * Table.pad - (root.sorted ? 16px : 0px)));
+        width: max(0px, min(self.preferred-width, root.room));
         height: 100%;
         text: root.column.title;
         color: root.sorted ? Theme.on-surface : Theme.on-surface-variant;
@@ -95,6 +96,9 @@ component HeaderCell inherits Rectangle {
                 root.menu(self.mouse-x, self.mouse-y);
             }
         }
+    }
+    if label.preferred-width > root.room: Tooltip {
+        text: @markdown("\{root.column.title}");
     }
 }
 
@@ -257,6 +261,9 @@ export component PlainHeader inherits Rectangle {
                 horizontal-alignment: c.at-end ? Locale.end : Locale.start;
                 vertical-alignment: center;
                 overflow: elide;
+            }
+            if label.preferred-width > label.width: Tooltip {
+                text: @markdown("\{c.title}");
             }
             if i > 0 && c.width > 0px: Rectangle {
                 x: Locale.at(0px, 1px, parent.width);

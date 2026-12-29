@@ -192,16 +192,23 @@ component NameCell inherits Rectangle {
             clicked => { root.toggled(); }
         }
     }
-    Text {
+    Rectangle {
         x: Locale.at(root.text-x, self.width, parent.width);
         y: root.roomy ? 5px : 0;
         width: root.text-width;
         height: root.roomy ? 20px : parent.height;
-        text: root.item.name;
-        color: root.item.deleted != "" ? Theme.on-surface-variant : Theme.on-surface;
-        font-size: Type.body;
-        vertical-alignment: center;
-        overflow: elide;
+        label := Text {
+            width: 100%;
+            height: 100%;
+            text: root.item.name;
+            color: root.item.deleted != "" ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: Type.body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if label.preferred-width > label.width: Tooltip {
+            text: @markdown("\{root.item.name}");
+        }
     }
     if root.roomy: Text {
         x: Locale.at(root.text-x, self.width, parent.width);
@@ -287,6 +294,25 @@ component StatusCell inherits Rectangle {
     }
     if root.full != root.text || label.preferred-width > label.width: Tooltip {
         text: @markdown("\{root.full}");
+    }
+}
+
+component TextCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> at-end;
+    label := Text {
+        x: Table.pad;
+        width: max(0px, parent.width - 2 * Table.pad);
+        height: 100%;
+        text: root.text;
+        color: root.at-end ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: Type.body;
+        horizontal-alignment: root.at-end ? Locale.end : Locale.start;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if label.preferred-width > label.width: Tooltip {
+        text: @markdown("\{root.text}");
     }
 }
 
@@ -427,16 +453,9 @@ export component DownloadLine inherits TableRow {
             text: root.state-text;
             full: root.item.torrent && !root.gone && root.item.status == 13 ? root.torrent-text : root.state-text;
         }
-        if c.kind != 0 && c.kind != 2 && c.kind != 3: Text {
-            x: Table.pad;
-            width: max(0px, parent.width - 2 * Table.pad);
-            height: 100%;
+        if c.kind != 0 && c.kind != 2 && c.kind != 3: TextCell {
             text: root.cell(c.kind);
-            color: c.at-end ? Theme.on-surface : Theme.on-surface-variant;
-            font-size: Type.body;
-            horizontal-alignment: c.at-end ? Locale.end : Locale.start;
-            vertical-alignment: center;
-            overflow: elide;
+            at-end: c.at-end;
         }
     }
     if Theme.density == 2: Rectangle {
