@@ -67,7 +67,7 @@ fn draw(
 /// The update window from right to left, to look at.
 pub(super) fn render_update() {
     draw("update.png", ThemeMode::Light, SIZE, |w, _| {
-        set_notes(w, &[("0.9.0", NINE)])
+        set_notes(w, &[("0.9.0", NINE)]);
     });
 }
 

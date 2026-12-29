@@ -166,7 +166,7 @@ impl Presenter {
         }
     }
 
-    fn paint_update(&self) {
+    pub(super) fn paint_update(&self) {
         if !Self::update_offered() {
             self.close_update();
         }
