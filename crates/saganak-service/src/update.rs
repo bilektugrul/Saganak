@@ -9,6 +9,8 @@ pub const RELEASES_URL: &str = "https://api.github.com/repos/bilektugrul/Saganak
 /// Where the description and the files of the Latest Build are.
 const LATEST_BUILD_URL: &str = "https://github.com/bilektugrul/Saganak/releases/download/latest-build";
 pub const LATEST_BUILD_PAGE: &str = "https://github.com/bilektugrul/Saganak/releases/tag/latest-build";
+/// Goes to the newest release's page; GitHub doesn't limit how often it is asked, unlike its API.
+const NEWEST_PAGE: &str = "https://github.com/bilektugrul/Saganak/releases/latest";
 const COMPARE_URL: &str = "https://github.com/bilektugrul/Saganak/compare";
 
 /// Where updates are looked for.
@@ -16,6 +18,8 @@ pub struct UpdateSources {
     pub releases: String,
     /// The folder of the Latest Build's files, without a slash at its end.
     pub latest_build: String,
+    /// The address that leads to the newest release's page.
+    pub newest_page: String,
 }
 
 impl Default for UpdateSources {
@@ -23,6 +27,7 @@ impl Default for UpdateSources {
         Self {
             releases: RELEASES_URL.into(),
             latest_build: LATEST_BUILD_URL.into(),
+            newest_page: NEWEST_PAGE.into(),
         }
     }
 }
@@ -142,6 +147,55 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
             })
         })
         .max_by_key(|r| parts(&r.version))
+}
+
+/// What the page of the newest release says by its address alone (`…/releases/tag/v0.9.0`); `None` when it is no page
+/// of an app release.
+pub fn from_page(page: &str, current: &str, extension: &str) -> Option<Latest> {
+    from_page_for(page, current, extension, own_abi())
+}
+
+fn from_page_for(page: &str, current: &str, extension: &str, abi: Option<&str>) -> Option<Latest> {
+    let (site, version) = page.split_once("/releases/tag/v")?;
+    parts(version)?;
+    if !is_newer(version, current) {
+        return Some(Latest::Current);
+    }
+    let Some(ending) = installer_ending(extension, abi) else {
+        return Some(Latest::Missing);
+    };
+    let name = format!("Saganak-{version}{ending}");
+    Some(Latest::Offer(Release {
+        version: version.to_owned(),
+        notes: String::new(),
+        page: page.to_owned(),
+        asset_url: format!("{site}/releases/download/v{version}/{name}"),
+        asset_name: name,
+        size: 0,
+        sha256: None,
+        build: None,
+    }))
+}
+
+/// How the name of a release's installer goes on after the version, for a system and an ABI as `own_abi` names it.
+fn installer_ending(extension: &str, abi: Option<&str>) -> Option<String> {
+    let arch = match (extension, abi?) {
+        // One file for every processor.
+        (".dmg" | ".apk", _) => return Some(extension.to_owned()),
+        (".msi", "arm64-v8a") => "arm64",
+        (".appimage", "arm64-v8a") => "aarch64",
+        (".appimage", "armeabi-v7a") => "armv7",
+        (".msi", "x86") => "x86",
+        (".appimage", "x86") => "i686",
+        (_, "x86_64") => "x86_64",
+        _ => return None,
+    };
+    let extension = if extension == ".appimage" {
+        ".AppImage"
+    } else {
+        extension
+    };
+    Some(format!("-{arch}{extension}"))
 }
 
 /// The description published beside the files of the Latest Build, one for each system.
@@ -320,17 +374,19 @@ pub fn newest_extension(json: &str) -> Option<ExtensionRelease> {
         .max_by_key(|r| parts(&r.version))
 }
 
-/// How release file names end, and the Android ABI each ending is for.
-const ABIS: [(&str, &str); 6] = [
+/// How release file names end, and the processor each ending is for, by its Android name.
+const ABIS: [(&str, &str); 8] = [
     ("arm64-v8a", "arm64-v8a"),
     ("arm64", "arm64-v8a"),
+    ("aarch64", "arm64-v8a"),
     ("armeabi-v7a", "armeabi-v7a"),
     ("armv7", "armeabi-v7a"),
     ("x86_64", "x86_64"),
     ("x86", "x86"),
+    ("i686", "x86"),
 ];
 
-/// The Android ABI this program was built for.
+/// The processor this program was built for, by its Android name.
 fn own_abi() -> Option<&'static str> {
     match std::env::consts::ARCH {
         "aarch64" => Some("arm64-v8a"),
@@ -463,6 +519,76 @@ mod tests {
             pick_for(assets, ".apk", abi).unwrap().browser_download_url
         });
         assert_eq!(picked, ["arm64", "armv7", "x64", "all", "all"]);
+    }
+
+    #[test]
+    fn each_processor_gets_its_own_installer() {
+        let names = [
+            "Saganak-0.9.0-aarch64.AppImage",
+            "Saganak-0.9.0-arm64.msi",
+            "Saganak-0.9.0-armv7.AppImage",
+            "Saganak-0.9.0-i686.AppImage",
+            "Saganak-0.9.0-x86.msi",
+            "Saganak-0.9.0-x86_64.AppImage",
+            "Saganak-0.9.0-x86_64.msi",
+            "Saganak-0.9.0.dmg",
+        ];
+        let assets = || {
+            names.map(|name| GhAsset {
+                name: name.into(),
+                browser_download_url: String::new(),
+                size: 1,
+                digest: None,
+            })
+        };
+        let page = "https://github.com/r/releases/tag/v0.9.0";
+        for (extension, abi, name) in [
+            (".msi", "x86_64", Some("Saganak-0.9.0-x86_64.msi")),
+            (".msi", "arm64-v8a", Some("Saganak-0.9.0-arm64.msi")),
+            (".msi", "x86", Some("Saganak-0.9.0-x86.msi")),
+            (".msi", "armeabi-v7a", None),
+            (".appimage", "x86_64", Some("Saganak-0.9.0-x86_64.AppImage")),
+            (".appimage", "arm64-v8a", Some("Saganak-0.9.0-aarch64.AppImage")),
+            (".appimage", "x86", Some("Saganak-0.9.0-i686.AppImage")),
+            (".appimage", "armeabi-v7a", Some("Saganak-0.9.0-armv7.AppImage")),
+            (".dmg", "arm64-v8a", Some("Saganak-0.9.0.dmg")),
+            (".dmg", "x86_64", Some("Saganak-0.9.0.dmg")),
+        ] {
+            let listed = pick_for(assets().into(), extension, Some(abi)).map(|a| a.name);
+            let by_page = match from_page_for(page, "0.8.0", extension, Some(abi)) {
+                Some(Latest::Offer(r)) => Some(r.asset_name),
+                _ => None,
+            };
+            assert_eq!(
+                (listed.as_deref(), by_page.as_deref()),
+                (name, name),
+                "{extension} on {abi}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_the_newest_release_from_its_pages_address() {
+        let read = |page: &str| from_page_for(page, "0.8.0", ".apk", Some("x86_64"));
+        let Some(Latest::Offer(r)) = read("https://github.com/r/releases/tag/v0.9.0") else {
+            panic!("an offer")
+        };
+        assert_eq!(
+            (r.version.as_str(), r.asset_url.as_str()),
+            (
+                "0.9.0",
+                "https://github.com/r/releases/download/v0.9.0/Saganak-0.9.0.apk"
+            )
+        );
+        assert_eq!(
+            [
+                "https://github.com/r/releases/tag/v0.8.0",
+                "https://github.com/r/releases/tag/ext-v0.9.0",
+                "https://github.com/r/releases",
+            ]
+            .map(read),
+            [Some(Latest::Current), None, None]
+        );
     }
 
     #[test]

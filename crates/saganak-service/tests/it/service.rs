@@ -1281,6 +1281,7 @@ fn update_sources(server: &FileServer) -> UpdateSources {
     UpdateSources {
         releases: format!("{}/releases", server.base()),
         latest_build: format!("{}/latest", server.base()),
+        newest_page: format!("{}/newest", server.base()),
     }
 }
 
@@ -1411,6 +1412,38 @@ async fn a_failed_check_says_why() {
         ["update_replaced", "update_unreadable", "update_rate_limited"].map(|key| texts.get(key, &[]))
     );
     assert!(names_in(&updates).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_used_up_limit_leaves_the_releases_page() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    server.route("/api", |_, _| Reply::status(403));
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut sources = update_sources(&server);
+    sources.releases = format!("{}/api", server.base());
+    let mut seen = Vec::new();
+    for page in [
+        "/releases/tag/v0.8.0",
+        "/releases/tag/v0.9.0",
+        "/releases/tag/ext-v0.9.0",
+    ] {
+        server.put(page, "page");
+        sources.newest_page = format!("{}{page}", server.base());
+        let found = app.service.check_update_at(&sources, &installed(None), ".dmg").await;
+        seen.push(found.map(|a| a.offer.map(|r| r.asset_url)).map_err(|e| e.to_string()));
+    }
+    assert_eq!(
+        seen,
+        [
+            Ok(None),
+            Ok(Some(format!(
+                "{}/releases/download/v0.9.0/Saganak-0.9.0.dmg",
+                server.base()
+            ))),
+            Err(saganak_i18n::texts().get("update_rate_limited", &[]))
+        ]
+    );
 }
 
 fn names_in(dir: &Path) -> BTreeSet<String> {

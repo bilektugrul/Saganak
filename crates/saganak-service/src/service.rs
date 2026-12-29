@@ -699,12 +699,7 @@ impl DownloadService {
         extension: &str,
     ) -> Result<crate::UpdateAnswer, DownloadError> {
         let latest = self.inner.settings().update_channel == UpdateChannel::Latest;
-        let releases = async {
-            let text = self
-                .update_text(&sources.releases, "application/vnd.github+json")
-                .await?;
-            Ok::<_, DownloadError>(crate::update::newest(&text, &installed.version, extension))
-        };
+        let releases = self.newest_release(sources, &installed.version, extension);
         let Some(number) = installed.build.filter(|_| latest) else {
             return Ok(crate::UpdateAnswer {
                 offer: releases.await?,
@@ -714,6 +709,28 @@ impl DownloadService {
         let build = self.latest_build(&sources.latest_build, number, &installed.reference, extension);
         let (release, build) = tokio::join!(releases, build);
         crate::update::merge(release, build)
+    }
+
+    /// The newest release later than `current`; when GitHub's API takes no more questions, by the address of its page.
+    async fn newest_release(
+        &self,
+        sources: &crate::UpdateSources,
+        current: &str,
+        extension: &str,
+    ) -> Result<Option<crate::Release>, DownloadError> {
+        let limited = match self.update_text(&sources.releases, "application/vnd.github+json").await {
+            Ok(text) => return Ok(crate::update::newest(&text, current, extension)),
+            Err(e @ DownloadError::Http { code: 403 | 429, .. }) => e,
+            Err(e) => return Err(e),
+        };
+        let client = self.inner.client();
+        let request = client.get(&sources.newest_page, &RequestOptions::default(), None);
+        let page = client.send(request).await.ok().filter(|r| r.status().is_success());
+        match page.and_then(|r| crate::update::from_page(r.url(), current, extension)) {
+            Some(crate::update::Latest::Offer(release)) => Ok(Some(release)),
+            Some(_) => Ok(None),
+            None => Err(limited),
+        }
     }
 
     /// What the Latest Build in `folder` is to the running build `number`; none there is no failure.
