@@ -98,7 +98,7 @@ impl Presenter {
     fn show_offer(&self, offer: Option<Release>) {
         let same = OFFER.with_borrow(|o| *o == offer);
         if let Some(w) = self.window() {
-            w.set_update_version(offer.as_ref().map(offer_name).unwrap_or_default().into());
+            w.set_update_version(offer.as_ref().map_or("", offer_name).into());
             w.set_update_changes(offer.as_ref().map_or(0, |r| changes(r, version::build())));
             w.set_update_by_hand(!crate::os::update::can_install());
             if !same {
