@@ -711,7 +711,14 @@ class DownloadController private constructor() : Listener, SettingsSource {
     fun onSystemTimeout() = core.onSystemTimeout()
     fun onForegroundDenied() = core.onForegroundDenied()
 
-    fun setNetwork(connected: Boolean, unmetered: Boolean, type: NetType?) = core.setNetwork(connected, unmetered, type?.name)
+    private val _network = MutableStateFlow(NetworkMonitor.State(connected = false, unmetered = true))
+    /** The connection now, as the core was last told. */
+    val network: StateFlow<NetworkMonitor.State> = _network.asStateFlow()
+
+    fun setNetwork(connected: Boolean, unmetered: Boolean, type: NetType?) {
+        _network.value = NetworkMonitor.State(connected, unmetered, type)
+        core.setNetwork(connected, unmetered, type?.name)
+    }
 
     fun log(level: String, category: String, message: String, downloadId: Long = 0, detail: String? = null) =
         core.log(level, category, downloadId, message, detail)

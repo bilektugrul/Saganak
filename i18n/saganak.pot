@@ -12520,28 +12520,138 @@ msgid "Wi-Fi"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:net_cellular"
+msgctxt "android:net_hold_wired"
+msgid "wired connection"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_cellular"
+msgid "mobile data"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_public"
+msgid "public network"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_metered"
+msgid "metered connection"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_network_rules"
+msgid "Network rules"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_network_rules_desc"
+msgid "A transfer runs when it is ticked in every column that fits your network. Where it isn't, it waits and goes on by itself on an allowed network."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_web"
+msgid "Web downloads"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_torrent"
+msgid "Torrent downloads"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_share"
+msgid "Torrent sharing"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_receive"
+msgid "Receiving files from devices"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_send"
+msgid "Sending files to devices"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_column_cellular"
 msgid "Mobile data"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_avoid_metered"
-msgid "Don't download on metered connections"
+msgctxt "android:rule_column_public"
+msgid "Public"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_avoid_metered_desc"
-msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
+msgctxt "android:rule_column_metered"
+msgid "Metered"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_networks"
-msgid "Allowed connections"
+msgctxt "android:rule_connection"
+msgid "Connection"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_networks_desc"
-msgid "Downloads wait on unchecked connection types."
+msgctxt "android:rule_quality"
+msgid "If the network is"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_now"
+msgid "Right now: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_now_unknown"
+msgid "Right now: connected"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_now_offline"
+msgid "Right now: not connected"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_runs"
+msgid "Runs now"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_waits"
+msgid "Waits now"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_cell"
+msgid "%1$s, %2$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_current"
+msgid "the current network"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_note_mobile"
+msgid "Mobile data is usually metered. Rows that should run there need Metered ticked too: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_note_nowhere"
+msgid "These run on no network: %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:add_network_rule_hint"
+msgid "Replaces the row in settings, for this download only."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -16649,13 +16759,13 @@ msgid "Uses battery and shows a notification while sharing"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_torrent_share_metered"
-msgid "Share on metered connections"
+msgctxt "android:settings_torrent_metered_upload"
+msgid "Upload on metered connections"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_torrent_metered_upload"
-msgid "Upload on metered connections"
+msgctxt "android:settings_torrent_metered_upload_desc"
+msgid "Torrents upload at most this fast on a metered connection, and while they download where sharing isn't allowed."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

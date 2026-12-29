@@ -227,7 +227,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 maxConcurrent = d.maxConcurrent, autoRetries = d.autoRetries,
                 restartNonResumable = d.restartNonResumable, autoResume = d.autoResume,
             )
-            SPEED -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, avoidMetered = d.avoidMetered, allowedNetworks = d.allowedNetworks)
+            SPEED -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, networkRules = d.networkRules, torrentMeteredUploadKib = d.torrentMeteredUploadKib)
             FILES -> settings.copy(
                 storageKind = d.storageKind, storageDir = d.storageDir, hideDefaultFolder = d.hideDefaultFolder,
                 categorySubfolders = d.categorySubfolders, ownFolders = d.ownFolders, conflictPolicy = d.conflictPolicy,
@@ -257,8 +257,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
                 torrentQueue = d.torrentQueue, torrentMaxDownloads = d.torrentMaxDownloads, torrentMaxChecking = d.torrentMaxChecking,
                 torrentShareAfter = d.torrentShareAfter, torrentShareLimits = d.torrentShareLimits,
-                torrentSeedMetered = d.torrentSeedMetered, torrentSeedInBackground = d.torrentSeedInBackground,
-                torrentMeteredUploadKib = d.torrentMeteredUploadKib, torrentNotifyAdded = d.torrentNotifyAdded,
+                torrentSeedInBackground = d.torrentSeedInBackground, torrentNotifyAdded = d.torrentNotifyAdded,
                 torrentNotifySeedDone = d.torrentNotifySeedDone, torrentNotifyErrors = d.torrentNotifyErrors,
                 torrentLinksAsFiles = d.torrentLinksAsFiles, torrentRecheckOnFinish = d.torrentRecheckOnFinish,
             )
@@ -634,7 +633,7 @@ fun SettingsCategoryScreen(
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
                 SettingsCategory.QUEUES -> QueuesSection(vm, s) { onOpen(SettingsCategory.DOWNLOADS) }
-                SettingsCategory.SPEED -> SpeedSection(s, vm::updateSettings)
+                SettingsCategory.SPEED -> SpeedSection(vm, s, vm::updateSettings)
                 SettingsCategory.FILES -> FilesSection(vm, s)
                 SettingsCategory.DELETING -> DeletingSection(s, vm::updateSettings)
                 SettingsCategory.STREAMS -> StreamsSection(s, vm::updateSettings)
@@ -1210,7 +1209,7 @@ private fun ServerFact(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun SpeedSection(s: Settings, update: Update) {
+private fun SpeedSection(vm: MainViewModel, s: Settings, update: Update) {
     var limit by remember(s.globalSpeedLimit == 0L) { mutableStateOf(if (s.globalSpeedLimit > 0) (s.globalSpeedLimit / 1024).toString() else "") }
     OutlinedTextField(
         value = limit,
@@ -1224,13 +1223,18 @@ private fun SpeedSection(s: Settings, update: Update) {
         singleLine = true,
         modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(Res.string.settings_global_limit)),
     )
-    ToggleRow(stringResource(Res.string.settings_avoid_metered), s.avoidMetered, stringResource(Res.string.settings_avoid_metered_desc)) { v ->
-        update { it.copy(avoidMetered = v) }
+    val network by vm.controller.network.collectAsStateWithLifecycle()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            Text(stringResource(Res.string.settings_network_rules), Modifier.settingAnchor(stringResource(Res.string.settings_network_rules)), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.settings_network_rules_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        NetworkRulesTable(s.networkRules, network) { kind, column, on ->
+            update { it.copy(networkRules = it.networkRules + (kind to it.networkRule(kind).with(column, on))) }
+        }
     }
-    Column {
-        Text(stringResource(Res.string.settings_networks), Modifier.settingAnchor(stringResource(Res.string.settings_networks)), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(Res.string.settings_networks_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        NetTypeChecks(s.allowedNetworks) { types -> update { it.copy(allowedNetworks = types) } }
+    SliderRow(stringResource(Res.string.settings_torrent_metered_upload), s.torrentMeteredUploadKib.coerceAtLeast(16), 16..256, " KB/s", stringResource(Res.string.settings_torrent_metered_upload_desc)) { v ->
+        update { it.copy(torrentMeteredUploadKib = v) }
     }
 }
 
@@ -1347,12 +1351,6 @@ private fun TorrentSharing(s: Settings, update: Update) {
     }
     ToggleRow(stringResource(Res.string.settings_torrent_share_background), s.torrentSeedInBackground, stringResource(Res.string.settings_torrent_share_background_desc)) { v ->
         update { it.copy(torrentSeedInBackground = v) }
-    }
-    ToggleRow(stringResource(Res.string.settings_torrent_share_metered), s.torrentSeedMetered) { v ->
-        update { it.copy(torrentSeedMetered = v) }
-    }
-    SliderRow(stringResource(Res.string.settings_torrent_metered_upload), s.torrentMeteredUploadKib.coerceAtLeast(16), 16..256, " KB/s") { v ->
-        update { it.copy(torrentMeteredUploadKib = v) }
     }
 }
 

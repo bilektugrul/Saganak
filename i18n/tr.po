@@ -12568,29 +12568,139 @@ msgid "Wi-Fi"
 msgstr "Wi-Fi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:net_cellular"
+msgctxt "android:net_hold_wired"
+msgid "wired connection"
+msgstr "kablolu bağlantı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_wifi"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_cellular"
+msgid "mobile data"
+msgstr "mobil veri"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_public"
+msgid "public network"
+msgstr "genel ağ"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:net_hold_metered"
+msgid "metered connection"
+msgstr "tarifeli bağlantı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_network_rules"
+msgid "Network rules"
+msgstr "Ağ kuralları"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_network_rules_desc"
+msgid "A transfer runs when it is ticked in every column that fits your network. Where it isn't, it waits and goes on by itself on an allowed network."
+msgstr "Bir aktarım, bulunduğunuz ağa uyan sütunların hepsinde işaretliyse çalışır. İşareti kaldırılan ağda bekler, izin verilen ağa geçince kendiliğinden sürer."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_web"
+msgid "Web downloads"
+msgstr "Web'den indirme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_torrent"
+msgid "Torrent downloads"
+msgstr "Torrent indirme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_share"
+msgid "Torrent sharing"
+msgstr "Torrent paylaşma"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_receive"
+msgid "Receiving files from devices"
+msgstr "Cihazdan dosya alma"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_send"
+msgid "Sending files to devices"
+msgstr "Cihaza dosya gönderme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_column_cellular"
 msgid "Mobile data"
-msgstr "Mobil veri (şebeke)"
+msgstr "Mobil veri"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_avoid_metered"
-msgid "Don't download on metered connections"
-msgstr "Sayaçlı bağlantıda indirme yapma"
+msgctxt "android:rule_column_public"
+msgid "Public"
+msgstr "Genel ağ"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_avoid_metered_desc"
-msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
-msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
+msgctxt "android:rule_column_metered"
+msgid "Metered"
+msgstr "Tarifeli"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_networks"
-msgid "Allowed connections"
-msgstr "İzin verilen bağlantılar"
+msgctxt "android:rule_connection"
+msgid "Connection"
+msgstr "Bağlantı"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_networks_desc"
-msgid "Downloads wait on unchecked connection types."
-msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
+msgctxt "android:rule_quality"
+msgid "If the network is"
+msgstr "Ağ şöyleyse"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_now"
+msgid "Right now: %1$s"
+msgstr "Şu an: %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_now_unknown"
+msgid "Right now: connected"
+msgstr "Şu an: bağlı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_now_offline"
+msgid "Right now: not connected"
+msgstr "Şu an: bağlantı yok"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_runs"
+msgid "Runs now"
+msgstr "Şu an çalışır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_waits"
+msgid "Waits now"
+msgstr "Şu an bekler"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_cell"
+msgid "%1$s, %2$s"
+msgstr "%1$s, %2$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_current"
+msgid "the current network"
+msgstr "şu anki ağ"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_note_mobile"
+msgid "Mobile data is usually metered. Rows that should run there need Metered ticked too: %1$s"
+msgstr "Mobil veri çoğunlukla tarifelidir. Orada da çalışsın istediğiniz satırda Tarifeli de işaretli olmalı: %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:rule_note_nowhere"
+msgid "These run on no network: %1$s"
+msgstr "Bu satırlar hiçbir ağda çalışmaz: %1$s"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:add_network_rule_hint"
+msgid "Replaces the row in settings, for this download only."
+msgstr "Ayarlardaki satırın yerine geçer, yalnız bu indirme için."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:add_network_rule"
@@ -16726,14 +16836,14 @@ msgid "Uses battery and shows a notification while sharing"
 msgstr "Pil harcar ve paylaşırken bildirim gösterir"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_torrent_share_metered"
-msgid "Share on metered connections"
-msgstr "Kotalı bağlantıda paylaş"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_metered_upload"
 msgid "Upload on metered connections"
-msgstr "Kotalı bağlantıda yükleme"
+msgstr "Tarifeli bağlantıda yükleme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_metered_upload_desc"
+msgid "Torrents upload at most this fast on a metered connection, and while they download where sharing isn't allowed."
+msgstr "Torrentler tarifeli bağlantıda ve paylaşmaya izin verilmeyen ağda inerken en çok bu hızda yükler."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_max_seeds"
@@ -19021,6 +19131,30 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:net_cellular"
+#~ msgid "Mobile data"
+#~ msgstr "Mobil veri (şebeke)"
+
+#~ msgctxt "android:settings_avoid_metered"
+#~ msgid "Don't download on metered connections"
+#~ msgstr "Sayaçlı bağlantıda indirme yapma"
+
+#~ msgctxt "android:settings_avoid_metered_desc"
+#~ msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
+#~ msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
+
+#~ msgctxt "android:settings_networks"
+#~ msgid "Allowed connections"
+#~ msgstr "İzin verilen bağlantılar"
+
+#~ msgctxt "android:settings_networks_desc"
+#~ msgid "Downloads wait on unchecked connection types."
+#~ msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
+
+#~ msgctxt "android:settings_torrent_share_metered"
+#~ msgid "Share on metered connections"
+#~ msgstr "Kotalı bağlantıda paylaş"
 
 #~ msgctxt "desktop:Advanced"
 #~ msgid "Don't download on metered connections"

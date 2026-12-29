@@ -54,8 +54,49 @@ data class SiteRule(
 /** The connection's type; downloads happen only on allowed types. */
 enum class NetType { WIRED, WIFI, CELLULAR }
 
-/** Connections a download may use: [avoidMetered] excludes metered (capped) connections, [types] are the allowed types. */
-data class NetworkRule(val avoidMetered: Boolean = false, val types: Set<NetType> = NetType.entries.toSet())
+/** The rows of the network rules, by the field of the stored settings that keeps each. */
+enum class TransferKind(val key: String) {
+    WEB("network"),
+    TORRENT("network_torrent"),
+    SHARE("network_share"),
+    RECEIVE("network_receive"),
+    SEND("network_send"),
+    ;
+
+    companion object {
+        /** The others have nothing to rule over yet. */
+        val SHOWN = listOf(WEB, TORRENT, SHARE)
+    }
+}
+
+/** What a network can be: one of the types, and any of the others. */
+enum class NetColumn(val type: NetType? = null) { WIRED(NetType.WIRED), WIFI(NetType.WIFI), CELLULAR(NetType.CELLULAR), PUBLIC, METERED }
+
+/** Connections a transfer may use: metered (capped) and public ones can be left out, [types] are the allowed types. */
+data class NetworkRule(val avoidMetered: Boolean = false, val avoidPublic: Boolean = false, val types: Set<NetType> = NetType.entries.toSet()) {
+    fun allows(column: NetColumn): Boolean = when (column) {
+        NetColumn.METERED -> !avoidMetered
+        NetColumn.PUBLIC -> !avoidPublic
+        else -> column.type == null || column.type in types
+    }
+
+    fun with(column: NetColumn, on: Boolean): NetworkRule {
+        val type = column.type
+        return when {
+            type != null -> copy(types = if (on) types + type else types - type)
+            column == NetColumn.METERED -> copy(avoidMetered = !on)
+            else -> copy(avoidPublic = !on)
+        }
+    }
+}
+
+val DefaultNetworkRules: Map<TransferKind, NetworkRule> = TransferKind.entries.associateWith {
+    when (it) {
+        TransferKind.WEB, TransferKind.TORRENT -> NetworkRule()
+        TransferKind.SHARE -> NetworkRule(avoidMetered = true)
+        TransferKind.RECEIVE, TransferKind.SEND -> NetworkRule(types = setOf(NetType.WIRED, NetType.WIFI))
+    }
+}
 
 fun netTypesOf(text: String): Set<NetType> =
     text.split(',').mapNotNull { n -> NetType.entries.firstOrNull { it.name == n.trim() } }.toSet()
@@ -92,9 +133,7 @@ data class Settings(
     val maxConcurrent: Int = 3,
     val defaultConnections: Int = 8,
     val globalSpeedLimit: Long = 0,
-    /** Don't download on metered connections. */
-    val avoidMetered: Boolean = false,
-    val allowedNetworks: Set<NetType> = NetType.entries.toSet(),
+    val networkRules: Map<TransferKind, NetworkRule> = DefaultNetworkRules,
     val autoRetries: Int = 5,
     val restartNonResumable: Boolean = true,
     val useHttp2: Boolean = true,
@@ -197,7 +236,6 @@ data class Settings(
     val torrentMaxPeersPerTorrent: Int = 100,
     val torrentShareAfter: ShareAfter = ShareAfter.ASK,
     val torrentShareLimits: ShareLimits = ShareLimits(),
-    val torrentSeedMetered: Boolean = false,
     /** Torrents may be shared while the app isn't on screen. */
     val torrentSeedInBackground: Boolean = false,
     val torrentMeteredUploadKib: Int = 16,
@@ -238,7 +276,7 @@ data class Settings(
     val torrentMaxHttpAnnounces: Int = 64,
     val torrentStopTrackerTimeoutSecs: Int = 2,
 ) {
-    val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
+    fun networkRule(kind: TransferKind): NetworkRule = networkRules.getValue(kind)
 
     val effectiveUserAgent: String
         get() = userAgents.firstOrNull { it.name == defaultUserAgent }?.value ?: Http.platformUserAgent
