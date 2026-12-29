@@ -454,6 +454,7 @@ impl Presenter {
             whole = PieceMap {
                 have: vec![if all { 0xff } else { 0 }; bytes].into(),
                 total: spec.pieces,
+                arriving: [].into(),
             };
             &whole
         };

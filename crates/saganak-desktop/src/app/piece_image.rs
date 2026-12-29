@@ -86,6 +86,7 @@ mod tests {
         let map = PieceMap {
             have: [0b1010_0000, 0].into(),
             total: 10,
+            arriving: [].into(),
         };
         assert_eq!(count(&map), 2);
         let image = draw(&map, COLORS);
@@ -99,6 +100,7 @@ mod tests {
         let map = PieceMap {
             have: vec![0b1111_0000; 12_500].into(),
             total: 100_000,
+            arriving: [].into(),
         };
         let started = std::time::Instant::now();
         let image = draw(&map, COLORS);

@@ -14,6 +14,8 @@ use crate::status::HashKey;
 pub struct PieceMap {
     pub have: Arc<[u8]>,
     pub total: u32,
+    /// The pieces that began to come but aren't checked yet.
+    pub arriving: Arc<[u32]>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -70,6 +72,7 @@ impl Actor {
         Ok(PieceMap {
             have: have.as_raw_slice().into(),
             total,
+            arriving: self.registry.arriving(&key).0.into(),
         })
     }
 

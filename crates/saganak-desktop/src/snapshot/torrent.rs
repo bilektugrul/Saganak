@@ -291,6 +291,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
             .collect::<Vec<_>>()
             .into(),
         total: 1200,
+        arriving: [].into(),
     };
     crate::app::show_piece_map(app, &map);
     st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());

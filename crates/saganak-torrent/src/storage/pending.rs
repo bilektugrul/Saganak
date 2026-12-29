@@ -1,0 +1,94 @@
+//! The pieces being downloaded: which of their blocks were written, though the piece isn't checked yet.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use bitvec::vec::BitVec;
+
+const BLOCK: u64 = 16 * 1024;
+
+/// Where the files lie in the torrent, to find the piece a write belongs to.
+pub(crate) struct Geometry {
+    offsets: Box<[u64]>,
+    piece: u64,
+    total: u64,
+}
+
+impl Geometry {
+    pub(crate) fn new(offsets: Box<[u64]>, piece: u64, total: u64) -> Self {
+        Self {
+            offsets,
+            piece: piece.max(1),
+            total,
+        }
+    }
+
+    /// The place in the whole torrent.
+    pub(crate) fn at(&self, file: usize, offset: u64) -> Option<u64> {
+        self.offsets.get(file).map(|start| start + offset)
+    }
+
+    /// The last piece may be shorter.
+    fn piece_len(&self, piece: u32) -> u64 {
+        self.total.saturating_sub(u64::from(piece) * self.piece).min(self.piece)
+    }
+
+    fn blocks(&self, piece: u32) -> usize {
+        usize::try_from(self.piece_len(piece).div_ceil(BLOCK)).unwrap_or(0)
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Pending(Mutex<HashMap<u32, BitVec>>);
+
+impl Pending {
+    fn lock(&self) -> MutexGuard<'_, HashMap<u32, BitVec>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A block may come in two writes, so only the one with its start counts.
+    pub(crate) fn wrote(&self, g: &Geometry, at: u64) {
+        let within = at % g.piece;
+        if !within.is_multiple_of(BLOCK) {
+            return;
+        }
+        let (Ok(piece), Ok(block)) = (u32::try_from(at / g.piece), usize::try_from(within / BLOCK)) else {
+            return;
+        };
+        let mut pieces = self.lock();
+        let bits = pieces
+            .entry(piece)
+            .or_insert_with(|| BitVec::repeat(false, g.blocks(piece)));
+        // Every block came, yet more is written: the piece was damaged and starts over.
+        if bits.all() {
+            bits.fill(false);
+        }
+        if let Some(mut bit) = bits.get_mut(block) {
+            *bit = true;
+        }
+    }
+
+    pub(crate) fn done(&self, piece: u32) {
+        self.lock().remove(&piece);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.lock().clear();
+    }
+
+    /// The unfinished pieces in order, and the bytes they hold.
+    pub(crate) fn look(&self, g: &Geometry) -> (Vec<u32>, u64) {
+        let pieces = self.lock();
+        let mut arriving: Vec<u32> = pieces.keys().copied().collect();
+        let mut bytes = 0;
+        for (piece, bits) in pieces.iter() {
+            bytes += bits.count_ones() as u64 * BLOCK;
+            if bits.last().is_some_and(|last| *last) {
+                bytes -= (bits.len() as u64 * BLOCK).saturating_sub(g.piece_len(*piece));
+            }
+        }
+        drop(pieces);
+        arriving.sort_unstable();
+        (arriving, bytes)
+    }
+}
