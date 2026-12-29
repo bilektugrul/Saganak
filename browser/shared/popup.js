@@ -25,6 +25,9 @@ const state = {
   audio: new Map(),
   subs: new Map(),
   rows: new Map(),
+  // Where files can be sent, and the entry whose menu was opened last.
+  targets: [],
+  menuRow: null,
   deepRunning: false,
 };
 
@@ -290,9 +293,7 @@ function buildRow(entry) {
   copyOne.append(icon("copy", 18));
   copyOne.onclick = async (e) => {
     e.stopPropagation();
-    const t = target(chosen(entry));
-    await navigator.clipboard.writeText(t.variantUrl || t.url);
-    say(i18n("copied", 1));
+    await copyLinks([chosen(entry)]);
   };
   actions.append(copyOne);
   if (ok) {
@@ -317,6 +318,11 @@ function buildRow(entry) {
 
   li.append(box, thumb, meta, end);
   li.onclick = () => { if (ok) toggle(entry.key, !state.selected.has(entry.key)); };
+  li.oncontextmenu = (e) => {
+    e.preventDefault();
+    state.menuRow = entry.key;
+    openRowMenu(entry, e);
+  };
   return li;
 }
 
@@ -457,21 +463,70 @@ async function sendDownload(items) {
   return res;
 }
 
+/** Sends to a device paired in the app, or to the phone in the settings when `to` has no id. */
+async function sendTo(items, to) {
+  const res = await browser.runtime.sendMessage({ type: "send-phone", items: items.map(target), folder: state.title, tabId: state.tabId, device: to.id });
+  if (to.id) say(res.ok ? i18n("deviceSent", res.sent, to.name) : i18n("deviceFailed", to.name, res.error));
+  else say(res.ok ? i18n(res.pending ? "phoneWaiting" : "phoneSent", res.sent) : i18n("phoneFailed", res.error));
+}
+
+async function copyLinks(items) {
+  await navigator.clipboard.writeText(items.map((i) => { const t = target(i); return t.variantUrl || t.url; }).join("\n"));
+  say(i18n("copied", items.length));
+}
+
+/** A row's own menu; on one of several selected rows it is for all of them. */
+function openRowMenu(entry, e) {
+  const group = state.selected.has(entry.key) ? selectedEntries() : [];
+  const items = group.length > 1 ? group : [chosen(entry)];
+  const many = items.length > 1;
+  const actions = [];
+  if (items.every(downloadable)) {
+    actions.push(["download", many ? i18n("downloadN", items.length) : i18n("menuDownload"), () => sendDownload(items)]);
+    for (const to of state.targets) actions.push(["phone", to.id ? i18n("menuSendTo", to.name) : i18n("menuPhone"), () => sendTo(items, to)]);
+  }
+  actions.push(["copy", many ? i18n("copyN", items.length) : i18n("rowCopy"), () => copyLinks(items)]);
+  const menu = $("rowMenu");
+  menu.replaceChildren(...actions.map(([name, text, run]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.append(icon(name, 20), text);
+    b.onclick = () => { closeRowMenu(); run().catch((err) => say(i18n("sendFailed", String(err)))); };
+    return b;
+  }));
+  menu.hidden = false;
+  // The menu key gives no place of its own: the menu opens at the row.
+  const row = state.rows.get(entry.key).li.getBoundingClientRect();
+  const byKey = e.button !== 2;
+  const x = byKey ? row.left + 40 : e.clientX;
+  const y = byKey ? row.top + 24 : e.clientY;
+  const { width, height } = menu.getBoundingClientRect();
+  const rtl = document.documentElement.dir === "rtl";
+  menu.style.left = `${Math.max(4, Math.min(rtl ? x - width : x, innerWidth - width - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - height - 4))}px`;
+  menu.querySelector("button").focus();
+}
+
+function closeRowMenu() {
+  $("rowMenu").hidden = true;
+}
+
 function openMenu(open) {
   $("menu").hidden = !open;
   $("more").setAttribute("aria-expanded", String(open));
   if (open) $("menu").querySelector("button:not([hidden])").focus();
 }
 
-function menuKeys(e) {
-  const items = [...$("menu").querySelectorAll("button:not([hidden])")];
+function menuKeys(e, close) {
+  const items = [...e.currentTarget.querySelectorAll("button:not([hidden])")];
   const at = items.indexOf(document.activeElement);
-  if (e.key === "Escape") { openMenu(false); $("more").focus(); e.preventDefault(); }
+  if (e.key === "Escape") { close(true); e.preventDefault(); }
   else if (e.key === "ArrowDown") { items[(at + 1) % items.length].focus(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { items[(at - 1 + items.length) % items.length].focus(); e.preventDefault(); }
   else if (e.key === "Home") { items[0].focus(); e.preventDefault(); }
   else if (e.key === "End") { items[items.length - 1].focus(); e.preventDefault(); }
-  else if (e.key === "Tab") openMenu(false);
+  else if (e.key === "Tab") close(false);
 }
 
 function setChecked(el, on) {
@@ -522,7 +577,16 @@ async function init() {
   renderFilters();
 
   $("more").onclick = (e) => { e.stopPropagation(); openMenu($("menu").hidden); };
-  $("menu").addEventListener("keydown", menuKeys);
+  $("menu").addEventListener("keydown", (e) => menuKeys(e, (back) => { openMenu(false); if (back) $("more").focus(); }));
+  $("rowMenu").addEventListener("keydown", (e) => menuKeys(e, (back) => {
+    closeRowMenu();
+    const row = back && state.rows.get(state.menuRow);
+    if (row) row.li.querySelector("input[type=checkbox]:not(:disabled), button").focus();
+  }));
+  $("rowMenu").addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("pointerdown", (e) => { if (!$("rowMenu").contains(e.target)) closeRowMenu(); });
+  $("list").addEventListener("scroll", closeRowMenu);
+  window.addEventListener("blur", closeRowMenu);
   document.addEventListener("click", (e) => { if (!$("menu").hidden && !$("menu").contains(e.target)) openMenu(false); });
   const menuAction = (id, fn) => { $(id).onclick = async () => { openMenu(false); await fn(); }; };
 
@@ -603,15 +667,12 @@ async function init() {
   };
   $("copy").onclick = async () => {
     const picked = selectedEntries();
-    const items = picked.length ? picked : entries().map(chosen);
-    const urls = items.map((i) => { const t = target(i); return t.variantUrl || t.url; });
-    await navigator.clipboard.writeText(urls.join("\n"));
-    say(i18n("copied", urls.length));
+    await copyLinks(picked.length ? picked : entries().map(chosen));
   };
   // On Android the app is already on this phone; "Download with Sağanak" sends to it.
-  let targets = [];
   const showTargets = (devices) => {
-    targets = android ? [] : sendTargets(devices, phoneTarget(settings));
+    const targets = android ? [] : sendTargets(devices, phoneTarget(settings));
+    state.targets = targets;
     const [first] = targets;
     $("phone").hidden = !first;
     $("phoneText").textContent = !first || !first.id ? i18n("menuPhone") : targets.length > 1 ? i18n("menuDevice") : i18n("menuSendTo", first.name);
@@ -626,11 +687,8 @@ async function init() {
   });
   $("phone").onclick = async () => {
     $("phone").disabled = true;
-    const to = targets.length > 1 ? targets[$("phoneTo").selectedIndex] : targets[0];
-    const res = await browser.runtime.sendMessage({ type: "send-phone", items: selectedEntries().map(target), folder: state.title, tabId: state.tabId, device: to.id });
+    await sendTo(selectedEntries(), state.targets.length > 1 ? state.targets[$("phoneTo").selectedIndex] : state.targets[0]);
     $("phone").disabled = false;
-    if (to.id) say(res.ok ? i18n("deviceSent", res.sent, to.name) : i18n("deviceFailed", to.name, res.error));
-    else say(res.ok ? i18n(res.pending ? "phoneWaiting" : "phoneSent", res.sent) : i18n("phoneFailed", res.error));
   };
   $("linkForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -655,7 +713,7 @@ async function init() {
   await load();
   // The list refreshes while open for what comes from the network and size queries; not while a menu or a list is open.
   setInterval(async () => {
-    if (!$("menu").hidden || (document.activeElement && document.activeElement.tagName === "SELECT")) return;
+    if (!$("menu").hidden || !$("rowMenu").hidden || (document.activeElement && document.activeElement.tagName === "SELECT")) return;
     const res = await browser.runtime.sendMessage({ type: "list", tabId: state.tabId });
     const old = new Map(state.items.map((i) => [i.url, i]));
     const changed = res.items.length !== state.items.length || res.items.some((i) => {
