@@ -221,6 +221,7 @@ impl Presenter {
     /// The reasons change with the network although the downloads go on waiting.
     pub(super) fn network_changed(self: &Rc<Self>) {
         self.queue_refresh();
+        self.repaint_sent();
         if let Some(w) = self.settings_window() {
             self.show_network_rules(&SettingsState::get(&w));
         }

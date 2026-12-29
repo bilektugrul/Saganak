@@ -204,6 +204,11 @@ impl Presenter {
         self.state.borrow_mut().sending = sending;
         self.update_taskbar();
         self.paint_status_line();
+        self.repaint_sent();
+    }
+
+    /// Paints the files being sent again while they are on screen.
+    pub(super) fn repaint_sent(&self) {
         if super::desktop::unseen() {
             return;
         }
