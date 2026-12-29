@@ -66,29 +66,30 @@ impl Presenter {
 
     pub(super) fn ask_rename_torrent(&self, id: DownloadId) {
         if let Some(d) = self.download(id) {
-            self.tabs.borrow_mut().asking.ids = vec![id];
-            self.open_rename_dialog(&d.file_name);
+            self.open_rename_dialog(id, &d.file_name);
         }
     }
 
     pub(super) fn rename_asked(&self, name: String) {
-        let Some(id) = self.tabs.borrow().asking.ids.first().copied() else {
-            return;
-        };
+        let Some((id, turn)) = self.asked() else { return };
         let service = self.service.clone();
         self.rt.spawn(async move {
             let renamed = service.rename_in_torrent(id, None, &name).await;
             later(move |p| {
                 let Some(w) = p.window() else { return };
                 let st = w.global::<TorrentDialogState>();
+                let still = p.still_asked(turn);
                 match renamed {
                     Ok(()) => {
-                        st.set_kind(0);
+                        if still {
+                            st.set_kind(0);
+                        }
                         if let Some(d) = p.download(id).filter(|_| p.selected() == Some(id)) {
                             p.load_torrent_files(&w, &d);
                         }
                     }
-                    Err(e) => st.set_message(error_text(&e, p.decimal()).into()),
+                    Err(e) if still => st.set_message(error_text(&e, p.decimal()).into()),
+                    Err(_) => {}
                 }
             });
         });
@@ -103,12 +104,14 @@ impl Presenter {
             .filter_map(|id| self.download(*id))
             .map(|d| d.file_name)
             .collect();
-        self.tabs.borrow_mut().asking.ids = ids;
-        self.open_move_dialog(&names.join("\n"), &dir.display().to_string());
+        self.open_move_dialog(ids, &names.join("\n"), &dir.display().to_string());
     }
 
     pub(super) fn move_asked(&self, dir: &str) {
-        let ids = self.tabs.borrow().asking.ids.clone();
+        let (ids, turn) = {
+            let s = self.state.borrow();
+            (s.asked.ids.clone(), s.asked.turn())
+        };
         let (service, to) = (self.service.clone(), StorageTarget::folder(dir));
         self.rt.spawn(async move {
             let mut refused = Vec::new();
@@ -118,14 +121,16 @@ impl Presenter {
                 }
             }
             later(move |p| {
-                let Some(w) = p.window() else { return };
+                let Some(w) = p.window().filter(|_| p.still_asked(turn)) else {
+                    return;
+                };
                 let st = w.global::<TorrentDialogState>();
                 let Some((_, first)) = refused.first() else {
                     st.set_kind(0);
                     return;
                 };
                 st.set_message(error_text(first, p.decimal()).into());
-                p.tabs.borrow_mut().asking.ids = refused.iter().map(|(id, _)| *id).collect();
+                p.state.borrow_mut().asked.ids = refused.iter().map(|(id, _)| *id).collect();
             });
         });
     }

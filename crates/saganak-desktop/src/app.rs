@@ -25,6 +25,7 @@ use crate::tray_menu::Command;
 use crate::{AddState, AddWindow, AppWindow, DetailState, DownloadRow, SegmentBar, SelectionSummary, Theme};
 
 pub mod add_window;
+mod asked;
 pub mod collector;
 pub mod desktop;
 pub mod details;
@@ -124,6 +125,7 @@ struct ListState {
     shown: HashMap<DownloadId, usize>,
     /// Downloads a dialog is asking about.
     pending: Vec<DownloadId>,
+    asked: asked::Asked,
     refresh_queued: bool,
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,

@@ -274,6 +274,7 @@ impl Presenter {
             }
             "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone(), false),
             "refresh" => {
+                self.ask_about(vec![id]);
                 self.state.borrow_mut().refresh_request = None;
                 w.set_refresh_url(SharedString::new());
                 w.set_refresh_message(SharedString::new());
@@ -283,10 +284,12 @@ impl Presenter {
                 w.set_refreshing(true);
             }
             "mirrors" => {
+                self.ask_about(vec![id]);
                 w.set_mirrors_text(d.mirrors.join("\n").into());
                 w.set_editing_mirrors(true);
             }
             "limits" => {
+                self.ask_about(vec![id]);
                 w.set_limits_value(
                     if d.speed_limit > 0 {
                         (d.speed_limit / 1024).to_string()
@@ -299,6 +302,7 @@ impl Presenter {
                 w.set_limiting(true);
             }
             "checksum" => {
+                self.ask_about(vec![id]);
                 let kind = d.checksum.as_ref().map_or(ChecksumType::Sha256, |c| c.kind);
                 w.set_checksum_kinds(ModelRc::new(VecModel::from(
                     ChecksumType::ALL
@@ -325,6 +329,7 @@ impl Presenter {
             return;
         };
         w.set_selected_id(super::ui_id(id));
+        self.ask_about(vec![id]);
         w.set_refresh_url(url.into());
         w.set_refresh_message(SharedString::new());
         w.set_refresh_mismatch(false);
@@ -334,7 +339,7 @@ impl Presenter {
     }
 
     pub(super) fn apply_refresh(self: &Rc<Self>, force: bool) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+        let (Some((id, turn)), Some(w)) = (self.asked(), self.window()) else {
             return;
         };
         let url = w.get_refresh_url().trim().to_owned();
@@ -349,7 +354,9 @@ impl Presenter {
                 service.finish_request(request);
             }
             later(move |p| {
-                let Some(w) = p.window() else { return };
+                let Some(w) = p.window().filter(|_| p.still_asked(turn)) else {
+                    return;
+                };
                 w.set_refresh_busy(false);
                 match result {
                     RefreshResult::Ok => w.set_refreshing(false),
@@ -375,7 +382,7 @@ impl Presenter {
     }
 
     pub(super) fn apply_mirrors(&self) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+        let (Some((id, _)), Some(w)) = (self.asked(), self.window()) else {
             return;
         };
         let Some(d) = self.download(id) else { return };
@@ -386,7 +393,7 @@ impl Presenter {
     }
 
     pub(super) fn apply_limits(&self) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+        let (Some((id, _)), Some(w)) = (self.asked(), self.window()) else {
             return;
         };
         let kb: u64 = w.get_limits_value().trim().parse().unwrap_or(0);
@@ -405,7 +412,7 @@ impl Presenter {
     }
 
     pub(super) fn calculate_checksum(&self) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+        let (Some((id, turn)), Some(w)) = (self.asked(), self.window()) else {
             return;
         };
         let kind = ChecksumType::ALL
@@ -419,7 +426,9 @@ impl Presenter {
             let given = (!expected.is_empty()).then_some(expected.as_str());
             let actual = service.verify_checksum(id, kind, given).await;
             later(move |p| {
-                let Some(w) = p.window() else { return };
+                let Some(w) = p.window().filter(|_| p.still_asked(turn)) else {
+                    return;
+                };
                 w.set_checksum_busy(false);
                 let actual = actual.unwrap_or_else(|| "—".to_owned());
                 w.set_checksum_verdict(if expected.is_empty() {

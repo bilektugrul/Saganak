@@ -110,8 +110,7 @@ impl Presenter {
             .filter_map(|id| self.download(*id))
             .map(|d| d.file_name)
             .collect();
-        self.tabs.borrow_mut().asking.ids = ids;
-        self.open_recheck_dialog(&names.join("\n"));
+        self.open_recheck_dialog(ids, &names.join("\n"));
     }
 
     /// The sharing and speed limits of several torrents at once, starting from the first one's.
@@ -126,17 +125,13 @@ impl Presenter {
         } else {
             texts().get("torrent_limits_many", &[&ids.len()]).into()
         });
-        self.tabs.borrow_mut().asking.ids = ids;
+        self.ask_about(ids);
         st.set_dialog(true);
     }
 
     /// The Sharing tab reads its torrent's own choices again.
     pub(super) fn close_torrent_limits(&self) {
-        {
-            let mut tabs = self.tabs.borrow_mut();
-            tabs.asking.ids.clear();
-            tabs.asking.refill();
-        }
+        self.tabs.borrow_mut().asking.refill();
         self.show_detail();
     }
 
@@ -146,7 +141,7 @@ impl Presenter {
             .window()
             .is_some_and(|w| w.global::<TorrentTabsState>().get_dialog());
         if open {
-            return self.tabs.borrow().asking.ids.clone();
+            return self.state.borrow().asked.ids.clone();
         }
         self.selected().into_iter().collect()
     }
@@ -173,7 +168,7 @@ impl Presenter {
     }
 
     pub(super) fn recheck_asked(&self) {
-        let ids = std::mem::take(&mut self.tabs.borrow_mut().asking.ids);
+        let ids = std::mem::take(&mut self.state.borrow_mut().asked.ids);
         if let Some(w) = self.window() {
             w.global::<TorrentDialogState>().set_kind(0);
         }

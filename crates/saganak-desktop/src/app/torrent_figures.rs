@@ -64,10 +64,6 @@ pub struct Asking {
     peers: Vec<String>,
     /// The address of the row chosen in the open tab.
     chosen: String,
-    /// What the open dialog is about.
-    target: String,
-    /// The torrents it is about when it was opened from the list.
-    pub(super) ids: Vec<DownloadId>,
 }
 
 impl Asking {
@@ -527,30 +523,44 @@ impl Presenter {
         self.rt.spawn(async move { service.reannounce(&[id]).await });
     }
 
-    fn open_torrent_dialog(&self, kind: i32, text: &str, target: &str) {
+    fn open_torrent_dialog(&self, ids: Vec<DownloadId>, kind: i32, text: &str) {
         let Some(w) = self.window() else { return };
-        target.clone_into(&mut self.tabs.borrow_mut().asking.target);
+        self.ask_about(ids);
         let st = w.global::<TorrentDialogState>();
         st.set_text(text.into());
-        st.set_detail(masked(target).into());
+        st.set_detail(SharedString::new());
         st.set_message(SharedString::new());
         st.set_kind(kind);
     }
 
-    pub(super) fn open_recheck_dialog(&self, names: &str) {
-        self.open_torrent_dialog(ask::CHECK_AGAIN, "", "");
+    /// One of the dialogs of the torrent whose details are shown.
+    fn open_tab_dialog(&self, kind: i32, text: &str) {
+        self.open_torrent_dialog(self.selected().into_iter().collect(), kind, text);
+    }
+
+    /// Asks about one of its trackers or peers.
+    fn open_target_dialog(&self, kind: i32, target: &str) {
+        self.open_tab_dialog(kind, "");
+        target.clone_into(&mut self.state.borrow_mut().asked.target);
+        if let Some(w) = self.window() {
+            w.global::<TorrentDialogState>().set_detail(masked(target).into());
+        }
+    }
+
+    pub(super) fn open_recheck_dialog(&self, ids: Vec<DownloadId>, names: &str) {
+        self.open_torrent_dialog(ids, ask::CHECK_AGAIN, "");
         if let Some(w) = self.window() {
             w.global::<TorrentDialogState>().set_detail(names.into());
         }
     }
 
-    pub(super) fn open_rename_dialog(&self, name: &str) {
-        self.open_torrent_dialog(ask::RENAME, name, "");
+    pub(super) fn open_rename_dialog(&self, id: DownloadId, name: &str) {
+        self.open_torrent_dialog(vec![id], ask::RENAME, name);
     }
 
     /// `dir` is where the torrents called `names` go.
-    pub(super) fn open_move_dialog(&self, names: &str, dir: &str) {
-        self.open_torrent_dialog(ask::MOVE, dir, "");
+    pub(super) fn open_move_dialog(&self, ids: Vec<DownloadId>, names: &str, dir: &str) {
+        self.open_torrent_dialog(ids, ask::MOVE, dir);
         if let Some(w) = self.window() {
             w.global::<TorrentDialogState>().set_detail(names.into());
         }
@@ -559,16 +569,16 @@ impl Presenter {
     pub(super) fn torrent_edit_trackers(&self) {
         let Some(id) = self.selected() else { return };
         if let Ok(text) = self.service.tracker_text(id) {
-            self.open_torrent_dialog(ask::EDIT_TRACKERS, &text, "");
+            self.open_tab_dialog(ask::EDIT_TRACKERS, &text);
         }
     }
 
     pub(super) fn torrent_add_trackers(&self) {
-        self.open_torrent_dialog(ask::ADD_TRACKERS, "", "");
+        self.open_tab_dialog(ask::ADD_TRACKERS, "");
     }
 
     pub(super) fn torrent_add_peers(&self) {
-        self.open_torrent_dialog(ask::ADD_PEERS, "", "");
+        self.open_tab_dialog(ask::ADD_PEERS, "");
     }
 
     pub(super) fn torrent_tracker_action(&self, row: i32, action: &str) {
@@ -579,7 +589,7 @@ impl Presenter {
         match action {
             "copy" => crate::clipboard::set_text(&url),
             "edit" => self.torrent_edit_trackers(),
-            "remove" => self.open_torrent_dialog(ask::REMOVE_TRACKER, "", &url),
+            "remove" => self.open_target_dialog(ask::REMOVE_TRACKER, &url),
             _ => {}
         }
     }
@@ -613,7 +623,7 @@ impl Presenter {
         let Some(addr) = addr else { return };
         match action {
             "copy" => crate::clipboard::set_text(&addr),
-            "ban" => self.open_torrent_dialog(ask::BAN_PEER, "", &addr),
+            "ban" => self.open_target_dialog(ask::BAN_PEER, &addr),
             _ => {}
         }
     }
@@ -627,19 +637,19 @@ impl Presenter {
             ask::MOVE => return self.move_asked(&st.get_text()),
             _ => {}
         }
-        let Some(id) = self.selected() else { return };
-        let target = self.tabs.borrow().asking.target.clone();
+        let Some((id, turn)) = self.asked() else { return };
+        let target = self.state.borrow().asked.target.clone();
         let text = st.get_text().to_string();
         let list = |id| self.service.tracker_text(id).unwrap_or_default();
         match st.get_kind() {
-            ask::EDIT_TRACKERS => self.save_trackers(id, text),
-            ask::ADD_TRACKERS => self.save_trackers(id, format!("{}\n\n{text}", list(id))),
+            ask::EDIT_TRACKERS => self.save_trackers(id, turn, text),
+            ask::ADD_TRACKERS => self.save_trackers(id, turn, format!("{}\n\n{text}", list(id))),
             ask::REMOVE_TRACKER => {
                 let all = list(id);
                 let kept: Vec<&str> = all.lines().filter(|l| l.trim() != target).collect();
-                self.save_trackers(id, kept.join("\n"));
+                self.save_trackers(id, turn, kept.join("\n"));
             }
-            ask::ADD_PEERS => self.save_peers(id, &text),
+            ask::ADD_PEERS => self.save_peers(id, turn, &text),
             ask::BAN_PEER => {
                 if let Ok(addr) = target.parse::<std::net::SocketAddr>() {
                     let service = self.service.clone();
@@ -651,22 +661,24 @@ impl Presenter {
         }
     }
 
-    fn save_trackers(&self, id: DownloadId, text: String) {
+    fn save_trackers(&self, id: DownloadId, turn: u64, text: String) {
         let service = self.service.clone();
         self.rt.spawn(async move {
             let saved = service.set_trackers(id, &text).await;
-            later(move |p| p.trackers_saved(&saved));
+            later(move |p| p.trackers_saved(turn, &saved));
         });
     }
 
-    fn trackers_saved(&self, saved: &Result<(), TorrentCallError>) {
-        let Some(w) = self.window() else { return };
+    fn trackers_saved(&self, turn: u64, saved: &Result<(), TorrentCallError>) {
+        if saved.is_ok() {
+            self.ask_figures_again();
+        }
+        let Some(w) = self.window().filter(|_| self.still_asked(turn)) else {
+            return;
+        };
         let st = w.global::<TorrentDialogState>();
         match saved {
-            Ok(()) => {
-                st.set_kind(ask::NOTHING);
-                self.ask_figures_again();
-            }
+            Ok(()) => st.set_kind(ask::NOTHING),
             Err(TorrentCallError::BadTrackers(lines)) => {
                 let first = lines.first().map_or("", |l| l.text.as_str());
                 st.set_message(texts().get("torrent_bad_tracker", &[&first]).into());
@@ -675,19 +687,22 @@ impl Presenter {
         }
     }
 
-    fn save_peers(&self, id: DownloadId, text: &str) {
+    fn save_peers(&self, id: DownloadId, turn: u64, text: &str) {
         let peers: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
         let service = self.service.clone();
         self.rt.spawn(async move {
             let report = service.add_peers(id, &peers).await;
             later(move |p| {
-                let Some(w) = p.window() else { return };
+                let all = report.as_ref().is_ok_and(|r| r.bad.is_empty() && r.refused.is_empty());
+                if all {
+                    p.ask_figures_again();
+                }
+                let Some(w) = p.window().filter(|_| p.still_asked(turn)) else {
+                    return;
+                };
                 let st = w.global::<TorrentDialogState>();
                 match report {
-                    Ok(r) if r.bad.is_empty() && r.refused.is_empty() => {
-                        st.set_kind(ask::NOTHING);
-                        p.ask_figures_again();
-                    }
+                    Ok(_) if all => st.set_kind(ask::NOTHING),
                     Ok(r) if r.bad.is_empty() => {
                         st.set_message(texts().get("torrent_refused_peer", &[&r.refused.join(", ")]).into());
                     }
