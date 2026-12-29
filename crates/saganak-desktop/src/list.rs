@@ -46,7 +46,7 @@ impl StatusFilter {
             Self::Active => status.is_running() || status.is_pending() || status.is_seeding(),
             Self::Completed => matches!(status, Status::Completed | Status::Seeding),
             Self::Paused => status == Status::Paused,
-            Self::Failed => status == Status::Failed,
+            Self::Failed => matches!(status, Status::Failed | Status::Review),
         }
     }
 }
