@@ -1,0 +1,51 @@
+name: Android screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The Android run whose x86_64 APK is pictured
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          gh run download "$RUN" --name android --dir apk
+          mv apk/*-x86_64.apk saganak.apk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the tools
+        run: |
+          pip install uiautomator2
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo python3 scripts/android-screenshots/server.py > /dev/null 2>&1 &
+      - name: Take the screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disk-size: 14G
+          disable-animations: true
+          script: python3 scripts/android-screenshots/take.py saganak.apk target/android-screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screenshots
+          path: target/android-screenshots
