@@ -119,15 +119,6 @@ impl DownloadService {
     /// Offers files to a paired device, which fetches them once they are accepted there. All of them or none. Reads
     /// their sizes from the disk.
     pub fn send_files(&self, device: &str, files: Vec<ShareFile>) -> Result<i64, RefusedFiles> {
-        let places: Vec<String> = files.iter().map(|f| f.place.clone()).collect();
-        let sent = self.offer_files(device, files);
-        if sent.is_err() {
-            self.release_files(places.iter().map(String::as_str));
-        }
-        sent
-    }
-
-    fn offer_files(&self, device: &str, files: Vec<ShareFile>) -> Result<i64, RefusedFiles> {
         let device = self.device(device).ok_or(RefusedFiles::Device)?;
         if device.files == Some(false) {
             return Err(RefusedFiles::Old);
@@ -252,15 +243,44 @@ impl DownloadService {
 
     /// Offers the files of something sent once more, without those that arrived; the earlier offer ends.
     pub fn send_again(&self, id: i64) -> Result<i64, RefusedFiles> {
-        self.stop_sent(id);
         let sent = self.sent().into_iter().find(|s| s.id == id);
-        let device = sent.ok_or(RefusedFiles::Device)?.device_id;
+        let sent = sent.ok_or(RefusedFiles::Device)?;
         let files = self.sent_files(id).into_iter();
         let files = files.filter(|f| f.state != FileState::Done).map(|f| ShareFile {
             place: f.place,
             name: f.name,
         });
-        self.send_files(&device, files.collect())
+        let again = self.send_files(&sent.device_id, files.collect())?;
+        self.end_offer(&sent.uid, SentState::Stopped, None);
+        Ok(again)
+    }
+
+    /// Whether files of an offer that is over have to be picked again, as they were kept open and no longer are.
+    pub fn must_pick(&self, sent: &SentRequest) -> bool {
+        let over = sent.offer.is_some_and(|o| o.failed) || sent.state == SentState::Failed;
+        let mut files = if over && sent.offer.is_some() {
+            self.files_of(&sent.uid)
+        } else {
+            Vec::new()
+        };
+        files.retain(|f| f.state != FileState::Done);
+        files.iter().any(|f| self.inner.was_held(&f.place))
+    }
+
+    /// The files kept open for offers are gone after a restart; an offer with nothing else left ends.
+    pub(super) fn lose_held(&self) {
+        let open = |s: &SentRequest| matches!(s.state, SentState::Queued | SentState::Delivered | SentState::Accepted);
+        for sent in self.sent().iter().filter(|s| s.offer.is_some() && open(s)) {
+            let mut files = self.files_of(&sent.uid);
+            files.retain(|f| !f.state.is_final());
+            let (lost, left): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| self.inner.was_held(&f.place));
+            for file in &lost {
+                self.note_file(&sent.uid, file.no, FileState::Lost, Some("reselect"));
+            }
+            if !lost.is_empty() && left.is_empty() {
+                self.end_offer(&sent.uid, SentState::Failed, Some("reselect"));
+            }
+        }
     }
 
     /// Whether files are offered to a device that hasn't fetched them all.

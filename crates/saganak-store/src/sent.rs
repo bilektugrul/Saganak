@@ -277,6 +277,17 @@ impl<'a> Sent<'a> {
         )?)
     }
 
+    /// Where the files are that offers which aren't over still need.
+    pub fn open_places(&self) -> Result<Vec<String>> {
+        let conn = self.db.conn();
+        let mut statement = conn.prepare_cached(&format!(
+            "SELECT place FROM sent_files WHERE state NOT IN ('DONE', 'CANCELLED', 'LOST') AND uid IN
+             (SELECT uid FROM sent_requests WHERE {OPEN_OFFER} OR (offer = 1 AND state = 'QUEUED'))"
+        ))?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Newest first.
     pub fn all(&self) -> Result<Vec<SentRequest>> {
         let conn = self.db.conn();

@@ -88,6 +88,12 @@ impl Inner {
         };
         Shared::of(file)
     }
+
+    /// Whether this is the place of a file that was kept open and isn't any more.
+    pub(super) fn was_held(&self, place: &str) -> bool {
+        let number = place.strip_prefix(HELD).map(str::parse::<u64>);
+        number.is_some_and(|n| n.map_or(true, |n| !lock(&self.devices.held).contains_key(&n)))
+    }
 }
 
 impl DownloadService {
@@ -100,11 +106,24 @@ impl DownloadService {
         format!("{HELD}{number}")
     }
 
-    /// Closes the ones of these places that were kept open.
-    pub(super) fn release_files<'a>(&self, places: impl IntoIterator<Item = &'a str>) {
+    /// Closes the ones of these places that were kept open, unless an offer still needs them.
+    pub fn release_files<'a>(&self, places: impl IntoIterator<Item = &'a str>) {
+        let mut places = places.into_iter().filter(|p| p.starts_with(HELD)).peekable();
+        if places.peek().is_none() {
+            return;
+        }
+        let needed = match self.inner.db.sent().open_places() {
+            Ok(needed) => needed,
+            Err(e) => {
+                self.sent_failed(&e);
+                return;
+            }
+        };
         let mut held = lock(&self.inner.devices.held);
-        for number in places.into_iter().filter_map(|p| p.strip_prefix(HELD)?.parse().ok()) {
-            held.remove(&number);
+        for place in places.filter(|p| !needed.iter().any(|n| n == p)) {
+            if let Some(number) = place.strip_prefix(HELD).and_then(|n| n.parse().ok()) {
+                held.remove(&number);
+            }
         }
     }
 }

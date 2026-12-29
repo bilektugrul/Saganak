@@ -525,6 +525,7 @@ impl DownloadService {
         if self.inner.devices.file.is_none() {
             return;
         }
+        self.lose_held();
         let service = self.downgrade();
         let wake = Arc::clone(&self.inner.devices.wake);
         let mut network = self.inner.network.clone();
