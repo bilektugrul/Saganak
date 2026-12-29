@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use pick::Ask;
+use rfd::AsyncFileDialog;
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::queues::WhenDone;
@@ -33,6 +35,7 @@ pub mod devices;
 mod diagnose;
 mod extension_offer;
 mod language;
+pub mod pick;
 pub use language::{load_translations, log_unread};
 pub mod logs;
 mod queue_filter;
@@ -1040,19 +1043,22 @@ impl Presenter {
 
     /// Asks where a moved file is now and points the download at it.
     pub(super) fn locate(self: &Rc<Self>, id: DownloadId) {
-        let Some(d) = self.download(id) else { return };
-        let mut dialog = rfd::FileDialog::new().set_file_name(&d.file_name);
+        let (Some(w), Some(d)) = (self.window(), self.download(id)) else {
+            return;
+        };
+        let mut dialog = AsyncFileDialog::new().set_file_name(&d.file_name);
         if let Some(dir) = Self::file_path(&d)
             .and_then(|p| p.parent().map(Path::to_path_buf))
             .filter(|p| p.is_dir())
         {
             dialog = dialog.set_directory(dir);
         }
-        let Some(path) = dialog.pick_file() else { return };
-        if self.service.relocate(id, &path.to_string_lossy(), None) {
-            self.state.borrow_mut().missing.remove(&id);
-            self.queue_refresh();
-        }
+        pick::pick(w.window(), dialog, Ask::File, move |p, path| {
+            if p.service.relocate(id, &path.to_string_lossy(), None) {
+                p.state.borrow_mut().missing.remove(&id);
+                p.queue_refresh();
+            }
+        });
     }
 
     fn primary_action(self: &Rc<Self>, id: DownloadId) {

@@ -12,6 +12,8 @@ use slint::ComponentHandle;
 use slint::platform::WindowEvent;
 use slint::winit_030::WinitWindowAccessor;
 
+#[cfg(feature = "torrent")]
+use super::pick::{Ask, pick_all};
 use super::{Presenter, window_places};
 use crate::add_window::Rect;
 use crate::adding::Request;
@@ -458,17 +460,12 @@ impl Presenter {
 
     #[cfg(feature = "torrent")]
     pub(super) fn open_torrent_files(&self) {
-        let Some(files) = rfd::FileDialog::new().add_filter("Torrent", &["torrent"]).pick_files() else {
-            return;
-        };
-        let paths: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
-        self.adding.open(
-            Request {
-                text: paths.join("\n"),
-                ..Request::default()
-            },
-            self.decimal(),
-        );
+        let Some(w) = self.window() else { return };
+        let dialog = rfd::AsyncFileDialog::new().add_filter("Torrent", &["torrent"]);
+        pick_all(w.window(), dialog, Ask::Files, |p, files| {
+            let paths: Vec<String> = files.iter().map(|f| f.display().to_string()).collect();
+            p.open_links(paths.join("\n"));
+        });
     }
 
     pub(super) fn clipboard_download(&self) {

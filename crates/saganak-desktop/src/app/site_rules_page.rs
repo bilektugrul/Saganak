@@ -7,6 +7,7 @@ use saganak_domain::site_rules::{self, RuleFolder, SiteRule};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::Presenter;
+use super::pick::{Ask, pick};
 use crate::{RuleItem, SettingsState};
 
 pub fn fill(st: &SettingsState<'_>, s: &Settings, decimal: char) {
@@ -80,10 +81,14 @@ impl Presenter {
 
     pub(super) fn rule_pick_folder(&self) {
         let Some(w) = self.settings_window() else { return };
-        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
-            w.global::<SettingsState>()
-                .set_rule_folder(dir.display().to_string().into());
-        }
+        let rule = w.global::<SettingsState>().get_rule_index();
+        pick(w.window(), rfd::AsyncFileDialog::new(), Ask::Folder, move |p, dir| {
+            let Some(w) = p.settings_window() else { return };
+            let st = w.global::<SettingsState>();
+            if st.get_editing_rule() && st.get_rule_index() == rule {
+                st.set_rule_folder(dir.display().to_string().into());
+            }
+        });
     }
 
     pub(super) fn rule_clear_folder(&self) {

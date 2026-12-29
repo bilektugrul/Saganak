@@ -1,14 +1,16 @@
 //! The yt-dlp settings page: what is installed, its channel, updates and Node.js.
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use saganak_domain::settings::{HelperChannel, Settings, UpdateCheck, VideoContainer};
 use saganak_helpers::{Helper, Source};
 use saganak_i18n::texts;
 use saganak_service::{ChannelChange, HelperStatus, HelperVersion};
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
+use super::pick::{Ask, pick};
 use super::{Presenter, later};
 use crate::SettingsState;
 
@@ -407,9 +409,13 @@ impl Presenter {
 
     /// Lets the user pick a yt-dlp or Node.js program; it is kept only if it answers to `--version`.
     fn choose_helper(self: &Rc<Self>, helper: Helper) {
-        let Some(path) = rfd::FileDialog::new().pick_file() else {
-            return;
-        };
+        let Some(w) = self.settings_window() else { return };
+        pick(w.window(), rfd::AsyncFileDialog::new(), Ask::File, move |p, path| {
+            p.check_helper(helper, path);
+        });
+    }
+
+    fn check_helper(&self, helper: Helper, path: PathBuf) {
         let service = self.service.clone();
         self.rt.spawn(async move {
             let version = saganak_helpers::process::version(&path).await;

@@ -8,6 +8,7 @@ use saganak_torrent::bitv::hex_bytes;
 use slint::ComponentHandle;
 
 use super::Presenter;
+use super::pick::{Ask, pick};
 use super::undo::SnackAction;
 use crate::{TorrentDialogState, TorrentTabsState};
 
@@ -92,16 +93,15 @@ impl Presenter {
             }
         };
         let name = d.torrent.as_ref().map_or("", |t| t.name.as_str());
-        let Some(path) = rfd::FileDialog::new()
+        let Some(w) = self.window() else { return };
+        let dialog = rfd::AsyncFileDialog::new()
             .set_file_name(file_name(name))
-            .add_filter("BitTorrent", &["torrent"])
-            .save_file()
-        else {
-            return;
-        };
-        if let Err(e) = std::fs::write(&path, bytes) {
-            self.snack(&e.to_string(), SnackAction::None);
-        }
+            .add_filter("BitTorrent", &["torrent"]);
+        pick(w.window(), dialog, Ask::Save, move |p, path| {
+            if let Err(e) = std::fs::write(&path, bytes) {
+                p.snack(&e.to_string(), SnackAction::None);
+            }
+        });
     }
 
     fn ask_recheck(&self, ids: Vec<DownloadId>) {

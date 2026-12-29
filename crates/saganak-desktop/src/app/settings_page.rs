@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use rfd::AsyncFileDialog;
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
@@ -12,6 +13,7 @@ use saganak_domain::settings::{
 use saganak_i18n::texts;
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use super::pick::{Ask, pick as ask};
 use super::{Presenter, later};
 use crate::theme::ACCENTS;
 use crate::{AgentItem, LibraryItem, SearchEntry, SettingsState};
@@ -687,13 +689,14 @@ impl Presenter {
     }
 
     pub(super) fn settings_change_location(&self) {
-        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+        let Some(w) = self.settings_window() else { return };
+        ask(w.window(), AsyncFileDialog::new(), Ask::Folder, |p, dir| {
             let dir = dir.display().to_string();
-            self.service.update_settings(|s| {
+            p.service.update_settings(|s| {
                 s.storage_kind = StorageKind::Path;
                 s.storage_dir = Some(dir);
             });
-        }
+        });
     }
 
     pub(super) fn settings_default_location(&self) {
@@ -833,33 +836,33 @@ impl Presenter {
     }
 
     pub(super) fn backup_export(&self) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(w) = self.settings_window() else { return };
+        let dialog = AsyncFileDialog::new()
             .set_file_name("saganak-backup.json")
-            .add_filter("JSON", &["json"])
-            .save_file()
-        else {
-            return;
-        };
-        let text = self.service.export_backup(true, true, true);
-        let message = match std::fs::write(&path, text) {
-            Ok(()) => texts().get("backup_saved", &[&path.display()]),
-            Err(e) => e.to_string(),
-        };
-        self.with_settings(|st| st.set_backup_message(message.into()));
+            .add_filter("JSON", &["json"]);
+        ask(w.window(), dialog, Ask::Save, |p, path| {
+            let text = p.service.export_backup(true, true, true);
+            let message = match std::fs::write(&path, text) {
+                Ok(()) => texts().get("backup_saved", &[&path.display()]),
+                Err(e) => e.to_string(),
+            };
+            p.with_settings(|st| st.set_backup_message(message.into()));
+        });
     }
 
     pub(super) fn backup_import(&self) {
-        let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() else {
-            return;
-        };
-        let message = match std::fs::read_to_string(&path) {
-            Err(e) => e.to_string(),
-            Ok(text) => match self.service.import_backup(&text, true, true, true) {
-                Ok(added) => texts().get("backup_restored", &[&added]),
+        let Some(w) = self.settings_window() else { return };
+        let dialog = AsyncFileDialog::new().add_filter("JSON", &["json"]);
+        ask(w.window(), dialog, Ask::File, |p, path| {
+            let message = match std::fs::read_to_string(&path) {
                 Err(e) => e.to_string(),
-            },
-        };
-        self.with_settings(|st| st.set_backup_message(message.into()));
+                Ok(text) => match p.service.import_backup(&text, true, true, true) {
+                    Ok(added) => texts().get("backup_restored", &[&added]),
+                    Err(e) => e.to_string(),
+                },
+            };
+            p.with_settings(|st| st.set_backup_message(message.into()));
+        });
     }
 }
 

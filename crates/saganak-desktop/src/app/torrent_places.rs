@@ -7,6 +7,7 @@ use saganak_i18n::texts;
 use saganak_service::torrent::TorrentCallError;
 use slint::ComponentHandle;
 
+use super::pick::{Ask, pick};
 use super::undo::SnackAction;
 use super::{Presenter, later};
 use crate::{TorrentDetailState, TorrentDialogState};
@@ -96,15 +97,15 @@ impl Presenter {
     }
 
     pub(super) fn ask_move_torrents(&self, ids: Vec<DownloadId>) {
-        let Some(dir) = rfd::FileDialog::new().pick_folder() else {
-            return;
-        };
-        let names: Vec<String> = ids
-            .iter()
-            .filter_map(|id| self.download(*id))
-            .map(|d| d.file_name)
-            .collect();
-        self.open_move_dialog(ids, &names.join("\n"), &dir.display().to_string());
+        let Some(w) = self.window() else { return };
+        pick(w.window(), rfd::AsyncFileDialog::new(), Ask::Folder, move |p, dir| {
+            let names: Vec<String> = ids
+                .iter()
+                .filter_map(|id| p.download(*id))
+                .map(|d| d.file_name)
+                .collect();
+            p.open_move_dialog(ids, &names.join("\n"), &dir.display().to_string());
+        });
     }
 
     pub(super) fn move_asked(&self, dir: &str) {

@@ -2,11 +2,10 @@
 
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::trackers::announce_address;
-#[cfg(feature = "torrent")]
-use slint::ComponentHandle;
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::Presenter;
+use super::pick::{Ask, pick};
 use crate::{SettingsState, TorrentNetwork};
 
 /// The adapters to pick from after "any": the connected ones, and the chosen one when it is gone.
@@ -221,20 +220,19 @@ impl Presenter {
         });
     }
 
-    pub(super) fn torrent_filter_file(&self, pick: bool) {
-        let path = if pick {
-            let Some(path) = rfd::FileDialog::new()
-                .add_filter("", &["dat", "p2p", "p2b", "txt", "gz", "zip", "cidr", "netset"])
-                .add_filter("*", &["*"])
-                .pick_file()
-            else {
-                return;
-            };
-            Some(path.display().to_string())
-        } else {
-            None
-        };
-        self.service.update_settings(|s| s.torrent_ip_filter_path = path);
+    pub(super) fn torrent_filter_file(&self, choose: bool) {
+        if !choose {
+            self.service.update_settings(|s| s.torrent_ip_filter_path = None);
+            return;
+        }
+        let Some(w) = self.settings_window() else { return };
+        let dialog = rfd::AsyncFileDialog::new()
+            .add_filter("", &["dat", "p2p", "p2b", "txt", "gz", "zip", "cidr", "netset"])
+            .add_filter("*", &["*"]);
+        pick(w.window(), dialog, Ask::File, |p, path| {
+            let path = path.display().to_string();
+            p.service.update_settings(|s| s.torrent_ip_filter_path = Some(path));
+        });
     }
 }
 

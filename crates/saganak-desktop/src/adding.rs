@@ -1,7 +1,7 @@
 //! Runs the add window: checks the link as it is typed, keeps the choices, queues the downloads.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use saganak_domain::agents;
@@ -38,6 +38,7 @@ use output::strings;
 
 use crate::add::{self, Form, SingleReason};
 use crate::add_window::Shape;
+use crate::app::pick::{self, Ask};
 use crate::app::{Presenter, keep_rows, later};
 use crate::{AddState, AddWindow, CollectorState, Pick};
 
@@ -857,16 +858,23 @@ impl AddView {
     pub fn change_location(&self) {
         let Some(w) = self.window() else { return };
         let start = w.global::<AddState>().get_location().to_string();
-        let picked = rfd::FileDialog::new().set_directory(start).pick_folder();
-        if let Some(dir) = picked {
-            let mut s = self.state.borrow_mut();
-            s.kind = StorageKind::Path;
-            s.dir_ref = Some(dir.display().to_string());
-            drop(s);
-            self.show_location(&w);
-            #[cfg(feature = "torrent")]
-            self.torrent_refresh_view();
-        }
+        let dialog = rfd::AsyncFileDialog::new().set_directory(start);
+        pick::pick(w.window(), dialog, Ask::Folder, |p, dir| {
+            p.adding().location_picked(&dir);
+        });
+    }
+
+    fn location_picked(&self, dir: &Path) {
+        let Some(w) = self.window().filter(|w| w.window().is_visible()) else {
+            return;
+        };
+        let mut s = self.state.borrow_mut();
+        s.kind = StorageKind::Path;
+        s.dir_ref = Some(dir.display().to_string());
+        drop(s);
+        self.show_location(&w);
+        #[cfg(feature = "torrent")]
+        self.torrent_refresh_view();
     }
 
     pub fn open_schedule(&self) {

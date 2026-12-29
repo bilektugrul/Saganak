@@ -10,6 +10,7 @@ use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, Model};
 
+use super::pick::{Ask, pick};
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
 use crate::{DetailState, LogRow, LogState};
@@ -363,25 +364,23 @@ impl Presenter {
         let filter = shown_filter(w.global::<LogState>().get_level());
         let header = vec![format!("Sağanak {} · {}", crate::version::label(), os_name())];
         let name = format!("saganak-log-{}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
-        let Some(target) = rfd::FileDialog::new()
+        let dialog = rfd::AsyncFileDialog::new()
             .set_file_name(&name)
-            .add_filter("Text", &["txt"])
-            .save_file()
-        else {
-            return;
-        };
-        let dir = crate::platform::data_dir().join("exports");
-        let service = self.service.clone();
-        self.rt.spawn_blocking(move || {
-            let Ok(made) = service.logger().export(&filter, &header, &dir) else {
-                return;
-            };
-            if std::fs::copy(&made, &target).is_ok() {
-                let _ = std::fs::remove_file(&made);
-                crate::platform::show_in_folder(&target);
-            } else {
-                crate::platform::show_in_folder(&made);
-            }
+            .add_filter("Text", &["txt"]);
+        pick(w.window(), dialog, Ask::Save, move |p, target| {
+            let dir = crate::platform::data_dir().join("exports");
+            let service = p.service.clone();
+            p.rt.spawn_blocking(move || {
+                let Ok(made) = service.logger().export(&filter, &header, &dir) else {
+                    return;
+                };
+                if std::fs::copy(&made, &target).is_ok() {
+                    let _ = std::fs::remove_file(&made);
+                    crate::platform::show_in_folder(&target);
+                } else {
+                    crate::platform::show_in_folder(&made);
+                }
+            });
         });
     }
 

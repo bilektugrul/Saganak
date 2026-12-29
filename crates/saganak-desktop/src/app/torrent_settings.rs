@@ -9,6 +9,7 @@ use saganak_torrent::status::{EngineStatus, StartError};
 
 use slint::ComponentHandle;
 
+use super::pick::{Ask, pick};
 use super::{Presenter, torrent_network};
 use crate::{SettingsState, TorrentMore};
 
@@ -370,26 +371,27 @@ impl Presenter {
     }
 
     pub(super) fn torrent_change_dir(&self) {
-        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+        let Some(w) = self.settings_window() else { return };
+        pick(w.window(), rfd::AsyncFileDialog::new(), Ask::Folder, |p, dir| {
             let dir = dir.display().to_string();
-            self.service.update_settings(|s| s.torrent_dir = Some(dir));
-        }
+            p.service.update_settings(|s| s.torrent_dir = Some(dir));
+        });
     }
 
     pub(super) fn torrent_default_dir(&self) {
         self.service.update_settings(|s| s.torrent_dir = None);
     }
 
-    pub(super) fn torrent_incomplete_dir(&self, pick: bool) {
-        let dir = if pick {
-            let Some(dir) = rfd::FileDialog::new().pick_folder() else {
-                return;
-            };
-            Some(dir.display().to_string())
-        } else {
-            None
-        };
-        self.service.update_settings(|s| s.torrent_incomplete_dir = dir);
+    pub(super) fn torrent_incomplete_dir(&self, choose: bool) {
+        if !choose {
+            self.service.update_settings(|s| s.torrent_incomplete_dir = None);
+            return;
+        }
+        let Some(w) = self.settings_window() else { return };
+        pick(w.window(), rfd::AsyncFileDialog::new(), Ask::Folder, |p, dir| {
+            let dir = dir.display().to_string();
+            p.service.update_settings(|s| s.torrent_incomplete_dir = Some(dir));
+        });
     }
 
     pub(super) fn torrent_random_port(&self) {

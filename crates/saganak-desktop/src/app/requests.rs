@@ -12,6 +12,7 @@ use saganak_service::requests::UNDO_MS;
 use saganak_service::{AcceptHow, AcceptQueue, Accepted, RequestPayload};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 
+use super::pick::{Ask, pick};
 use super::undo::SnackAction;
 use super::{Presenter, keep_rows, later};
 use crate::adding::{Request, now_ms};
@@ -418,13 +419,13 @@ impl Presenter {
         if how == "paused" {
             accept.paused = true;
         } else if how == "folder" {
-            let Some(dir) = rfd::FileDialog::new()
-                .set_directory(self.adding.default_dir())
-                .pick_folder()
-            else {
-                return;
-            };
-            accept.folder = Some((StorageKind::Path, Some(dir.display().to_string())));
+            let Some(w) = self.window() else { return };
+            let dialog = rfd::AsyncFileDialog::new().set_directory(self.adding.default_dir());
+            pick(w.window(), dialog, Ask::Folder, move |p, dir| {
+                accept.folder = Some((StorageKind::Path, Some(dir.display().to_string())));
+                p.accept_as(ids, accept);
+            });
+            return;
         } else if let Some(i) = how.strip_prefix("queue:").and_then(|i| i.parse().ok()) {
             let names: Vec<String> = self.settings.borrow().queues.iter().map(|q| q.name.clone()).collect();
             accept.queue = match list::queue_at(i, &names) {
@@ -433,6 +434,10 @@ impl Presenter {
                 None => return,
             };
         }
+        self.accept_as(ids, accept);
+    }
+
+    fn accept_as(&self, ids: Vec<RequestId>, accept: AcceptHow) {
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
             let one = ids.len() == 1;
