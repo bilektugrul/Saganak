@@ -147,7 +147,8 @@ fn host_answers() -> bool {
             "string:IsStatusNotifierHostRegistered",
         ])
         .output();
-    asked.map_or(true, |out| shows_icons(&String::from_utf8_lossy(&out.stdout)))
+    let Ok(out) = asked else { return true };
+    shows_icons(&String::from_utf8_lossy(&out.stdout))
 }
 
 #[cfg(not(target_os = "macos"))]
