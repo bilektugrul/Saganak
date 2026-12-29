@@ -1481,6 +1481,9 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url(SharedString::new());
     app.global::<crate::RequestsState>().set_count(3);
     let requests = save(window, "list-requests.png", 1500, 760);
+    click(window, 900.0, BAR + 18.0, 1);
+    assert_eq!(app.get_section(), 4, "a click on the bar opens the requests");
+    app.set_section(0);
     app.global::<crate::RequestsState>().set_count(0);
     app.set_update_version("0.5.1".into());
     let update = save(window, "list-update.png", 1500, 760);

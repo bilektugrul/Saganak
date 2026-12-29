@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, ListBar, ContextMenu, MenuEntry, Button, ButtonKind } from "components.slint";
+import { Icon, ListBar, ContextMenu, MenuEntry, Button, ButtonKind, StateLayer } from "components.slint";
 import { DevicesState } from "devices.slint";
 import { Table, TableHeader } from "table.slint";
 import { DownloadRow, DownloadLine, Labels, S } from "download_row.slint";
@@ -16,10 +16,20 @@ component OfferBar inherits Rectangle {
     in property <string> accept-text;
     /// Hides the buttons while the accepted offer is at work.
     in property <bool> busy;
+    /// A click anywhere on the bar accepts, not only on the button.
+    in property <bool> opens;
     callback dismiss();
     callback accept();
     height: 36px;
     background: Theme.surface-container;
+    if root.opens: StateLayer {
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.accept(); }
+        }
+    }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 8px;
@@ -182,6 +192,7 @@ export component DownloadsPane inherits Rectangle {
             text: @tr("Nothing is downloaded until you accept.");
             dismiss-text: @tr("Later");
             accept-text: @tr("Review");
+            opens: true;
             dismiss => { root.requests-put-off = root.requests-waiting; }
             accept => { root.open-requests(); }
         }
