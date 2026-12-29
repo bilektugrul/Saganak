@@ -4046,6 +4046,62 @@ msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr ""
 
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:FileItem"
+msgid "Remove"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Sağanak there can't receive files; update it"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Last seen: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Seen {}; sent once it can be reached"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Send files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Send"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Add files…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "At most 100 files can be sent at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
+msgstr ""
+
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsState"
 msgid "Any adapter (automatic)"
@@ -9726,6 +9782,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:req_send_failed"
 msgid "Couldn't be sent to { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_several"
+msgid "Several devices…"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

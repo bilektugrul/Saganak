@@ -44,6 +44,7 @@ pub mod queues_page;
 mod remote_server;
 pub mod requests;
 mod schedule;
+pub mod send_files;
 pub mod settings_page;
 pub mod settings_search;
 pub mod settings_window;
@@ -1228,6 +1229,8 @@ impl Presenter {
             self.move_to_queue(ids, q);
         } else if let Some(device) = action.strip_prefix("send:") {
             self.send_downloads(ids, device);
+        } else if action == "file-several" {
+            self.choose_devices(ids);
         } else if let Some(device) = action.strip_prefix("file:") {
             self.send_files_of(ids, device);
         } else if let Some(to) = shortcuts::move_of(action) {
@@ -1374,6 +1377,7 @@ impl Presenter {
         crate::menu_keys::install(&w.global());
         Self::connect_list(w, &on);
         Self::connect_requests(w, &on);
+        Self::connect_send_files(w, &on);
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
             .row_menu(id_of(id), &action));
@@ -1481,6 +1485,15 @@ impl Presenter {
         bind!(st, on, on_reject_all, |p| p.reject(p.waiting_requests()));
         bind!(st, on, on_expand, |p, id: i32| p.unfold_request(requests::id_of(id)));
         bind!(st, on, on_key, |p, key: SharedString| p.request_key(&key));
+    }
+
+    fn connect_send_files(w: &AppWindow, on: &On) {
+        let st = w.global::<crate::SendFilesState>();
+        bind!(st, on, on_add_files, |p| p.add_files_to_send());
+        bind!(st, on, on_remove, |p, index: i32| p.remove_file_to_send(index));
+        bind!(st, on, on_toggle, |p, id: SharedString| p.toggle_send_device(&id));
+        bind!(st, on, on_send, |p| p.send_box_files());
+        bind!(st, on, on_cancel, |p| p.close_send_box());
     }
 
     fn connect_dialogs(w: &AppWindow, on: &On) {

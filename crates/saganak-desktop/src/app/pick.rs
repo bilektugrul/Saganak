@@ -15,7 +15,6 @@ thread_local! {
 #[derive(Clone, Copy)]
 pub enum Ask {
     File,
-    #[cfg(feature = "torrent")]
     Files,
     Folder,
     Save,
@@ -48,7 +47,6 @@ pub fn pick_all(
     let spawned = slint::spawn_local(async move {
         let picked = match ask {
             Ask::File => dialog.pick_file().await.map(|f| vec![f]),
-            #[cfg(feature = "torrent")]
             Ask::Files => dialog.pick_files().await,
             Ask::Folder => dialog.pick_folder().await.map(|f| vec![f]),
             Ask::Save => dialog.save_file().await.map(|f| vec![f]),

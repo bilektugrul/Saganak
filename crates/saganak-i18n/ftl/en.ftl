@@ -277,6 +277,7 @@ req_just_now = just now
 req_sending = Sent to { $a1 }; if it's off, it gets this later
 req_send_full = Too much already waits for { $a1 }
 req_send_failed = Couldn't be sent to { $a1 }
+send_several = Several devices…
 send_unreadable = { $a1 } can't be read
 req_accepted = { $a1 ->
     [one] Request accepted

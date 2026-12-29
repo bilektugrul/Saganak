@@ -4075,6 +4075,63 @@ msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr "Tümünü reddet"
 
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:FileItem"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Sağanak there can't receive files; update it"
+msgstr "Oradaki Sağanak dosya alamıyor; güncelleyin"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Last seen: {}"
+msgstr "Son görülme: {}"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Seen {}; sent once it can be reached"
+msgstr "{} görüldü; ulaşılınca gönderilir"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Send files"
+msgstr "Dosya gönder"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Send"
+msgstr "Gönder"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Add files…"
+msgstr "Dosya ekle…"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "At most 100 files can be sent at once"
+msgstr "Bir kerede en çok 100 dosya gönderilebilir"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Devices"
+msgstr "Cihazlar"
+
+#: crates/saganak-desktop/ui/send_files.slint
+msgctxt "desktop:SendFilesBox"
+msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
+msgstr "Dosyalar yerel ağınızdan şifreli gider. Aktarım bitene kadar bu bilgisayar açık kalmalı."
+
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsState"
 msgid "Any adapter (automatic)"
@@ -9769,6 +9826,11 @@ msgstr "{ $a1 } cihazını bekleyen çok fazla gönderim var"
 msgctxt "core:req_send_failed"
 msgid "Couldn't be sent to { $a1 }"
 msgstr "{ $a1 } cihazına gönderilemedi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_several"
+msgid "Several devices…"
+msgstr "Birden çok cihaz…"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:send_unreadable"

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::{SentRequest, SentState};
 use saganak_i18n::texts;
-use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedFiles, RefusedRequest};
+use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedRequest};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::requests::{RowTexts, when};
@@ -30,7 +30,7 @@ thread_local! {
     static PICKED: RefCell<String> = RefCell::default();
 }
 
-fn system(kind: DeviceKind) -> DeviceSystem {
+pub(super) fn system(kind: DeviceKind) -> DeviceSystem {
     match kind {
         DeviceKind::Computer => DeviceSystem::Computer,
         DeviceKind::Phone => DeviceSystem::Phone,
@@ -69,6 +69,26 @@ pub fn targets(devices: &[Device], prefix: &str) -> Vec<MenuEntry> {
             ..MenuEntry::default()
         })
         .collect()
+}
+
+/// The same for files: a device that can't receive them is off, and the last entry asks for several devices.
+pub fn file_targets(devices: &[Device]) -> Vec<MenuEntry> {
+    let mut entries = targets(devices, "file:");
+    for (entry, device) in entries.iter_mut().zip(devices) {
+        entry.off = device.files == Some(false);
+    }
+    if devices.len() > 1 {
+        entries.push(MenuEntry {
+            separator: true,
+            ..MenuEntry::default()
+        });
+        entries.push(MenuEntry {
+            id: "file-several".into(),
+            text: texts().get("send_several", &[]).into(),
+            ..MenuEntry::default()
+        });
+    }
+    entries
 }
 
 pub fn sent_row(s: &SentRequest, t: &RowTexts<'_>) -> SentRow {
@@ -165,10 +185,10 @@ impl Presenter {
         let names = Names::new(&texts());
         let now = now_ms();
         let devices = self.service.devices();
-        let menu = |prefix| ModelRc::new(VecModel::from(targets(&devices, prefix)));
         let st = main.global::<DevicesState>();
-        st.set_targets(menu("send:"));
-        st.set_file_targets(menu("file:"));
+        st.set_targets(ModelRc::new(VecModel::from(targets(&devices, "send:"))));
+        st.set_file_targets(ModelRc::new(VecModel::from(file_targets(&devices))));
+        self.paint_send_box();
         self.repaint_add_window();
         self.paint_sent(&main, &names, now);
         let Some(w) = self.settings_window() else { return };
@@ -220,22 +240,17 @@ impl Presenter {
             let sent = service
                 .shareable(&ids)
                 .and_then(|files| service.send_files(&device, files));
-            later(move |p| p.told_files_sent(&device, sent.map(|_| ())));
+            later(move |p| {
+                let text = match sent {
+                    Ok(_) => texts().get("req_sending", &[&p.device_named(&device)]),
+                    Err(e) => p.refused_text(&device, &e),
+                };
+                p.snack(&text, SnackAction::None);
+            });
         });
     }
 
-    fn told_files_sent(&self, device: &str, sent: Result<(), RefusedFiles>) {
-        let name = self.device_named(device);
-        let text = match sent {
-            Ok(()) => texts().get("req_sending", &[&name]),
-            Err(RefusedFiles::Full) => texts().get("req_send_full", &[&name]),
-            Err(RefusedFiles::Unreadable(file)) => texts().get("send_unreadable", &[&file]),
-            Err(_) => texts().get("req_send_failed", &[&name]),
-        };
-        self.snack(&text, SnackAction::None);
-    }
-
-    fn device_named(&self, id: &str) -> String {
+    pub(super) fn device_named(&self, id: &str) -> String {
         let device = self.service.devices().into_iter().find(|d| d.id == id);
         device.map(|d| d.name).unwrap_or_default()
     }

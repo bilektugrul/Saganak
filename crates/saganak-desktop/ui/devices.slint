@@ -22,7 +22,7 @@ export struct FoundRow {
     system: DeviceSystem,
 }
 
-component DeviceIcon inherits Icon {
+export component DeviceIcon inherits Icon {
     in property <DeviceSystem> system;
     source: system == DeviceSystem.phone ? Icons.android-o
         : system == DeviceSystem.windows ? Icons.windows
