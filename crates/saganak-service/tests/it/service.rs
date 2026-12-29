@@ -702,7 +702,9 @@ async fn restart_downloads_again_from_nothing() {
     })
     .await;
     assert!(server.requests().len() > before);
+    assert_eq!(again.file_ref, first.file_ref);
     assert_eq!(std::fs::read(again.file_ref.unwrap()).unwrap(), data);
+    assert_eq!(std::fs::read_dir(dir.path().join("out")).unwrap().count(), 1);
 }
 
 trait Single<T> {
@@ -2425,6 +2427,13 @@ async fn restoring_brings_records_back_fresh() {
     app.service.download_again(&ids[2..]).await;
     wait_status(&app, ids[2], Status::Completed).await;
     assert_eq!(app.service.deleted(), Vec::new());
+    let kept = PathBuf::from(app.service.download(ids[0]).unwrap().file_ref.unwrap());
+    app.service.delete(&ids[..1], DeleteMode::Record).await;
+    app.service.download_again(&ids[..1]).await;
+    let again = PathBuf::from(wait_status(&app, ids[0], Status::Completed).await.file_ref.unwrap());
+    assert_ne!(again, kept);
+    assert_eq!(std::fs::read(kept).unwrap(), data);
+    assert_eq!(std::fs::read(again).unwrap(), data);
 }
 
 #[tokio::test(flavor = "multi_thread")]

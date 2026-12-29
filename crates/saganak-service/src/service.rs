@@ -697,7 +697,7 @@ impl DownloadService {
         self.resume(&ids);
     }
 
-    /// Starts over from nothing.
+    /// Starts over from nothing, deleting what was downloaded.
     pub async fn restart(&self, ids: &[DownloadId]) {
         let inner = &self.inner;
         for &id in ids {
@@ -712,11 +712,10 @@ impl DownloadService {
                 inner.delete_torrent(&d, DeleteMode::Files).await;
                 inner.torrent.rest(id);
             }
-            if let Some(part) = &d.part_ref {
-                let _ = inner.storage.delete(&d.storage, part);
-            }
             if d.torrent.is_none() {
+                let left = inner.delete_files(&d);
                 inner.delete_working_files(&d);
+                inner.tell_files_left(&d, left);
             }
             inner.cancel_schedule(id);
             inner
@@ -1312,17 +1311,7 @@ impl DownloadService {
                     inner.storage.remove_empty_sub_dir(&d.storage);
                 }
             }
-            if !left.is_empty() {
-                inner.log.say(
-                    LogLevel::Warn,
-                    LogCategory::Storage,
-                    Some(&d),
-                    "log_delete_failed",
-                    &[&left.len()],
-                    Some(&left.join("\n")),
-                );
-                let _ = inner.events.send(ServiceEvent::DeleteFailed(left));
-            }
+            inner.tell_files_left(&d, left);
             if mode == DeleteMode::Files {
                 inner.repo.update(id, |d| {
                     reset(d);
@@ -1382,12 +1371,19 @@ impl DownloadService {
         back
     }
 
-    /// Restores deleted downloads and downloads them again from the start.
+    /// Restores deleted downloads and downloads them again from the start. Files kept when they were deleted stay.
     pub async fn download_again(&self, ids: &[DownloadId]) {
         let deleted = self.inner.repo.deleted();
         let given = |id: &DownloadId| deleted.iter().any(|d| d.id == *id && d.from_device());
         let ids: Vec<DownloadId> = ids.iter().copied().filter(|id| !given(id)).collect();
         let back = self.restore(&ids).await;
+        for &id in &back {
+            self.inner.repo.update(id, |d| {
+                if d.torrent.is_none() {
+                    d.file_ref = None;
+                }
+            });
+        }
         self.restart(&back).await;
     }
 
@@ -2095,6 +2091,22 @@ impl Inner {
             })
             .cloned()
             .collect()
+    }
+
+    /// Tells about files that couldn't be deleted.
+    fn tell_files_left(&self, d: &Download, left: Vec<String>) {
+        if left.is_empty() {
+            return;
+        }
+        self.log.say(
+            LogLevel::Warn,
+            LogCategory::Storage,
+            Some(d),
+            "log_delete_failed",
+            &[&left.len()],
+            Some(&left.join("\n")),
+        );
+        let _ = self.events.send(ServiceEvent::DeleteFailed(left));
     }
 }
 
