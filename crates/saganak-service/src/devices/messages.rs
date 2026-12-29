@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::book::{Device, DeviceKind};
 use super::client::Answered;
 use super::pair::{PairError, Step};
-use super::{HELLO, PAIR, Seen};
+use super::{HELLO, PAIR, Seen, is_uid};
 use crate::requests::{RefusedRequest, RequestPayload};
 use crate::service::DownloadService;
 
@@ -226,8 +226,7 @@ impl DownloadService {
     }
 
     fn receive_from_device(&self, device: &Device, uid: &str, add: AddMessage) -> (u16, Told) {
-        let numbered = (1..=64).contains(&uid.len()) && uid.bytes().all(|b| b.is_ascii_alphanumeric());
-        if !numbered {
+        if !is_uid(uid) {
             return (400, Told::failed("message"));
         }
         #[cfg(feature = "torrent")]

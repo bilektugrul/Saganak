@@ -226,15 +226,14 @@ pub async fn start(receiver: Receiver, port: u16) -> std::io::Result<(u16, tokio
             };
             let (receiver, guard, large) = (Arc::clone(&receiver), Arc::clone(&guard), Arc::clone(&large));
             tokio::spawn(async move {
-                let _place = place;
-                serve(socket, from.ip(), &receiver, &guard, &large).await;
+                serve(socket, from.ip(), &receiver, &guard, &large, place).await;
             });
         }
     });
     Ok((bound, task))
 }
 
-async fn serve(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Guard>, large: &Semaphore) {
+async fn serve(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Guard>, large: &Semaphore, place: Place) {
     const LIMIT: Duration = Duration::from_secs(10);
     let mut first = [0];
     if !matches!(tokio::time::timeout(LIMIT, socket.peek(&mut first)).await, Ok(Ok(1))) {
@@ -246,7 +245,7 @@ async fn serve(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Guar
         }
         let _ = tokio::time::timeout(LIMIT, handle(socket, from, r, guard)).await;
     } else if let Some(devices) = &r.devices {
-        device_server::serve(socket, from, devices.as_ref(), large).await;
+        device_server::serve(socket, from, devices.as_ref(), large, place).await;
     }
 }
 

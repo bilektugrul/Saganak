@@ -324,6 +324,11 @@ pub trait Platform: Send + Sync {
         Router::default()
     }
 
+    /// Whether the device at `address` is on the hotspot of this one; false when that isn't certain.
+    fn on_hotspot(&self, _address: Ipv4Addr) -> bool {
+        false
+    }
+
     /// Keeps torrent traffic on this machine with no DHT or fixed ports, and looks at disks and
     /// sharing more often; for tests.
     fn loopback_torrents(&self) -> bool {

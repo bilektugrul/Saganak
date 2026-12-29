@@ -14,7 +14,6 @@ pub enum Hold {
     Rule(Vec<NetColumn>),
 }
 
-#[cfg_attr(not(feature = "torrent"), allow(dead_code))]
 impl Inner {
     /// Files between devices go over the local network, so they need no connection to the internet.
     pub(crate) fn transfer_hold(&self, kind: TransferKind) -> Hold {

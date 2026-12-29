@@ -11,11 +11,12 @@ workspace = true
 
 [features]
 default = ["torrent"]
-torrent = ["dep:saganak-torrent", "dep:futures-util"]
+torrent = ["dep:saganak-torrent"]
 
 [dependencies]
 saganak-torrent = { workspace = true, optional = true }
-futures-util = { workspace = true, optional = true }
+bytes.workspace = true
+futures-util.workspace = true
 saganak-domain.workspace = true
 saganak-ipc.workspace = true
 saganak-net.workspace = true

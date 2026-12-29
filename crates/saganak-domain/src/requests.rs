@@ -189,7 +189,8 @@ pub fn local_host(host: &str) -> bool {
     }
 }
 
-fn local_ip(ip: IpAddr) -> bool {
+/// Whether an address is this computer or on its network.
+pub fn local_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => {
             let [a, b, ..] = ip.octets();

@@ -8,10 +8,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use bytes::Bytes;
 use serde_json::json;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::time::timeout;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
@@ -25,6 +26,33 @@ const STEP: Duration = Duration::from_secs(10);
 const LARGE_STEP: Duration = Duration::from_secs(60);
 /// Longer than a person gets to compare the numbers.
 const ANSWER: Duration = Duration::from_secs(130);
+
+/// What the path of an offered file starts with.
+const FILE: &str = "/device/file/";
+/// How much of a file is written at once, and how long the other device may take to read it.
+const PIECE: usize = 64 * 1024;
+const PIECE_WAIT: Duration = Duration::from_secs(60);
+/// How long opening a file may take.
+const OPEN: Duration = Duration::from_secs(30);
+
+/// A part of a file, as it is read.
+pub struct FilePart {
+    pub first: u64,
+    pub last: u64,
+    pub total: u64,
+    /// The file's `ETag`, quotes included.
+    pub tag: String,
+    /// The bytes from `first` to `last`; ends early when they can't be read.
+    pub chunks: mpsc::Receiver<Bytes>,
+    /// Told the size of every piece written.
+    pub sent: Box<dyn Fn(u64) + Send + Sync>,
+    /// Cuts the connection once true.
+    pub stopped: watch::Receiver<bool>,
+    /// Kept as long as the connection lasts.
+    pub place: Box<dyn Send>,
+}
+
+pub type FileAnswer = Result<FilePart, (u16, &'static str)>;
 
 /// A status and a JSON body.
 pub type DeviceAnswer = (u16, Vec<u8>);
@@ -46,9 +74,20 @@ pub trait Devices: Send + Sync {
         ip: IpAddr,
         body: Vec<u8>,
     ) -> Pin<Box<dyn Future<Output = DeviceAnswer> + Send + 'a>>;
+
+    /// A part of the offered file that `path`, without its beginning, names; also decides whether the caller may have it.
+    fn file<'a>(
+        &'a self,
+        path: &'a str,
+        from: &'a str,
+        ip: IpAddr,
+        headers: &'a BTreeMap<String, String>,
+    ) -> Pin<Box<dyn Future<Output = FileAnswer> + Send + 'a>>;
 }
 
-pub(crate) async fn serve(socket: TcpStream, ip: IpAddr, devices: &dyn Devices, large: &Semaphore) {
+/// `place` is this connection's among those of the server; one that sends a file gives it up, as files have their own.
+pub(crate) async fn serve(socket: TcpStream, ip: IpAddr, devices: &dyn Devices, large: &Semaphore, place: impl Send) {
+    let _ = socket.set_nodelay(true);
     let Ok(Ok(tls)) = timeout(STEP, TlsAcceptor::from(devices.tls()).accept(socket)).await else {
         return;
     };
@@ -61,22 +100,93 @@ pub(crate) async fn serve(socket: TcpStream, ip: IpAddr, devices: &dyn Devices, 
     };
     let mut parts = first.split(' ');
     let (method, path) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
-    let (status, body) = match take_body(&mut input, &headers, devices.admits(method, path, &from), large).await {
+    if method == "GET"
+        && let Some(file) = path.strip_prefix(FILE)
+    {
+        let part = timeout(OPEN, devices.file(file, &from, ip, &headers)).await;
+        match part.unwrap_or(Err((503, "busy"))) {
+            Ok(part) => {
+                drop(place);
+                write_part(&mut input, part).await;
+            }
+            Err((status, error)) => write_answer(&mut input, failure(status, error)).await,
+        }
+        return;
+    }
+    let answer = match take_body(&mut input, &headers, devices.admits(method, path, &from), large).await {
         Ok(body) => timeout(ANSWER, devices.answer(path, &from, ip, body))
             .await
             .unwrap_or_else(|_| failure(500, "timeout")),
         Err((status, error)) => failure(status, error),
     };
+    write_answer(&mut input, answer).await;
+}
+
+async fn write_answer<S: AsyncWrite + Unpin>(out: &mut S, (status, body): DeviceAnswer) {
     let head = format!(
         "HTTP/1.1 {status} Answer\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = timeout(STEP, async {
-        input.write_all(head.as_bytes()).await?;
-        input.write_all(&body).await?;
-        input.shutdown().await
+        out.write_all(head.as_bytes()).await?;
+        out.write_all(&body).await?;
+        out.shutdown().await
     })
     .await;
+}
+
+/// False when the other device is gone or doesn't read.
+async fn put<S: AsyncWrite + Unpin>(out: &mut S, bytes: &[u8]) -> bool {
+    let written = timeout(PIECE_WAIT, async {
+        out.write_all(bytes).await?;
+        out.flush().await
+    });
+    matches!(written.await, Ok(Ok(())))
+}
+
+/// Writes the part. A part that ends early is told by its length, so the connection then just ends.
+async fn write_part<S: AsyncWrite + Unpin>(out: &mut S, part: FilePart) {
+    let FilePart {
+        first,
+        last,
+        total,
+        tag,
+        mut chunks,
+        sent,
+        mut stopped,
+        place: _place,
+    } = part;
+    let mut left = last - first + 1;
+    let head = format!(
+        "HTTP/1.1 206 Partial Content\r\nContent-Type: application/octet-stream\r\nContent-Length: {left}\r\n\
+         Content-Range: bytes {first}-{last}/{total}\r\nETag: {tag}\r\nConnection: close\r\n\r\n"
+    );
+    let cut = async {
+        // The other side of the switch is also dropped when everything was read, and the rest still has to go.
+        if stopped.wait_for(|s| *s).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    let pass_on = async {
+        if !put(out, head.as_bytes()).await {
+            return;
+        }
+        while left > 0 {
+            let Some(chunk) = chunks.recv().await else { return };
+            for piece in chunk.chunks(PIECE) {
+                if !put(out, piece).await {
+                    return;
+                }
+                sent(piece.len() as u64);
+            }
+            left = left.saturating_sub(chunk.len() as u64);
+        }
+        let _ = timeout(STEP, out.shutdown()).await;
+    };
+    tokio::select! {
+        () = cut => {}
+        () = pass_on => {}
+    }
 }
 
 fn failure(status: u16, error: &str) -> DeviceAnswer {

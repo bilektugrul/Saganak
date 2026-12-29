@@ -3,10 +3,12 @@
 
 mod book;
 mod client;
+mod files;
 mod find;
 mod messages;
 mod outbox;
 mod pair;
+mod serve;
 mod shared;
 mod tls;
 
@@ -15,7 +17,7 @@ pub use find::Found;
 pub use outbox::{sendable_item, sendable_torrent};
 pub use pair::{PairError, PairView};
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::net::{IpAddr, SocketAddrV4};
 use std::path::PathBuf;
@@ -27,8 +29,8 @@ use std::time::{Duration, Instant};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::requests::SentState;
 use saganak_engine::now_ms;
-use saganak_ipc::device_server::{DeviceAnswer, Devices};
-use tokio::sync::Notify;
+use saganak_ipc::device_server::{DeviceAnswer, Devices, FileAnswer};
+use tokio::sync::{Notify, watch};
 use tokio::task::AbortHandle;
 use tokio_rustls::rustls::ServerConfig;
 use tokio_rustls::rustls::pki_types::CertificateDer;
@@ -83,6 +85,9 @@ pub(crate) struct Hub {
     announced: AtomicU16,
     /// Files kept open to be sent, as they can't be opened again by a name.
     held: Mutex<HashMap<u64, std::fs::File>>,
+    serving: serve::Serving,
+    /// Goes up when the files under way may no longer be allowed.
+    recheck: watch::Sender<u64>,
     /// When a device was last looked for at a new address.
     looked: Mutex<HashMap<String, Instant>>,
     rt: tokio::runtime::Handle,
@@ -131,6 +136,8 @@ impl Hub {
             greet: Mutex::default(),
             announced: AtomicU16::new(0),
             held: Mutex::default(),
+            serving: serve::Serving::default(),
+            recheck: watch::Sender::new(0),
             looked: Mutex::default(),
             rt: tokio::runtime::Handle::current(),
         }
@@ -148,6 +155,11 @@ fn to_hex(bytes: &[u8]) -> String {
         let _ = write!(out, "{b:02x}");
         out
     })
+}
+
+/// Whether it can be the number a sender gave a request.
+fn is_uid(text: &str) -> bool {
+    (1..=64).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
 fn from_hex(text: &str) -> Option<[u8; 32]> {
@@ -301,6 +313,7 @@ impl DownloadService {
                 self.settle_sent(&device, &row.uid, SentState::Failed, Some("unpaired"));
             }
             self.change_book(|b| b.devices.retain(|d| d.id != id));
+            self.recheck_files();
             lock(&self.inner.devices.pairing).forget(id);
             self.devices_changed();
         }
@@ -444,6 +457,19 @@ impl Devices for Door {
             };
             let (status, told) = service.answer_device(path, from, ip, &body).await;
             (status, serde_json::to_vec(&told).unwrap_or_default())
+        })
+    }
+
+    fn file<'a>(
+        &'a self,
+        path: &'a str,
+        from: &'a str,
+        ip: IpAddr,
+        headers: &'a BTreeMap<String, String>,
+    ) -> Pin<Box<dyn Future<Output = FileAnswer> + Send + 'a>> {
+        Box::pin(async move {
+            let service = self.service.upgrade().ok_or((503, "busy"))?;
+            service.give_file(path, from, ip, headers).await
         })
     }
 }

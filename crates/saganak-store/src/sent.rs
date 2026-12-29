@@ -169,6 +169,18 @@ impl<'a> Sent<'a> {
             .collect::<rusqlite::Result<_>>()?)
     }
 
+    pub fn file(&self, uid: &str, no: u32) -> Result<Option<SentFile>> {
+        Ok(self
+            .db
+            .conn()
+            .prepare_cached(
+                "SELECT no, name, size, tag, place, state, done, error FROM sent_files WHERE uid = ?1 AND no = ?2",
+            )?
+            .query_row(params![uid, no], file_from)
+            .optional()?
+            .flatten())
+    }
+
     /// An offer made to this device; nothing about offers made to others.
     pub fn offered(&self, device: &str, uid: &str) -> Result<Option<(i64, SentState)>> {
         let found: Option<(i64, String)> = self
