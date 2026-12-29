@@ -412,8 +412,14 @@ async fn a_file_that_changed_or_went_away_isnt_sent() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
     pair(&a, &b).await;
+    let mut offers = Vec::new();
     for (name, reason) in [("a.txt", "changed"), ("b.txt", "gone")] {
         let (sent, request) = offer(&a, &b, vec![file(dir.path(), name, b"text")]).await;
+        offers.push((name, reason, sent, request));
+    }
+    // A letter about the ended offer could stop the download before the answer to it gives the reason.
+    a.close_outbox();
+    for (name, reason, sent, request) in offers {
         let path = dir.path().join(name);
         if reason == "gone" {
             std::fs::remove_file(path).unwrap();
