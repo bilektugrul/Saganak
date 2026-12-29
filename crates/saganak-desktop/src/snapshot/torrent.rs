@@ -89,7 +89,13 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let with = |r: TorrentFileRow, progress: f32| TorrentFileRow { progress, ..r };
     t.set_tab(1);
     t.set_files_known(true);
-    t.set_file_summary("7 dosyadan 6 tanesi seçili · 18,1 GB".into());
+    t.set_file_summary(
+        super::pick(
+            "7 dosyadan 6 tanesi seçili · 18,1 GB",
+            "6 of 7 files selected · 18.1 GB",
+        )
+        .into(),
+    );
     t.set_file_rows(ModelRc::new(VecModel::from(vec![
         with(row(0, 0, "Open Movie Pack", "18.4 GB", true, 2, -1), 0.62),
         with(row(1, 1, "Extras", "1.2 GB", true, 2, 1), 0.4),

@@ -2541,7 +2541,12 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_probe_state(7);
     a.set_list_title("YouTube - Videos".into());
     a.set_list_info(pick("YouTube · 1000 video", "YouTube · 1,000 videos").into());
-    let qualities: Vec<slint::SharedString> = ["En iyi".into(), "1080p".into(), "Yalnız ses".into()].into();
+    let qualities: Vec<slint::SharedString> = [
+        pick("En iyi", "Best").into(),
+        "1080p".into(),
+        pick("Yalnız ses", "Sound only").into(),
+    ]
+    .into();
     a.set_list_qualities(ModelRc::new(VecModel::from(qualities)));
     let titles = [
         "We asked Lilly Singh 42 personal questions",

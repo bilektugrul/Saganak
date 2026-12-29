@@ -6,7 +6,7 @@ use saganak_domain::settings::{ListDensity, Settings, ThemeMode};
 use saganak_service::{LiveStats, ThreadState, ThreadStats};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use super::{comma, item, language, open, save, show, tr_units};
+use super::{comma, item, language, open, pick, save, show, tr_units};
 use crate::app::ui_row;
 use crate::list::Formats;
 use crate::{AppWindow, DetailState};
@@ -38,6 +38,7 @@ fn live(d: &Download, speed: u64, eta: u64, parts: u64) -> LiveStats {
         eta: Some(eta),
         connections: threads.len(),
         segments: threads.iter().map(|t| t.segment).collect(),
+        active_ms: 58_000,
         history: (0..40u64).map(|i| (9 + (i * 7) % 9) * MB).collect(),
         threads,
         ..LiveStats::default()
@@ -45,32 +46,131 @@ fn live(d: &Download, speed: u64, eta: u64, parts: u64) -> LiveStats {
 }
 
 fn downloads() -> Vec<(Download, Option<LiveStats>)> {
-    let running = |id, name: &str, total: u64, percent: u64, speed, eta, parts| {
-        let d = item(id, name, Status::Downloading, total * MB, total * MB * percent / 100);
+    let running = |id, (turkish, english), total: u64, percent: u64, speed, eta, parts| {
+        let mut d = item(
+            id,
+            pick(turkish, english),
+            Status::Downloading,
+            total * MB,
+            total * MB * percent / 100 + 1,
+        );
+        d.created_at = 1_798_525_800_000;
         let live = live(&d, speed, eta, parts);
         (d, Some(live))
     };
-    let resting = |id, name: &str, status, total: u64, percent: u64| {
-        (item(id, name, status, total * MB, total * MB * percent / 100), None)
+    let resting = |id, (turkish, english), status, total: u64, percent: u64| {
+        (
+            item(
+                id,
+                pick(turkish, english),
+                status,
+                total * MB,
+                total * MB * percent / 100,
+            ),
+            None,
+        )
     };
-    let mut failed = item(5, "yazi-tipleri-tam-paket.7z", Status::Failed, 214 * MB, 66 * MB);
+    let mut failed = item(
+        5,
+        pick("yazi-tipleri-tam-paket.7z", "font-collection.7z"),
+        Status::Failed,
+        214 * MB,
+        66 * MB,
+    );
     failed.failure = Some(Failure {
         kind: ErrorKind::LinkExpired,
         message: None,
     });
     vec![
-        running(1, "Gökyüzü belgeseli 1. bölüm (1080p).mp4", 1403, 62, 16 * MB, 35, 7),
-        running(2, "Açık film arşivi 2026", 18_842, 50, 8 * MB, 1080, 5),
-        running(3, "ornek-linux-26.10-masaustu-amd64.iso", 6052, 88, 2 * MB, 330, 4),
-        running(4, "harita-verisi-turkiye.zip", 842, 12, 940 << 10, 780, 1),
+        running(
+            1,
+            (
+                "Gökyüzü belgeseli 1. bölüm (1080p).mp4",
+                "Sky documentary, episode 1 (1080p).mp4",
+            ),
+            1403,
+            62,
+            16 * MB,
+            35,
+            7,
+        ),
+        running(
+            2,
+            ("Açık film arşivi 2026", "Open film archive 2026"),
+            18_842,
+            50,
+            8 * MB,
+            1080,
+            5,
+        ),
+        running(
+            3,
+            (
+                "ornek-linux-26.10-masaustu-amd64.iso",
+                "sample-linux-26.10-desktop-amd64.iso",
+            ),
+            6052,
+            88,
+            2 * MB,
+            330,
+            4,
+        ),
+        running(
+            4,
+            ("harita-verisi-turkiye.zip", "map-data-europe.zip"),
+            842,
+            12,
+            940 << 10,
+            780,
+            1,
+        ),
         (failed, None),
-        resting(6, "Konferans kaydı - açılış oturumu.mkv", Status::Queued, 3277, 0),
-        resting(7, "Oda müziği kayıtları.flac", Status::Queued, 486, 0),
-        resting(8, "Dağ yürüyüşü 4K.mp4", Status::Paused, 7936, 54),
-        resting(9, "yedek-fotograflar-2025.tar.gz", Status::Paused, 12_390, 91),
-        resting(10, "Ders notları 2026.pdf", Status::Completed, 24, 100),
-        resting(11, "saganak-kaynak.tar.zst", Status::Completed, 61, 100),
-        resting(12, "Şehir planı.dwg", Status::Completed, 118, 100),
+        resting(
+            6,
+            (
+                "Konferans kaydı - açılış oturumu.mkv",
+                "Conference recording - opening session.mkv",
+            ),
+            Status::Queued,
+            3277,
+            0,
+        ),
+        resting(
+            7,
+            ("Oda müziği kayıtları.flac", "Chamber music recordings.flac"),
+            Status::Queued,
+            486,
+            0,
+        ),
+        resting(
+            8,
+            ("Dağ yürüyüşü 4K.mp4", "Mountain hike 4K.mp4"),
+            Status::Paused,
+            7936,
+            54,
+        ),
+        resting(
+            9,
+            ("yedek-fotograflar-2025.tar.gz", "photo-backup-2025.tar.gz"),
+            Status::Paused,
+            12_390,
+            91,
+        ),
+        resting(
+            10,
+            ("Ders notları 2026.pdf", "Lecture notes 2026.pdf"),
+            Status::Completed,
+            24,
+            100,
+        ),
+        resting(
+            11,
+            ("saganak-kaynak.tar.zst", "saganak-source.tar.zst"),
+            Status::Completed,
+            61,
+            100,
+        ),
+        resting(12, ("Şehir planı.dwg", "City plan.dwg"), Status::Completed, 118, 100),
     ]
 }
 
@@ -82,6 +182,8 @@ fn dress(app: &AppWindow, theme_mode: ThemeMode, density: ListDensity) {
             ..super::desktop(theme_mode)
         },
     );
+    app.set_status_down(pick("27,4 MB/s", "27.4 MB/s").into());
+    app.set_status_up(pick("1,6 MB/s", "1.6 MB/s").into());
 }
 
 fn fill(app: &AppWindow, decimal: char) {
@@ -103,15 +205,22 @@ fn fill(app: &AppWindow, decimal: char) {
     rows.set_row_data(1, torrent);
     app.set_selected_count(1);
     app.set_selected_id(1);
-    app.set_selected_size("1,37 GB".into());
+    app.set_selected_size(pick("1,37 GB", "1.37 GB").into());
     app.set_selection_can_pause(true);
-    app.set_status_count("24 indirme".into());
-    app.set_status_active("6 etkin".into());
-    app.set_status_sharing("2 paylaşılıyor".into());
-    app.set_status_down("27,4 MB/s".into());
-    app.set_status_up("1,6 MB/s".into());
-    app.set_engine_line("Port 51413 · DHT 312 · 212 GB boş".into());
-    app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece indir")])));
+    app.set_status_count(pick("24 indirme", "24 downloads").into());
+    app.set_status_active(pick("6 etkin", "6 active").into());
+    app.set_status_sharing(pick("2 paylaşılıyor", "2 sharing").into());
+    app.set_engine_line(
+        pick(
+            "Port 51413 · DHT 312 · 212 GB boş",
+            "Port 51413 · DHT 312 · 212 GB free",
+        )
+        .into(),
+    );
+    app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from(pick(
+        "Gece indir",
+        "At night",
+    ))])));
     app.set_queue_counts(ModelRc::new(VecModel::from(vec![21, 3])));
     app.global::<crate::RequestsState>().set_count(2);
     crate::app::sidebar::paint_filter_menu(app);
@@ -120,7 +229,7 @@ fn fill(app: &AppWindow, decimal: char) {
         d,
         live.as_ref(),
         &f,
-        r"D:\İndirilenler\Video",
+        pick(r"D:\İndirilenler\Video", r"D:\Downloads\Video"),
     );
 }
 
@@ -162,8 +271,8 @@ fn renders_the_showcase() {
     app.set_selected_count(0);
     app.set_selected_id(-1);
     let total = app.global::<crate::TotalState>();
-    total.set_down("27,4 MB/s".into());
-    total.set_up("1,6 MB/s".into());
+    total.set_down(pick("27,4 MB/s", "27.4 MB/s").into());
+    total.set_up(pick("1,6 MB/s", "1.6 MB/s").into());
     let history: Vec<f32> = (0..60u16).map(|i| 0.3 + f32::from((i * 7) % 11) * 0.06).collect();
     total.set_path(crate::detail::graph_path(&history).into());
     total.set_points(60);
