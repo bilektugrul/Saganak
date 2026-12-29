@@ -37,6 +37,10 @@ rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+# Skia comes ready-made only for 64-bit processors; elsewhere Slint draws by itself.
+[target.'cfg(target_pointer_width = "64")'.dependencies]
+slint = { workspace = true, features = ["renderer-skia"] }
+
 [target.'cfg(windows)'.dependencies]
 base64.workspace = true
 sha2.workspace = true

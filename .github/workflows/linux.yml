@@ -19,16 +19,26 @@ env:
 jobs:
   linux:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON((github.event_name == 'release' || inputs.release) && '["x86_64", "aarch64", "i686", "armv7"]' || '["x86_64"]') }}
+    runs-on: ${{ contains(fromJSON('["aarch64", "armv7"]'), matrix.arch) && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Install the Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          case "${{ matrix.arch }}" in
+            i686) rustup target add i686-unknown-linux-gnu ;;
+            armv7) rustup target add armv7-unknown-linux-gnueabihf ;;
+          esac
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ matrix.arch }}
           cache-on-failure: true
       - name: Install build tools
         timeout-minutes: 5
@@ -37,11 +47,25 @@ jobs:
           sudo apt-get install -y pkg-config librsvg2-bin libfuse2 \
             libfontconfig1-dev libfreetype-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+      - name: Install the 32-bit compiler and libraries
+        if: matrix.arch == 'i686' || matrix.arch == 'armv7'
+        timeout-minutes: 5
+        env:
+          DEB: ${{ matrix.arch == 'i686' && 'i386' || 'armhf' }}
+        run: |
+          sudo dpkg --add-architecture "$DEB"
+          sudo apt-get update
+          sudo apt-get install -y "crossbuild-essential-$DEB" "libfontconfig1-dev:$DEB" "libwayland-dev:$DEB"
       - name: Build
-        run: bash scripts/appimage.sh
+        run: bash scripts/appimage.sh ${{ matrix.arch }}
+      - name: Check that it starts
+        if: matrix.arch != 'armv7'
+        run: |
+          mkdir -p target/start && tar -C target/start -xzf target/Saganak-*-linux-*.tar.gz
+          target/start/saganak help
       - uses: actions/upload-artifact@v4
         with:
-          name: linux
+          name: ${{ matrix.arch == 'x86_64' && 'linux' || format('linux-{0}', matrix.arch) }}
           path: |
             target/Saganak-*.AppImage
             target/Saganak-*.tar.gz
@@ -56,7 +80,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: linux
+          pattern: linux*
+          merge-multiple: true
           path: files
       - name: Attach to the release
         env:

@@ -57,6 +57,13 @@ mod ui {
 
 use ui::*;
 
+/// Skia comes ready-made only for 64-bit processors.
+const RENDERER: &str = if cfg!(target_pointer_width = "64") {
+    "skia"
+} else {
+    "software"
+};
+
 /// The interface language's tag: the saved choice, else the best of the system's languages.
 pub fn language(settings: &saganak_domain::settings::Settings) -> String {
     settings
@@ -186,7 +193,7 @@ fn run(
     if std::env::var_os("SLINT_BACKEND").is_none() {
         let _ = slint::BackendSelector::new()
             .backend_name("winit".into())
-            .renderer_name("skia".into())
+            .renderer_name(RENDERER.into())
             .select();
     }
     let window = AppWindow::new()?;

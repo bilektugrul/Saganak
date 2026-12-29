@@ -19,6 +19,10 @@ env:
 jobs:
   windows:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON((github.event_name == 'release' || inputs.release) && '["x86_64", "arm64", "x86"]' || '["x86_64"]') }}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -26,9 +30,12 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install the Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-pc-windows-msvc i686-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ matrix.arch }}
           cache-on-failure: true
       - name: Install WiX Toolset 3
         shell: pwsh
@@ -40,14 +47,41 @@ jobs:
         shell: pwsh
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
-        run: ./scripts/msi.ps1 -Quick:(-not $env:SAGANAK_RELEASE)
+        run: ./scripts/msi.ps1 -Quick:(-not $env:SAGANAK_RELEASE) -Arch ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
           path: target/Saganak-*.msi
 
-  attach:
+  starts:
     needs: windows
+    if: github.event_name == 'release' || inputs.release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, os: windows-2025, artifact: windows }
+          - { arch: x86, os: windows-2025, artifact: windows-x86 }
+          - { arch: arm64, os: windows-11-arm, artifact: windows-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: files
+      - name: Install it and start it
+        shell: pwsh
+        run: |
+          $msi = (Get-Item files\*.msi).FullName
+          $setup = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "The installer ended with $($setup.ExitCode)" }
+          $app = Start-Process "$env:LOCALAPPDATA\Saganak\Saganak.exe" -PassThru
+          if ($app.WaitForExit(15000)) { throw "Saganak ended with $($app.ExitCode)" }
+          $app.Kill()
+
+  attach:
+    needs: [windows, starts]
     if: github.event_name == 'release'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -56,7 +90,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: windows
+          pattern: windows*
+          merge-multiple: true
           path: files
       - name: Attach to the release
         env:
