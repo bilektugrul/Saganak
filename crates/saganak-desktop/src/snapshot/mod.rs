@@ -1912,7 +1912,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(*modes.borrow(), [1], "the arrows choose what is deleted, Enter answers");
 }
 
-/// The add window's keys: only Ctrl+Enter downloads, and Escape closes it.
+/// The add window's keys: in the links field only Ctrl+Enter downloads, and Escape closes the window.
 fn check_add_keys() {
     use slint::platform::Key;
     let (window, w) = open_add(ThemeMode::Dark);
