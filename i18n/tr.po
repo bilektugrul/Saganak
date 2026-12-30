@@ -16200,6 +16200,11 @@ msgid "Regional"
 msgstr "Bölgesel"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_updates"
+msgid "Updates"
+msgstr "Güncellemeler"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_speed"
 msgid "Speed and Connections"
 msgstr "Hız ve Bağlantılar"
@@ -16241,13 +16246,18 @@ msgstr "Tarayıcı Eklentisi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_general"
-msgid "Language, clipboard, updates, backup"
-msgstr "Dil, pano, güncellemeler, yedek"
+msgid "Language, clipboard, statistics, backup"
+msgstr "Dil, pano, istatistikler, yedek"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_regional"
 msgid "Speed units"
 msgstr "Hız birimleri"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_summary_updates"
+msgid "Checking at start, release channel"
+msgstr "Açılışta denetleme, sürüm kanalı"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_speed"
