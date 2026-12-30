@@ -1,0 +1,192 @@
+import { Locale, Text } from "locale.slint";
+import { ListView } from "std-widgets.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, LinearProgress } from "components.slint";
+import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
+import { SpeedGraph, PanelBody, Fact } from "detail_parts.slint";
+import { Labels } from "download_row.slint";
+
+export struct SendFile {
+    name: string,
+    size: string,
+    progress: float,
+    // 0 waiting, 1 running, 2 paused, 3 not saved there, 4 done, 5 cancelled there, 6 can't be read any more.
+    state: int,
+    category: int,
+}
+
+/// The files sent to a device that the details show.
+export global SendState {
+    /// They are shown instead of a download.
+    in property <bool> shown;
+    in-out property <int> tab;
+    callback tab-picked();
+    in property <string> name;
+    in property <string> sizes;
+    in property <float> progress;
+    in property <int> state;
+    in property <string> error;
+    in property <string> device;
+    in property <int> files;
+    in property <int> arrived;
+    in property <string> added;
+    in property <string> speed;
+    in property <string> sent;
+    in property <string> left;
+    in property <string> path;
+    in property <int> points;
+    in property <[SendFile]> rows;
+    callback copy(string);
+}
+
+component Line inherits HorizontalLayout {
+    in property <string> first;
+    in property <string> last;
+    in property <bool> title;
+    spacing: 10px;
+    vertical-stretch: 0;
+    if Locale.rtl: Text { text: root.last; color: root.title ? Theme.on-surface-variant : Theme.on-surface; font-size: Type.body; }
+    Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        text: root.first;
+        color: root.title ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: Type.body;
+        font-weight: root.title ? Type.semibold : 400;
+        horizontal-alignment: Locale.start;
+        overflow: elide;
+    }
+    if !Locale.rtl: Text { text: root.last; color: root.title ? Theme.on-surface-variant : Theme.on-surface; font-size: Type.body; }
+}
+
+/// How the sending stands and how fast it goes.
+export component SendGeneralTab inherits PanelBody {
+    property <bool> beside: root.visible-width >= 760px;
+    property <length> facts-width: root.beside ? (root.visible-width - 56px) * 0.57 : root.visible-width - 32px;
+    property <length> label-width: min(120px, root.facts-width * 0.4);
+    property <string> reason: Labels.sending-reason(SendState.state, SendState.error);
+    least: root.beside ? max(facts.preferred-height, 150px) + 24px : facts.preferred-height + 190px;
+    Rectangle {
+        facts := VerticalLayout {
+            x: Locale.at(16px, self.width, parent.width);
+            y: 12px;
+            width: root.facts-width;
+            height: self.preferred-height;
+            spacing: 4px;
+            Line {
+                title: true;
+                first: SendState.name;
+                last: SendState.sizes + " · " + @tr("Percent" => "{}%", floor(SendState.progress * 100 + 0.001));
+            }
+            Rectangle { height: 2px; }
+            LinearProgress { height: 10px; track: Theme.outline-variant; progress: SendState.progress; }
+            Rectangle { height: 6px; }
+            Fact {
+                label: @tr("Status");
+                value: Labels.sending(SendState.state) + (root.reason != "" ? " · " + root.reason : "");
+                label-width: root.label-width;
+                wraps: true;
+                copy(value) => { SendState.copy(value); }
+            }
+            Fact {
+                label: @tr("Device");
+                value: @tr("{} · over the local network, encrypted", SendState.device);
+                label-width: root.label-width;
+                copy(value) => { SendState.copy(value); }
+            }
+            Fact {
+                label: @tr("Files");
+                value: @tr("{n} file" | "{n} files" % SendState.files)
+                    + (SendState.files > 1 ? " · " + @tr("{n} was sent" | "{n} were sent" % SendState.arrived) : "");
+                label-width: root.label-width;
+                copy(value) => { SendState.copy(value); }
+            }
+            Fact {
+                label: @tr("Added");
+                value: SendState.added;
+                label-width: root.label-width;
+                copy(value) => { SendState.copy(value); }
+            }
+            if Labels.can-stop-sending(SendState.state): Fact {
+                label: @tr("Note");
+                value: @tr("This computer has to stay on until everything is sent.");
+                label-width: root.label-width;
+                wraps: true;
+                copy(value) => { SendState.copy(value); }
+            }
+        }
+        VerticalLayout {
+            x: Locale.at(root.beside ? 40px + root.facts-width : 16px, self.width, parent.width);
+            y: root.beside ? 12px : facts.preferred-height + 28px;
+            width: root.beside ? root.visible-width - 56px - root.facts-width : root.facts-width;
+            height: root.beside ? min(200px, parent.height - 24px) : 150px;
+            spacing: 8px;
+            Line { first: @tr("Speed"); last: SendState.speed != "" ? SendState.speed : "—"; }
+            SpeedGraph { vertical-stretch: 1; commands: SendState.path; points: SendState.points; }
+            Line {
+                first: @tr("Sent {}", SendState.sent);
+                last: SendState.left != "" ? @tr("{} left", SendState.left) : "";
+            }
+        }
+    }
+}
+
+component FileLine inherits TableRow {
+    in property <SendFile> file;
+    in property <[TableColumn]> columns;
+    property <bool> failed: root.file.state == 3 || root.file.state == 6;
+    property <color> tint: root.failed ? Theme.error : root.file.state == 1 ? Theme.primary : Theme.on-surface-variant;
+    property <string> state-text: root.file.state == 1 ? @tr("Sending")
+        : root.file.state == 2 ? @tr("Paused there")
+        : root.file.state == 3 ? @tr("Couldn't be saved there")
+        : root.file.state == 4 ? @tr("Sent")
+        : root.file.state == 5 ? @tr("Cancelled there")
+        : root.file.state == 6 ? @tr("Couldn't be read")
+        : @tr("Queued");
+    height: Metrics.line;
+    accessible-role: list-item;
+    accessible-label: root.file.name;
+    accessible-description: root.state-text + " · " + root.file.size;
+    Icon {
+        x: Locale.at(16px, self.width, parent.width);
+        source: Labels.category-icon(root.file.category);
+        colorize: Theme.on-surface-variant;
+    }
+    Cell { column: root.columns[1]; text: root.file.name; }
+    Cell { column: root.columns[2]; text: root.file.size; }
+    ProgressCell { column: root.columns[3]; progress: root.file.progress; }
+    Icon {
+        x: Locale.at(root.columns[4].x, self.width, parent.width);
+        size: 14px;
+        source: root.failed ? Icons.error-outline-o : root.file.state == 1 ? Icons.play-arrow : root.file.state == 2 ? Icons.pause
+            : root.file.state == 4 ? Icons.check : root.file.state == 5 ? Icons.close : Icons.schedule-o;
+        colorize: root.tint;
+    }
+    Cell { column: root.columns[5]; text: root.state-text; tint: root.failed ? Theme.error : Theme.on-surface; }
+}
+
+/// Each of the files with how far it is.
+export component SendFilesTab inherits PanelBody {
+    property <length> size: 90px;
+    property <length> bar: root.visible-width < 700px ? 90px : 180px;
+    property <length> state: root.visible-width < 700px ? 130px : 210px;
+    property <length> name-at: 24px + Metrics.icon;
+    property <length> rest: max(80px, root.visible-width - root.name-at - root.size - root.bar - root.state - 22px);
+    property <length> state-at: root.name-at + root.rest + root.size + root.bar;
+    property <[TableColumn]> columns: [
+        { x: 8px, width: root.name-at - 8px },
+        { title: @tr("Name"), x: root.name-at, width: root.rest },
+        { title: @tr("Size"), x: root.name-at + root.rest, width: root.size, at-end: true },
+        { title: @tr("Progress"), x: root.name-at + root.rest + root.size, width: root.bar },
+        { x: root.state-at + 8px, width: 14px },
+        { title: @tr("Status"), x: root.state-at + 14px, width: root.state },
+    ];
+    least: Metrics.header + 2 * Metrics.line;
+    PlainHeader { columns: root.columns; }
+    list := ListView {
+        vertical-stretch: 1;
+        min-height: 0px;
+        for file[i] in SendState.rows: FileLine { width: list.visible-width; file: file; index: i; columns: root.columns; }
+    }
+}

@@ -172,6 +172,9 @@ impl Presenter {
         self.paint_send_box();
         self.repaint_add_window();
         self.paint_sent(&main, &names, now);
+        if self.load_sends() {
+            self.refresh();
+        }
         let Some(w) = self.settings_window() else { return };
         let st = w.global::<DevicesState>();
         let row = |d: &Device| DeviceRow {

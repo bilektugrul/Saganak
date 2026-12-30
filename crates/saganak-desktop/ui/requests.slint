@@ -6,9 +6,7 @@ import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry, DialogBox
 import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
 import { LabelColumn, FormRow } from "form.slint";
 import { Labels } from "download_row.slint";
-import { OfferBar } from "downloads.slint";
 import { DevicesState } from "devices.slint";
-import { SendFilesState } from "send_files.slint";
 
 export struct RequestRow {
     id: int,
@@ -56,26 +54,15 @@ export struct SentRow {
     device: string,
     when: string,
     // 0 on its way, 1 waiting for the device, 2 waiting for an answer there, 3 accepted, 4 rejected, 5 expired, 6 failed.
-    // For files: 7 being sent, 8 the device went away, 9 paused there, 10 not allowed on this network, 11 sent, 12 stopped,
-    // 13 not saved there.
     state: int,
     error: string,
-    // How many files there are after the first.
-    more: int,
-    amount: string,
-    speed: string,
-    left: string,
-    // -1 for none.
-    progress: float,
-    can-cancel: bool,
-    can-stop: bool,
-    can-repeat: bool,
+    waits: bool,
 }
 
 export global RequestsState {
     in property <[RequestRow]> waiting;
     in property <[AnsweredRow]> answered;
-    /// What was sent to paired devices.
+    /// The links sent to paired devices.
     in property <[SentRow]> sent;
     in property <int> count;
     /// The request the keys act on, or -1.
@@ -107,15 +94,8 @@ export global RequestsState {
     callback restore(int);
     callback retry-sent(int);
     callback cancel-sent(int);
-    callback stop-sent(int);
-    callback send-again(int);
-    /// A device that can't connect to this computer to fetch files; empty when there is none.
-    in property <string> blocked-name;
-    in property <string> blocked-id;
-    /// Windows has no rule that lets devices in.
-    in property <bool> blocked-firewall;
-    callback blocked-later();
-    callback blocked-allow();
+    /// Opens the window that sends files and asks which.
+    callback send-files();
     callback accept-all(string);
     callback reject-all();
     callback expand(int);
@@ -265,26 +245,12 @@ component SentItem inherits Rectangle {
         if (s == 3) { return @tr("Accepted"); }
         if (s == 4) { return @tr("Rejected"); }
         if (s == 5) { return @tr("Nobody answered it"); }
-        if (s == 8) { return @tr("The device went away; continues when it is back"); }
-        if (s == 9) { return @tr("Paused there"); }
-        if (s == 10) { return @tr("Sending files isn't allowed on this network; continues on one where it is"); }
-        if (s == 11) { return @tr("Sent"); }
-        if (s == 12) { return @tr("Stopped"); }
-        if (s == 13) { return @tr("Couldn't send: it couldn't be saved there, there may be no room"); }
-        if (error == "changed") { return @tr("Couldn't send: the file changed while it was sent"); }
-        if (error == "gone") { return @tr("Couldn't send: the file can no longer be read"); }
-        if (error == "cancelled") { return @tr("Cancelled there"); }
-        if (error == "old") { return @tr("Not sent: Sağanak there can't receive files; update it"); }
         if (error == "unpaired") { return @tr("Not sent: the devices are no longer paired"); }
         if (error == "timeout") { return @tr("Not sent: the device couldn't be reached for a week"); }
         if (error == "version") { return @tr("Not sent: the device has another version of Sağanak"); }
         return @tr("Not sent: the device didn't take it");
     }
-    pure function about(s: SentRow) -> string {
-        return s.device + " · " + (s.state == 7 ? s.amount + " · " + s.speed + (s.left != "" ? " · " + @tr("{} left", s.left) : "")
-            : root.state(s.state, s.error) + (s.amount != "" ? " · " + s.amount : "")) + (s.when != "" ? " · " + s.when : "");
-    }
-    height: Metrics.control + 12px + (root.item.progress >= 0 ? 10px : 0px);
+    height: Metrics.control + 12px;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -294,58 +260,27 @@ component SentItem inherits Rectangle {
             min-width: 120px;
             alignment: center;
             Text {
-                text: root.item.title + (root.item.more > 0 ? " " + @tr("and {n} more file" | "and {n} more files" % root.item.more) : "");
+                text: root.item.title;
                 color: Theme.on-surface;
                 font-size: Type.body;
                 overflow: elide;
             }
-            if root.item.progress >= 0: Rectangle {
-                height: 10px;
-                accessible-role: progress-indicator;
-                accessible-label: root.item.title;
-                accessible-value: floor(root.item.progress * 100);
-                accessible-value-minimum: 0;
-                accessible-value-maximum: 100;
-                Rectangle {
-                    height: 4px;
-                    border-radius: 2px;
-                    background: Theme.surface-container-highest;
-                    Rectangle {
-                        x: Locale.at(0px, self.width, parent.width);
-                        width: parent.width * clamp(root.item.progress, 0, 1);
-                        border-radius: 2px;
-                        background: Theme.primary;
-                    }
-                }
-            }
             Text {
-                text: root.about(root.item);
+                text: root.item.device + " · " + root.state(root.item.state, root.item.error) + " · " + root.item.when;
                 color: Theme.on-surface-variant;
                 font-size: Type.small;
                 overflow: elide;
             }
         }
-        if root.item.state == 1: Button {
+        if root.item.waits: Button {
             y: (parent.height - self.height) / 2;
             text: @tr("Try now");
             clicked => { RequestsState.retry-sent(root.item.id); }
         }
-        if root.item.can-cancel: Button {
+        if root.item.waits: Button {
             y: (parent.height - self.height) / 2;
             text: @tr("Cancel");
             clicked => { RequestsState.cancel-sent(root.item.id); }
-        }
-        if root.item.can-stop: Button {
-            y: (parent.height - self.height) / 2;
-            kind: ButtonKind.outlined;
-            text: @tr("Stop");
-            clicked => { RequestsState.stop-sent(root.item.id); }
-        }
-        if root.item.can-repeat: Button {
-            y: (parent.height - self.height) / 2;
-            kind: ButtonKind.outlined;
-            text: @tr("Send again");
-            clicked => { RequestsState.send-again(root.item.id); }
         }
     }
 }
@@ -462,7 +397,7 @@ component RequestHistory inherits ScrollView {
         alignment: start;
         padding-top: 12px;
         padding-bottom: 24px;
-        if RequestsState.sent.length > 0: Heading { text: @tr("Sent to your devices"); }
+        if RequestsState.sent.length > 0: Heading { text: @tr("Links sent to your devices"); }
         for row in RequestsState.sent: SentItem { item: row; }
         if RequestsState.answered.length > 0: Heading { text: @tr("History"); }
         for row in RequestsState.answered: AnsweredItem { item: row; }
@@ -506,14 +441,14 @@ component RequestBar inherits Rectangle {
             enabled: root.any;
             clicked => { root.queue-menu(self.absolute-position.x - root.absolute-position.x, self.keyed); }
         }
-        if !root.waiting: Text { text: "  " + @tr("Sent and answered"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
+        if !root.waiting: Text { text: "  " + @tr("Sent links and answered requests"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
         Rectangle { horizontal-stretch: 1; }
         if DevicesState.file-targets.length > 0: Button {
             has-icon: true;
             icon: Icons.devices-o;
             slim: root.slim;
             text: @tr("Send files…");
-            clicked => { SendFilesState.choose(); }
+            clicked => { RequestsState.send-files(); }
         }
         Button {
             text: root.waiting ? @tr("Sent and answered") : @tr("Waiting requests");
@@ -587,22 +522,6 @@ export component RequestsPane inherits Rectangle {
                 root.show-menu(Locale.rtl ? 8px : root.width, bar.height);
             }
         }
-        if RequestsState.blocked-name != "" && RequestsState.blocked-firewall: OfferBar {
-            icon: Icons.warning-amber-o;
-            title: @tr("{} can't reach this computer", RequestsState.blocked-name);
-            text: @tr("Windows Firewall may be blocking it.");
-            dismiss-text: @tr("Later");
-            accept-text: @tr("Allow…");
-            dismiss => { RequestsState.blocked-later(); }
-            accept => { RequestsState.blocked-allow(); }
-        }
-        if RequestsState.blocked-name != "" && !RequestsState.blocked-firewall: OfferBar {
-            icon: Icons.warning-amber-o;
-            title: @tr("{} can't be reached", RequestsState.blocked-name);
-            text: @tr("Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart.");
-            dismiss-text: @tr("Close");
-            dismiss => { RequestsState.blocked-later(); }
-        }
         Rectangle {
             vertical-stretch: 1;
             if !RequestsState.history && RequestsState.count == 0: EmptyRequests {
@@ -611,7 +530,7 @@ export component RequestsPane inherits Rectangle {
             }
             if RequestsState.history && RequestsState.sent.length == 0 && RequestsState.answered.length == 0: EmptyRequests {
                 title: @tr("Nothing sent or answered yet");
-                text: @tr("What you send to your devices, and the requests you answered, show up here.");
+                text: @tr("The links you send to your devices, and the requests you answered, show up here. Files you send are in the download list.");
             }
             if !RequestsState.history && RequestsState.count > 0: RequestTable {
                 y: 0;

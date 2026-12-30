@@ -289,8 +289,25 @@ req_offer = { $a2 ->
    *[other] { $a1 } wants to send you { $a2 } files ({ $a3 })
 }
 req_no_room = Not enough room: { $a1 } more is needed
+# In Explorer's right-click menu of files.
+send_with = Send to a device with Sağanak
+send_restart = An older Sağanak that is still running can't take these files. Quit it from the tray, open Sağanak again and then try once more.
 send_several = Several devices…
 send_unreadable = { $a1 } can't be read
+send_no_folders = Folders can't be sent; they were left out
+# The first file and how many more there are.
+send_name = { $a2 ->
+    [one] { $a1 } and { $a2 } more file
+   *[other] { $a1 } and { $a2 } more files
+}
+# The files sent to other devices and those that came from them.
+between_sent = Sent
+between_received = Received
+# Devices and the number of files.
+send_on_way = { $a2 ->
+    [one] Sending { $a2 } file to { $a1 }
+   *[other] Sending { $a2 } files to { $a1 }
+}
 req_accepted = { $a1 ->
     [one] Request accepted
    *[other] { $a1 } requests accepted
@@ -304,6 +321,11 @@ req_rejected = { $a1 ->
 status_downloads = { $a1 ->
     [one] { $a1 } download
    *[other] { $a1 } downloads
+}
+# Counted together: downloads and what is sent to other devices.
+status_items = { $a1 ->
+    [one] { $a1 } item
+   *[other] { $a1 } items
 }
 status_active = { $a1 } active
 status_limit = Limit: { $a1 }

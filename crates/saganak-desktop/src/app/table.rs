@@ -8,6 +8,8 @@ use saganak_i18n::texts;
 use saganak_service::LiveStats;
 use slint::ComponentHandle;
 
+#[cfg(feature = "torrent")]
+use super::torrent_list::figures as download_figures;
 use super::{ListState, Presenter, keep_rows};
 use crate::list::table::{self, Column, TableLayout};
 use crate::list::{self, Figures, SORTS};
@@ -159,15 +161,16 @@ fn running(live: Option<&LiveStats>) -> Figures {
 }
 
 /// What a download is sorted by when it isn't stored with it.
-#[cfg(not(feature = "torrent"))]
 pub(super) fn figures(s: &ListState, id: DownloadId) -> Figures {
-    running(s.live.get(&id))
+    if let Some(sending) = s.send(id) {
+        return super::sends::figures(sending);
+    }
+    download_figures(s, id, running(s.live.get(&id)))
 }
 
-/// What a download is sorted by when it isn't stored with it.
-#[cfg(feature = "torrent")]
-pub(super) fn figures(s: &ListState, id: DownloadId) -> Figures {
-    super::torrent_list::figures(s, id, running(s.live.get(&id)))
+#[cfg(not(feature = "torrent"))]
+const fn download_figures(_: &ListState, _: DownloadId, own: Figures) -> Figures {
+    own
 }
 
 fn resort_due(last: Option<Instant>, now: Instant) -> bool {

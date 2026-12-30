@@ -257,6 +257,7 @@ fn closed_groups(w: &crate::AppWindow) -> u32 {
         g.get_queues(),
         g.get_torrents(),
         g.get_trackers(),
+        g.get_between(),
     ]
     .iter()
     .zip(0..)
@@ -300,6 +301,7 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     folds.set_queues(folded(2));
     folds.set_torrents(folded(3));
     folds.set_trackers(folded(4));
+    folds.set_between(folded(5));
     let weak = window.as_weak();
     folds.on_changed_one(move || {
         if let Some(w) = weak.upgrade() {

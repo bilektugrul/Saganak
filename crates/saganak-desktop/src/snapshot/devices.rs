@@ -10,13 +10,12 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{click, comma, open_add, open_dark, open_settings, pick, press, save, settle, tr_units};
+use super::{click, open_add, open_dark, open_settings, pick, press, save, settle};
 use crate::app::devices::{show_pairing, targets};
 use crate::app::requests::RowTexts;
-use crate::app::sent::{Going, sent_row};
+use crate::app::sent::sent_row;
 use crate::app::settings_page::cat;
 use crate::calendar::Names;
-use crate::list::Formats;
 use crate::{AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, RequestsState, SettingsWindow};
 
 fn found(address: &str, name: &str, system: DeviceSystem) -> FoundRow {
@@ -89,11 +88,6 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         names: &names,
         now: 0,
     };
-    let formats = Formats {
-        decimal: comma(),
-        bits: false,
-        units: tr_units(),
-    };
     let sent = |id, title: &str, state, tries, error: Option<&str>| {
         let request = SentRequest {
             id,
@@ -109,7 +103,7 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
             error: error.map(str::to_owned),
             offer: None,
         };
-        sent_row(&request, Going::default(), &t, &formats)
+        sent_row(&request, &t)
     };
     let requests = app.global::<RequestsState>();
     requests.set_sent(ModelRc::new(VecModel::from(vec![

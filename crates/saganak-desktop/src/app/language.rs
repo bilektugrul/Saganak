@@ -134,11 +134,14 @@ impl Presenter {
         self.paint_mini();
         self.repaint_add_window();
         self.repaint_settings_window();
+        self.repaint_share_window();
         self.repaint_update_window();
         self.requests_changed();
         self.devices_changed();
         self.refresh_extension_rows();
         self.refresh_torrent_status();
+        #[cfg(windows)]
+        self.rt.spawn_blocking(crate::os::explorer::follow_language);
     }
 }
 

@@ -48,6 +48,7 @@ import dev.saganak.ui.PauseConfirmDialog
 import dev.saganak.ui.RecheckConfirmDialog
 import dev.saganak.ui.RequestsScreen
 import dev.saganak.ui.SendFilesSheet
+import dev.saganak.ui.SendRefusals
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.SettingsHomeScreen
@@ -92,6 +93,10 @@ class MainActivity : ComponentActivity() {
                 openScreen.filterNotNull().collect { screen ->
                     openScreen.value = null
                     if (stack.last() == screen) return@collect
+                    if (screen == Screen.Main) {
+                        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                        return@collect
+                    }
                     if (stack.last() is Screen.Requests && screen is Screen.Requests) stack.removeAt(stack.lastIndex)
                     stack.add(screen)
                 }
@@ -152,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 }
                 vm.filesToSend.collectAsState().value?.let { request -> key(request) { SendFilesSheet(vm, request) } }
                 PauseConfirmDialog(vm)
+                SendRefusals(vm)
                 RecheckConfirmDialog(vm)
             }
             }
@@ -185,13 +191,19 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         val openId = intent.getLongExtra(EXTRA_OPEN_ID, -1)
-        if (openId >= 0) {
+        // Files sent to devices have ids below -1.
+        if (openId != -1L) {
             openDetail.add(openId)
             return
         }
         val request = intent.getLongExtra(EXTRA_OPEN_REQUEST, -1)
         if (request >= 0) {
             openScreen.value = Screen.Requests(request.takeIf { it > 0 })
+            return
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SENT, false)) {
+            vm.showSent()
+            openScreen.value = Screen.Main
             return
         }
         if (intent.getBooleanExtra(EXTRA_OPEN_REMOTE, false)) {
@@ -284,6 +296,7 @@ class MainActivity : ComponentActivity() {
         /** The request to show, 0 for just the list. */
         const val EXTRA_OPEN_REQUEST = "open_request"
         const val EXTRA_OPEN_REMOTE = "open_remote"
+        const val EXTRA_OPEN_SENT = "open_sent"
         private const val MAX_TORRENT_BYTES = 32 * 1024 * 1024
     }
 }

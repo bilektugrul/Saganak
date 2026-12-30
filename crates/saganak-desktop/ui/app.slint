@@ -19,6 +19,7 @@ import { TorrentDetailState } from "torrent_detail.slint";
 import { DetailsPanel, TotalState } from "detail_panel.slint";
 import { DetailState, PartRow, SourceRow, SelectionSummary, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
 import { FactCell } from "detail_parts.slint";
+import { SendState, SendFile } from "send_detail.slint";
 import { StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogMenu, LogState, LogRow } from "logs.slint";
@@ -26,7 +27,7 @@ import { RequestsPane, OfferOptions, RequestsState, RequestRow, AnsweredRow, Sen
 import { RuleColumn, RuleCell, RuleRow } from "network_rules.slint";
 import { SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
 import { DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
-import { SendFilesBox, SendFilesState, SendFileRow, SendDeviceRow } from "send_files.slint";
+import { ShareWindow, SendFilesState, SendFileRow, SendDeviceRow } from "share_window.slint";
 import { CollectorState } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
@@ -40,7 +41,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { AddWindow, SettingsWindow, UpdateWindow, UpdateState, NoteLine, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, SendFilesState, SendFileRow, SendDeviceRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, FactCell, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, RuleColumn, RuleCell, RuleRow, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
+export { AddWindow, SettingsWindow, ShareWindow, UpdateWindow, UpdateState, NoteLine, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, SendFilesState, SendFileRow, SendDeviceRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, FactCell, SendState, SendFile, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, RuleColumn, RuleCell, RuleRow, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";
@@ -74,6 +75,7 @@ export component AppWindow inherits Window {
     callback section-changed();
     /// Opens the settings at this category, or where they were left for -1.
     callback settings-asked(int);
+    callback share-asked();
     changed section => {
         root.section-changed();
         root.restore-focus();
@@ -195,6 +197,10 @@ export component AppWindow inherits Window {
     in property <[SideFilter]> tracker-filters;
     in property <string> torrent-filter;
     callback set-torrent-filter(string);
+    /// 0 only what goes to other devices, 1 what came from them, -1 everything.
+    in property <int> between-filter: -1;
+    in property <[int]> between-counts;
+    callback set-between(int);
     in property <[MenuEntry]> column-entries;
     in property <[MenuEntry]> more-column-entries;
     in property <[MenuEntry]> sort-entries;
@@ -276,6 +282,8 @@ export component AppWindow inherits Window {
     in property <int> pause-confirm-count;
     in property <string> pause-confirm-lost;
     in property <bool> delete-keeps;
+    /// Something sent to a device is among them.
+    in property <bool> delete-sent;
     in-out property <int> purge-count;
     in-out property <int> empty-count;
     callback delete-confirmed(int);
@@ -320,7 +328,7 @@ export component AppWindow inherits Window {
     out property <bool> modal-open: root.refreshing || root.editing-mirrors || root.ending > 0
         || root.limiting || root.checking || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm
-        || DiagnoseState.open || ExtensionState.open || ShareAskState.open || SendFilesState.open
+        || DiagnoseState.open || ExtensionState.open || ShareAskState.open
         || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.quit-sending > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
         || RequestsState.confirm-reject-all || RequestsState.options-open;
@@ -457,10 +465,14 @@ export component AppWindow inherits Window {
                 filter-entries: root.filter-entries;
                 open(s) => { root.section = s; }
                 open-settings => { root.settings-asked(-1); }
+                open-share => { root.share-asked(); }
                 set-status(s) => { root.show-list(); root.set-status(s); }
                 set-category(c) => { root.show-list(); root.set-category(c); }
                 set-queue(q) => { root.show-list(); root.set-queue-filter(q); }
                 set-torrent-filter(k) => { root.show-list(); root.set-torrent-filter(k); }
+                between-filter: root.between-filter;
+                between-counts: root.between-counts;
+                set-between(i) => { root.show-list(); root.set-between(i); }
                 drop-on-queue(q) => { root.move-to-queue(q); }
                 filter-picked(id) => { root.filter-picked(id); }
             }
@@ -549,6 +561,8 @@ export component AppWindow inherits Window {
                     move-to-queue(q) => { root.move-to-queue(q); }
                     torrent-filter: root.torrent-filter;
                     set-torrent-filter(k) => { root.set-torrent-filter(k); }
+                    between-filter: root.between-filter;
+                    set-between(i) => { root.set-between(i); }
                     column-entries: root.column-entries;
                     more-column-entries: root.more-column-entries;
                     column-picked(c) => { root.column-picked(c); }
@@ -602,7 +616,7 @@ export component AppWindow inherits Window {
                     width: area.panel-width;
                     height: area.panel-height;
                     summary: root.summary;
-                    chosen: root.selected-id >= 0;
+                    chosen: root.selected-id != -1;
                     can-move: root.can-move;
                     at-side: root.beside;
                     move-side => {
@@ -681,7 +695,6 @@ export component AppWindow inherits Window {
     if root.section == 0: StreamDialogs { }
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
-    if SendFilesState.open: SendFilesBox { }
     if ShareAskState.open: ShareAskDialog { }
     if TorrentDialogState.kind != 0: TorrentDialog { }
     if TorrentTabsState.dialog: TorrentLimitsDialog { }
@@ -763,6 +776,12 @@ export component AppWindow inherits Window {
         }
         if root.delete-spared != "" && root.delete-mode != 0: Text {
             text: @tr("These were there before Sağanak, so they won't be deleted:") + "\n" + root.delete-spared;
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+        }
+        if root.delete-sent: Text {
+            text: @tr("What you sent to your devices is only removed from the list; those files are never deleted.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.small;

@@ -1,8 +1,9 @@
-//! The box that sends files to one or more paired devices.
+//! The files and the paired devices in the window that sends them.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use saganak_domain::download::DownloadId;
 use saganak_domain::files;
@@ -28,23 +29,35 @@ struct Chosen {
     size: u64,
 }
 
+/// Why a file wasn't taken.
+#[derive(Debug, PartialEq, Eq)]
+enum Left {
+    Folder,
+    Unreadable(String),
+}
+
 #[derive(Default)]
 struct Open {
     /// Counts the times it opened, so what was read for an earlier one is dropped.
     times: u64,
     files: Vec<Chosen>,
     devices: BTreeSet<String>,
+    /// How many devices were paired when it was last painted.
+    paired: usize,
+    /// How many times files are being read or offered now.
+    work: usize,
 }
 
 thread_local! {
     static OPEN: RefCell<Open> = RefCell::default();
 }
 
-/// The file with its size, or its name when it isn't a file that can be read.
-fn read(file: ShareFile) -> Result<Chosen, String> {
+/// The file with its size.
+fn read(file: ShareFile) -> Result<Chosen, Left> {
     match std::fs::metadata(&file.place) {
         Ok(m) if m.is_file() => Ok(Chosen { size: m.len(), file }),
-        _ => Err(file.name),
+        Ok(m) if m.is_dir() => Err(Left::Folder),
+        _ => Err(Left::Unreadable(file.name)),
     }
 }
 
@@ -68,17 +81,20 @@ pub fn device_choice(d: &Device, chosen: bool, seen: String, now: i64) -> SendDe
 }
 
 impl Presenter {
-    /// Opens the box with these files, or adds them to it when it is open.
-    pub(super) fn send_paths(&self, paths: Vec<PathBuf>) {
-        let files = paths.into_iter().filter_map(|p| {
-            let name = p.file_name()?.to_string_lossy().into_owned();
-            let place = p.to_str()?.to_owned();
-            Some(ShareFile { place, name })
+    /// Opens the window with these files, or adds them to it when it is open.
+    pub(super) fn send_paths(self: &Rc<Self>, paths: Vec<PathBuf>) {
+        let files = paths.into_iter().map(|p| {
+            let place = p.to_string_lossy().into_owned();
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+            ShareFile {
+                name: name.unwrap_or_else(|| place.clone()),
+                place,
+            }
         });
         self.send_box(files.collect());
     }
 
-    /// Opens the box with the files of finished downloads.
+    /// Opens the window with the files of finished downloads.
     pub(super) fn choose_devices(&self, ids: &[DownloadId]) {
         let (service, ids) = (self.service.clone(), ids.to_vec());
         self.rt.spawn_blocking(move || {
@@ -90,28 +106,30 @@ impl Presenter {
         });
     }
 
-    fn send_box(&self, files: Vec<ShareFile>) {
-        let Some(w) = self.window() else { return };
-        let st = w.global::<SendFilesState>();
-        if !st.get_open() {
-            let devices = self.service.devices();
-            OPEN.with_borrow_mut(|o| {
-                o.times += 1;
-                o.files.clear();
-                o.devices.clear();
-                if let [one] = devices.as_slice() {
-                    o.devices.insert(one.id.clone());
-                }
-            });
-            st.set_open(true);
-        }
-        st.set_error(SharedString::new());
+    /// Starts with no file, and with the device when there is only one.
+    pub(super) fn start_sending_anew(&self) {
+        Self::forget_files_to_send();
         self.paint_send_box();
-        if files.is_empty() {
-            st.set_busy(false);
+    }
+
+    pub(super) fn forget_files_to_send() {
+        OPEN.with_borrow_mut(|o| {
+            *o = Open {
+                times: o.times + 1,
+                ..Open::default()
+            };
+        });
+    }
+
+    fn send_box(self: &Rc<Self>, files: Vec<ShareFile>) {
+        self.show_share();
+        let Some(w) = self.share_window().filter(|_| !files.is_empty()) else {
             return;
-        }
-        st.set_busy(true);
+        };
+        let st = w.global::<SendFilesState>();
+        st.set_error(SharedString::new());
+        st.set_sent(SharedString::new());
+        begin_work(&st);
         let times = OPEN.with_borrow(|o| o.times);
         self.rt.spawn_blocking(move || {
             let read: Vec<_> = files.into_iter().map(read).collect();
@@ -119,36 +137,42 @@ impl Presenter {
         });
     }
 
-    fn files_read(&self, times: u64, read: Vec<Result<Chosen, String>>) {
-        let Some(w) = self.window().filter(|_| still_open(times)) else {
+    fn files_read(&self, times: u64, read: Vec<Result<Chosen, Left>>) {
+        let Some(w) = self.share_window().filter(|_| still_open(times)) else {
             return;
         };
         let st = w.global::<SendFilesState>();
-        let mut unread = None;
+        let (mut unread, mut folders) = (None, false);
         let mut more = Vec::new();
         for file in read {
             match file {
                 Ok(file) => more.push(file),
-                Err(name) => unread = unread.or(Some(name)),
+                Err(Left::Folder) => folders = true,
+                Err(Left::Unreadable(name)) => unread = unread.or(Some(name)),
             }
         }
         OPEN.with_borrow_mut(|o| add_new(&mut o.files, more));
-        st.set_busy(false);
+        end_work(&st);
         if let Some(name) = unread {
             st.set_error(texts().get("send_unreadable", &[&name]).into());
+        } else if folders {
+            st.set_error(texts().get("send_no_folders", &[]).into());
         }
         self.paint_send_box();
     }
 
     pub(super) fn paint_send_box(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.share_window() else { return };
         let st = w.global::<SendFilesState>();
-        if !st.get_open() {
-            return;
-        }
         let (names, now) = (Names::new(&texts()), now_ms());
         let devices = self.service.devices();
         OPEN.with_borrow_mut(|o| {
+            let before = std::mem::replace(&mut o.paired, devices.len());
+            if before == 0
+                && let [one] = devices.as_slice()
+            {
+                o.devices.insert(one.id.clone());
+            }
             o.devices
                 .retain(|id| devices.iter().any(|d| d.id == *id && d.files != Some(false)));
             let files = o.files.iter().map(|c| SendFileRow {
@@ -169,7 +193,7 @@ impl Presenter {
     }
 
     pub(super) fn add_files_to_send(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.share_window() else { return };
         pick_all(w.window(), rfd::AsyncFileDialog::new(), Ask::Files, |p, files| {
             p.send_paths(files);
         });
@@ -193,25 +217,16 @@ impl Presenter {
         self.paint_send_box();
     }
 
-    pub(super) fn close_send_box(&self) {
-        OPEN.with_borrow_mut(|o| {
-            o.times += 1;
-            o.files.clear();
-        });
-        if let Some(w) = self.window() {
-            w.global::<SendFilesState>().set_open(false);
-        }
-    }
-
     /// Offers the files to each chosen device by itself.
     pub(super) fn send_box_files(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.share_window() else { return };
         let st = w.global::<SendFilesState>();
         if st.get_busy() {
             return;
         }
-        st.set_busy(true);
+        begin_work(&st);
         st.set_error(SharedString::new());
+        st.set_sent(SharedString::new());
         let service = self.service.clone();
         let (times, files, devices) = OPEN.with_borrow(|o| {
             let files: Vec<ShareFile> = o.files.iter().map(|c| c.file.clone()).collect();
@@ -225,29 +240,31 @@ impl Presenter {
                     (id, sent.err())
                 })
                 .collect();
-            later(move |p| p.box_sent(times, &sent));
+            later(move |p| p.box_sent(times, &files, &sent));
         });
     }
 
-    fn box_sent(&self, times: u64, sent: &[(String, Option<RefusedFiles>)]) {
+    fn box_sent(&self, times: u64, files: &[ShareFile], sent: &[(String, Option<RefusedFiles>)]) {
         let refused = sent.iter().find_map(|(id, e)| Some(self.refused_text(id, e.as_ref()?)));
         let taken = sent.iter().filter(|(_, e)| e.is_none());
         let taken: Vec<&String> = taken.map(|(id, _)| id).collect();
-        let open = self.window().filter(|_| still_open(times));
-        if let (Some(w), Some(text)) = (open, &refused) {
-            OPEN.with_borrow_mut(|o| o.devices.retain(|id| !taken.contains(&id)));
-            let st = w.global::<SendFilesState>();
-            st.set_busy(false);
-            st.set_error(text.as_str().into());
-            self.paint_send_box();
-            return;
-        }
-        if still_open(times) {
-            self.close_send_box();
-        }
         let names: Vec<String> = taken.iter().map(|id| self.device_named(id)).collect();
-        let text = refused.unwrap_or_else(|| texts().get("req_sending", &[&names.join(", ")]));
-        self.snack(&text, SnackAction::None);
+        let names = names.join(", ");
+        let Some(w) = self.share_window().filter(|_| still_open(times)) else {
+            let text = refused.unwrap_or_else(|| texts().get("req_sending", &[&names]));
+            self.snack(&text, SnackAction::None);
+            return;
+        };
+        let st = w.global::<SendFilesState>();
+        end_work(&st);
+        if let Some(text) = refused {
+            OPEN.with_borrow_mut(|o| o.devices.retain(|id| !taken.contains(&id)));
+            st.set_error(text.into());
+        } else {
+            OPEN.with_borrow_mut(|o| o.files.retain(|c| !files.iter().any(|f| f.place == c.file.place)));
+            st.set_sent(texts().get("send_on_way", &[&names, &files.len()]).into());
+        }
+        self.paint_send_box();
     }
 
     /// Why a device wasn't sent files.
@@ -261,9 +278,23 @@ impl Presenter {
     }
 }
 
-/// Whether the box is still the one that was opened the given time.
+/// Whether the window is still the one that was opened the given time.
 fn still_open(times: u64) -> bool {
     OPEN.with_borrow(|o| o.times == times)
+}
+
+/// Nothing can be sent until everything that began has ended.
+fn begin_work(st: &SendFilesState<'_>) {
+    OPEN.with_borrow_mut(|o| o.work += 1);
+    st.set_busy(true);
+}
+
+fn end_work(st: &SendFilesState<'_>) {
+    let left = OPEN.with_borrow_mut(|o| {
+        o.work = o.work.saturating_sub(1);
+        o.work
+    });
+    st.set_busy(left > 0);
 }
 
 #[cfg(test)]
@@ -281,7 +312,12 @@ mod tests {
         std::fs::write(dir.path().join("b.txt"), "").unwrap();
         std::fs::create_dir(dir.path().join("c")).unwrap();
         for name in ["c", "missing"] {
-            assert_eq!(read(file(name)).map(|c| c.size), Err(name.to_owned()));
+            let left = if name == "c" {
+                Left::Folder
+            } else {
+                Left::Unreadable(name.to_owned())
+            };
+            assert_eq!(read(file(name)).map(|c| c.size), Err(left));
         }
         let more = |names: &[&str]| names.iter().filter_map(|n| read(file(n)).ok()).collect();
         let mut files = Vec::new();

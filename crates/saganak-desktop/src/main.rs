@@ -110,6 +110,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let background = args.iter().any(|a| a == os::autostart::BACKGROUND_FLAG);
     #[cfg(feature = "torrent")]
     if args.iter().any(|a| a == FORGET_LINKS) {
+        #[cfg(windows)]
+        os::explorer::forget();
         os::associations::set(false)?;
         return Ok(());
     }
@@ -133,13 +135,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     apply_scale(&data);
     #[cfg(windows)]
     free_hidden_windows();
+    #[cfg(windows)]
+    let launch = if args.iter().any(|a| a == os::explorer::SHARE) {
+        let Some(files) = os::explorer::chosen() else {
+            return Ok(());
+        };
+        Message::Share { files }
+    } else {
+        launch
+    };
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let _guard = rt.enter();
     let pipe = saganak_ipc::pipe::name(&data);
     let Some(server) = saganak_ipc::pipe::claim(&pipe)? else {
         let reply = rt.block_on(saganak_ipc::pipe::send(&pipe, &launch))?;
         // An older copy still running doesn't know the message.
-        if let (Some("message"), Message::Open { links }) = (reply.error.as_deref(), launch) {
+        let unknown = reply.error.as_deref() == Some("message");
+        #[cfg(windows)]
+        if unknown && matches!(launch, Message::Share { .. }) {
+            ask_to_restart(&data);
+        }
+        if let (true, Message::Open { links }) = (unknown, launch) {
             let add = Message::Add(saganak_ipc::AddMessage::of_urls(links));
             rt.block_on(saganak_ipc::pipe::send(&pipe, &add))?;
         }
@@ -216,18 +232,20 @@ fn run(
         capabilities::detect().await;
     });
     #[cfg(windows)]
+    rt.spawn_blocking(os::explorer::follow_language);
+    #[cfg(windows)]
     std::thread::spawn(os::shortcuts::mend);
     let pipe_service = service.clone();
     let pipe_rt = rt.handle().clone();
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
         incoming::answer(&pipe_service, &pipe_rt, message)
     }));
-    if background {
+    if background || matches!(launch, Message::Share { .. }) {
         os::tray::look_for_host(10, || app::later(|p| p.show_without_tray()));
     } else {
         presenter.show_window();
     }
-    if matches!(launch, Message::Open { .. }) {
+    if matches!(launch, Message::Open { .. } | Message::Share { .. }) {
         presenter.handle_message(launch);
     }
     slint::run_event_loop_until_quit()?;
@@ -305,6 +323,20 @@ fn free_hidden_windows() {
     unsafe {
         std::env::set_var("SLINT_DESTROY_WINDOW_ON_HIDE", "1");
     }
+}
+
+/// Says why files picked in Explorer can't be sent now.
+#[cfg(windows)]
+fn ask_to_restart(data: &std::path::Path) {
+    let settings = Database::open(data.join("saganak.db"))
+        .ok()
+        .and_then(|db| db.values().settings().ok())
+        .unwrap_or_default();
+    saganak_i18n::set_language(&language(&settings));
+    rfd::MessageDialog::new()
+        .set_title("Sağanak")
+        .set_description(saganak_i18n::texts().get("send_restart", &[]))
+        .show();
 }
 
 /// Runs a command-line command against the running app and prints the answer.

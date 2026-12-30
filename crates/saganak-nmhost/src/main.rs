@@ -77,7 +77,7 @@ async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path)
 
 /// Messages only the app's own copies send; from an extension they would get around the person's answer.
 fn refused(message: &Message) -> bool {
-    matches!(message, Message::Open { .. })
+    matches!(message, Message::Open { .. } | Message::Share { .. })
 }
 
 /// The browser and extension version a message came with: from the process above, else the name the extension
@@ -210,7 +210,8 @@ mod tests {
     fn an_extension_cannot_open_links_as_the_person_does() {
         let open: Message = serde_json::from_str(r#"{"type":"open","links":["https://example.com/a"]}"#).unwrap();
         let add: Message = serde_json::from_str(r#"{"type":"add","items":[]}"#).unwrap();
-        assert!(refused(&open) && !refused(&add));
+        let share: Message = serde_json::from_str(r#"{"type":"share","files":["C:/a.txt"]}"#).unwrap();
+        assert!(refused(&open) && refused(&share) && !refused(&add));
     }
 
     #[test]

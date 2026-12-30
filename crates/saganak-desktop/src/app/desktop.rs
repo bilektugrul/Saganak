@@ -260,7 +260,7 @@ impl Presenter {
         Self::tray_hint_once();
     }
 
-    pub fn handle_message(&self, message: Message) {
+    pub fn handle_message(self: &std::rc::Rc<Self>, message: Message) {
         match message {
             Message::Ping
             | Message::List
@@ -274,6 +274,10 @@ impl Presenter {
                 if let Some(request) = saganak_ipc::AddMessage::of_urls(links).request() {
                     self.adding.open(request.into(), self.decimal());
                 }
+            }
+            Message::Share { files } => {
+                let files: Vec<_> = files.into_iter().map(std::path::PathBuf::from).collect();
+                self.send_paths(files);
             }
             Message::OpenPage(page) => self.open_collector(Some(page.page)),
             Message::Verified {
@@ -428,6 +432,9 @@ impl Presenter {
         if let Some(w) = self.settings_window() {
             scale(w.window(), false);
         }
+        if let Some(w) = self.share_window() {
+            scale(w.window(), false);
+        }
         if let Some(w) = self.update_window() {
             scale(w.window(), false);
         }
@@ -450,8 +457,9 @@ impl Presenter {
         let main = self.window().and_then(|w| crate::os::hwnd(w.window()));
         let add = self.adding.window().and_then(|w| crate::os::hwnd(w.window()));
         let settings = self.settings_window().and_then(|w| crate::os::hwnd(w.window()));
+        let share = self.share_window().and_then(|w| crate::os::hwnd(w.window()));
         let update = self.update_window().and_then(|w| crate::os::hwnd(w.window()));
-        for hwnd in [main, add, settings, update].into_iter().flatten() {
+        for hwnd in [main, add, settings, share, update].into_iter().flatten() {
             crate::os::set_dark_title_bar(hwnd, dark, Some(caption));
         }
     }
@@ -616,7 +624,7 @@ impl Presenter {
     }
 }
 
-/// Opens the add form with links dropped from other apps, or the box that sends files, and shows a cover while they
+/// Opens the add form with links dropped from other apps, or the window that sends files, and shows a cover while they
 /// hover.
 #[cfg(windows)]
 fn install_drop(w: &crate::AppWindow, hwnd: isize) {
@@ -651,9 +659,37 @@ fn install_drop(w: &crate::AppWindow, hwnd: isize) {
             sends: Box::new(move || {
                 sends.upgrade().is_some_and(|w| {
                     let any = w.global::<crate::DevicesState>().get_file_targets().row_count() > 0;
-                    any && (!w.get_modal_open() || w.global::<crate::SendFilesState>().get_open())
+                    any && !w.get_modal_open()
                 })
             }),
+            files_only: false,
+        },
+    );
+}
+
+/// Every file dropped on the window that sends them is one to send, also a list of links or a torrent.
+#[cfg(windows)]
+pub(super) fn install_share_drop(w: &crate::ShareWindow, hwnd: isize) {
+    use crate::os::drop::{Dropped, Handlers, Hover};
+
+    let hover = w.as_weak();
+    crate::os::drop::install(
+        hwnd,
+        Handlers {
+            hover: Box::new(move |over| {
+                if let Some(w) = hover.upgrade() {
+                    let files = if let Hover::Files(n) = over { n } else { 0 };
+                    w.set_drop_files(i32::try_from(files).unwrap_or(i32::MAX));
+                    w.set_drop_hover(over != Hover::None);
+                }
+            }),
+            dropped: Box::new(|what| {
+                if let Dropped::Files(files) = what {
+                    super::later(move |p| p.send_paths(files));
+                }
+            }),
+            sends: Box::new(|| true),
+            files_only: true,
         },
     );
 }
@@ -676,6 +712,7 @@ pub(super) fn install_add_drop(w: &crate::AddWindow, hwnd: isize) {
                 }
             }),
             sends: Box::new(|| false),
+            files_only: false,
         },
     );
 }

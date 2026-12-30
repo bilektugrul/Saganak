@@ -81,7 +81,7 @@ impl Presenter {
     pub(super) fn selected(&self) -> Option<DownloadId> {
         self.window()
             .map(|w| w.get_selected_id())
-            .filter(|id| *id >= 0)
+            .filter(|id| *id != -1)
             .map(id_of)
     }
 
@@ -90,6 +90,7 @@ impl Presenter {
         let Some(window) = self.window() else { return };
         let state = window.global::<DetailState>();
         let id = self.selected().filter(|_| window.get_details_open());
+        self.show_send(&window, id);
         let download = id.and_then(|id| self.download(id).or_else(|| self.deleted_record(id)));
         let Some(download) = download else {
             state.set_found(false);
@@ -244,7 +245,7 @@ impl Presenter {
             }
             "pause" => self.pause(&[id]),
             "resume" => self.resume(&[id]),
-            "restart" => self.ask_restart(vec![id]),
+            "restart" => self.ask_restart(&[id]),
             "locate" => self.locate(id),
             "delete" => self.ask_delete(vec![id]),
             "copy" => crate::clipboard::set_text(&d.url),

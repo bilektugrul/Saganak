@@ -44,6 +44,8 @@ pub struct Handlers {
     pub dropped: Box<dyn Fn(Dropped)>,
     /// Whether files without links can be sent somewhere.
     pub sends: Box<dyn Fn() -> bool>,
+    /// Files aren't looked into for links, and nothing but files is taken.
+    pub files_only: bool,
 }
 
 /// The address in an Internet Shortcut (`.url`) file.
@@ -195,9 +197,20 @@ fn read(data: &IDataObject, cf: u16) -> Option<Read> {
     }
 }
 
+/// The files of a selection another program hands over.
+pub(super) fn files(data: &IDataObject) -> Vec<PathBuf> {
+    match read(data, CF_HDROP.0) {
+        Some(Read::Files(files)) => files,
+        _ => Vec::new(),
+    }
+}
+
 impl Target {
     /// The links' text, or the files that may hold links or can be sent.
     fn content(&self, data: &IDataObject) -> Option<Read> {
+        if self.handlers.files_only {
+            return read(data, CF_HDROP.0).filter(|r| matches!(r, Read::Files(f) if !f.is_empty()));
+        }
         [self.link_format, CF_UNICODETEXT.0, CF_HDROP.0]
             .into_iter()
             .filter_map(|cf| read(data, cf))
@@ -230,6 +243,7 @@ impl IDropTarget_Impl for Target_Impl {
     ) -> windows::core::Result<()> {
         let hover = match data.as_ref().and_then(|d| self.content(d)) {
             Some(Read::Text(_)) => Hover::Links,
+            Some(Read::Files(f)) if self.handlers.files_only => Hover::Files(f.len()),
             Some(Read::Files(f)) => hovering(&f, (self.handlers.sends)()),
             None => Hover::None,
         };
@@ -272,6 +286,7 @@ impl IDropTarget_Impl for Target_Impl {
         (self.handlers.hover)(Hover::None);
         let dropped = match data.as_ref().and_then(|d| self.content(d)) {
             Some(Read::Text(t)) => Some(Dropped::Links(t)),
+            Some(Read::Files(f)) if self.handlers.files_only => Some(Dropped::Files(f)),
             Some(Read::Files(f)) => taken(f, (self.handlers.sends)()),
             None => None,
         };
@@ -302,8 +317,40 @@ pub fn install(hwnd: isize, handlers: Handlers) {
     }
 }
 
+/// What Explorer hands over for these files.
+#[cfg(test)]
+pub(super) fn selection(paths: &[PathBuf]) -> IDataObject {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
+    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+    use windows::Win32::UI::Shell::{BHID_DataObject, SHCreateShellItemArrayFromIDLists, SHParseDisplayName};
+    use windows::core::HSTRING;
+
+    // SAFETY: every list is written by the call before it and freed once, after the last use.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let items: Vec<*const ITEMIDLIST> = paths
+            .iter()
+            .map(|p| {
+                let mut item: *mut ITEMIDLIST = std::ptr::null_mut();
+                SHParseDisplayName(&HSTRING::from(p.as_path()), None, &raw mut item, 0, None).unwrap();
+                item.cast_const()
+            })
+            .collect();
+        let data = SHCreateShellItemArrayFromIDLists(&items)
+            .unwrap()
+            .BindToHandler(None, &BHID_DataObject)
+            .unwrap();
+        for item in items {
+            CoTaskMemFree(Some(item.cast()));
+        }
+        data
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+
     use super::*;
 
     #[test]
@@ -337,6 +384,42 @@ mod tests {
         let text = files_text(&paths);
         assert_eq!(text, "C:\\dl\\a.torrent\nC:\\dl\\B.TORRENT");
         assert!(!offers_nothing(&text));
+    }
+
+    #[test]
+    fn a_window_for_files_takes_a_list_of_links_as_a_file() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let list = dir.path().join("list.txt");
+        std::fs::write(&list, "https://a.test/1").unwrap();
+        let data = selection(&[list]);
+        let dropped = |files_only| {
+            let got = Rc::new(RefCell::new(None));
+            let log = Rc::clone(&got);
+            let handlers = Handlers {
+                hover: Box::new(|_| {}),
+                dropped: Box::new(move |what| {
+                    log.replace(Some(what));
+                }),
+                sends: Box::new(|| true),
+                files_only,
+            };
+            let target: IDropTarget = Target {
+                handlers: Rc::new(handlers),
+                link_format: 0,
+            }
+            .into();
+            let mut effect = DROPEFFECT_NONE;
+            // SAFETY: the effect is live during the call.
+            unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(0), POINTL::default(), &raw mut effect) }.unwrap();
+            assert_eq!(effect, DROPEFFECT_COPY);
+            got.take()
+        };
+        assert_eq!(dropped(false), Some(Dropped::Links("https://a.test/1".into())));
+        let Some(Dropped::Files(files)) = dropped(true) else {
+            panic!("no files")
+        };
+        let names: Vec<_> = files.iter().filter_map(|f| f.file_name()).collect();
+        assert_eq!(names, ["list.txt"]);
     }
 
     #[test]

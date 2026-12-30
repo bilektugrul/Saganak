@@ -229,7 +229,7 @@ fn typed_kb(typed: &str) -> u64 {
 }
 
 /// Empty without a limit.
-fn kb_text(limit: u64) -> String {
+pub fn kb_text(limit: u64) -> String {
     if limit > 0 {
         (limit / 1024).to_string()
     } else {
@@ -535,11 +535,20 @@ impl Presenter {
         let facts = super::system_facts::known();
         st.set_autostart(facts.autostart);
         st.set_firefox_linked(facts.firefox_linked);
+        #[cfg(windows)]
+        st.set_explorer_entry(facts.explorer_entry);
     }
 
     pub(super) fn setting_bool(&self, key: &str, v: bool) {
         if key == "autostart" {
             let _ = crate::os::autostart::set(v);
+            super::system_facts::read_again();
+            self.show_settings();
+            return;
+        }
+        #[cfg(windows)]
+        if key == "explorer-entry" {
+            let _ = crate::os::explorer::show(v);
             super::system_facts::read_again();
             self.show_settings();
             return;

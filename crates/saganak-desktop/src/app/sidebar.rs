@@ -1,6 +1,7 @@
 //! The numbers beside the sidebar's filters, and the menu that holds most filters while the sidebar is narrow.
 
 use saganak_domain::files::FileCategory;
+use saganak_i18n::texts;
 use slint::{ComponentHandle, Model};
 
 use super::{Presenter, keep_rows};
@@ -17,7 +18,7 @@ impl Presenter {
         let queues: Vec<String> = self.settings.borrow().queues.iter().map(|q| q.name.clone()).collect();
         let mut guard = self.state.borrow_mut();
         let s = &mut *guard;
-        s.counts = list::counts(&s.items, &s.undo.hidden);
+        s.counts = list::counts(s.entries(), &s.undo.hidden);
         let deleted = (s.filter.status == StatusFilter::Deleted).then(|| list::counts(&s.deleted, &s.undo.hidden));
         let listed = deleted.as_ref().unwrap_or(&s.counts);
         paint_counts(w, &s.counts, listed, s.deleted.len(), &queues, s.filter.category);
@@ -34,6 +35,7 @@ impl Presenter {
         match kind {
             "category" => w.invoke_set_category(index),
             "queue" => w.invoke_set_queue_filter(toggled(w.get_queue_filter())),
+            "between" => w.invoke_set_between(toggled(w.get_between_filter())),
             _ => w.invoke_set_torrent_filter(key.into()),
         }
     }
@@ -57,6 +59,8 @@ pub fn paint_counts(
         .map(|name| shown(all.queues.get(&name).copied().unwrap_or(0)))
         .collect();
     keep_rows(&w.get_queue_counts(), queues, |m| w.set_queue_counts(m));
+    let between = [listed.sent, listed.received].map(shown).to_vec();
+    keep_rows(&w.get_between_counts(), between, |m| w.set_between_counts(m));
     let present = list::categories_present(listed, category);
     let present = present.into_iter().map(list::category_index).collect();
     keep_rows(&w.get_categories_present(), present, |m| w.set_categories_present(m));
@@ -89,6 +93,19 @@ pub fn paint_filter_menu(w: &AppWindow) {
                 .zip(0..)
                 .map(|(q, i)| entry(format!("queue:{i}"), q.text, i == chosen)),
         );
+    }
+    let (counts, chosen) = (w.get_between_counts(), w.get_between_filter());
+    let between = [("between_sent", 0), ("between_received", 1)];
+    let between = between
+        .into_iter()
+        .zip(counts.iter())
+        .filter(|((_, i), n)| *n > 0 || *i == chosen);
+    let between: Vec<MenuEntry> = between
+        .map(|((name, i), _)| entry(format!("between:{i}"), texts().get(name, &[]).into(), i == chosen))
+        .collect();
+    if !between.is_empty() {
+        entries.push(line());
+        entries.extend(between);
     }
     let chosen = w.get_torrent_filter();
     for filters in [w.get_torrent_filters(), w.get_tracker_filters()] {

@@ -59,6 +59,15 @@ export struct DownloadRow {
     ratio-limit: string,
     // The texts of the columns from kind 100 on.
     extras: [string],
+    // 1 goes to another device, 2 comes from one, 0 neither.
+    between: int,
+    // That device's name.
+    device: string,
+    // How the sending stands, as `Labels.sending` numbers it, and the reason it failed for.
+    send-state: int,
+    send-error: string,
+    // How many files are sent together.
+    files: int,
 }
 
 /// Download states, in the order the presenter numbers them.
@@ -112,6 +121,42 @@ export global Labels {
         if (w == 10) { return @tr("Needs a certificate"); }
         return @tr("I2P isn't running");
     }
+
+    /// Files on their way to another device.
+    pure public function sending(s: int) -> string {
+        if (s == 1 || s == 8) { return @tr("Waiting for the device"); }
+        if (s == 3 || s == 7) { return @tr("Sending"); }
+        if (s == 4) { return @tr("Rejected"); }
+        if (s == 5) { return @tr("Not answered"); }
+        if (s == 6 || s == 13) { return @tr("Couldn't be sent"); }
+        if (s == 9) { return @tr("Paused there"); }
+        if (s == 10) { return root.status(4); }
+        if (s == 11) { return @tr("Sent"); }
+        if (s == 12) { return @tr("Cancelled"); }
+        if (s == 14) { return root.status(7); }
+        return @tr("Waiting for approval");
+    }
+
+    /// What that means, where the state alone doesn't tell.
+    pure public function sending-reason(s: int, error: string) -> string {
+        if (s == 1) { return @tr("It is offered as soon as the device can be reached."); }
+        if (s == 8) { return @tr("The device went away; it continues when it is back."); }
+        if (s == 10) { return @tr("Sending files isn't allowed on this network; it continues on one where it is."); }
+        if (s == 13) { return @tr("It couldn't be saved there; there may be no room."); }
+        if (s != 6) { return ""; }
+        if (error == "changed") { return @tr("The file changed while it was sent."); }
+        if (error == "gone") { return @tr("The file can no longer be read."); }
+        if (error == "cancelled") { return @tr("It was cancelled there."); }
+        if (error == "old") { return @tr("Sağanak there can't receive files; update it."); }
+        if (error == "unpaired") { return @tr("The devices are no longer paired."); }
+        if (error == "timeout") { return @tr("The device couldn't be reached for a week."); }
+        if (error == "version") { return @tr("The device has another version of Sağanak."); }
+        return @tr("The device didn't take it.");
+    }
+
+    pure public function can-pause-sending(s: int) -> bool { return s == 3 || s == 7 || s == 8 || s == 10; }
+    pure public function can-repeat-sending(s: int) -> bool { return s == 4 || s == 5 || s == 6 || s == 12 || s == 13; }
+    pure public function can-stop-sending(s: int) -> bool { return !(s == 4 || s == 5 || s == 6 || s == 11 || s == 12); }
 
     pure public function can-pause(s: int) -> bool {
         return s <= 6 || (s >= 11 && s <= 14);
@@ -189,7 +234,8 @@ component NameCell inherits Rectangle {
         height: 100%;
         Icon {
             x: Locale.at(Table.pad, self.width, parent.width);
-            source: root.item.torrent ? Icons.magnet-o : Labels.category-icon(root.item.category);
+            source: root.item.between == 1 ? Icons.send-to-mobile : root.item.between == 2 ? Icons.install-mobile
+                : root.item.torrent ? Icons.magnet-o : Labels.category-icon(root.item.category);
             colorize: root.item.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
         }
         // Chooses the row without the keyboard, for touch screens.
@@ -279,8 +325,11 @@ component StatusCell inherits Rectangle {
     in property <color> tint;
     in property <color> ink;
     in property <string> text;
+    /// Goes on after the text as far as there is room.
+    in property <string> more;
     /// All of it, for the tooltip.
     in property <string> full;
+    property <length> room: max(0px, root.width - 2 * Table.pad - 20px);
     Icon {
         x: Locale.at(Table.pad, self.width, parent.width);
         size: 14px;
@@ -289,9 +338,19 @@ component StatusCell inherits Rectangle {
     }
     label := Text {
         x: Locale.at(Table.pad + 20px, self.width, parent.width);
-        width: max(0px, parent.width - 2 * Table.pad - 20px);
+        width: root.more != "" ? min(self.preferred-width, root.room) : root.room;
         height: 100%;
         text: root.text;
+        color: root.ink;
+        font-size: Type.body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.more != "" && root.room - label.width > 28px: Text {
+        x: Locale.at(Table.pad + 20px + label.width, self.width, parent.width);
+        width: root.room - label.width;
+        height: 100%;
+        text: " · " + root.more;
         color: root.ink;
         font-size: Type.body;
         vertical-alignment: center;
@@ -337,16 +396,20 @@ export component DownloadLine inherits TableRow {
     property <bool> waits: root.item.status == 4;
     property <bool> works: Labels.is-running(root.item.status) && !root.waits;
     property <bool> gone: root.item.deleted != "";
-    property <bool> failed: !root.gone && (root.item.status == S.failed || root.item.file-missing || root.item.checksum-bad);
+    property <bool> sends: root.item.between == 1;
+    /// A sending that was taken back.
+    property <bool> stopped: root.sends && root.item.send-state == 12;
+    property <bool> failed: !root.gone && ((root.item.status == S.failed && !root.stopped) || root.item.file-missing || root.item.checksum-bad);
     property <string> gone-state: (root.finished ? Labels.status(S.completed) : @tr("Unfinished"))
         + (root.item.file-kept ? " · " + @tr("file kept") : "");
     selected: root.item.selected;
     accessible-role: list-item;
     accessible-label: root.item.name;
     accessible-description: root.gone ? root.gone-state
-        : root.state-text
+        : root.full-state
             + (root.item.indeterminate || root.finished || root.item.checking >= 0 ? "" : " · " + @tr("Percent" => "{}%", floor(root.item.progress * 100 + 0.001)))
             + (root.item.speed != "" ? " · " + root.item.speed : "")
+            + (root.sends && root.item.up-speed != "" ? " · " + root.item.up-speed : "")
             + (root.item.eta != "" && !root.item.recording ? " · " + root.item.eta : "");
     accessible-item-selectable: true;
     accessible-item-selected: root.item.selected;
@@ -356,6 +419,7 @@ export component DownloadLine inherits TableRow {
     /// What the status column says; speeds and sizes have columns of their own.
     property <string> state-text: {
         if (root.gone) { return root.gone-state; }
+        if (root.sends) { return Labels.sending(root.item.send-state); }
         if (root.item.recording) { return @tr("Recording {}", root.item.eta); }
         if (root.item.file-missing) { return @tr("File not found"); }
         if (root.item.checksum-bad) { return Labels.error(7); }
@@ -365,8 +429,16 @@ export component DownloadLine inherits TableRow {
         if (root.item.status == 1 && root.item.scheduled != "") { return root.item.scheduled; }
         if (root.waits && root.item.hold != "") { return @tr("Network rule: {}", root.item.hold); }
         if (root.item.for-device) { return @tr("Waiting for the device"); }
+        if (root.item.between == 2 && root.item.status == S.downloading) { return @tr("Receiving"); }
+        if (root.item.between == 2 && root.finished) { return @tr("Received"); }
         return Labels.status(root.item.status);
     }
+    /// The device it goes to or comes from; a failure needs the room for itself.
+    property <string> whose: root.gone || (root.failed && !root.sends) ? "" : root.item.device;
+    /// The state with the device, and why a sending waits or failed.
+    property <string> full-state: root.state-text + (root.whose != "" ? " · " + root.whose : "")
+        + (root.sends && root.reason != "" ? " · " + root.reason : "");
+    property <string> reason: Labels.sending-reason(root.item.send-state, root.item.send-error);
     property <string> torrent-state: {
         if (root.finished && root.item.hold != "") { return @tr("Sharing waits: {}", root.item.hold); }
         if (root.finished) { return root.item.share-stop < 0 ? "" : Labels.share-stop(root.item.share-stop); }
@@ -408,6 +480,12 @@ export component DownloadLine inherits TableRow {
         }
         if (root.item.file-missing) { return root.item.sizes + " · " + @tr("File not found"); }
         if (root.item.torrent && root.torrent-text != "") { return root.torrent-text; }
+        if (root.whose != "") {
+            return root.item.sizes + " · " + root.full-state
+                + (root.sends && root.item.up-speed != "" ? " · ↑ " + root.item.up-speed : "")
+                + (root.item.speed != "" ? " · " + root.item.speed : "")
+                + (root.item.eta != "" ? " · " + root.item.eta : "");
+        }
         if (root.item.status == S.downloading) {
             return root.item.sizes
                 + (root.item.speed != "" ? " · " + root.item.speed : "")
@@ -421,6 +499,7 @@ export component DownloadLine inherits TableRow {
     }
     pure function state-icon() -> image {
         if (root.gone) { return Icons.delete-o; }
+        if (root.stopped) { return Icons.close; }
         if (root.item.file-missing || root.item.checksum-bad) { return Icons.warning-amber-o; }
         if (root.item.status == S.failed || (root.item.status == S.paused && root.item.error-kind >= 0)) { return Icons.error-outline-o; }
         if (root.waits || (root.finished && root.item.share-stop == 6)) { return Icons.schedule-o; }
@@ -463,7 +542,8 @@ export component DownloadLine inherits TableRow {
                 : !root.gone && (root.works || root.item.status == 13) ? Theme.primary : Theme.on-surface-variant;
             ink: root.failed ? Theme.error : Theme.on-surface;
             text: root.state-text;
-            full: root.item.torrent && !root.gone && root.item.status == 13 ? root.torrent-text : root.state-text;
+            more: root.whose;
+            full: root.item.torrent && !root.gone && root.item.status == 13 ? root.torrent-text : root.full-state;
         }
         if c.kind != 0 && c.kind != 2 && c.kind != 3: TextCell {
             text: root.cell(c.kind);
@@ -476,7 +556,16 @@ export component DownloadLine inherits TableRow {
         height: 100%;
         background: Theme.background;
         Rectangle { background: root.fill; }
-        IconButton {
+        if root.sends: IconButton {
+            tab-stop: false;
+            property <int> stage: root.item.send-state;
+            icon: Labels.can-pause-sending(self.stage) ? Icons.pause : self.stage == 14 ? Icons.play-arrow
+                : Labels.can-repeat-sending(self.stage) ? Icons.refresh : self.stage == 11 ? Icons.folder-open-o : Icons.close;
+            tooltip: Labels.can-pause-sending(self.stage) ? @tr("Pause") : self.stage == 14 ? @tr("Resume")
+                : Labels.can-repeat-sending(self.stage) ? @tr("Send again") : self.stage == 11 ? @tr("Show in folder") : @tr("Cancel sending");
+            clicked => { root.primary-action(); }
+        }
+        if !root.sends: IconButton {
             tab-stop: false;
             icon: root.gone ? Icons.restore-from-trash-o : root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : Labels.can-pause(root.item.status) ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
             tooltip: root.gone ? @tr("Restore") : root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.item.recording ? @tr("Stop recording") : Labels.can-pause(root.item.status) ? @tr("Pause") : @tr("Resume");

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use saganak_domain::download::DownloadId;
-use saganak_domain::requests::{SentRequest, SentState};
+use saganak_domain::requests::{SentFile, SentRequest, SentState};
 use saganak_ipc::{AddMessage, Item};
 use saganak_service::{
     Device, DeviceKind, Found, PairView, RefusedFiles, SendingStats, ShareFile, sendable_item, sendable_torrent,
@@ -142,6 +142,34 @@ pub struct FfiSentOffer {
     pub held: bool,
     /// They have to be picked again to be sent again.
     pub pick: bool,
+    /// Paused on this device, while `paused` is at the receiver.
+    pub on_hold: bool,
+}
+
+/// One of the files sent to a device.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiSentFile {
+    pub name: String,
+    pub size: u64,
+    pub done: u64,
+    /// `WAITING`, `RUNNING`, `PAUSED`, `FAILED`, `DONE`, `CANCELLED` or `LOST`.
+    pub state: String,
+    pub error: Option<String>,
+    /// Where it is on this device.
+    pub place: String,
+}
+
+impl From<SentFile> for FfiSentFile {
+    fn from(f: SentFile) -> Self {
+        Self {
+            name: f.name,
+            size: f.size,
+            done: f.done,
+            state: f.state.as_str().to_owned(),
+            error: f.error,
+            place: f.place,
+        }
+    }
 }
 
 /// A file to send that is kept open.
@@ -217,6 +245,7 @@ impl From<&SentRequest> for FfiSent {
                 failed: o.failed,
                 held: false,
                 pick: false,
+                on_hold: o.on_hold,
             }),
         }
     }
@@ -355,6 +384,28 @@ impl Core {
             shown
         };
         self.service.sent().iter().map(shown).collect()
+    }
+
+    /// The files of something sent, in the order they were chosen.
+    pub fn sent_files(&self, id: i64) -> Vec<FfiSentFile> {
+        self.service.sent_files(id).into_iter().map(Into::into).collect()
+    }
+
+    /// Holds the files of an accepted offer back until they are resumed.
+    pub fn pause_sent(&self, id: i64) -> bool {
+        let _guard = self.rt.enter();
+        self.service.pause_sent(id)
+    }
+
+    pub fn resume_sent(&self, id: i64) -> bool {
+        let _guard = self.rt.enter();
+        self.service.resume_sent(id)
+    }
+
+    /// Takes sent files out of the list, ending what isn't over. The files themselves are never touched.
+    pub fn remove_sent(&self, ids: Vec<i64>) {
+        let _guard = self.rt.enter();
+        self.service.remove_sent(&ids);
     }
 
     /// Takes offered files back; what is already there stays there.

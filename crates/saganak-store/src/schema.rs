@@ -190,6 +190,10 @@ CREATE TABLE received_files (
 ) WITHOUT ROWID;
 CREATE INDEX received_files_download ON received_files (download_id);
 ",
+    r"
+ALTER TABLE sent_requests ADD COLUMN on_hold INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sent_requests ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

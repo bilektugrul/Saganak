@@ -20,9 +20,11 @@ import dev.saganak.app
 import dev.saganak.core.DownloadNotifier
 import dev.saganak.core.LiveStats
 import dev.saganak.core.errorText
+import dev.saganak.core.entryIdOf
 import dev.saganak.core.notSent
+import dev.saganak.core.sendReason
+import dev.saganak.core.sendState
 import dev.saganak.core.offerOpen
-import dev.saganak.core.stateText
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiSending
 import dev.saganak.core.ffi.FfiSent
@@ -125,7 +127,7 @@ class Notifier(
             .setContentTitle(plural(Res.plurals.notif_sending, files, files, names))
             .setContentText(text)
             .setProgress(if (total > 0) 100 else 0, if (total > 0) (done * 100 / total).toInt() else 0, false)
-            .setContentIntent(openRequests(0))
+            .setContentIntent(offers.singleOrNull()?.let { openApp(entryIdOf(it.id)) } ?: openSent())
             .addAction(0, str(Res.string.sent_stop), action(NotificationActionReceiver.ACTION_STOP_SENDING, 0))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -138,9 +140,9 @@ class Notifier(
         val offer = sent.offer
         if (offer == null || context.app.uiVisible || !canPost()) return
         val files = offer.files.toInt()
-        val b = NotificationCompat.Builder(context, if (sent.notSent) CH_ALERT else CH_DONE).setAutoCancel(true).setContentIntent(openRequests(0))
+        val b = NotificationCompat.Builder(context, if (sent.notSent) CH_ALERT else CH_DONE).setAutoCancel(true).setContentIntent(openApp(entryIdOf(sent.id)))
         if (sent.notSent) {
-            b.setSmallIcon(R.drawable.ic_stat_error).setContentTitle(str(Res.string.notif_not_sent, sent.title)).setContentText(str(sent.stateText(null)))
+            b.setSmallIcon(R.drawable.ic_stat_error).setContentTitle(str(Res.string.notif_not_sent, sent.title)).setContentText(sent.sendReason(sent.sendState(null))?.let { str(it) })
         } else {
             b.setSmallIcon(R.drawable.ic_stat_done).setContentTitle(plural(Res.plurals.notif_sent, files, files))
                 .setContentText("${sent.device} · ${Format.bytes(offer.size.toLong())}")
@@ -222,6 +224,14 @@ class Notifier(
             .setAction("dev.saganak.OPEN_REMOTE")
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(MainActivity.EXTRA_OPEN_REMOTE, true)
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun openSent(): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction("dev.saganak.OPEN_SENT")
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_OPEN_SENT, true)
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 

@@ -736,3 +736,108 @@ async fn the_rule_for_receiving_holds_files_back() {
     becomes(&b, id, Status::Completed).await;
     sent_is(&a, sent, SentState::Done).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_here_holds_the_files_until_they_are_resumed() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b, sent, id) = slowly(dir.path()).await;
+    assert!(
+        a.sent_files(sent)[0].done >= 128 * KB,
+        "a file shows what already went out"
+    );
+    assert!(!a.resume_sent(sent), "it isn't paused");
+    assert!(a.pause_sent(sent) && !a.pause_sent(sent));
+    assert!(sent_of(&a, sent).offer.unwrap().on_hold);
+    until("waiting for the device", || {
+        b.download(id).filter(Download::waits_for_device)
+    })
+    .await;
+    let (me, id_of_a) = (b.device_key().unwrap(), super::id(&a));
+    let to = (b.devices()[0].address.unwrap(), id_of_a.as_str());
+    let path = format!("{}/0", sent_of(&a, sent).uid);
+    assert_eq!(
+        refusal(&me, to, &path, &wanted(&a, sent, "0-3")).await,
+        no(503, "paused")
+    );
+
+    a.update_settings(|s| s.local_send_limit = 0);
+    assert!(a.resume_sent(sent));
+    assert!(!sent_of(&a, sent).offer.unwrap().on_hold);
+    assert!(is_large(&becomes(&b, id, Status::Completed).await));
+    sent_is(&a, sent, SentState::Done).await;
+    assert!(!a.pause_sent(sent), "it is over");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pausing_all_holds_what_is_sent_too() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    pair(&a, &b).await;
+    let (accepted, request) = offer(&a, &b, vec![file(dir.path(), "a.txt", b"first")]).await;
+    assert_eq!(b.accept_requests(&[request], &paused()).accepted, 1);
+    sent_is(&a, accepted, SentState::Accepted).await;
+    let (waits, _) = offer(&a, &b, vec![file(dir.path(), "b.txt", b"second")]).await;
+    sent_is(&a, waits, SentState::Delivered).await;
+    let held = || [accepted, waits].map(|id| sent_of(&a, id).offer.unwrap().on_hold);
+    a.pause_all(false);
+    assert_eq!(held(), [true, false], "the other one isn't accepted yet");
+    let id = b.downloads()[0].id;
+    b.inner.repo.update(id, |d| {
+        d.status = Status::WaitingNetwork;
+        d.failure = Some(Failure {
+            kind: ErrorKind::Network,
+            message: None,
+        });
+    });
+    a.resume_all();
+    assert_eq!(held(), [false, false]);
+    becomes(&b, id, Status::Completed).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn removing_what_is_sent_stops_it_and_keeps_the_file() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b, sent, id) = slowly(dir.path()).await;
+    let (uid, id_of_b) = (sent_of(&a, sent).uid, super::id(&b));
+    a.remove_sent(&[sent]);
+    assert_eq!(a.sent().len(), 0);
+    let d = becomes(&b, id, Status::Failed).await;
+    assert_eq!(d.failure.map(|f| f.kind), Some(ErrorKind::OfferEnded));
+    until("the device to know", || a.due_ends(&id_of_b).is_empty().then_some(())).await;
+    a.inner.devices.wake.notify_one();
+    until("the record to go", || {
+        a.inner
+            .db
+            .sent()
+            .offered(&id_of_b, &uid)
+            .unwrap()
+            .is_none()
+            .then_some(())
+    })
+    .await;
+    assert_eq!(std::fs::read(dir.path().join("large.bin")).unwrap().len(), LARGE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_sent_files_are_removed_and_a_refused_offer_stays_refused() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let (at_a, _) = pair(&a, &b).await;
+    let text = file(dir.path(), "a.txt", b"text");
+    let (refused, request) = offer(&a, &b, vec![text.clone()]).await;
+    b.reject_requests(&[request]);
+    sent_is(&a, refused, SentState::Rejected).await;
+    let (path, headers) = (format!("{}/0", sent_of(&a, refused).uid), wanted(&a, refused, "0-3"));
+    // Nothing is told or dropped from here on.
+    a.close_outbox();
+    let queued = a.send_files(&id(&b), vec![text]).unwrap();
+    let links = a.send_to_device(&id(&b), link("https://example.com/a.zip")).unwrap()[0];
+    let uid = sent_of(&a, queued).uid;
+    a.remove_sent(&[refused, queued, links]);
+    let left: Vec<i64> = a.sent().iter().map(|s| s.id).collect();
+    assert_eq!(left, [links]);
+    assert_eq!(a.inner.db.sent().offered(&id(&b), &uid).unwrap(), None, "it never left");
+    let (me, id_of_a) = (b.device_key().unwrap(), id(&a));
+    let answer = refusal(&me, (at_a, id_of_a.as_str()), &path, &headers).await;
+    assert_eq!(answer, no(410, "stopped"));
+}

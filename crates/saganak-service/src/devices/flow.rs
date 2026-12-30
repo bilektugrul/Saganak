@@ -149,6 +149,17 @@ impl DownloadService {
         carrying
     }
 
+    /// Notes in the files of an offer what went out of them since they were last saved.
+    pub(super) fn add_flow(&self, uid: &str, files: &mut [SentFile]) {
+        let flows = lock(&self.inner.devices.flows);
+        let Some(offer) = flows.offers.get(uid) else { return };
+        for file in files.iter_mut().filter(|f| f.state != FileState::Done) {
+            if let Some(flow) = offer.files.get(&file.no) {
+                file.done = flow.done();
+            }
+        }
+    }
+
     /// Publishes how far the offers are; false when none is being fetched any more.
     fn tick(&self) -> bool {
         let uids: Vec<String> = lock(&self.inner.devices.flows).offers.keys().cloned().collect();

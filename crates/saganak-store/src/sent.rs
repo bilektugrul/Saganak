@@ -6,7 +6,7 @@ use saganak_domain::requests::{FileState, SentFile, SentOffer, SentRequest, Sent
 use crate::{Database, Result};
 
 const COLUMNS: &str = "id, uid, device_id, device_name, created_at, title, items, state, tries, next_try, error, offer,
-    files, bytes, arrived, running, paused, failed FROM sent_requests LEFT JOIN
+    files, bytes, arrived, running, paused, failed, on_hold FROM sent_requests LEFT JOIN
     (SELECT uid AS offer_uid, COUNT(*) AS files, SUM(size) AS bytes,
         SUM(CASE state WHEN 'DONE' THEN size ELSE done END) AS arrived, SUM(state = 'RUNNING') AS running,
         SUM(state = 'PAUSED') AS paused, SUM(state = 'FAILED') AS failed
@@ -39,6 +39,7 @@ fn offer_from(row: &Row<'_>) -> rusqlite::Result<Option<SentOffer>> {
         done: unsigned(count(14)?),
         paused: idle && count(16)? > 0,
         failed: idle && count(17)? > 0,
+        on_hold: row.get(18)?,
     }))
 }
 
@@ -223,11 +224,50 @@ impl<'a> Sent<'a> {
         Ok(())
     }
 
-    /// The offers whose files may still be fetched and weren't since `before`.
+    /// Holds the files of an accepted offer back, or lets them go again; false when nothing changed.
+    pub fn set_on_hold(&self, id: i64, on: bool, now: i64) -> Result<bool> {
+        let changed = self
+            .db
+            .conn()
+            .prepare_cached(
+                "UPDATE sent_requests SET on_hold = ?2, touched_at = ?3
+                 WHERE id = ?1 AND offer = 1 AND state = 'ACCEPTED' AND on_hold <> ?2",
+            )?
+            .execute(params![id, on, now])?;
+        Ok(changed == 1)
+    }
+
+    pub fn on_hold(&self, uid: &str) -> Result<bool> {
+        let held = self
+            .db
+            .conn()
+            .prepare_cached("SELECT on_hold FROM sent_requests WHERE uid = ?1")?
+            .query_row([uid], |row| row.get(0))
+            .optional()?;
+        Ok(held.unwrap_or_default())
+    }
+
+    /// Takes an offer that is over out of the list; it is dropped once its device knows. A rejected one can't be
+    /// brought back afterwards. False when it isn't over.
+    pub fn hide(&self, id: i64, now: i64) -> Result<bool> {
+        let changed = self
+            .db
+            .conn()
+            .prepare_cached(
+                "UPDATE sent_requests SET hidden = 1, touched_at = ?2,
+                 end_due = CASE state WHEN 'REJECTED' THEN 1 ELSE end_due END,
+                 state = CASE state WHEN 'REJECTED' THEN 'STOPPED' ELSE state END
+                 WHERE id = ?1 AND offer = 1 AND hidden = 0 AND state NOT IN ('QUEUED', 'DELIVERED', 'ACCEPTED')",
+            )?
+            .execute(params![id, now])?;
+        Ok(changed == 1)
+    }
+
+    /// The offers whose files may still be fetched and weren't since `before`. One that is held back isn't among them.
     pub fn stale(&self, before: i64) -> Result<Vec<String>> {
         let conn = self.db.conn();
         let mut statement = conn.prepare_cached(&format!(
-            "SELECT uid FROM sent_requests WHERE {OPEN_OFFER} AND touched_at < ?1"
+            "SELECT uid FROM sent_requests WHERE {OPEN_OFFER} AND on_hold = 0 AND touched_at < ?1"
         ))?;
         let rows = statement.query_map([before], |row| row.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -288,10 +328,12 @@ impl<'a> Sent<'a> {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Newest first.
+    /// Newest first, without those taken out of the list.
     pub fn all(&self) -> Result<Vec<SentRequest>> {
         let conn = self.db.conn();
-        let mut statement = conn.prepare_cached(&format!("SELECT {COLUMNS} ORDER BY created_at DESC, id DESC"))?;
+        let mut statement = conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} WHERE hidden = 0 ORDER BY created_at DESC, id DESC"
+        ))?;
         let rows = statement.query_map([], from_row)?;
         Ok(rows
             .filter_map(rusqlite::Result::transpose)
@@ -363,17 +405,19 @@ impl<'a> Sent<'a> {
         Ok(removed == 1)
     }
 
-    /// Drops what was settled and is older than `before`, or isn't among the newest `most`. Offers that may still be
-    /// fetched stay, and so do ended ones their device doesn't know about yet.
+    /// Drops offers that were taken out of the list once their device knows or had until `before` to learn it, and links
+    /// that were settled and are older than `before` or not among the newest `most`. Other offers stay.
     pub fn prune(&self, before: i64, most: usize) -> Result<()> {
         let conn = self.db.conn();
         conn.execute(
-            &format!(
-                "DELETE FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
-                 AND (coalesce(touched_at, created_at) < ?2 OR (end_due = 0 AND id NOT IN
-                 (SELECT id FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
-                  ORDER BY created_at DESC, id DESC LIMIT ?3)))"
-            ),
+            "UPDATE sent_requests SET end_due = 0 WHERE end_due = 1 AND touched_at < ?1",
+            [before],
+        )?;
+        conn.execute("DELETE FROM sent_requests WHERE hidden = 1 AND end_due = 0", [])?;
+        conn.execute(
+            "DELETE FROM sent_requests WHERE offer = 0 AND state <> ?1 AND (created_at < ?2 OR id NOT IN
+             (SELECT id FROM sent_requests WHERE offer = 0 AND state <> ?1
+              ORDER BY created_at DESC, id DESC LIMIT ?3))",
             params![
                 SentState::Queued.as_str(),
                 before,
@@ -471,17 +515,20 @@ mod tests {
         s.offered("aa", uid).unwrap().unwrap().1
     }
 
-    #[test]
-    fn what_an_older_version_sent_is_no_offer() {
-        let update = crate::schema::MIGRATIONS
-            .iter()
-            .position(|sql| sql.contains("CREATE TABLE sent_files"))
-            .unwrap();
-        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    /// A database as it was before the update that has `sql`.
+    fn before_update(sql: &str) -> rusqlite::Connection {
+        let update = crate::schema::MIGRATIONS.iter().position(|m| m.contains(sql)).unwrap();
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
         for sql in &crate::schema::MIGRATIONS[..update] {
             conn.execute_batch(sql).unwrap();
         }
         conn.pragma_update(None, "user_version", update).unwrap();
+        conn
+    }
+
+    #[test]
+    fn what_an_older_version_sent_is_no_offer() {
+        let mut conn = before_update("CREATE TABLE sent_files");
         conn.execute_batch(
             "INSERT INTO sent_requests (uid, device_id, device_name, created_at, title, items, state) \
              VALUES ('u1', 'aa', 'Pixel', 5, 'a.iso', 1, 'ACCEPTED');",
@@ -550,7 +597,7 @@ mod tests {
     }
 
     #[test]
-    fn offers_that_may_be_fetched_are_kept() {
+    fn offers_stay_until_they_are_removed() {
         let db = Database::open_in_memory().unwrap();
         let s = db.sent();
         for (uid, at) in [("open", 1), ("untold", 2), ("told", 3)] {
@@ -562,12 +609,16 @@ mod tests {
         assert!(s.end("told", SentState::Stopped, None, 60).unwrap());
         s.end_told("aa", &["told".into()]).unwrap();
         s.prune(55, 0).unwrap();
-        let left = || -> Vec<String> { s.all().unwrap().into_iter().map(|r| r.uid).collect() };
-        assert_eq!(left(), ["untold", "open"]);
-        assert_eq!(s.files("told").unwrap(), Vec::new(), "its files go with it");
-        assert_eq!(s.files("open").unwrap().len(), 1);
+        assert_eq!(s.ended("aa").unwrap(), ["untold"]);
         s.prune(100, 0).unwrap();
-        assert_eq!(left(), ["open"], "the device had long enough to be told");
+        assert_eq!(
+            s.ended("aa").unwrap(),
+            Vec::<String>::new(),
+            "the device had long enough to be told"
+        );
+        let left: Vec<String> = s.all().unwrap().into_iter().map(|r| r.uid).collect();
+        assert_eq!(left, ["told", "untold", "open"], "only a person removes them");
+        assert_eq!(s.files("told").unwrap().len(), 1);
     }
 
     #[test]
@@ -581,5 +632,80 @@ mod tests {
         assert_eq!(error().as_deref(), Some("blocked"));
         s.touch("u1", 5).unwrap();
         assert_eq!(error(), None, "it was reached");
+    }
+
+    #[test]
+    fn an_offer_from_before_pausing_goes_on() {
+        let mut conn = before_update("COLUMN on_hold");
+        conn.execute_batch(
+            "INSERT INTO sent_requests (uid, device_id, device_name, created_at, title, items, state, offer) \
+             VALUES ('u1', 'aa', 'Pixel', 5, 'a.iso', 1, 'ACCEPTED', 1);",
+        )
+        .unwrap();
+        crate::schema::migrate(&mut conn).unwrap();
+        let row = conn
+            .query_row(&format!("SELECT {COLUMNS} WHERE hidden = 0"), [], from_row)
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.offer, Some(SentOffer::default()));
+    }
+
+    #[test]
+    fn only_an_accepted_offer_is_held_back() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        let links = s.insert_all(&[sent("links", 1)]).unwrap()[0];
+        assert!(s.settle("aa", "links", SentState::Accepted, None).unwrap());
+        assert!(!s.set_on_hold(links, true, 5).unwrap(), "nothing is fetched from here");
+        let id = s.insert_offer(&sent("u1", 1).0, &[file(0, 10)]).unwrap();
+        assert!(s.settle("aa", "u1", SentState::Delivered, None).unwrap());
+        assert!(!s.set_on_hold(id, true, 5).unwrap(), "it isn't accepted yet");
+        assert!(s.settle("aa", "u1", SentState::Accepted, None).unwrap());
+
+        let shown = || s.all().unwrap().into_iter().find_map(|r| r.offer).unwrap().on_hold;
+        assert!(s.set_on_hold(id, true, 10).unwrap());
+        assert!(!s.set_on_hold(id, true, 10).unwrap(), "it already is");
+        assert!(shown() && s.on_hold("u1").unwrap());
+        assert_eq!(s.stale(1000).unwrap(), Vec::<String>::new(), "it may wait for long");
+        assert!(s.set_on_hold(id, false, 20).unwrap());
+        assert!(!shown() && !s.on_hold("u1").unwrap());
+        assert_eq!(s.stale(20).unwrap(), Vec::<String>::new());
+        assert_eq!(s.stale(21).unwrap(), ["u1"], "its time starts anew");
+    }
+
+    #[test]
+    fn what_is_taken_out_of_the_list_goes_once_its_device_knows() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        let links = s.insert_all(&[sent("links", 1)]).unwrap()[0];
+        assert!(s.settle("aa", "links", SentState::Rejected, None).unwrap());
+        assert!(!s.hide(links, 5).unwrap(), "only files are taken out");
+        for (uid, at) in [("shown", 2), ("rejected", 3), ("open", 4)] {
+            delivered(&s, uid, at, &[file(0, 10)]);
+        }
+        let id = |uid: &str| s.offered("aa", uid).unwrap().unwrap().0;
+        assert!(!s.hide(id("open"), 5).unwrap(), "it isn't over");
+        assert!(s.end("shown", SentState::Done, None, 5).unwrap());
+        s.end_told("aa", &["shown".into()]).unwrap();
+        assert!(s.settle("aa", "rejected", SentState::Rejected, None).unwrap());
+        let rejected = id("rejected");
+        assert!(s.hide(rejected, 5).unwrap());
+        assert!(!s.hide(rejected, 5).unwrap(), "it already is");
+
+        let left = || -> Vec<String> { s.all().unwrap().into_iter().map(|r| r.uid).collect() };
+        assert_eq!(left(), ["open", "shown", "links"]);
+        assert_eq!(
+            state(&s, "rejected"),
+            SentState::Stopped,
+            "it can't be brought back there"
+        );
+        assert_eq!(s.ended("aa").unwrap(), ["rejected"]);
+        s.prune(0, 1).unwrap();
+        assert_eq!(state(&s, "rejected"), SentState::Stopped, "its device doesn't know yet");
+        s.end_told("aa", &["rejected".into()]).unwrap();
+        s.prune(0, 1).unwrap();
+        assert_eq!(s.offered("aa", "rejected").unwrap(), None);
+        assert_eq!(s.files("rejected").unwrap(), Vec::new());
+        assert_eq!(left(), ["open", "shown", "links"]);
     }
 }

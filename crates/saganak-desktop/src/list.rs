@@ -3,6 +3,7 @@
 
 #[cfg(feature = "torrent")]
 pub mod columns;
+pub mod sends;
 pub mod table;
 #[cfg(feature = "torrent")]
 pub mod torrent_filters;
@@ -40,6 +41,10 @@ impl StatusFilter {
         }
     }
 
+    fn shows(self, d: &Download) -> bool {
+        self.matches(d.status) && (matches!(self, Self::All | Self::Deleted) || !sends::is_stopped(d))
+    }
+
     fn matches(self, status: Status) -> bool {
         match self {
             Self::All | Self::Deleted => true,
@@ -51,6 +56,33 @@ impl StatusFilter {
     }
 }
 
+/// What goes between this device and another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Between {
+    Sent,
+    Received,
+}
+
+impl Between {
+    /// The filter at an index of the sidebar's group; anything else is none.
+    pub const fn from_index(i: i32) -> Option<Self> {
+        match i {
+            0 => Some(Self::Sent),
+            1 => Some(Self::Received),
+            _ => None,
+        }
+    }
+
+    /// Which of the two an entry of the list is, if any.
+    pub fn of(d: &Download) -> Option<Self> {
+        if sends::sent_id(d.id).is_some() {
+            Some(Self::Sent)
+        } else {
+            d.from_device().then_some(Self::Received)
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListFilter {
     pub query: String,
@@ -58,6 +90,21 @@ pub struct ListFilter {
     pub status: StatusFilter,
     /// Only one queue's downloads.
     pub queue: Option<Queue>,
+    pub between: Option<Between>,
+}
+
+impl ListFilter {
+    /// What is sent has no category and waits in no queue.
+    fn shows(&self, d: &Download) -> bool {
+        let sent = sends::sent_id(d.id).is_some();
+        self.status.shows(d)
+            && self.between.is_none_or(|b| Between::of(d) == Some(b))
+            && self.category.is_none_or(|c| !sent && d.category() == c)
+            && self
+                .queue
+                .as_ref()
+                .is_none_or(|q| !sent && d.queue.as_deref() == q.name())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,14 +203,27 @@ pub struct Counts {
     pub queues: BTreeMap<Option<String>, usize>,
     /// Finished torrents being shared; Active counts them too.
     pub sharing: usize,
+    pub sent: usize,
+    /// The ones of them that aren't over; Active counts them too.
+    pub sending: usize,
+    pub received: usize,
 }
 
 /// Counts the downloads for the sidebar, leaving out those whose delete can still be undone.
-pub fn counts(items: &[Download], hidden: &BTreeSet<DownloadId>) -> Counts {
+pub fn counts<'a>(items: impl IntoIterator<Item = &'a Download>, hidden: &BTreeSet<DownloadId>) -> Counts {
     let mut c = Counts::default();
-    for d in items.iter().filter(|d| !hidden.contains(&d.id)) {
+    for d in items.into_iter().filter(|d| !hidden.contains(&d.id)) {
         for (i, n) in c.status.iter_mut().enumerate() {
-            *n += usize::from(i32::try_from(i).is_ok_and(|i| StatusFilter::from_index(i).matches(d.status)));
+            *n += usize::from(i32::try_from(i).is_ok_and(|i| StatusFilter::from_index(i).shows(d)));
+        }
+        match Between::of(d) {
+            Some(Between::Sent) => {
+                c.sent += 1;
+                c.sending += usize::from(StatusFilter::Active.shows(d));
+                continue;
+            }
+            Some(Between::Received) => c.received += 1,
+            None => {}
         }
         let category = CATEGORIES.iter().position(|x| *x == d.category());
         if let Some(n) = category.and_then(|i| c.categories.get_mut(i)) {
@@ -319,7 +379,7 @@ fn in_order(shown: &mut Vec<&Download>, order: SortOrder, reversed: bool, figure
 
 /// The downloads to show, filtered and in the chosen order.
 pub fn visible<'a>(
-    items: &'a [Download],
+    items: impl IntoIterator<Item = &'a Download>,
     filter: &ListFilter,
     sort: SortOrder,
     reversed: bool,
@@ -327,10 +387,8 @@ pub fn visible<'a>(
 ) -> Vec<&'a Download> {
     let query = filter.query.trim().to_lowercase();
     let mut shown: Vec<&Download> = items
-        .iter()
-        .filter(|d| filter.category.is_none_or(|c| d.category() == c))
-        .filter(|d| filter.status.matches(d.status))
-        .filter(|d| filter.queue.as_ref().is_none_or(|q| d.queue.as_deref() == q.name()))
+        .into_iter()
+        .filter(|d| filter.shows(d))
         .filter(|d| {
             query.is_empty() || d.file_name.to_lowercase().contains(&query) || d.url.to_lowercase().contains(&query)
         })
@@ -819,6 +877,56 @@ mod tests {
             categories_present(&c, Some(FileCategory::Other)),
             [FileCategory::Video, FileCategory::Archive, FileCategory::Other]
         );
+    }
+
+    #[test]
+    fn what_goes_between_devices_has_filters_of_its_own() {
+        let mut received = item(2, "b.mp4", Status::Completed, 2, 1);
+        received.url = "device://a/b/1".into();
+        let mut cancelled = item(-3, "d.mp4", Status::Failed, 4, 1);
+        cancelled.failure = Some(saganak_domain::download::Failure {
+            kind: saganak_domain::download::ErrorKind::OfferEnded,
+            message: None,
+        });
+        let items = [
+            item(1, "a.mp4", Status::Completed, 1, 1),
+            received,
+            item(-2, "c.mp4", Status::Downloading, 3, 1),
+            cancelled,
+        ];
+        let shown = |filter: ListFilter| {
+            visible(&items, &filter, SortOrder::DateAsc, false, &none)
+                .iter()
+                .map(|d| d.id.0)
+                .collect::<Vec<_>>()
+        };
+        let between = |i| ListFilter {
+            between: Between::from_index(i),
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(between(-1)), [1, 2, -2, -3]);
+        assert_eq!(shown(between(0)), [-2, -3]);
+        assert_eq!(shown(between(1)), [2]);
+        let video = ListFilter {
+            category: Some(FileCategory::Video),
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(video), [1, 2], "what is sent has no category");
+        let main = ListFilter {
+            queue: Some(Queue::Main),
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(main), [1, 2], "and no queue");
+        let failed = ListFilter {
+            status: StatusFilter::Failed,
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(failed).len(), 0, "what was cancelled didn't fail");
+
+        let c = counts(&items, &BTreeSet::new());
+        assert_eq!(c.status, [4, 1, 2, 0, 0]);
+        assert_eq!((c.sent, c.sending, c.received), (2, 1, 1));
+        assert_eq!((c.categories[0], c.queues.get(&None)), (2, Some(&2)));
     }
 
     #[test]

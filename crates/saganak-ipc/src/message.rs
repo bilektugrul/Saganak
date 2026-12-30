@@ -24,6 +24,10 @@ pub enum Message {
     Open {
         links: Vec<String>,
     },
+    /// Files the person picked in Explorer to send to a paired device.
+    Share {
+        files: Vec<String>,
+    },
     /// The person passed a bot check in the browser; its cookies and identity go back with the check's token.
     Verified {
         token: String,
@@ -565,6 +569,11 @@ mod tests {
         let mut open: Message = serde_json::from_str(text).unwrap();
         open.set_browser("Firefox".into());
         assert_eq!(serde_json::to_string(&open).unwrap(), text);
+        let text = r#"{"type":"share","files":["C:\\Tatil 1\\şğ.jpg"]}"#;
+        let share: Message = serde_json::from_str(text).unwrap();
+        let files = vec![r"C:\Tatil 1\şğ.jpg".to_owned()];
+        assert_eq!(share, Message::Share { files });
+        assert_eq!(serde_json::to_string(&share).unwrap(), text);
         let mut add: Message = serde_json::from_str(r#"{"type":"add","items":[],"browser":"Else"}"#).unwrap();
         add.set_browser("Firefox".into());
         assert!(matches!(add, Message::Add(a) if a.browser.as_deref() == Some("Firefox")));
