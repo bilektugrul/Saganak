@@ -36,7 +36,7 @@ import dev.saganak.storage.StorageManager
 import dev.saganak.ui.waiting
 import java.io.File
 
-class SaganakApp : Application() {
+open class SaganakApp : Application() {
     private var writtenIn = ""
 
     override fun attachBaseContext(base: Context) {

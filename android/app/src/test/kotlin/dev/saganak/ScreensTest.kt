@@ -26,7 +26,7 @@ private const val SENT = "tatil-videosu.mp4"
 /** Draws the app's own screens, on the core built for this computer, with made-up downloads. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = LIGHT)
+@Config(sdk = [35], application = ScreensApp::class, qualifiers = LIGHT)
 class ScreensTest {
 
     @get:Rule
