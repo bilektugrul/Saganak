@@ -496,10 +496,19 @@ impl DownloadService {
         let (Some(key), Some(engine)) = (inner.torrent_key(id), inner.torrent.engine()) else {
             return Vec::new();
         };
-        engine
+        let mut rows = engine
             .call(|reply| Command::Peers(key, reply))
             .await
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if rows.is_empty() || !inner.settings().torrent_peer_countries {
+            return rows;
+        }
+        let inner = Arc::clone(inner);
+        let work = tokio::task::spawn_blocking(move || {
+            inner.torrent.countries.tell(&mut rows);
+            rows
+        });
+        work.await.unwrap_or_default()
     }
 
     /// # Errors

@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use saganak_net::countries::Country;
 use tokio::time::Instant;
 
 use crate::TorrentError;
@@ -31,6 +32,8 @@ pub struct PeerRow {
     pub up_bps: u64,
     pub pieces: u32,
     pub errors: u32,
+    /// Not known to the engine; the service fills it in.
+    pub country: Option<Country>,
 }
 
 /// The totals of the last look at the peers, for their speeds.

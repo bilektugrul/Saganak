@@ -107,6 +107,7 @@ pub(crate) struct TorrentHub {
     pub asking: std::sync::atomic::AtomicBool,
     pub ip_filter: super::ipfilter::IpFilter,
     pub opened: super::mapping::Opened,
+    pub countries: super::countries::Countries,
     /// Torrents out of the engine while their files are renamed or moved.
     pub held: Mutex<HashMap<DownloadId, Arc<super::hold::HoldState>>>,
     /// Held while the public trackers are downloaded.
@@ -143,6 +144,7 @@ impl TorrentHub {
             asking: std::sync::atomic::AtomicBool::new(false),
             ip_filter: super::ipfilter::IpFilter::default(),
             opened: super::mapping::Opened::default(),
+            countries: super::countries::Countries::default(),
             held: Mutex::default(),
             fetching_trackers: tokio::sync::Mutex::default(),
         }

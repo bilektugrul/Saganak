@@ -5,6 +5,7 @@ mod api;
 mod asks;
 mod checks;
 mod coalesce;
+mod countries;
 mod disk;
 mod finished;
 mod gate;

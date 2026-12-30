@@ -540,6 +540,8 @@ pub struct Settings {
     pub torrent_ip_filter_trackers: bool,
     /// What "this session" counts from in a torrent's details.
     pub torrent_session_from: SessionFrom,
+    /// Tell the countries of peers in a torrent's details, from a table built into the app.
+    pub torrent_peer_countries: bool,
 }
 
 /// Whether the torrent port is opened on the router of a network Windows calls public.
@@ -717,6 +719,7 @@ impl Default for Settings {
             torrent_ip_filter_days: 7,
             torrent_ip_filter_trackers: false,
             torrent_session_from: SessionFrom::Opened,
+            torrent_peer_countries: true,
         }
     }
 }
