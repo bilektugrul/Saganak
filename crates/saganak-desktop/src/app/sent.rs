@@ -6,10 +6,11 @@ use saganak_domain::requests::{SentRequest, SentState};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, SharedString};
 
+use super::own_window::own;
 use super::requests::{RowTexts, when};
 use super::{Presenter, keep_rows};
 use crate::calendar::Names;
-use crate::{AppWindow, DevicesState, RequestsState, SentRow};
+use crate::{AppWindow, DevicesState, RequestsState, RequestsWindow, SentRow};
 
 const WAITS_FOR_DEVICE: i32 = 1;
 
@@ -42,18 +43,19 @@ pub fn sent_row(s: &SentRequest, t: &RowTexts<'_>) -> SentRow {
 }
 
 impl Presenter {
-    pub(super) fn paint_sent(&self, w: &AppWindow, names: &Names, now: i64) {
+    pub(super) fn paint_sent(&self, main: &AppWindow, names: &Names, now: i64) {
+        let all = self.service.sent();
+        self.paint_blocked(&main.global(), &all);
+        let Some(w) = own::<RequestsWindow>() else { return };
         let t = RowTexts {
             texts: &texts(),
             names,
             now,
         };
-        let all = self.service.sent();
         let links = all.iter().filter(|r| r.offer.is_none());
         let rows = links.map(|r| sent_row(r, &t)).collect();
         let st = w.global::<RequestsState>();
         keep_rows(&st.get_sent(), rows, |m| st.set_sent(m));
-        self.paint_blocked(&w.global(), &all);
     }
 
     /// Says when a device can't connect to this computer.

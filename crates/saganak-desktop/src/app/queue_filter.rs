@@ -12,12 +12,11 @@ impl Presenter {
         self.settings.borrow().queues.iter().map(|q| q.name.clone()).collect()
     }
 
-    /// The named queues for the sidebar and the "Move to queue" menu; a filter on a removed queue is dropped.
-    pub(super) fn paint_queues(&self, w: &AppWindow) {
-        let names = self.queue_names();
+    /// The queues as the entries of a menu, the main one first.
+    pub(super) fn queue_entries(&self) -> ModelRc<MenuEntry> {
         let icon = slint::Image::load_from_svg_data(include_bytes!("../../ui/icons/list.svg")).unwrap_or_default();
         let entries: Vec<MenuEntry> = std::iter::once(texts().get("queue_main", &[]))
-            .chain(names.iter().cloned())
+            .chain(self.queue_names())
             .enumerate()
             .map(|(i, text)| MenuEntry {
                 id: format!("queue:{i}").into(),
@@ -26,7 +25,13 @@ impl Presenter {
                 ..MenuEntry::default()
             })
             .collect();
-        w.set_queue_entries(ModelRc::new(VecModel::from(entries)));
+        ModelRc::new(VecModel::from(entries))
+    }
+
+    /// The named queues for the sidebar and the "Move to queue" menu; a filter on a removed queue is dropped.
+    pub(super) fn paint_queues(&self, w: &AppWindow) {
+        let names = self.queue_names();
+        w.set_queue_entries(self.queue_entries());
         w.set_queue_names(ModelRc::new(VecModel::from(
             names.iter().map(SharedString::from).collect::<Vec<_>>(),
         )));

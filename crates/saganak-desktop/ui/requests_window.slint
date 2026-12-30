@@ -1,0 +1,106 @@
+import { Palette } from "std-widgets.slint";
+import { Locale, Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { DialogBox, KeyFrame, MenuEntry, MenuKeys } from "components.slint";
+import { RequestsPane, OfferOptions, RequestsState } from "requests.slint";
+
+/// What the browser and the paired devices sent, with the dialogs that belong to it.
+export component RequestsWindow inherits Window {
+    in property <[MenuEntry]> queues;
+    callback cancelled();
+    callback window-key(string);
+    out property <bool> boxed: RequestsState.confirm-reject-all || RequestsState.options-open;
+    callback boxed-changed();
+    changed boxed => { root.boxed-changed(); }
+    out property <length> first-width: 900px;
+    out property <length> first-height: 560px;
+    out property <length> least-width: 560px;
+    out property <length> least-height: 400px;
+    title: @tr("Requests");
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: root.first-width;
+    preferred-height: root.first-height;
+    min-width: root.least-width;
+    min-height: root.least-height;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    /// Gives the keys back to the requests.
+    public function restore-focus() {
+        frame.focus();
+    }
+    /// Answers every open question with no and closes the menus.
+    public function leave-questions() {
+        RequestsState.confirm-reject-all = false;
+        RequestsState.options-open = false;
+        MenuKeys.left += 1;
+    }
+    pure function request-key(text: string, ctrl: bool, shift: bool) -> string {
+        if (ctrl && (text == "z" || text == "Z")) { return "undo"; }
+        // The waiting requests are out of sight then.
+        if (RequestsState.history) { return ""; }
+        if (text == Key.UpArrow) { return shift ? "up-extend" : "up"; }
+        if (text == Key.DownArrow) { return shift ? "down-extend" : "down"; }
+        if (text == Key.Home) { return shift ? "home-extend" : "home"; }
+        if (text == Key.End) { return shift ? "end-extend" : "end"; }
+        if (ctrl && (text == "a" || text == "A")) { return "all"; }
+        if (text == Key.Return) { return !ctrl ? "accept" : shift ? "accept-all" : "options"; }
+        if (text == Key.Delete) { return "reject"; }
+        return "";
+    }
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
+    forward-focus: frame;
+    frame := KeyFrame {
+        width: 100%;
+        height: 100%;
+        focus-on-click: true;
+        boxed: root.boxed;
+        goes-on: true;
+        cancelled => { root.cancelled(); }
+        window-key(action) => { root.window-key(action); }
+        own-key(e) => {
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                frame.focus();
+                RequestsState.menu-asked += 1;
+                return EventResult.accept;
+            }
+            let key = root.request-key(e.text, e.modifiers.control, e.modifiers.shift);
+            if (key == "") {
+                RequestsState.key("other");
+                return EventResult.reject;
+            }
+            frame.focus();
+            if (!e.repeat || e.text == Key.UpArrow || e.text == Key.DownArrow) { RequestsState.key(key); }
+            return EventResult.accept;
+        }
+        RequestsPane {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            queues: root.queues;
+        }
+    }
+    if RequestsState.options-open: OfferOptions { }
+    if RequestsState.confirm-reject-all: DialogBox {
+        title: @tr("Reject all requests?");
+        confirm-text: @tr("Reject all");
+        danger: true;
+        accept => {
+            RequestsState.confirm-reject-all = false;
+            RequestsState.reject-all();
+        }
+        cancel => { RequestsState.confirm-reject-all = false; }
+        Text {
+            text: @tr("{n} request will be rejected. Nothing is downloaded." | "{n} requests will be rejected. Nothing is downloaded." % RequestsState.count);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+        }
+    }
+}

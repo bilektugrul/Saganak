@@ -23,7 +23,7 @@ import { SendState, SendFile } from "send_detail.slint";
 import { StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogMenu, LogState, LogRow } from "logs.slint";
-import { RequestsPane, OfferOptions, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
+import { RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
 import { RuleColumn, RuleCell, RuleRow } from "network_rules.slint";
 import { SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
 import { DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
@@ -34,6 +34,7 @@ export { TrayIcon, TrayEntry } from "tray.slint";
 import { AddWindow } from "add_window.slint";
 import { SettingsWindow } from "settings_window.slint";
 import { LogsWindow } from "logs_window.slint";
+import { RequestsWindow } from "requests_window.slint";
 import { StatsWindow } from "stats_window.slint";
 import { UpdateWindow, UpdateState, NoteLine } from "update_window.slint";
 import { FirewallDialog } from "firewall.slint";
@@ -43,7 +44,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { AddWindow, LogsWindow, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow, UpdateState, NoteLine, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, SendFilesState, SendFileRow, SendDeviceRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, FactCell, SendState, SendFile, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, RuleColumn, RuleCell, RuleRow, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
+export { AddWindow, LogsWindow, RequestsWindow, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow, UpdateState, NoteLine, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, SendFilesState, SendFileRow, SendDeviceRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, FactCell, SendState, SendFile, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, RuleColumn, RuleCell, RuleRow, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";
@@ -72,15 +73,12 @@ export component AppWindow inherits Window {
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
     changed system-dark => { root.system-theme-changed(); }
-    // 0 downloads, 4 requests; the numbers between were the statistics, the logs and the settings, which have windows of
-    // their own now.
+    // 0 downloads; the others have windows of their own now.
     in-out property <int> section: 0;
-    callback section-changed();
     /// Opens the settings at this category, or where they were left for -1.
     callback settings-asked(int);
     callback share-asked();
     changed section => {
-        root.section-changed();
         root.restore-focus();
         root.layout-changed();
     }
@@ -338,22 +336,7 @@ export component AppWindow inherits Window {
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm
         || DiagnoseState.open || ExtensionState.open || ShareAskState.open
         || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.quit-sending > 0 || root.firewall-ask || root.links-ask;
-    property <bool> section-modal: StreamState.confirm-merge
-        || RequestsState.confirm-reject-all || RequestsState.options-open;
-
-    pure function request-key(text: string, ctrl: bool, shift: bool) -> string {
-        if (ctrl && (text == "z" || text == "Z")) { return "undo"; }
-        // The waiting requests are out of sight then.
-        if (RequestsState.history) { return ""; }
-        if (text == Key.UpArrow) { return shift ? "up-extend" : "up"; }
-        if (text == Key.DownArrow) { return shift ? "down-extend" : "down"; }
-        if (text == Key.Home) { return shift ? "home-extend" : "home"; }
-        if (text == Key.End) { return shift ? "end-extend" : "end"; }
-        if (ctrl && (text == "a" || text == "A")) { return "all"; }
-        if (text == Key.Return) { return !ctrl ? "accept" : shift ? "accept-all" : "options"; }
-        if (text == Key.Delete) { return "reject"; }
-        return "";
-    }
+    property <bool> section-modal: StreamState.confirm-merge;
 
     forward-focus: keys;
     keys := FocusScope {
@@ -373,7 +356,8 @@ export component AppWindow inherits Window {
                 if (k == "4" || k == ",") { root.settings-asked(-1); return accept; }
                 if (k == "2") { root.window-key("show-stats"); return accept; }
                 if (k == "3") { root.window-key("show-logs"); return accept; }
-                if (k == "1" || k == "5") { root.section = k.to-float() - 1; return accept; }
+                if (k == "5") { root.window-key("show-requests"); return accept; }
+                if (k == "1") { root.restore-focus(); return accept; }
                 if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
                 if (k == "-") { root.window-key("zoom-out"); return accept; }
                 if (k == "0") { root.window-key("zoom-reset"); return accept; }
@@ -382,21 +366,6 @@ export component AppWindow inherits Window {
                 if (k == "q") { root.window-key("quit"); return accept; }
                 if (e.modifiers.shift && k == "p") { root.window-key("pause-all"); return accept; }
                 if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
-            }
-            if (root.section == 4) {
-                if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
-                    keys.focus();
-                    RequestsState.menu-asked += 1;
-                    return accept;
-                }
-                let key = root.request-key(e.text, e.modifiers.control, e.modifiers.shift);
-                if (key == "") {
-                    RequestsState.key("other");
-                    return reject;
-                }
-                keys.focus();
-                if (!e.repeat || e.text == Key.UpArrow || e.text == Key.DownArrow) { RequestsState.key(key); }
-                return accept;
             }
             if (root.section != 0) { return reject; }
             if (e.modifiers.alt && !e.modifiers.control && (e.text == Key.UpArrow || e.text == Key.DownArrow)) {
@@ -443,7 +412,6 @@ export component AppWindow inherits Window {
                 category-counts: root.category-counts;
                 queue-counts: root.queue-counts;
                 filter-entries: root.filter-entries;
-                open(s) => { root.section = s; }
                 open-window(name) => { root.window-key(name); }
                 open-settings => { root.settings-asked(-1); }
                 open-share => { root.share-asked(); }
@@ -463,11 +431,6 @@ export component AppWindow inherits Window {
                 width: parent.width - root.side-width;
                 height: parent.height - status.height;
                 background: Theme.surface;
-            if root.section == 4: RequestsPane {
-                width: parent.width;
-                height: parent.height;
-                queues: root.queue-entries;
-            }
             area := Rectangle {
                 visible: root.section == 0;
                 width: parent.width;
@@ -554,7 +517,7 @@ export component AppWindow inherits Window {
                     sort-header(c) => { root.sort-header(c); }
                     clipboard-url: root.clipboard-url;
                     requests-waiting: RequestsState.count;
-                    open-requests => { root.section = 4; }
+                    open-requests => { root.window-key("show-requests"); }
                     open-detail(id) => { root.selected-id = id; }
                     toggle-select(id) => { root.toggle-select(id); }
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }
@@ -645,8 +608,7 @@ export component AppWindow inherits Window {
             status := StatusBar {
                 y: parent.height - self.height;
                 width: parent.width;
-                count: root.section == 4 && RequestsState.count > 0 ? @tr("{n} request is waiting" | "{n} requests are waiting" % RequestsState.count)
-                    : root.section == 0 && root.selected-count > 0 ? @tr("{} selected", root.selected-count) + " · " + root.selected-size
+                count: root.section == 0 && root.selected-count > 0 ? @tr("{} selected", root.selected-count) + " · " + root.selected-size
                     : root.section == 0 && root.status-filter == 5 && root.deleted-count > 0
                         ? @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count)
                     : root.status-count;
@@ -804,24 +766,6 @@ export component AppWindow inherits Window {
         }
         Text {
             text: @tr("All {n} record is deleted for good. Files are not touched." | "All {n} records are deleted for good. Files are not touched." % root.empty-count);
-            wrap: word-wrap;
-            color: Theme.on-surface-variant;
-            font-size: Type.body;
-        }
-    }
-
-    if RequestsState.options-open: OfferOptions { }
-    if RequestsState.confirm-reject-all: DialogBox {
-        title: @tr("Reject all requests?");
-        confirm-text: @tr("Reject all");
-        danger: true;
-        accept => {
-            RequestsState.confirm-reject-all = false;
-            RequestsState.reject-all();
-        }
-        cancel => { RequestsState.confirm-reject-all = false; }
-        Text {
-            text: @tr("{n} request will be rejected. Nothing is downloaded." | "{n} requests will be rejected. Nothing is downloaded." % RequestsState.count);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.body;

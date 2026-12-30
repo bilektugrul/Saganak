@@ -1,5 +1,7 @@
 //! The tray menu's entries and what they do, the live tooltip and quitting.
 
+use std::rc::Rc;
+
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::format;
 use saganak_i18n::texts;
@@ -53,13 +55,10 @@ impl Presenter {
         tray_menu::items(&self.tray_labels(), &state)
     }
 
-    pub(super) fn tray_command(&self, cmd: Command) {
+    pub(super) fn tray_command(self: &Rc<Self>, cmd: Command) {
         match cmd {
             Command::Show => self.show_window(),
-            Command::Requests => {
-                self.show_window();
-                self.open_requests(None);
-            }
+            Command::Requests => self.open_requests(),
             Command::AddFromClipboard => {
                 self.show_window();
                 if let Some(w) = self.window() {
@@ -119,12 +118,14 @@ impl Presenter {
 
     /// A click on a notification: shows the window with the download it was about chosen and in view, or the
     /// requests.
-    pub(super) fn open_notified(&self) {
-        self.show_window();
+    pub(super) fn open_notified(self: &Rc<Self>) {
         match crate::notifier::last_notified() {
-            Some(Subject::Download(id)) if self.download(id).is_some() => self.show_download(id),
-            Some(Subject::Requests) => self.open_requests(None),
-            _ => {}
+            Some(Subject::Requests) => self.open_requests(),
+            Some(Subject::Download(id)) if self.download(id).is_some() => {
+                self.show_window();
+                self.show_download(id);
+            }
+            _ => self.show_window(),
         }
     }
 

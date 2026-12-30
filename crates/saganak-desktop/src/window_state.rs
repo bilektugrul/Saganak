@@ -17,6 +17,7 @@ pub const MAIN: &str = "desktop.window";
 pub const SETTINGS: &str = "desktop.settings";
 pub const STATS: &str = "desktop.stats";
 pub const LOGS: &str = "desktop.logs";
+pub const REQUESTS: &str = "desktop.requests";
 pub const MINI: &str = "desktop.mini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -266,11 +267,6 @@ fn closed_groups(w: &crate::AppWindow) -> u32 {
     .fold(0, |mask, (folded, bit)| mask | u32::from(*folded) << bit)
 }
 
-/// The page the app opens on; the others that may have been kept have windows of their own now.
-const fn section_at_start(kept: i32, requests: i32) -> i32 {
-    if kept == 4 && requests > 0 { kept } else { 0 }
-}
-
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
 pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     let layout = db
@@ -284,8 +280,6 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     window.set_details_height(layout.details_height.max(160.0));
     window.set_details_width(layout.details_width.max(320.0));
     window.set_details_right(layout.details_right);
-    let requests = window.global::<crate::RequestsState>().get_count();
-    window.set_section(section_at_start(layout.section, requests));
     if layout.status_filter != 0 {
         window.invoke_set_status(layout.status_filter);
     }
@@ -387,9 +381,7 @@ mod tests {
     use saganak_domain::settings::{ListColumn, ListDensity, Settings};
     use saganak_store::Database;
 
-    use super::{
-        Layout, MAIN, MINI, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save, section_at_start,
-    };
+    use super::{Layout, MAIN, MINI, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save};
 
     #[test]
     fn a_new_install_starts_with_the_normal_density() {
@@ -435,17 +427,6 @@ mod tests {
         let old: Layout = serde_json::from_str(r#"{"list_width":512.0,"details_open":false,"section":3}"#).unwrap();
         assert_eq!((old.details_open, old.section, old.closed_groups), (false, 3, 0));
         assert_eq!(old.details_height.to_bits(), 236_f32.to_bits());
-    }
-
-    #[test]
-    fn a_kept_page_opens_again_unless_it_is_gone() {
-        let opened: Vec<i32> = (-1..6).map(|kept| section_at_start(kept, 2)).collect();
-        assert_eq!(
-            opened,
-            [0, 0, 0, 0, 0, 4, 0],
-            "the statistics, the logs and the settings are no pages any more"
-        );
-        assert_eq!(section_at_start(4, 0), 0, "no requests are left");
     }
 
     #[test]

@@ -121,6 +121,25 @@ pub fn is_active(window: &slint::Window) -> bool {
     hwnd(window).is_some_and(|hwnd| front as isize == hwnd)
 }
 
+/// The window the person works in now, of whichever app.
+pub fn front() -> Option<isize> {
+    // SAFETY: a plain call without arguments.
+    let front = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    Some(front as isize).filter(|front| *front != 0)
+}
+
+/// Gives the keys back to a window that was in front before; one that is gone, hidden or minimized stays as it is.
+pub fn give_front(hwnd: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible};
+    let h = hwnd as windows_sys::Win32::Foundation::HWND;
+    // SAFETY: the system checks the handle, also one of a window that is gone.
+    unsafe {
+        if IsWindow(h) != 0 && IsWindowVisible(h) != 0 && IsIconic(h) == 0 {
+            SetForegroundWindow(h);
+        }
+    }
+}
+
 /// Whether a full-screen app, a game or a presentation is on screen.
 pub fn busy_full_screen() -> bool {
     use windows_sys::Win32::UI::Shell::{

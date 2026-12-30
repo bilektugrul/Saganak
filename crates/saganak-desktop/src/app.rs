@@ -1478,7 +1478,9 @@ impl Presenter {
         let on = self.on();
         crate::menu_keys::install(&w.global());
         Self::connect_list(w, &on);
-        Self::connect_requests(w, &on);
+        let ds = w.global::<crate::DevicesState>();
+        bind!(ds, &on, on_blocked_later, |p| p.put_off_blocked());
+        bind!(ds, &on, on_blocked_allow, |p| p.allow_blocked());
         bind!(w, &on, on_open_sending, |p| p.open_sending());
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
@@ -1571,8 +1573,7 @@ impl Presenter {
         bind!(w, &on, on_ending_now, |p| p.end_action(true));
     }
 
-    fn connect_requests(w: &AppWindow, on: &On) {
-        let st = w.global::<crate::RequestsState>();
+    fn connect_requests(st: &crate::RequestsState<'_>, on: &On) {
         bind!(st, on, on_clicked, |p, id: i32, c: bool, s: bool| p.request_clicked(
             requests::id_of(id),
             c,
@@ -1582,9 +1583,6 @@ impl Presenter {
         bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
         bind!(st, on, on_send_files, |p| p.choose_files_to_send());
-        let ds = w.global::<crate::DevicesState>();
-        bind!(ds, on, on_blocked_later, |p| p.put_off_blocked());
-        bind!(ds, on, on_blocked_allow, |p| p.allow_blocked());
         bind!(st, on, on_restore, |p, id: i32| p
             .service
             .restore_request(requests::id_of(id)));
@@ -1997,10 +1995,6 @@ impl Presenter {
             &value
         ));
         bind!(w, on, on_selected_changed, |p| p.selected_changed());
-        bind!(w, on, on_section_changed, |p| {
-            p.requests_tick();
-            p.ask_for_answers();
-        });
         bind!(w, on, on_settings_asked, |p, category: i32| p
             .open_settings(Some(category).filter(|c| *c >= 0)));
         bind!(w, on, on_share_asked, |p| p.show_share());

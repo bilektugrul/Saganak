@@ -1,8 +1,9 @@
-//! The incoming requests page: shows what waits and what was answered, and carries out the answers.
+//! The incoming requests window: shows what waits and what was answered, and carries out the answers.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use saganak_domain::download::StorageKind;
@@ -13,13 +14,16 @@ use saganak_service::requests::UNDO_MS;
 use saganak_service::{AcceptHow, AcceptQueue, Accepted, OfferedFile, RequestPayload};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 
+use super::desktop::when_ready;
+use super::own_window::{self, Follows, Stay, follow, let_go, own, stay, take_away};
 use super::pick::{Ask, pick};
 use super::undo::{SnackAction, WAIT};
 use super::{Presenter, keep_rows, later};
 use crate::adding::{Request, now_ms};
 use crate::calendar::{self, Names};
+use crate::os::is_active;
 use crate::selection::{Move, Pick, Selection};
-use crate::{AnsweredRow, RequestRow, RequestsState, list};
+use crate::{AnsweredRow, LogsWindow, RequestRow, RequestsState, RequestsWindow, SettingsWindow, StatsWindow, list};
 
 /// How many links of a request are named before and after it is unfolded.
 const FOLDED: usize = 3;
@@ -65,10 +69,12 @@ struct Page {
     order: Vec<RequestId>,
     /// Which of them are chosen.
     selection: Selection<RequestId>,
-    /// When the page opened by itself, or another key was pressed soon after that.
+    /// When the window opened by itself, or another key was pressed soon after that.
     guard: Option<Instant>,
-    /// The page opened by itself, so the last answer goes back to the downloads.
-    go_back: bool,
+    /// The window opened by itself, so the last answer closes it.
+    by_itself: bool,
+    /// What was in front when it did.
+    came_from: Option<isize>,
     /// How many bytes more the files of a request need than there is room for.
     no_room: BTreeMap<RequestId, u64>,
     /// When the free space was read.
@@ -77,13 +83,67 @@ struct Page {
     options: Option<(RequestId, Option<PathBuf>)>,
 }
 
-/// What the page tells about the last answer.
+/// Where the window is when a request comes from the browser.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Closed,
+    Away,
+    Behind,
+    Front,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Arrival {
+    /// Only the notification and the number tell of it.
+    Tell,
+    /// The person is at another request, which stays chosen.
+    Stay,
+    Show {
+        by_itself: bool,
+    },
+}
+
+fn arrival(place: Place, busy: bool, at_another: bool) -> Arrival {
+    match place {
+        _ if busy => Arrival::Tell,
+        Place::Front if at_another => Arrival::Stay,
+        _ => Arrival::Show {
+            by_itself: place == Place::Closed,
+        },
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leave {
+    No,
+    Close,
+    Tray,
+}
+
+/// What becomes of the window once nothing waits in it; `held` while something in it still needs it.
+fn leave(stay: Stay, by_itself: bool, held: bool) -> Leave {
+    match stay {
+        _ if held => Leave::No,
+        Stay::Visiting => Leave::Tray,
+        _ if by_itself => Leave::Close,
+        _ => Leave::No,
+    }
+}
+
+/// What the window tells about the last answer.
 #[derive(Default)]
 struct Notice {
     text: String,
     /// The rejected requests that Undo brings back.
     undo: Vec<RequestId>,
     timer: Option<slint::Timer>,
+}
+
+fn take_notice() -> Notice {
+    if let Some(w) = own::<RequestsWindow>() {
+        RequestsState::get(&w).set_notice_shown(false);
+    }
+    NOTICE.take()
 }
 
 fn can_undo() -> bool {
@@ -93,8 +153,8 @@ fn can_undo() -> bool {
 /// How long the free space that was read is good for.
 const PLACE_KEPT: Duration = Duration::from_secs(10);
 
-/// How long Enter and Delete do nothing after the page opened by itself, as they may have been meant for what the person
-/// was typing.
+/// How long Enter, Delete and Escape do nothing after the window opened by itself, as they may have been meant for what
+/// the person was typing.
 const GUARD: Duration = Duration::from_millis(500);
 
 fn guarded(since: Option<Instant>, now: Instant) -> bool {
@@ -268,25 +328,132 @@ fn like_kept(mut row: RequestRow, kept: Option<RequestRow>) -> RequestRow {
     row
 }
 
+impl Follows for RequestsWindow {
+    fn make(p: &Rc<Presenter>) -> Option<Self> {
+        let w = Self::new().ok()?;
+        p.connect_requests_window(&w);
+        Some(w)
+    }
+
+    fn renew(&self, p: &Presenter) {
+        p.devices_changed();
+        p.requests_changed();
+    }
+
+    fn leave_questions(&self) {
+        self.invoke_leave_questions();
+    }
+}
+
 impl Presenter {
+    pub(super) fn open_requests(self: &Rc<Self>) {
+        PAGE.with_borrow_mut(|p| p.by_itself = false);
+        self.show_own::<RequestsWindow>(true);
+        // Devices that were off while this one asked may have answered meanwhile.
+        self.service.refresh_sent();
+    }
+
+    pub(super) fn dress_requests_window(&self, w: &RequestsWindow) {
+        w.invoke_paint_widgets(self.dress_window(&w.global(), &w.global()));
+        w.set_queues(self.queue_entries());
+    }
+
+    fn connect_requests_window(self: &Rc<Self>, w: &RequestsWindow) {
+        crate::menu_keys::install(&w.global());
+        follow(w);
+        Self::connect_requests(&w.global(), &self.on());
+        w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));
+        w.on_boxed_changed(|| later(|p| p.leave_answered()));
+        w.on_cancelled(|| super::with_presenter(|p| p.cancel_requests()));
+        w.window().on_close_requested(|| {
+            later(|p| p.close_requests());
+            slint::CloseRequestResponse::KeepWindowShown
+        });
+    }
+
+    /// Escape and Ctrl+W, which may have been meant for what the person was typing.
+    fn cancel_requests(&self) {
+        if !PAGE.with_borrow(|p| guarded(p.guard, Instant::now())) {
+            self.close_requests();
+        }
+    }
+
+    #[allow(clippy::unused_self)]
+    fn close_requests(&self) {
+        let Some(w) = own::<RequestsWindow>() else { return };
+        take_notice();
+        let_go(w);
+        PAGE.with_borrow_mut(|p| {
+            p.links.clear();
+            p.options = None;
+            p.place_read = None;
+            p.by_itself = false;
+            p.came_from = None;
+        });
+    }
+
+    /// Lets the window go once the last answer is given, when nobody but a request opened it.
+    pub(super) fn leave_answered(&self) {
+        let Some(w) = own::<RequestsWindow>() else { return };
+        let (empty, by_itself) = PAGE.with_borrow(|p| (p.order.is_empty(), p.by_itself));
+        let held = !empty || can_undo() || w.get_boxed() || super::pick::is_over(w.window());
+        let leave = leave(stay::<RequestsWindow>(), by_itself, held);
+        if leave == Leave::No {
+            return;
+        }
+        let notice = take_notice();
+        let before = PAGE.with_borrow_mut(|p| p.came_from.take());
+        if let Some(before) = before.filter(|_| is_active(w.window())) {
+            crate::os::give_front(before);
+        }
+        if leave == Leave::Close {
+            self.close_requests();
+        } else {
+            take_away::<RequestsWindow>();
+        }
+        if !notice.text.is_empty() {
+            self.tell_in_main(&notice.text);
+        }
+    }
+
     pub(super) fn requests_changed(&self) {
         let list = self.service.requests();
-        let now = now_ms();
+        let waiting = list.iter().filter(|r| r.state == RequestState::Waiting);
+        let order: Vec<RequestId> = waiting.map(|r| r.id).collect();
+        let count = i32::try_from(order.len()).unwrap_or(i32::MAX);
+        let same = PAGE.with_borrow_mut(|page| {
+            page.links.retain(|id, _| order.contains(id));
+            page.no_room.retain(|id, _| order.contains(id));
+            page.unfolded.retain(|id| order.contains(id));
+            let old = std::mem::replace(&mut page.order, order.clone());
+            keep_chosen(&mut page.selection, &old, &order);
+            old == order
+        });
+        if let Some(main) = self.window() {
+            RequestsState::get(&main).set_count(count);
+        }
+        let seen = !own_window::unseen::<RequestsWindow>();
+        if let Some(w) = own::<RequestsWindow>().filter(|_| seen) {
+            self.paint_requests(&RequestsState::get(&w), &list);
+            if !same && !w.get_boxed() {
+                w.invoke_restore_focus();
+            }
+        }
+        self.leave_answered();
+    }
+
+    fn paint_requests(&self, st: &RequestsState<'_>, list: &[IncomingRequest]) {
         let names = Names::new(&texts());
         let t = RowTexts {
             texts: &texts(),
             names: &names,
-            now,
+            now: now_ms(),
         };
         let (waiting, answered): (Vec<_>, Vec<_>) = list.iter().partition(|r| r.state == RequestState::Waiting);
-        let order: Vec<RequestId> = waiting.iter().map(|r| r.id).collect();
-        let (rows, old) = PAGE.with_borrow_mut(|page| {
-            page.links.retain(|id, _| order.contains(id));
-            page.no_room.retain(|id, _| order.contains(id));
-            page.unfolded.retain(|id| order.contains(id));
+        let rows: Vec<RequestRow> = PAGE.with_borrow_mut(|page| {
             let state = self.state.borrow();
             let known: HashSet<&str> = state.items.iter().map(|d| d.url.as_str()).collect();
-            let rows: Vec<RequestRow> = waiting
+            waiting
                 .iter()
                 .map(|r| {
                     if page.links.get(&r.id).is_none_or(|l| l.received_at != r.received_at) {
@@ -302,39 +469,24 @@ impl Presenter {
                     }
                     row
                 })
-                .collect();
-            let old = std::mem::replace(&mut page.order, order.clone());
-            keep_chosen(&mut page.selection, &old, &order);
-            (rows, old)
+                .collect()
         });
         let answered = answered.iter().map(|r| answered_row(r, &t)).collect();
-        let Some(w) = self.window() else { return };
-        let st = RequestsState::get(&w);
-        let same = old == order;
         let kept = st.get_waiting();
-        let rows = rows
+        let rows: Vec<RequestRow> = rows
             .into_iter()
             .enumerate()
             .map(|(i, row)| like_kept(row, kept.row_data(i)))
             .collect();
+        st.set_count(i32::try_from(rows.len()).unwrap_or(i32::MAX));
         keep_rows(&kept, rows, |m| st.set_waiting(m));
         keep_rows(&st.get_answered(), answered, |m| st.set_answered(m));
-        st.set_count(i32::try_from(order.len()).unwrap_or(i32::MAX));
-        self.paint_chosen(&st);
-        if !same && w.get_section() == 4 && !w.get_modal_open() {
-            w.invoke_restore_focus();
-        }
-        self.paint_status_line();
-        let leaves = order.is_empty() && !can_undo();
-        if leaves && PAGE.with_borrow_mut(|p| std::mem::take(&mut p.go_back)) && w.get_section() == 4 {
-            w.set_section(0);
-            self.pass_notice_on();
-        }
+        self.paint_chosen(st);
     }
 
     /// Says what became of an answer, with Undo for the requests in `undo`.
     fn note(&self, text: String, undo: Vec<RequestId>) {
-        let shown = self.window().filter(|w| w.get_section() == 4);
+        let shown = own::<RequestsWindow>().filter(|w| w.window().is_visible());
         let Some(w) = shown else {
             self.tell_in_main(&text);
             return;
@@ -356,33 +508,18 @@ impl Presenter {
         });
     }
 
-    fn take_notice(&self) -> Notice {
-        if let Some(w) = self.window() {
-            RequestsState::get(&w).set_notice_shown(false);
-        }
-        NOTICE.take()
-    }
-
     fn note_over(&self) {
-        self.take_notice();
-        self.requests_changed();
+        take_notice();
+        self.leave_answered();
     }
 
     pub(super) fn undo_notice(&self) {
-        for id in self.take_notice().undo {
+        for id in take_notice().undo {
             self.service.restore_request(id);
         }
     }
 
-    /// Tells in the main window what the page was still telling as it went.
-    fn pass_notice_on(&self) {
-        let notice = self.take_notice();
-        if !notice.text.is_empty() && notice.undo.is_empty() {
-            self.tell_in_main(&notice.text);
-        }
-    }
-
-    /// Says it there unless a delete waits behind its Undo, which another message would carry out.
+    /// Says it in the main window, unless a delete waits behind its Undo, which another message would carry out.
     fn tell_in_main(&self, text: &str) {
         let free = self.state.borrow().snack != SnackAction::Delete;
         if free && super::desktop::shown() {
@@ -390,7 +527,7 @@ impl Presenter {
         }
     }
 
-    /// Marks the chosen requests and tells the page about them.
+    /// Marks the chosen requests and tells the window about them.
     fn paint_chosen(&self, st: &RequestsState<'_>) {
         let (order, chosen) = PAGE.with_borrow(|p| (p.order.clone(), p.selection.clone()));
         let rows = st.get_waiting();
@@ -439,7 +576,7 @@ impl Presenter {
         self.rt.spawn_blocking(move || {
             let free = service.free_space(&dir);
             later(move |p| {
-                if let Some(w) = p.window() {
+                if let Some(w) = own::<RequestsWindow>() {
                     let st = RequestsState::get(&w);
                     st.set_place(dir.display().to_string().into());
                     st.set_free(free.map_or_default(|b| p.bytes(b)).into());
@@ -450,7 +587,7 @@ impl Presenter {
 
     fn choose_requests(&self, change: impl FnOnce(&mut Selection<RequestId>, &[RequestId])) {
         PAGE.with_borrow_mut(|p| change(&mut p.selection, &p.order));
-        if let Some(w) = self.window() {
+        if let Some(w) = own::<RequestsWindow>() {
             self.paint_chosen(&RequestsState::get(&w));
         }
     }
@@ -479,54 +616,67 @@ impl Presenter {
         }
     }
 
-    /// Keeps the times and the Undo buttons right while the page is shown.
+    /// Keeps the times and the Undo buttons right while the window is seen.
     pub(super) fn requests_tick(&self) {
-        if self.window().is_some_and(|w| w.get_section() == 4) {
+        if !own_window::unseen::<RequestsWindow>() {
             self.requests_changed();
-        } else {
-            PAGE.with_borrow_mut(|p| p.go_back = false);
         }
     }
 
-    /// Shows the page unless something is open over the window; false when it is.
-    pub(super) fn open_requests(&self, focus: Option<RequestId>) -> bool {
-        self.requests_changed();
-        let Some(w) = self.window().filter(|w| !dialog_open(w)) else {
-            return false;
-        };
-        w.set_section(4);
-        if let Some(id) = focus.filter(|id| PAGE.with_borrow(|p| p.order.contains(id))) {
-            RequestsState::get(&w).set_history(false);
-            self.choose_requests(|s, order| s.pick(order, id, Pick::Only));
-        }
-        true
+    /// Whether the person is at a question or a form, which a request must not cover.
+    fn asking(&self) -> bool {
+        own::<RequestsWindow>().is_some_and(|w| w.get_boxed() || super::pick::is_over(w.window()))
+            || self.window().is_some_and(|w| is_active(w.window()) && dialog_open(&w))
+            || own::<SettingsWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
+            || own::<StatsWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
+            || own::<LogsWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
+            || self.adding.window().is_some_and(|w| is_active(w.window()))
     }
 
     /// Shows what the browser extension sent, unless that would get in the way.
-    pub fn request_arrived(&self, ids: &[RequestId]) {
-        let Some(w) = self.window() else { return };
-        let active = crate::os::is_active(w.window());
-        if !active {
-            if crate::os::busy_full_screen() || self.settings_asking() {
+    pub fn request_arrived(self: &Rc<Self>, ids: &[RequestId]) {
+        self.requests_changed();
+        let place = match own::<RequestsWindow>() {
+            None => Place::Closed,
+            Some(w) if !w.window().is_visible() => Place::Away,
+            Some(w) if is_active(w.window()) => Place::Front,
+            Some(_) => Place::Behind,
+        };
+        let busy = self.asking() || (place != Place::Front && crate::os::busy_full_screen());
+        let at_another = PAGE.with_borrow(|p| {
+            p.selection
+                .focus
+                .is_some_and(|id| p.order.contains(&id) && !ids.contains(&id))
+        });
+        let by_itself = match arrival(place, busy, at_another) {
+            Arrival::Show { by_itself } => by_itself,
+            Arrival::Stay => return,
+            Arrival::Tell => {
                 if let Some(r) = ids.last().and_then(|id| self.service.request(*id)) {
                     crate::notifier::tell_request(&texts(), &r, waiting_count());
                 }
                 return;
             }
-            self.show_window();
-        }
-        let looking = w.get_section() == 4;
-        let focused = id_of(RequestsState::get(&w).get_focused());
-        let at_another = PAGE.with_borrow(|p| p.order.contains(&focused)) && !ids.contains(&focused);
-        if active && looking && at_another {
+        };
+        let front = crate::os::front().filter(|_| place != Place::Front);
+        let Some(w) = self.show_own::<RequestsWindow>(false) else {
             return;
-        }
-        if self.open_requests(ids.last().copied()) {
-            PAGE.with_borrow_mut(|p| {
-                p.guard = Some(Instant::now());
-                p.go_back |= !looking;
+        };
+        RequestsState::get(&w).set_history(false);
+        PAGE.with_borrow_mut(|p| {
+            p.by_itself |= by_itself;
+            p.came_from = front.or(p.came_from);
+            p.guard = Some(Instant::now());
+        });
+        if let Some(id) = ids.last().copied() {
+            self.choose_requests(|s, order| {
+                if order.contains(&id) {
+                    s.pick(order, id, Pick::Only);
+                }
             });
         }
+        w.invoke_restore_focus();
+        when_ready(&w, |_, _| PAGE.with_borrow_mut(|p| p.guard = Some(Instant::now())));
     }
 
     pub(super) fn waiting_requests(&self) -> Vec<RequestId> {
@@ -593,7 +743,7 @@ impl Presenter {
         if how == "paused" {
             accept.paused = true;
         } else if how == "folder" {
-            let Some(w) = self.window() else { return };
+            let Some(w) = own::<RequestsWindow>() else { return };
             let dialog = rfd::AsyncFileDialog::new().set_directory(self.adding.default_dir());
             pick(w.window(), dialog, Ask::Folder, move |p, dir| {
                 accept.folder = Some((StorageKind::Path, Some(dir.display().to_string())));
@@ -655,7 +805,7 @@ impl Presenter {
 
     /// Asks where the offered files go and when they start.
     fn open_offer_options(&self, id: RequestId) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<RequestsWindow>() else { return };
         PAGE.with_borrow_mut(|p| p.options = Some((id, None)));
         let settings = self.settings.borrow().clone();
         let names = settings.queues.iter().map(|q| q.name.clone());
@@ -674,10 +824,10 @@ impl Presenter {
     }
 
     pub(super) fn pick_offer_folder(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<RequestsWindow>() else { return };
         let dialog = rfd::AsyncFileDialog::new().set_directory(self.adding.default_dir());
         pick(w.window(), dialog, Ask::Folder, |p, dir| {
-            if let Some(w) = p.window() {
+            if let Some(w) = own::<RequestsWindow>() {
                 RequestsState::get(&w).set_options_folder(dir.display().to_string().into());
             }
             PAGE.with_borrow_mut(|page| {
@@ -690,7 +840,7 @@ impl Presenter {
 
     pub(super) fn accept_offer(&self) {
         let options = PAGE.with_borrow_mut(|p| p.options.take());
-        let (Some((id, folder)), Some(w)) = (options, self.window()) else {
+        let (Some((id, folder)), Some(w)) = (options, own::<RequestsWindow>()) else {
             return;
         };
         let st = RequestsState::get(&w);
@@ -728,7 +878,7 @@ impl Presenter {
         }
     }
 
-    /// Brings back what the page offers, or the last request rejected a short while ago.
+    /// Brings back what the window offers, or the last request rejected a short while ago.
     fn undo_request(&self) {
         if can_undo() {
             self.undo_notice();
@@ -843,7 +993,7 @@ mod tests {
     }
 
     #[test]
-    fn enter_waits_a_moment_after_the_page_opened_by_itself() {
+    fn enter_waits_a_moment_after_the_window_opened_by_itself() {
         let now = Instant::now();
         assert!(!guarded(None, now));
         assert!(guarded(Some(now), now));

@@ -64,10 +64,12 @@ pub fn pick_all(
         };
         OVER.set(None);
         let paths: Vec<PathBuf> = picked.iter().flatten().map(|f| f.path().to_owned()).collect();
-        if !paths.is_empty() {
-            super::with_presenter(|p| done(p, paths));
-        }
-        super::own_window::picker_closed();
+        super::with_presenter(|p| {
+            if !paths.is_empty() {
+                done(p, paths);
+            }
+            p.picker_closed();
+        });
     });
     if spawned.is_err() {
         OVER.set(None);

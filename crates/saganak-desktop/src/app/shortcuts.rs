@@ -128,12 +128,7 @@ impl Presenter {
             "show-stats" => self.open_stats(),
             "show-settings" => self.open_settings(None),
             "show-logs" => self.open_logs(),
-            "show-requests" => {
-                self.show_window();
-                if let Some(w) = self.window() {
-                    w.set_section(4);
-                }
-            }
+            "show-requests" => self.open_requests(),
             "hide" if tray::installed() => later(|p| p.hide_window()),
             "hide" => later(|p| p.quit_from_close()),
             #[cfg(feature = "torrent")]

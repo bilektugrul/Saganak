@@ -1,4 +1,4 @@
-//! The incoming requests page, drawn without a screen, and its keys.
+//! The incoming requests window, drawn without a screen, and its keys.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -9,10 +9,10 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::{chord, forced_language, open_dark, press, right_click, row_at, save, settle};
+use super::{chord, forced_language, open_dark, open_requests, press, right_click, row_at, save, settle};
 use crate::app::requests::{Links, RowTexts, answered_row, request_row};
 use crate::calendar::Names;
-use crate::{AppWindow, RequestRow, RequestsState};
+use crate::{RequestRow, RequestsState, RequestsWindow};
 
 const NOW: i64 = 1_798_300_000_000;
 
@@ -37,7 +37,7 @@ fn request(id: i64, title: &str, hosts: &str) -> IncomingRequest {
     }
 }
 
-fn fill(app: &AppWindow) {
+fn fill(w: &RequestsWindow) {
     let texts = saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr"));
     let names = Names::new(&texts);
     let t = RowTexts {
@@ -100,7 +100,7 @@ fn fill(app: &AppWindow) {
             &t,
         )
     };
-    let st = app.global::<RequestsState>();
+    let st = w.global::<RequestsState>();
     rows[0].selected = true;
     st.set_shown(rows[0].clone());
     st.set_selected_count(1);
@@ -113,30 +113,31 @@ fn fill(app: &AppWindow) {
     ])));
 }
 
-fn theme(app: &AppWindow, theme_mode: ThemeMode) {
-    super::dress(app, &super::desktop(theme_mode));
+fn theme(w: &RequestsWindow, theme_mode: ThemeMode) {
+    w.invoke_paint_widgets(super::dress_own(&w.global(), &w.global(), theme_mode));
 }
 
 #[test]
 fn renders_the_requests() {
-    let (window, app) = open_dark();
-    render(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_requests(ThemeMode::Dark);
+    render(&w, &window);
 }
 
 #[test]
 fn the_requests_answer_keys() {
-    let (window, app) = open_dark();
-    check_keys(&app, &window);
-    check_menu(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_requests(ThemeMode::Dark);
+    check_keys(&w, &window);
+    check_menu(&w, &window);
 }
 
-fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(4);
-    let empty = save(window, "requests-empty.png", 1180, 760);
-    fill(app);
-    let full = save(window, "requests.png", 1180, 760);
+fn render(w: &RequestsWindow, window: &MinimalSoftwareWindow) {
+    let empty = save(window, "requests-empty.png", 900, 560);
+    fill(w);
+    let full = save(window, "requests.png", 900, 560);
     assert_ne!(empty, full);
-    let chosen = app.global::<crate::Theme>().get_secondary_container();
+    let chosen = w.global::<crate::Theme>().get_secondary_container();
     assert!(
         full.iter()
             .filter(|p| (p.r, p.g, p.b) == (chosen.red(), chosen.green(), chosen.blue()))
@@ -144,16 +145,16 @@ fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
             > 10_000,
         "the chosen request is filled"
     );
-    theme(app, ThemeMode::Dark);
-    save(window, "requests-dark.png", 1180, 760);
-    theme(app, ThemeMode::Light);
-    save(window, "requests-narrow.png", 720, 760);
-    let st = app.global::<RequestsState>();
+    theme(w, ThemeMode::Dark);
+    save(window, "requests-dark.png", 900, 560);
+    theme(w, ThemeMode::Light);
+    save(window, "requests-narrow.png", 560, 400);
+    let st = w.global::<RequestsState>();
     st.set_confirm_reject_all(true);
-    save(window, "requests-reject-all.png", 1180, 760);
+    save(window, "requests-reject-all.png", 900, 560);
     st.set_confirm_reject_all(false);
     st.set_history(true);
-    save(window, "requests-history.png", 1180, 760);
+    save(window, "requests-history.png", 900, 560);
     st.set_history(false);
     st.set_selected_count(0);
     st.set_shown(RequestRow::default());
@@ -161,25 +162,18 @@ fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_focused(-1);
     st.set_waiting(ModelRc::default());
     st.set_answered(ModelRc::default());
-    app.set_section(0);
-    settle(window, 50);
 }
 
-/// The keys act on the requests only on their page, and none does while a dialog is open.
-fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+/// The keys act on the requests on show, and none does while a dialog is open.
+fn check_keys(w: &RequestsWindow, window: &MinimalSoftwareWindow) {
     let calls = Rc::new(RefCell::new(Vec::<String>::new()));
-    let st = app.global::<RequestsState>();
+    let st = w.global::<RequestsState>();
     let log = Rc::clone(&calls);
     st.on_key(move |k| {
         if k != "other" {
             log.borrow_mut().push(k.into());
         }
     });
-    app.set_section(0);
-    settle(window, 50);
-    app.invoke_restore_focus();
-    chord(window, &[Key::Control], "5");
-    assert_eq!(app.get_section(), 4, "Ctrl+5 opens Requests");
     press(window, Key::DownArrow);
     press(window, Key::Return);
     press(window, Key::Delete);
@@ -202,27 +196,21 @@ fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control, Key::Shift], &enter);
     assert!(calls.borrow().is_empty(), "no answer to requests out of sight");
     st.set_history(false);
-    app.set_delete_count(1);
+    st.set_confirm_reject_all(true);
     settle(window, 50);
-    app.invoke_restore_focus();
     press(window, Key::Delete);
-    assert_eq!(app.get_delete_count(), 1);
+    assert!(st.get_confirm_reject_all());
     press(window, Key::Return);
-    assert_eq!(app.get_delete_count(), 0, "Enter answers the dialog");
+    assert!(!st.get_confirm_reject_all(), "Enter answers the dialog");
     assert_eq!(calls.borrow().len(), 0, "dialog: {:?}", calls.borrow());
-    app.set_delete_count(0);
-    app.set_section(0);
     settle(window, 50);
-    app.invoke_restore_focus();
 }
 
 /// The menu of a request starts with the bar's Accept and Reject, for the keys as for the mouse.
-fn check_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    fill(app);
-    app.set_section(4);
+fn check_menu(w: &RequestsWindow, window: &MinimalSoftwareWindow) {
+    fill(w);
     settle(window, 50);
-    app.invoke_restore_focus();
-    let st = app.global::<RequestsState>();
+    let st = w.global::<RequestsState>();
     st.set_focused_row(0);
     let calls = Rc::new(RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&calls);
@@ -230,7 +218,7 @@ fn check_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     st.on_clicked(move |id, _, _| log.borrow_mut().push(format!("click {id}")));
     press(window, Key::Menu);
-    save(window, "requests-menu.png", 1180, 760);
+    save(window, "requests-menu.png", 900, 560);
     press(window, Key::Return);
     chord(window, &[Key::Shift], &SharedString::from(Key::F10));
     press(window, Key::DownArrow);

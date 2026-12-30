@@ -150,7 +150,7 @@ impl Follows for LogsWindow {
 
 impl Presenter {
     pub(super) fn open_logs(self: &Rc<Self>) {
-        self.show_own::<LogsWindow>();
+        self.show_own::<LogsWindow>(true);
     }
 
     /// Opens the log with only this download's records, unless a question is open there.

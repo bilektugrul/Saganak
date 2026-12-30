@@ -836,12 +836,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "{n} request is waiting"
-msgid_plural "{n} requests are waiting"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
 msgid "{} selected"
 msgstr ""
 
@@ -972,22 +966,6 @@ msgstr ""
 msgctxt "desktop:AppWindow"
 msgid "All {n} record is deleted for good. Files are not touched."
 msgid_plural "All {n} records are deleted for good. Files are not touched."
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Reject all requests?"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Reject all"
-msgstr ""
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "{n} request will be rejected. Nothing is downloaded."
-msgid_plural "{n} requests will be rejected. Nothing is downloaded."
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/app.slint
@@ -4138,6 +4116,27 @@ msgstr ""
 msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr ""
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "Requests"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "Reject all requests?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "Reject all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "{n} request will be rejected. Nothing is downloaded."
+msgid_plural "{n} requests will be rejected. Nothing is downloaded."
+msgstr[0] ""
 
 #: crates/saganak-desktop/ui/send_detail.slint
 msgctxt "desktop:SendGeneralTab"

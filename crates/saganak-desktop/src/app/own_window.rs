@@ -13,16 +13,28 @@ use super::desktop::{minimized, rescale, when_ready};
 use super::window_places::raise;
 use super::{Presenter, later};
 use crate::add_window::Rect;
-use crate::window_state::{self, LOGS, Placement, SETTINGS, STATS, put_back};
-use crate::{LogsWindow, MenuKeys, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
+use crate::window_state::{self, LOGS, Placement, REQUESTS, SETTINGS, STATS, put_back};
+use crate::{LogsWindow, MenuKeys, RequestsWindow, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
 
 /// Whether a window goes with the main one to the tray and back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Stay {
+pub(super) enum Stay {
     #[default]
     Open,
     /// It waits in the tray for the main window.
     Away { small: bool },
+    /// It is shown alone for a while and goes back to the tray then.
+    Visiting,
+}
+
+impl Stay {
+    /// Somebody opened the window, or it is shown because something came for it.
+    const fn shown(self, asked: bool) -> Self {
+        match self {
+            Self::Away { .. } | Self::Visiting if !asked => Self::Visiting,
+            _ => Self::Open,
+        }
+    }
 }
 
 /// Where a window comes up among the others.
@@ -59,6 +71,7 @@ pub(super) struct Windows {
     settings: Slot<SettingsWindow>,
     stats: Slot<StatsWindow>,
     logs: Slot<LogsWindow>,
+    requests: Slot<RequestsWindow>,
     share: Slot<ShareWindow>,
     update: Slot<UpdateWindow>,
 }
@@ -138,6 +151,12 @@ kept!(StatsWindow, stats, Some(STATS), {
 kept!(LogsWindow, logs, Some(LOGS), {
     fn dress(&self, p: &Presenter) {
         p.dress_logs_window(self);
+    }
+});
+
+kept!(RequestsWindow, requests, Some(REQUESTS), {
+    fn dress(&self, p: &Presenter) {
+        p.dress_requests_window(self);
     }
 });
 
@@ -227,9 +246,15 @@ pub fn remember_all() {
     one::<SettingsWindow>();
     one::<StatsWindow>();
     one::<LogsWindow>();
+    one::<RequestsWindow>();
 }
 
-fn take_away<W: Follows>() {
+pub(super) fn stay<W: Kept>() -> Stay {
+    with_slot::<W, _>(|s| s.stay)
+}
+
+/// Takes the window to the tray, where it waits for the main one.
+pub(super) fn take_away<W: Follows>() {
     let Some(w) = own::<W>().filter(|w| w.surface().is_visible()) else {
         return;
     };
@@ -242,18 +267,13 @@ fn take_away<W: Follows>() {
     }
 }
 
-/// Takes the windows to the tray that waited for a file to be picked.
-pub(super) fn picker_closed() {
-    fn one<W: Follows>() {
-        let leaves = with_slot::<W, _>(|s| matches!(s.stay, Stay::Away { .. }));
-        if let Some(w) = own::<W>().filter(|w| leaves && w.surface().is_visible())
-            && !super::pick::is_over(w.surface())
-        {
-            let _ = w.hide();
-        }
+fn finish_leaving<W: Follows>() {
+    let leaves = matches!(stay::<W>(), Stay::Away { .. });
+    if let Some(w) = own::<W>().filter(|w| leaves && w.surface().is_visible())
+        && !super::pick::is_over(w.surface())
+    {
+        let _ = w.hide();
     }
-    one::<StatsWindow>();
-    one::<LogsWindow>();
 }
 
 /// Closes the window at once.
@@ -276,6 +296,7 @@ pub(super) fn open_ones() -> Vec<Box<dyn Frame>> {
     add::<SettingsWindow>(&mut list);
     add::<StatsWindow>(&mut list);
     add::<LogsWindow>(&mut list);
+    add::<RequestsWindow>(&mut list);
     add::<ShareWindow>(&mut list);
     add::<UpdateWindow>(&mut list);
     list
@@ -295,6 +316,7 @@ pub(super) fn forget_places() {
         forget::<SettingsWindow>(all);
         forget::<StatsWindow>(all);
         forget::<LogsWindow>(all);
+        forget::<RequestsWindow>(all);
     });
 }
 
@@ -315,24 +337,26 @@ pub(super) fn note_first_places() {
     one::<SettingsWindow>();
     one::<StatsWindow>();
     one::<LogsWindow>();
+    one::<RequestsWindow>();
 }
 
 impl Presenter {
-    /// Shows the window; an open one comes to the front, also from the tray.
-    pub(super) fn show_own<W: Follows>(self: &Rc<Self>) {
+    /// Shows the window; an open one comes to the front, also from the tray. `asked` tells whether somebody opened it.
+    pub(super) fn show_own<W: Follows>(self: &Rc<Self>, asked: bool) -> Option<W> {
         if let Some(w) = own::<W>() {
-            with_slot::<W, _>(|s| s.stay = Stay::Open);
+            with_slot::<W, _>(|s| s.stay = s.stay.shown(asked));
             if w.surface().is_visible() {
                 raise(w.surface());
             } else {
                 self.come_up(&w, Landing::Front);
             }
-            return;
+            return Some(w);
         }
-        let Some(w) = W::make(self) else { return };
+        let w = W::make(self)?;
         w.dress(self);
         keep(&w);
         self.come_up(&w, Landing::Front);
+        Some(w)
     }
 
     fn come_up<W: Follows>(&self, w: &W, landing: Landing) {
@@ -345,12 +369,22 @@ impl Presenter {
     pub(super) fn take_windows_away() {
         take_away::<StatsWindow>();
         take_away::<LogsWindow>();
+        take_away::<RequestsWindow>();
+    }
+
+    /// Takes the windows to the tray that waited for a file to be picked.
+    pub(super) fn picker_closed(&self) {
+        finish_leaving::<StatsWindow>();
+        finish_leaving::<LogsWindow>();
+        finish_leaving::<RequestsWindow>();
+        self.leave_answered();
     }
 
     /// Shows those that went to the tray again, behind the main one.
     pub(super) fn bring_windows_back(&self) {
         self.bring_back::<StatsWindow>();
         self.bring_back::<LogsWindow>();
+        self.bring_back::<RequestsWindow>();
     }
 
     fn bring_back<W: Follows>(&self) {

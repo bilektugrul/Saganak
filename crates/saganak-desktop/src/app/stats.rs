@@ -112,7 +112,7 @@ impl Follows for StatsWindow {
 
 impl Presenter {
     pub(super) fn open_stats(self: &Rc<Self>) {
-        self.show_own::<StatsWindow>();
+        self.show_own::<StatsWindow>(true);
     }
 
     #[allow(clippy::unused_self)]

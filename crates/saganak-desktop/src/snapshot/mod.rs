@@ -37,8 +37,8 @@ use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
 use crate::window_state::{self, Placement, WindowState};
 use crate::{
-    AddState, AddWindow, AppWindow, DayCell, DetailState, LogsWindow, Pick, SelectionSummary, SettingsState,
-    SettingsWindow, StatsWindow, StreamState, TickRow,
+    AddState, AddWindow, AppWindow, DayCell, DetailState, LogsWindow, Pick, RequestsWindow, SelectionSummary,
+    SettingsState, SettingsWindow, StatsWindow, StreamState, TickRow,
 };
 
 struct Headless(Rc<MinimalSoftwareWindow>);
@@ -331,6 +331,10 @@ macro_rules! open_own {
 
 fn open_stats(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, StatsWindow) {
     open_own!(StatsWindow, theme_mode, 980, 740)
+}
+
+fn open_requests(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, RequestsWindow) {
+    open_own!(RequestsWindow, theme_mode, 900, 560)
 }
 
 fn open_logs(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, LogsWindow) {
@@ -1611,9 +1615,15 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url(SharedString::new());
     app.global::<crate::RequestsState>().set_count(3);
     let requests = save(window, "list-requests.png", 1500, 760);
+    let opened = Rc::new(std::cell::RefCell::new(String::new()));
+    let log = Rc::clone(&opened);
+    app.on_window_key(move |k| *log.borrow_mut() = k.into());
     click(window, 900.0, BAR + 18.0, 1);
-    assert_eq!(app.get_section(), 4, "a click on the bar opens the requests");
-    app.set_section(0);
+    assert_eq!(
+        *opened.borrow(),
+        "show-requests",
+        "a click on the bar opens the requests"
+    );
     app.global::<crate::RequestsState>().set_count(0);
     leave(window);
     let update = app.global::<crate::UpdateState>();

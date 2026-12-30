@@ -10,13 +10,13 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{click, open_add, open_dark, open_settings, pick, press, save, settle};
+use super::{click, open_add, open_dark, open_requests, open_settings, pick, press, save, settle};
 use crate::app::devices::{show_pairing, targets};
 use crate::app::requests::RowTexts;
 use crate::app::sent::sent_row;
 use crate::app::settings_page::cat;
 use crate::calendar::Names;
-use crate::{AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, RequestsState, SettingsWindow};
+use crate::{DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, RequestsState, SettingsWindow};
 
 fn found(address: &str, name: &str, system: DeviceSystem) -> FoundRow {
     FoundRow {
@@ -55,7 +55,7 @@ fn check_send_menu(phone: Device) {
     assert_eq!(*sent.borrow(), ["send:a"]);
 }
 
-fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn render_sending() {
     let device = |id: &str, name: &str, kind| Device {
         id: id.into(),
         name: name.into(),
@@ -105,25 +105,23 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         };
         sent_row(&request, &t)
     };
-    let requests = app.global::<RequestsState>();
+    let (window, w) = open_requests(ThemeMode::Light);
+    let requests = w.global::<RequestsState>();
     requests.set_sent(ModelRc::new(VecModel::from(vec![
         sent(1, "ubuntu-26.10-desktop-amd64.iso", SentState::Queued, 2, None),
         sent(2, "clip.mp4", SentState::Delivered, 0, None),
         sent(3, "photo.zip", SentState::Accepted, 0, None),
         sent(4, "notes.pdf", SentState::Failed, 0, Some("unpaired")),
     ])));
-    app.set_section(4);
-    save(window, "requests-sent.png", 1180, 760);
-    requests.set_sent(ModelRc::default());
+    save(&window, "requests-sent.png", 900, 560);
 }
 
 #[test]
 fn renders_the_devices() {
-    let (window, app) = open_dark();
-    super::dress(&app, &super::desktop(ThemeMode::Light));
+    let _main = open_dark();
     let (surface, w) = open_settings(ThemeMode::Light, super::fill_settings);
     render(&w, &surface);
-    render_sending(&app, &window);
+    render_sending();
 }
 
 fn render(w: &SettingsWindow, window: &MinimalSoftwareWindow) {

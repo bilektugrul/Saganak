@@ -117,6 +117,9 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
     timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
         let tick = ticks.get().wrapping_add(1);
         ticks.set(tick);
+        if tick.is_multiple_of(15) {
+            super::later(|p| p.requests_tick());
+        }
         if !visible() {
             return;
         }
@@ -125,7 +128,6 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
             p.check_clipboard();
             if tick.is_multiple_of(15) {
                 p.check_missing();
-                p.requests_tick();
             }
         });
     });

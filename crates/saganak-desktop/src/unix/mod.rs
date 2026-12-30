@@ -36,6 +36,12 @@ pub fn is_active(window: &slint::Window) -> bool {
     window.with_winit_window(Window::has_focus).unwrap_or(false)
 }
 
+pub fn front() -> Option<isize> {
+    None
+}
+
+pub fn give_front(_hwnd: isize) {}
+
 pub fn busy_full_screen() -> bool {
     false
 }
