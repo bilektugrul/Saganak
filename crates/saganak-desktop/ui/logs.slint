@@ -219,7 +219,6 @@ component LogBar inherits Rectangle {
         alignment: LayoutAlignment.stretch;
         cross-axis-alignment: CrossAxisAlignment.center;
         spacing: 8px;
-        Text { text: @tr("Log"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
         Choices {
             options: [@tr("All"), @tr("Info"), @tr("Warning"), @tr("Error")];
             selected: LogState.level;

@@ -1,4 +1,4 @@
-//! The log screen: queries the records for the chosen level and search, grouped by day.
+//! The log window: queries the records for the chosen level and search, grouped by day.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashSet};
@@ -10,10 +10,11 @@ use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, Model};
 
+use super::own_window::{self, Follows, follow, let_go, own};
 use super::pick::{Ask, pick};
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
-use crate::{DetailState, LogRow, LogState};
+use crate::{DetailState, LogRow, LogState, LogsWindow};
 
 /// The log's place among a torrent's tabs.
 const TORRENT_LOG: i32 = 7;
@@ -25,8 +26,8 @@ struct Page {
     entries: Vec<LogEntry>,
     /// The least important records shown, as a place in `LEVELS`.
     level: i32,
-    /// Only this download's records, when opened from its details.
-    download: Option<i64>,
+    /// Only the records of this download, with its name.
+    download: Option<(i64, String)>,
     /// The latest records of the download shown in the details, and which download they belong to.
     detail_entries: Vec<LogEntry>,
     detail_for: Option<i64>,
@@ -61,12 +62,12 @@ const fn category_code(c: LogCategory) -> i32 {
     }
 }
 
-/// The records the log screen shows now, by its level, its search and its download.
+/// The records the window shows now, by its level, its search and its download.
 fn shown_filter() -> LogFilter {
     PAGE.with_borrow(|p| LogFilter {
         min_level: LEVELS[usize::try_from(p.level).unwrap_or(0).min(3)],
         search: p.search.clone(),
-        download_id: p.download.map(DownloadId),
+        download_id: p.download.as_ref().map(|(id, _)| DownloadId(*id)),
         ..LogFilter::default()
     })
 }
@@ -119,10 +120,96 @@ pub fn rows(entries: &[LogEntry], expanded: &BTreeSet<i64>, names: &Names) -> Ve
     out
 }
 
+fn show_filter(w: &LogsWindow) {
+    let s = w.global::<LogState>();
+    let (level, search, name) = PAGE.with_borrow(|p| {
+        let name = p.download.as_ref().map(|(_, name)| name.clone());
+        (p.level, p.search.clone(), name.unwrap_or_default())
+    });
+    s.set_level(level);
+    s.set_query(search.into());
+    s.set_download_name(name.into());
+}
+
+impl Follows for LogsWindow {
+    fn make(p: &Rc<Presenter>) -> Option<Self> {
+        let w = Self::new().ok()?;
+        p.connect_logs_window(&w);
+        show_filter(&w);
+        Some(w)
+    }
+
+    fn renew(&self, p: &Presenter) {
+        p.refresh_logs();
+    }
+
+    fn leave_questions(&self) {
+        self.invoke_leave_questions();
+    }
+}
+
 impl Presenter {
+    pub(super) fn open_logs(self: &Rc<Self>) {
+        self.show_own::<LogsWindow>();
+    }
+
+    /// Opens the log with only this download's records, unless a question is open there.
+    fn open_logs_of(self: &Rc<Self>, id: DownloadId, name: String) {
+        let asking = own::<LogsWindow>().is_some_and(|w| w.get_boxed());
+        if !asking {
+            self.filter_logs(|p| {
+                p.level = 0;
+                p.search.clear();
+                p.debounce = None;
+                p.download = Some((id.0, name));
+            });
+        }
+        self.open_logs();
+    }
+
+    #[allow(clippy::unused_self)]
+    fn close_logs(&self) {
+        let Some(w) = own::<LogsWindow>() else { return };
+        let_go(w);
+        PAGE.with_borrow_mut(|p| {
+            p.entries = Vec::new();
+            p.search.clear();
+            p.debounce = None;
+            p.download = None;
+            let left: BTreeSet<i64> = p.detail_entries.iter().map(|e| e.id).collect();
+            p.expanded.retain(|id| left.contains(id));
+        });
+    }
+
+    pub(super) fn dress_logs_window(&self, w: &LogsWindow) {
+        w.invoke_paint_widgets(self.dress_window(&w.global(), &w.global()));
+        w.global::<LogState>().set_verbose(self.settings.borrow().verbose_log);
+    }
+
+    fn connect_logs_window(self: &Rc<Self>, w: &LogsWindow) {
+        crate::menu_keys::install(&w.global());
+        follow(w);
+        Self::connect_logs(&w.global(), &self.on());
+        w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));
+        w.on_cancelled(|| super::with_presenter(|p| p.close_logs()));
+        w.window().on_close_requested(|| {
+            later(|p| p.close_logs());
+            slint::CloseRequestResponse::KeepWindowShown
+        });
+    }
+
+    /// Changes which records are shown and loads those.
+    fn filter_logs(&self, change: impl FnOnce(&mut Page)) {
+        PAGE.with_borrow_mut(change);
+        if let Some(w) = own::<LogsWindow>() {
+            show_filter(&w);
+        }
+        self.refresh_logs();
+    }
+
+    /// Reloads the records while somebody can see the window.
     pub(super) fn refresh_logs(&self) {
-        let Some(w) = self.window() else { return };
-        if w.get_section() != 2 || super::desktop::unseen() {
+        if own_window::unseen::<LogsWindow>() {
             return;
         }
         let filter = shown_filter();
@@ -179,7 +266,7 @@ impl Presenter {
         self.show_detail_logs();
     }
 
-    fn show_detail_logs(&self) {
+    pub(super) fn show_detail_logs(&self) {
         let Some(w) = self.window() else { return };
         let names = Names::new(&texts());
         let mut list = PAGE.with_borrow(|p| rows(&p.detail_entries, &p.expanded, &names));
@@ -188,52 +275,38 @@ impl Presenter {
         super::keep_rows(&state.get_log_rows(), list, |m| state.set_log_rows(m));
     }
 
-    /// Opens the log screen with only the download in the details.
-    pub(super) fn show_all_logs(&self) {
-        let Some(w) = self.window() else { return };
+    /// Opens the log with only the download in the details.
+    pub(super) fn show_all_logs(self: &Rc<Self>) {
         let Some(id) = self.selected() else { return };
         let name = self.download(id).map_or_default(|d| d.file_name);
-        PAGE.with_borrow_mut(|p| p.download = Some(id.0));
-        w.global::<LogState>().set_download_name(name.into());
-        w.set_section(2);
-        self.refresh_logs();
+        self.open_logs_of(id, name);
     }
 
     pub(super) fn log_clear_download(&self) {
-        PAGE.with_borrow_mut(|p| p.download = None);
-        if let Some(w) = self.window() {
-            w.global::<LogState>().set_download_name(slint::SharedString::new());
-        }
-        self.refresh_logs();
+        self.filter_logs(|p| p.download = None);
     }
 
     fn logs_loaded(&self, entries: Vec<LogEntry>, filter: &LogFilter) {
+        let Some(w) = own::<LogsWindow>() else { return };
         if *filter != shown_filter() {
             return;
         }
         PAGE.with_borrow_mut(|p| p.entries = entries);
-        if let Some(w) = self.window() {
-            w.global::<LogState>().set_filtered(hides_some(filter));
-        }
+        w.global::<LogState>().set_filtered(hides_some(filter));
         self.show_logs();
     }
 
     pub(super) fn log_clear_filters(&self) {
-        PAGE.with_borrow_mut(|p| {
+        self.filter_logs(|p| {
             p.level = 0;
             p.search.clear();
             p.debounce = None;
+            p.download = None;
         });
-        if let Some(w) = self.window() {
-            let s = w.global::<LogState>();
-            s.set_query(slint::SharedString::new());
-            s.set_level(0);
-        }
-        self.log_clear_download();
     }
 
     fn show_logs(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<LogsWindow>() else { return };
         let names = Names::new(&texts());
         let s = w.global::<LogState>();
         let mut list = PAGE.with_borrow(|p| {
@@ -263,7 +336,7 @@ impl Presenter {
 
     /// Walks the records, or does something with the chosen one.
     pub(super) fn log_key(&self, key: &str) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<LogsWindow>() else { return };
         let s = w.global::<LogState>();
         let chosen = s.get_selected();
         let records: Vec<(usize, i32)> = s
@@ -308,26 +381,28 @@ impl Presenter {
 
     pub(super) fn log_show_download(&self, id: i32) {
         if let Some(download) = Self::log_entry(id).and_then(|e| e.download_id) {
+            self.show_window();
             self.show_download(download);
         }
     }
 
     pub(super) fn log_only_download(&self, id: i32) {
-        let Some(w) = self.window() else { return };
         let Some(entry) = Self::log_entry(id) else { return };
-        PAGE.with_borrow_mut(|p| p.download = entry.download_id.map(|d| d.0));
-        w.global::<LogState>()
-            .set_download_name(entry.title.unwrap_or_default().into());
-        w.set_section(2);
-        self.refresh_logs();
+        if let Some(download) = entry.download_id {
+            self.filter_logs(|p| p.download = Some((download.0, entry.title.unwrap_or_default())));
+        }
+    }
+
+    /// The same from the details in the main window.
+    pub(super) fn log_only_of_panel(self: &Rc<Self>, id: i32) {
+        let Some(entry) = Self::log_entry(id) else { return };
+        if let Some(download) = entry.download_id {
+            self.open_logs_of(download, entry.title.unwrap_or_default());
+        }
     }
 
     pub(super) fn log_level_picked(&self, level: i32) {
-        PAGE.with_borrow_mut(|p| p.level = level);
-        if let Some(w) = self.window() {
-            w.global::<LogState>().set_level(level);
-        }
-        self.refresh_logs();
+        self.filter_logs(|p| p.level = level);
     }
 
     pub(super) fn log_search_edited(self: &Rc<Self>, text: String) {
@@ -368,8 +443,9 @@ impl Presenter {
         crate::clipboard::set_text(&text);
     }
 
+    #[allow(clippy::unused_self)]
     pub(super) fn log_export(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<LogsWindow>() else { return };
         let filter = shown_filter();
         let header = vec![format!("Sağanak {} · {}", crate::version::label(), os_name())];
         let name = format!("saganak-log-{}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
@@ -402,7 +478,7 @@ impl Presenter {
     }
 }
 
-/// Reloads the open log screen whenever records are written.
+/// Reloads the open log whenever records are written.
 pub fn watch(presenter: &Rc<Presenter>) {
     let mut version = presenter.service.logger().version();
     presenter.rt.spawn(async move {
@@ -447,7 +523,7 @@ mod tests {
             "spaces look for nothing"
         );
         assert!(hides_some(&with(|p| p.search = "refused".into())));
-        let one = with(|p| p.download = Some(7));
+        let one = with(|p| p.download = Some((7, "disk.iso".into())));
         assert_eq!(one.download_id, Some(DownloadId(7)));
         assert!(hides_some(&one));
     }

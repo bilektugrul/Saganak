@@ -13,8 +13,8 @@ use super::desktop::{minimized, rescale, when_ready};
 use super::window_places::raise;
 use super::{Presenter, later};
 use crate::add_window::Rect;
-use crate::window_state::{self, Placement, SETTINGS, STATS, put_back};
-use crate::{MenuKeys, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
+use crate::window_state::{self, LOGS, Placement, SETTINGS, STATS, put_back};
+use crate::{LogsWindow, MenuKeys, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
 
 /// Whether a window goes with the main one to the tray and back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,6 +58,7 @@ pub(super) struct Windows {
     db: Option<Arc<Database>>,
     settings: Slot<SettingsWindow>,
     stats: Slot<StatsWindow>,
+    logs: Slot<LogsWindow>,
     share: Slot<ShareWindow>,
     update: Slot<UpdateWindow>,
 }
@@ -131,6 +132,12 @@ kept!(SettingsWindow, settings, Some(SETTINGS), {
 kept!(StatsWindow, stats, Some(STATS), {
     fn dress(&self, p: &Presenter) {
         p.dress_stats_window(self);
+    }
+});
+
+kept!(LogsWindow, logs, Some(LOGS), {
+    fn dress(&self, p: &Presenter) {
+        p.dress_logs_window(self);
     }
 });
 
@@ -219,6 +226,7 @@ pub fn remember_all() {
     }
     one::<SettingsWindow>();
     one::<StatsWindow>();
+    one::<LogsWindow>();
 }
 
 fn take_away<W: Follows>() {
@@ -245,6 +253,7 @@ pub(super) fn picker_closed() {
         }
     }
     one::<StatsWindow>();
+    one::<LogsWindow>();
 }
 
 /// Closes the window at once.
@@ -266,6 +275,7 @@ pub(super) fn open_ones() -> Vec<Box<dyn Frame>> {
     let mut list = Vec::new();
     add::<SettingsWindow>(&mut list);
     add::<StatsWindow>(&mut list);
+    add::<LogsWindow>(&mut list);
     add::<ShareWindow>(&mut list);
     add::<UpdateWindow>(&mut list);
     list
@@ -284,6 +294,7 @@ pub(super) fn forget_places() {
     WINDOWS.with_borrow_mut(|all| {
         forget::<SettingsWindow>(all);
         forget::<StatsWindow>(all);
+        forget::<LogsWindow>(all);
     });
 }
 
@@ -303,6 +314,7 @@ pub(super) fn note_first_places() {
     }
     one::<SettingsWindow>();
     one::<StatsWindow>();
+    one::<LogsWindow>();
 }
 
 impl Presenter {
@@ -332,11 +344,13 @@ impl Presenter {
     /// Takes the windows that belong to the main one to the tray with it.
     pub(super) fn take_windows_away() {
         take_away::<StatsWindow>();
+        take_away::<LogsWindow>();
     }
 
     /// Shows those that went to the tray again, behind the main one.
     pub(super) fn bring_windows_back(&self) {
         self.bring_back::<StatsWindow>();
+        self.bring_back::<LogsWindow>();
     }
 
     fn bring_back<W: Follows>(&self) {

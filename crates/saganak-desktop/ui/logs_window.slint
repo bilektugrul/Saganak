@@ -1,0 +1,80 @@
+import { Palette } from "std-widgets.slint";
+import { Locale } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { KeyFrame, MenuKeys } from "components.slint";
+import { LogPane, LogDialogs, LogMenu, LogState } from "logs.slint";
+
+/// The general log, with the menu and the dialogs that belong to it.
+export component LogsWindow inherits Window {
+    callback cancelled();
+    callback window-key(string);
+    out property <bool> boxed: LogState.confirm-clear;
+    out property <length> first-width: 1000px;
+    out property <length> first-height: 640px;
+    out property <length> least-width: 620px;
+    out property <length> least-height: 400px;
+    title: @tr("Logs");
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: root.first-width;
+    preferred-height: root.first-height;
+    min-width: root.least-width;
+    min-height: root.least-height;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    /// Answers every open question with no and closes the menus.
+    public function leave-questions() {
+        LogState.confirm-clear = false;
+        MenuKeys.left += 1;
+    }
+    pure function log-key(text: string, ctrl: bool) -> string {
+        if (text == Key.UpArrow) { return "up"; }
+        if (text == Key.DownArrow) { return "down"; }
+        if (text == Key.Home) { return "home"; }
+        if (text == Key.End) { return "end"; }
+        if (text == Key.Return && !ctrl) { return "toggle"; }
+        if (ctrl && (text == "c" || text == "C")) { return "copy"; }
+        return "";
+    }
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
+    forward-focus: frame;
+    frame := KeyFrame {
+        width: 100%;
+        height: 100%;
+        focus-on-click: true;
+        boxed: root.boxed;
+        goes-on: true;
+        cancelled => { root.cancelled(); }
+        window-key(action) => { root.window-key(action); }
+        own-key(e) => {
+            if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "e" || e.text == "E")) {
+                LogState.search-focus += 1;
+                return EventResult.accept;
+            }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                frame.focus();
+                LogState.key("menu");
+                return EventResult.accept;
+            }
+            let key = root.log-key(e.text, e.modifiers.control);
+            if (key == "") { return EventResult.reject; }
+            frame.focus();
+            LogState.key(key);
+            return EventResult.accept;
+        }
+        LogPane {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            released => { frame.focus(); }
+        }
+    }
+    LogMenu { }
+    LogDialogs { }
+}

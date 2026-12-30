@@ -39,6 +39,7 @@ export component StatsWindow inherits Window {
     frame := KeyFrame {
         width: 100%;
         height: 100%;
+        focus-on-click: true;
         boxed: root.boxed;
         goes-on: true;
         cancelled => { root.cancelled(); }

@@ -16,6 +16,7 @@ use crate::MenuKeys;
 pub const MAIN: &str = "desktop.window";
 pub const SETTINGS: &str = "desktop.settings";
 pub const STATS: &str = "desktop.stats";
+pub const LOGS: &str = "desktop.logs";
 pub const MINI: &str = "desktop.mini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -265,13 +266,9 @@ fn closed_groups(w: &crate::AppWindow) -> u32 {
     .fold(0, |mask, (folded, bit)| mask | u32::from(*folded) << bit)
 }
 
-/// The page the app opens on; the statistics and the settings were among them before they got windows of their own.
+/// The page the app opens on; the others that may have been kept have windows of their own now.
 const fn section_at_start(kept: i32, requests: i32) -> i32 {
-    match kept {
-        2 => kept,
-        4 if requests > 0 => kept,
-        _ => 0,
-    }
+    if kept == 4 && requests > 0 { kept } else { 0 }
 }
 
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
@@ -445,8 +442,8 @@ mod tests {
         let opened: Vec<i32> = (-1..6).map(|kept| section_at_start(kept, 2)).collect();
         assert_eq!(
             opened,
-            [0, 0, 0, 2, 0, 4, 0],
-            "the statistics and the settings are no pages any more"
+            [0, 0, 0, 0, 0, 4, 0],
+            "the statistics, the logs and the settings are no pages any more"
         );
         assert_eq!(section_at_start(4, 0), 0, "no requests are left");
     }

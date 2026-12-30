@@ -3587,11 +3587,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogBar"
-msgid "Log"
-msgstr ""
-
-#: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogBar"
 msgid "All"
 msgstr ""
 
@@ -3708,6 +3703,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogDialogs"
 msgid "These entries will be deleted permanently."
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs_window.slint
+msgctxt "desktop:LogsWindow"
+msgid "Logs"
 msgstr ""
 
 #: crates/saganak-desktop/ui/mini.slint

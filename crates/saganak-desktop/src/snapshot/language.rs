@@ -121,7 +121,8 @@ fn renders_mirrored_screens() {
     save(&window, "list.png", 1180, 760);
     render_compact(&app, &window);
     render_details(&app, &window);
-    render_logs(&app, &window);
+    let (surface, w) = open_logs(ThemeMode::Light);
+    render_logs(&w, &surface);
     render_collector();
     render_extension_offer(&app, &window);
     render_add(&app);

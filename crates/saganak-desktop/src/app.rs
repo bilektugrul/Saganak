@@ -378,7 +378,6 @@ const fn widget_scheme(theme: ThemeMode) -> i32 {
 
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
     crate::os::trash::set_enabled(s.recycle_deleted);
-    w.global::<crate::LogState>().set_verbose(s.verbose_log);
     w.invoke_paint_widgets(widget_scheme(s.theme_mode));
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
@@ -1953,6 +1952,24 @@ impl Presenter {
         bind!(ss, on, on_clear, |p| p.stats_clear());
     }
 
+    fn connect_logs(ls: &crate::LogState<'_>, on: &On) {
+        bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
+        bind!(ls, on, on_search_edited, |p, t: SharedString| p
+            .log_search_edited(t.to_string()));
+        bind!(ls, on, on_toggle, |p, id: i32| p.log_toggled(id));
+        bind!(ls, on, on_copy, |p, id: i32, detailed: bool| p.log_copy(id, detailed));
+        bind!(ls, on, on_show_download, |p, id: i32| p.log_show_download(id));
+        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_download(id));
+        bind!(ls, on, on_key, |p, key: SharedString| p.log_key(&key));
+        bind!(ls, on, on_export, |p| p.log_export());
+        bind!(ls, on, on_clear, |p| p.log_clear());
+        bind!(ls, on, on_clear_download, |p| p.log_clear_download());
+        bind!(ls, on, on_clear_filters, |p| p.log_clear_filters());
+        bind!(ls, on, on_verbose_toggled, |p| {
+            p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
+        });
+    }
+
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
         let sending = w.global::<crate::SendState>();
         bind!(sending, on, on_tab_picked, |p| p.show_detail());
@@ -1968,7 +1985,6 @@ impl Presenter {
         ));
         bind!(w, on, on_selected_changed, |p| p.selected_changed());
         bind!(w, on, on_section_changed, |p| {
-            p.refresh_logs();
             p.requests_tick();
             p.ask_for_answers();
         });
@@ -1977,23 +1993,11 @@ impl Presenter {
         bind!(w, on, on_share_asked, |p| p.show_share());
         Self::connect_questions(w, on);
         let ls = w.global::<crate::LogState>();
-        bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
-        bind!(ls, on, on_search_edited, |p, t: SharedString| p
-            .log_search_edited(t.to_string()));
         bind!(ls, on, on_toggle, |p, id: i32| p.log_toggled(id));
         bind!(ls, on, on_copy, |p, id: i32, detailed: bool| p.log_copy(id, detailed));
-        bind!(ls, on, on_show_download, |p, id: i32| p.log_show_download(id));
-        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_download(id));
-        bind!(ls, on, on_key, |p, key: SharedString| p.log_key(&key));
-        bind!(ls, on, on_export, |p| p.log_export());
-        bind!(ls, on, on_clear, |p| p.log_clear());
-        bind!(ls, on, on_clear_download, |p| p.log_clear_download());
-        bind!(ls, on, on_clear_filters, |p| p.log_clear_filters());
+        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_of_panel(id));
         bind!(w.global::<crate::DetailState>(), on, on_show_all_logs, |p| p
             .show_all_logs());
-        bind!(ls, on, on_verbose_toggled, |p| {
-            p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
-        });
         let st = w.global::<crate::StreamState>();
         bind!(st, on, on_track_picked, |p, i: i32| p.stream_track_picked(i));
         bind!(st, on, on_filter_picked, |p, i: i32| p.stream_filter_picked(i));

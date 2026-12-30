@@ -3615,11 +3615,6 @@ msgstr "Son 7 günün en çok 5.000 kaydı tutulur. Bağlantılardaki imza ve to
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogBar"
-msgid "Log"
-msgstr "Günlük"
-
-#: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogBar"
 msgid "All"
 msgstr "Tümü"
 
@@ -3737,6 +3732,11 @@ msgstr "Günlüğü temizle"
 msgctxt "desktop:LogDialogs"
 msgid "These entries will be deleted permanently."
 msgstr "Bu kayıtlar kalıcı olarak silinecek."
+
+#: crates/saganak-desktop/ui/logs_window.slint
+msgctxt "desktop:LogsWindow"
+msgid "Logs"
+msgstr "Günlükler"
 
 #: crates/saganak-desktop/ui/mini.slint
 msgctxt "desktop:MiniWindow"
@@ -20727,6 +20727,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:LogBar"
+#~ msgid "Log"
+#~ msgstr "Günlük"
 
 #~ msgctxt "desktop:StatsBar"
 #~ msgid "Statistics"

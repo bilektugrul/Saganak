@@ -127,10 +127,11 @@ impl Presenter {
             "show-main" => self.show_window(),
             "show-stats" => self.open_stats(),
             "show-settings" => self.open_settings(None),
-            "show-logs" | "show-requests" => {
+            "show-logs" => self.open_logs(),
+            "show-requests" => {
                 self.show_window();
                 if let Some(w) = self.window() {
-                    w.set_section(if action == "show-logs" { 2 } else { 4 });
+                    w.set_section(4);
                 }
             }
             "hide" if tray::installed() => later(|p| p.hide_window()),

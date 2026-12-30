@@ -37,8 +37,8 @@ use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
 use crate::window_state::{self, Placement, WindowState};
 use crate::{
-    AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, SettingsState, SettingsWindow,
-    StatsWindow, StreamState, TickRow,
+    AddState, AddWindow, AppWindow, DayCell, DetailState, LogsWindow, Pick, SelectionSummary, SettingsState,
+    SettingsWindow, StatsWindow, StreamState, TickRow,
 };
 
 struct Headless(Rc<MinimalSoftwareWindow>);
@@ -314,17 +314,27 @@ fn dress_stats(w: &StatsWindow, theme_mode: ThemeMode) {
     w.invoke_paint_widgets(dress_own(&w.global(), &w.global(), theme_mode));
 }
 
-/// The statistics window without a presenter behind it.
+/// A window beside the main one at its first size, without a presenter behind it.
+macro_rules! open_own {
+    ($window:ident, $theme_mode:expr, $width:expr, $height:expr) => {{
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        SECOND.set(Some(Rc::clone(&window)));
+        let w = $window::new().unwrap();
+        w.show().unwrap();
+        crate::menu_keys::install(&w.global());
+        w.invoke_paint_widgets(dress_own(&w.global(), &w.global(), $theme_mode));
+        window.set_size(slint::PhysicalSize::new($width, $height));
+        settle(&window, 50);
+        (window, w)
+    }};
+}
+
 fn open_stats(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, StatsWindow) {
-    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    SECOND.set(Some(Rc::clone(&window)));
-    let w = StatsWindow::new().unwrap();
-    w.show().unwrap();
-    crate::menu_keys::install(&w.global());
-    dress_stats(&w, theme_mode);
-    window.set_size(slint::PhysicalSize::new(980, 740));
-    settle(&window, 50);
-    (window, w)
+    open_own!(StatsWindow, theme_mode, 980, 740)
+}
+
+fn open_logs(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, LogsWindow) {
+    open_own!(LogsWindow, theme_mode, 1000, 640)
 }
 
 /// The window with these settings, as the presenter paints it.
@@ -370,14 +380,16 @@ fn renders_the_statistics() {
 
 #[test]
 fn renders_the_log() {
-    let (window, app) = open_dark();
-    render_logs(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_logs(ThemeMode::Dark);
+    render_logs(&w, &window);
 }
 
 #[test]
 fn the_menu_of_a_record_opens_by_keys() {
-    let (window, app) = open_dark();
-    check_log_menu(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_logs(ThemeMode::Dark);
+    check_log_menu(&w, &window);
 }
 
 #[test]
@@ -1582,7 +1594,7 @@ fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 /// The mouse's back button leaves the other sections and does nothing in the downloads.
 fn check_back_button(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(2);
+    app.set_section(4);
     settle(window, 50);
     app.invoke_go_back();
     assert_eq!(app.get_section(), 0);
@@ -2242,12 +2254,12 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&asked);
     app.on_settings_asked(move |c| log.borrow_mut().push(c));
     app.set_selected_count(1);
-    app.set_section(2);
+    app.set_section(4);
     settle(window, 50);
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "a");
     press(window, Key::Delete);
-    assert!(calls.borrow().is_empty(), "logs: {:?}", calls.borrow());
+    assert!(calls.borrow().is_empty(), "requests: {:?}", calls.borrow());
     app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
@@ -2267,7 +2279,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "2");
     assert_eq!(*calls.borrow(), ["show-stats"], "Ctrl+2 opens Statistics");
     calls.borrow_mut().clear();
-    app.set_section(2);
+    app.set_section(4);
     settle(window, 50);
     chord(window, &[Key::Control], ",");
     chord(window, &[Key::Control], "4");
@@ -2275,7 +2287,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 100.0, 714.0, 1);
     assert_eq!(
         (asked.borrow().as_slice(), app.get_section()),
-        ([-1, -1, -1].as_slice(), 2),
+        ([-1, -1, -1].as_slice(), 4),
         "the settings open in their own window, where they were left"
     );
     app.invoke_restore_focus();
@@ -3358,10 +3370,9 @@ fn render_stats_days(
     assert!(!st.get_picking());
 }
 
-fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn check_log_menu(w: &LogsWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
-    app.set_section(2);
-    let s = app.global::<crate::LogState>();
+    let s = w.global::<crate::LogState>();
     let record = |id, message: &str| crate::LogRow {
         id,
         time: "14:02:11".into(),
@@ -3381,7 +3392,7 @@ fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         record(2, "Connection 3 failed"),
     ])));
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
-    let (weak, log) = (app.as_weak(), Rc::clone(&calls));
+    let (weak, log) = (w.as_weak(), Rc::clone(&calls));
     s.on_key(move |k| {
         log.borrow_mut().push(k.to_string());
         weak.unwrap().global::<crate::LogState>().set_menu_for(2);
@@ -3391,9 +3402,8 @@ fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     s.on_show_download(move |id| log.borrow_mut().push(format!("show {id}")));
     settle(window, 50);
-    app.invoke_restore_focus();
     press(window, Key::Menu);
-    save(window, "logs-menu-keys.png", 1180, 760);
+    save(window, "logs-menu-keys.png", 1000, 640);
     let waiting = s.get_menu_for();
     press(window, Key::Return);
     chord(window, &[Key::Shift], &SharedString::from(Key::F10));
@@ -3407,7 +3417,7 @@ fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
 }
 
-fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn render_logs(w: &LogsWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::log::{LogCategory, LogEntry, LogLevel};
     let names = crate::calendar::Names::new(&saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr")));
     let now = jiff::Timestamp::now().as_millisecond();
@@ -3457,20 +3467,18 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ),
     ];
     let expanded = BTreeSet::from([2]);
-    app.set_section(2);
-    let s = app.global::<crate::LogState>();
+    let s = w.global::<crate::LogState>();
     s.set_loaded(true);
     s.set_rows(ModelRc::new(VecModel::from(crate::app::logs::rows(
         &entries, &expanded, &names,
     ))));
-    save(window, "logs.png", 1180, 700);
+    save(window, "logs.png", 1000, 640);
     let keys = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&keys);
     s.on_key(move |k| log.borrow_mut().push(k.into()));
     let copied = Rc::new(std::cell::Cell::new(0));
     let count = Rc::clone(&copied);
     s.on_copy(move |_, _| count.set(count.get() + 1));
-    app.invoke_restore_focus();
     press(window, slint::platform::Key::DownArrow);
     press(window, slint::platform::Key::Return);
     chord(window, &[slint::platform::Key::Control], "c");
@@ -3478,7 +3486,7 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, slint::platform::Key::DownArrow);
     assert_eq!(*keys.borrow(), ["down", "toggle", "copy", "down"]);
     s.set_selected(3);
-    save(window, "logs-selected.png", 1180, 700);
+    save(window, "logs-selected.png", 1000, 640);
     let mut row = s.get_rows().row_data(2).unwrap();
     row.of_download = true;
     row.can_show = true;
@@ -3487,13 +3495,11 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     s.set_menu_y(170.0);
     s.set_menu_asked(1);
     settle(window, 50);
-    save(window, "logs-menu.png", 1180, 700);
+    save(window, "logs-menu.png", 1000, 640);
     assert_eq!(copied.get(), 0, "nothing is copied before it is asked for");
     press(window, slint::platform::Key::Escape);
     settle(window, 50);
-    save(window, "logs-narrow.png", 720, 480);
-    s.set_selected(-1);
-    app.set_section(0);
+    save(window, "logs-narrow.png", 620, 400);
 }
 
 fn set_offer_rows(w: &SettingsWindow) {

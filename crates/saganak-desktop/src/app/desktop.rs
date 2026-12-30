@@ -197,7 +197,6 @@ impl Presenter {
         self.extension_window_shown();
         self.check_clipboard();
         self.check_missing();
-        self.refresh_logs();
         self.refresh_detail_logs(true);
         self.show_detail();
     }
@@ -207,7 +206,6 @@ impl Presenter {
         if MISSED.get() && visible() {
             MISSED.set(false);
             self.rebuild();
-            self.refresh_logs();
             self.refresh_detail_logs(true);
         }
     }
