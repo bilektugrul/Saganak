@@ -121,7 +121,8 @@ async fn finish(app: &App, swarm: &Swarm, out: &Path) -> DownloadId {
     let id = app.service.add_torrent(adding(swarm, out)).await.unwrap().id;
     // A limit reached at once may already have removed it.
     let finished = async {
-        while app.service.download(id).is_some_and(|d| d.finished_at.is_none()) {
+        while let Some(d) = app.service.download(id).filter(|d| d.finished_at.is_none()) {
+            assert_ne!(d.status, Status::Failed, "{:?}", d.failure);
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     };
