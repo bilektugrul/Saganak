@@ -11249,11 +11249,6 @@ msgid "{ $a1 } free"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:engine_external_ip"
-msgid "Seen from outside as { $a1 }"
-msgstr ""
-
-#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:status_external_ip"
 msgid "External IP: { $a1 }"
 msgstr ""

@@ -74,37 +74,6 @@ async fn mapped_local_peers_are_blocked() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn trackers_tell_our_address_of_each_kind() {
-    let target = FileServer::start().await;
-    target.put(
-        "/six",
-        b"d11:external ip16:\x20\x01\x0d\xb8\0\0\0\0\0\0\0\0\0\0\0\x01e".to_vec(),
-    );
-    target.put("/four", b"d11:external ip4:\x01\x02\x03\x04e".to_vec());
-    target.put(
-        "/mapped",
-        b"d11:external ip16:\0\0\0\0\0\0\0\0\0\0\xff\xff\x05\x06\x07\x08e".to_vec(),
-    );
-    target.put("/none", b"d8:intervali5ee".to_vec());
-    let app = HttpClient::new(&ClientConfig::default()).expect("client");
-    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), &Reach::lan(true))).expect("client");
-    let relay = Relay::start(client, Reach::lan(true)).await.expect("relay");
-    assert_eq!(relay.external_ips().len(), 0);
-    for (path, known) in [
-        ("six", "2001:db8::1"),
-        ("four", "1.2.3.4 2001:db8::1"),
-        ("mapped", "5.6.7.8 2001:db8::1"),
-        ("none", "5.6.7.8 2001:db8::1"),
-    ] {
-        let route = relay.route([4; 20], &format!("{}/{path}", target.base()));
-        let request = app.get(&format!("{route}?left=0"), &RequestOptions::default(), None);
-        app.send(request).await.expect("answer");
-        let ips: Vec<String> = relay.external_ips().iter().map(ToString::to_string).collect();
-        assert_eq!(ips.join(" "), known, "after {path}");
-    }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn redirects_never_reach_the_local_network() {
     let target = FileServer::start().await;
     target.put("/a", b"d8:intervali5e5:peers0:e".to_vec());

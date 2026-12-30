@@ -316,7 +316,6 @@ impl Inner {
             super::network::watch_network(Arc::downgrade(self), self.network.clone());
             super::speed::watch_speed(Arc::downgrade(self), &engine);
             super::mapping::watch_mapping(Arc::downgrade(self));
-            super::outside::watch_outside(Arc::downgrade(self));
             super::lists::watch_lists(Arc::downgrade(self));
             engine
         })

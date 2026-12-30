@@ -11304,11 +11304,6 @@ msgid "{ $a1 } free"
 msgstr "{ $a1 } boş"
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:engine_external_ip"
-msgid "Seen from outside as { $a1 }"
-msgstr "Dışarıdan görünen adres: { $a1 }"
-
-#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:status_external_ip"
 msgid "External IP: { $a1 }"
 msgstr "Dış IP: { $a1 }"
@@ -20780,6 +20775,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "core:engine_external_ip"
+#~ msgid "Seen from outside as { $a1 }"
+#~ msgstr "Dışarıdan görünen adres: { $a1 }"
 
 #~ msgctxt "desktop:AppWindow"
 #~ msgid "{n} request is waiting"

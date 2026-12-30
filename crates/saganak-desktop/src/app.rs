@@ -35,6 +35,7 @@ pub mod details;
 pub mod devices;
 mod diagnose;
 mod extension_offer;
+mod external_ip;
 pub mod facts;
 mod language;
 pub mod network_rules;
@@ -205,6 +206,7 @@ pub struct Presenter {
     parts_sorted: Cell<Option<(DownloadId, Instant)>>,
     adding: AddView,
     totals: RefCell<totals::Totals>,
+    external: RefCell<external_ip::External>,
     #[cfg(feature = "torrent")]
     tabs: RefCell<torrent_tabs::Tabs>,
     #[cfg(feature = "torrent")]
@@ -503,6 +505,7 @@ impl Presenter {
             parts_sorted: Cell::default(),
             adding: AddView::new(service_for_add, rt_for_add, default_dir),
             totals: RefCell::default(),
+            external: RefCell::default(),
             #[cfg(feature = "torrent")]
             tabs: RefCell::default(),
             #[cfg(feature = "torrent")]

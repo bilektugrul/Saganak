@@ -205,6 +205,7 @@ impl Presenter {
 
     /// Paints what was left out while nobody could see the window.
     pub fn come_back(&self) {
+        self.look_outside();
         if MISSED.get() && visible() {
             MISSED.set(false);
             self.rebuild();

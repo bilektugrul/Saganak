@@ -1283,6 +1283,27 @@ fn installed(build: Option<u32>) -> Installed {
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn our_addresses_are_read_from_pages_that_say_them() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = FileServer::start().await;
+    server.put("/four", "203.0.113.7\n");
+    server.put("/six", "2001:db8::7\n");
+    server.put("/other", "<html>Sign in</html>");
+    let app = start(dir.path(), ONLINE, |_| {});
+    for (pages, known) in [
+        (["six", "four"], "203.0.113.7 2001:db8::7"),
+        (["four", "four"], "203.0.113.7"),
+        (["other", "six"], "2001:db8::7"),
+        (["other", "gone"], ""),
+    ] {
+        let [one, two] = pages.map(|page| format!("{}/{page}", server.base()));
+        let ips = app.service.external_ips_at([&one, &two]).await;
+        let ips: Vec<String> = ips.iter().map(ToString::to_string).collect();
+        assert_eq!(ips.join(" "), known, "{pages:?}");
+    }
+}
+
 fn update_sources(server: &FileServer) -> UpdateSources {
     UpdateSources {
         releases: format!("{}/releases", server.base()),

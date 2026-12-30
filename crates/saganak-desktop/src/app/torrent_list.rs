@@ -306,8 +306,6 @@ impl Presenter {
         let Some(status) = status else {
             self.state.borrow_mut().extra.running_since = None;
             w.set_engine_line(SharedString::new());
-            w.set_external_ip(SharedString::new());
-            w.set_external_ips(SharedString::new());
             return;
         };
         #[cfg(windows)]
@@ -323,19 +321,6 @@ impl Presenter {
         let (line, warns) = engine_line(&texts(), &status, unreached, space.as_deref());
         w.set_engine_line(line.into());
         w.set_engine_warns(warns);
-        let external: Vec<String> = self
-            .service
-            .torrent_external_ips()
-            .iter()
-            .map(ToString::to_string)
-            .collect();
-        let say = |key: &str, ips: &[String]| match ips {
-            [] => SharedString::new(),
-            ips => texts().get(key, &[&ips.join(", ")]).into(),
-        };
-        w.set_engine_tip(say("engine_external_ip", &external));
-        w.set_external_ip(say("status_external_ip", &external[..external.len().min(1)]));
-        w.set_external_ips(say("status_external_ip", &external));
     }
 
     /// The free space of the torrents folder, asked in the background every half minute.

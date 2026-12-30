@@ -61,9 +61,7 @@ export component StatusBar inherits Rectangle {
     in property <string> engine-line;
     /// Something is wrong with the engine.
     in property <bool> engine-warns;
-    /// Our addresses outside.
-    in property <string> engine-tip;
-    /// The first of them, and all of them where there is room.
+    /// The first of our addresses outside, and all of them where there is room.
     in property <string> external-ip;
     in property <string> external-ips;
     in property <string> limit-text;
@@ -72,7 +70,7 @@ export component StatusBar inherits Rectangle {
     callback set-limit(/* KB/s */ int);
     callback open-speed();
     property <bool> narrow: root.width < 1000px;
-    property <string> external: root.width >= 1400px ? root.external-ips : root.width >= 1100px ? root.external-ip : "";
+    property <string> external: root.width >= 1400px ? root.external-ips : root.narrow && root.engine-warns ? "" : root.external-ip;
     property <bool> limit-keys;
     height: 26px;
     background: Theme.surface-container-low;
@@ -119,9 +117,8 @@ export component StatusBar inherits Rectangle {
             text: root.engine-line;
             icon: root.engine-warns ? Icons.error-outline-o : Icons.lan-o;
             tint: root.engine-warns ? Theme.error : Theme.on-surface-variant;
-            most: root.width * 0.45;
+            most: root.width * (root.width < 1100px && !root.narrow ? 0.3 : 0.45);
             clicked => { root.open-engine(); }
-            if root.engine-tip != "": Tooltip { text: @markdown("\{root.engine-tip}"); }
         }
         if root.engine-line != "" && (!root.narrow || root.engine-warns): BarLine { }
         limit := BarButton {

@@ -8,7 +8,7 @@ mod plan;
 mod server;
 
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
@@ -62,8 +62,6 @@ pub struct Relay {
     routes: RwLock<HashMap<RouteId, Arc<Route>>>,
     client: RwLock<HttpClient>,
     reach: RwLock<Reach>,
-    /// Our addresses as trackers and the DHT see them, one of each kind.
-    external: Mutex<(Option<Ipv4Addr>, Option<Ipv6Addr>)>,
     /// What trackers are told instead of the address they see.
     announce_ip: Mutex<Option<String>>,
     /// How many requests are served at once, and what counts them.
@@ -96,7 +94,6 @@ impl Relay {
             routes: RwLock::new(HashMap::new()),
             client: RwLock::new(client),
             reach: RwLock::new(reach),
-            external: Mutex::default(),
             announce_ip: Mutex::default(),
             busy: Mutex::new((MOST_AT_ONCE, Arc::new(Semaphore::new(MOST_AT_ONCE)))),
         });
@@ -114,25 +111,6 @@ impl Relay {
             }
         });
         Ok(relay)
-    }
-
-    /// Our addresses as whoever told them last sees them, IPv4 first.
-    pub fn external_ips(&self) -> Vec<IpAddr> {
-        let (v4, v6) = *self.external.lock().unwrap_or_else(PoisonError::into_inner);
-        v4.map(IpAddr::V4).into_iter().chain(v6.map(IpAddr::V6)).collect()
-    }
-
-    /// The network changed, so they may no longer be ours.
-    pub fn forget_us(&self) {
-        *self.external.lock().unwrap_or_else(PoisonError::into_inner) = (None, None);
-    }
-
-    pub fn saw_us_as(&self, ip: IpAddr) {
-        let mut external = self.external.lock().unwrap_or_else(PoisonError::into_inner);
-        match ip.to_canonical() {
-            IpAddr::V4(ip) => external.0 = Some(ip),
-            IpAddr::V6(ip) => external.1 = Some(ip),
-        }
     }
 
     pub fn set_most_at_once(&self, most: usize) {
@@ -309,9 +287,6 @@ impl Relay {
         let url = forward_url(&route.target, query, inject, self.announce_ip().as_deref());
         let answer = self.fetch(&url).await;
         let mut heard = heard::read(answer.as_ref(), saganak_engine::now_ms());
-        if let Some(ip) = heard.external_ip {
-            self.saw_us_as(ip);
-        }
         {
             let mut last = route.heard.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(before) = last.take() {

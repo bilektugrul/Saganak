@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
@@ -33,6 +34,8 @@ use crate::stats::StatsRecorder;
 
 /// A tiny page that answers 204, used to check the connection settings.
 const CONNECTION_TEST_URL: &str = "https://www.gstatic.com/generate_204";
+/// Pages that say the address they are asked from: one over IPv4, one also over IPv6.
+const ADDRESS_PAGES: [&str; 2] = ["https://checkip.amazonaws.com/", "https://checkip.global.api.aws/"];
 /// Where the id of the ignored update is kept.
 const IGNORED_UPDATE: &str = "update.ignored";
 
@@ -125,6 +128,19 @@ pub struct DownloadService {
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn seen_from(client: &HttpClient, page: &str) -> Option<IpAddr> {
+    let answer = async {
+        let response = client
+            .send(client.get(page, &RequestOptions::default(), None))
+            .await
+            .ok()?;
+        let bytes = response.bytes().await.ok()?;
+        let ip: IpAddr = std::str::from_utf8(&bytes).ok()?.trim().parse().ok()?;
+        Some(ip.to_canonical())
+    };
+    tokio::time::timeout(Duration::from_secs(10), answer).await.ok()?
 }
 
 fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient, DownloadError> {
@@ -462,6 +478,22 @@ impl DownloadService {
             Ok(Err(e)) => Err(e.to_string()),
             Err(_) => Err("timed out".to_owned()),
         }
+    }
+
+    /// Our addresses as the internet sees them, IPv4 first; none while it can't be reached.
+    pub async fn external_ips(&self) -> Vec<IpAddr> {
+        self.external_ips_at(ADDRESS_PAGES).await
+    }
+
+    /// Like [`Self::external_ips`], asking `pages`.
+    pub async fn external_ips_at(&self, pages: [&str; 2]) -> Vec<IpAddr> {
+        let client = self.inner.client();
+        let [one, two] = pages.map(|page| seen_from(&client, page));
+        let (one, two) = tokio::join!(one, two);
+        let found = [one, two].into_iter().flatten();
+        let v4 = found.clone().find(IpAddr::is_ipv4);
+        let v6 = found.clone().find(IpAddr::is_ipv6);
+        v4.into_iter().chain(v6).collect()
     }
 
     /// The video and audio links in the page at `url`, streams first.

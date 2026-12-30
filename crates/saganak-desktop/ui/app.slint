@@ -212,7 +212,6 @@ export component AppWindow inherits Window {
     out property <bool> list-busy: pane.list-busy;
     in property <string> engine-line;
     in property <bool> engine-warns;
-    in property <string> engine-tip;
     in property <string> external-ip;
     in property <string> external-ips;
     callback sort-header(int);
@@ -600,7 +599,6 @@ export component AppWindow inherits Window {
                 up: root.status-up;
                 engine-line: root.engine-line;
                 engine-warns: root.engine-warns;
-                engine-tip: root.engine-tip;
                 external-ip: root.external-ip;
                 external-ips: root.external-ips;
                 limit-text: root.limit-text;
