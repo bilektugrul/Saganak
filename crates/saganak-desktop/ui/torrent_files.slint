@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
 import { Button, ContextMenu, MenuEntry, Icon, IconButton, CheckRow, SearchField } from "components.slint";
 import { EmptyNote } from "detail_parts.slint";
-import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
+import { TableColumn, ColumnWidths, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
 
 export struct TorrentFileRow {
     node: int,
@@ -229,9 +229,14 @@ export component FileTree inherits VerticalLayout {
     callback rename-cancelled();
     vertical-stretch: 1;
     property <bool> small: root.width < 600px;
-    property <length> size: root.small ? 72px : 84px;
-    property <length> bar: !root.with-progress ? 0px : root.small ? 60px : 170px;
-    property <length> priority: root.small ? 100px : 120px;
+    property <length> own-size: ColumnWidths.pick(ColumnWidths.files[1], root.small ? 72px : 84px);
+    property <length> own-bar: !root.with-progress ? 0px : ColumnWidths.pick(ColumnWidths.files[2], root.small ? 60px : 170px);
+    property <length> own-priority: ColumnWidths.pick(ColumnWidths.files[3], root.small ? 100px : 120px);
+    property <float> shrink: ColumnWidths.shrink(list.visible-width - 96px,
+        root.own-size + root.own-bar + root.own-priority);
+    property <length> size: root.own-size * root.shrink;
+    property <length> bar: root.own-bar * root.shrink;
+    property <length> priority: root.own-priority * root.shrink;
     property <length> rest: max(80px, list.visible-width - 16px - root.size - root.bar - root.priority);
     pure function sorted(column: int) -> int {
         root.sorted-by != column ? 0 : root.descending ? 2 : 1
@@ -253,7 +258,7 @@ export component FileTree inherits VerticalLayout {
         root.menu-by-keys = by-keys;
         menu.show();
     }
-    PlainHeader { columns: root.columns; sort(column) => { root.sort(column); } }
+    PlainHeader { table: "files"; columns: root.columns; sort(column) => { root.sort(column); } }
     if root.note != "": EmptyNote { text: root.note; }
     area := Rectangle {
         vertical-stretch: 1;

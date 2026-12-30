@@ -6,7 +6,7 @@ import { Icon, Button, ButtonKind, SegmentMap, LinearProgress } from "components
 import { Labels } from "download_row.slint";
 import { LogLine } from "logs.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
-import { TableColumn, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
+import { TableColumn, ColumnWidths, PlainHeader, TableRow, Cell, ProgressCell } from "table.slint";
 import { DetailState, HttpText, PartRow } from "detail.slint";
 import { FactTable, FactLine, FactTitle, SpeedGraph, Strip, StripButton, PanelBody, PanelFooter, EmptyNote } from "detail_parts.slint";
 import { HoldStrip, OwnRule } from "hold.slint";
@@ -299,10 +299,15 @@ component PartLine inherits TableRow {
 /// What each connection is doing.
 export component ConnectionsTab inherits PanelBody {
     property <bool> small: root.visible-width < 600px;
-    property <length> number: DetailState.parts-connections-view ? 84px : 48px;
-    property <length> bar: root.small ? 60px : 190px;
-    property <length> state: root.small ? 100px : root.visible-width < 900px ? 130px : 220px;
-    property <length> speed: 90px;
+    property <length> own-number: ColumnWidths.pick(ColumnWidths.parts[0], DetailState.parts-connections-view ? 84px : 48px);
+    property <length> own-bar: ColumnWidths.pick(ColumnWidths.parts[2], root.small ? 60px : 190px);
+    property <length> own-state: ColumnWidths.pick(ColumnWidths.parts[3], root.small ? 100px : root.visible-width < 900px ? 130px : 220px);
+    property <length> own-speed: ColumnWidths.pick(ColumnWidths.parts[4], 90px);
+    property <float> shrink: ColumnWidths.shrink(root.visible-width - 76px, root.own-number + root.own-bar + root.own-state + root.own-speed);
+    property <length> number: root.own-number * root.shrink;
+    property <length> bar: root.own-bar * root.shrink;
+    property <length> state: root.own-state * root.shrink;
+    property <length> speed: root.own-speed * root.shrink;
     property <length> rest: max(60px, root.visible-width - 16px - root.number - root.bar - root.state - root.speed);
     pure function sorted(column: int) -> int {
         DetailState.parts-sort != column ? 0 : DetailState.parts-descending ? 2 : 1
@@ -346,7 +351,7 @@ export component ConnectionsTab inherits PanelBody {
             wrap: char-wrap;
         }
     }
-    PlainHeader { columns: root.columns; sort(column) => { DetailState.sort-parts(column); } }
+    PlainHeader { table: "parts"; fill: 1; fill-min: 60px; columns: root.columns; sort(column) => { DetailState.sort-parts(column); } }
     if !root.known: EmptyNote { text: @tr("No connections"); }
     if root.known: list := ListView {
         vertical-stretch: 1;
@@ -357,9 +362,13 @@ export component ConnectionsTab inherits PanelBody {
 
 /// The servers the file comes from.
 export component SourcesTab inherits PanelBody {
-    property <length> state: clamp(root.visible-width * 0.3, 110px, 280px);
-    property <length> got: 100px;
-    property <length> speed: 90px;
+    property <length> own-state: ColumnWidths.pick(ColumnWidths.sources[1], clamp(root.visible-width * 0.3, 110px, 280px));
+    property <length> own-got: ColumnWidths.pick(ColumnWidths.sources[2], 100px);
+    property <length> own-speed: ColumnWidths.pick(ColumnWidths.sources[3], 90px);
+    property <float> shrink: ColumnWidths.shrink(root.visible-width - 76px, root.own-state + root.own-got + root.own-speed);
+    property <length> state: root.own-state * root.shrink;
+    property <length> got: root.own-got * root.shrink;
+    property <length> speed: root.own-speed * root.shrink;
     property <length> rest: max(60px, root.visible-width - 16px - root.state - root.got - root.speed);
     pure function sorted(column: int) -> int {
         DetailState.sources-sort != column ? 0 : DetailState.sources-descending ? 2 : 1
@@ -371,7 +380,7 @@ export component SourcesTab inherits PanelBody {
         { title: @tr("Speed"), x: 8px + root.rest + root.state + root.got, width: root.speed, at-end: true, sortable: true, sorted: root.sorted(3) },
     ];
     least: Metrics.header + 2 * Metrics.line + Metrics.control + 16px;
-    PlainHeader { columns: root.columns; sort(column) => { DetailState.sort-sources(column); } }
+    PlainHeader { table: "sources"; fill-min: 60px; columns: root.columns; sort(column) => { DetailState.sort-sources(column); } }
     list := ListView {
         vertical-stretch: 1;
         min-height: 0px;

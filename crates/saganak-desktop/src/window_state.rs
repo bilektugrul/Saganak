@@ -237,6 +237,19 @@ pub fn install_table(window: &crate::AppWindow, presenter: &Rc<crate::app::Prese
     });
 }
 
+const WIDTHS_KEY: &str = "desktop.widths";
+
+/// Puts back the widths somebody gave the columns of the small tables and keeps new ones.
+pub fn install_widths(db: std::sync::Arc<Database>) {
+    let kept = db.values().get(WIDTHS_KEY).ok().flatten();
+    let widths = kept.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    crate::app::widths::keep(widths, move |widths| {
+        if let Ok(text) = serde_json::to_string(widths) {
+            let _ = db.values().set(WIDTHS_KEY, &text);
+        }
+    });
+}
+
 const ADD_KEY: &str = "desktop.add";
 
 /// Puts back the sizes somebody gave the add window and keeps new ones.

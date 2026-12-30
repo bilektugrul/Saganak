@@ -60,6 +60,7 @@ pub mod status_bar;
 pub mod table;
 mod totals;
 mod tray_actions;
+pub mod widths;
 pub mod window_places;
 pub use tray_actions::close_to_tray;
 #[cfg(windows)]
@@ -1457,6 +1458,7 @@ impl Presenter {
         bind!(a, on, on_schedule_month_shift, |p, by: i32| p.schedule_month_shift(by));
         bind!(a, on, on_schedule_day_picked, |p, i: i32| p.schedule_day_picked(i));
         Self::connect_add(&a, on);
+        widths::install(&w.global());
         #[cfg(feature = "torrent")]
         Self::connect_torrents(w, on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
@@ -1476,6 +1478,7 @@ impl Presenter {
     fn connect(self: &Rc<Self>, w: &AppWindow) {
         let on = self.on();
         crate::menu_keys::install(&w.global());
+        widths::install(&w.global());
         Self::connect_list(w, &on);
         let ds = w.global::<crate::DevicesState>();
         bind!(ds, &on, on_blocked_later, |p| p.put_off_blocked());

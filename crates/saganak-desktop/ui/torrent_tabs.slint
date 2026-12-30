@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Button, ButtonKind, CheckRow, ContextMenu, Dropdown, Segmented, LineField } from "components.slint";
 import { Form, FormRow, NumberLine } from "form.slint";
-import { TableColumn, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
+import { TableColumn, ColumnWidths, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
 import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote } from "detail_parts.slint";
 import { HoldStrip } from "hold.slint";
 import { DetailState } from "detail.slint";
@@ -121,17 +121,22 @@ export component TrackersTab inherits VerticalLayout {
     property <length> menu-x;
     property <length> menu-y;
     property <bool> small: root.width < 600px;
-    property <length> state: root.small ? 130px : 240px;
-    property <length> count: root.small ? 60px : 84px;
-    property <length> rest: max(60px, root.width - 16px - root.state - 2 * root.count);
+    property <length> own-state: ColumnWidths.pick(ColumnWidths.trackers[1], root.small ? 130px : 240px);
+    property <length> own-seeds: ColumnWidths.pick(ColumnWidths.trackers[2], root.small ? 60px : 84px);
+    property <length> own-leechers: ColumnWidths.pick(ColumnWidths.trackers[3], root.small ? 60px : 84px);
+    property <float> shrink: ColumnWidths.shrink(root.width - 76px, root.own-state + root.own-seeds + root.own-leechers);
+    property <length> state: root.own-state * root.shrink;
+    property <length> seeds: root.own-seeds * root.shrink;
+    property <length> leechers: root.own-leechers * root.shrink;
+    property <length> rest: max(60px, root.width - 16px - root.state - root.seeds - root.leechers);
     pure function sorted(column: int) -> int {
         TorrentTabsState.trackers-sort != column ? 0 : TorrentTabsState.trackers-descending ? 2 : 1
     }
     property <[TableColumn]> columns: [
         { title: @tr("Address"), x: 8px, width: root.rest, sortable: true, sorted: root.sorted(0) },
         { title: @tr("Status"), x: 8px + root.rest, width: root.state, sortable: true, sorted: root.sorted(1) },
-        { title: @tr("Seeds"), x: 8px + root.rest + root.state, width: root.count, at-end: true, sortable: true, sorted: root.sorted(2) },
-        { title: @tr("Leechers"), x: 8px + root.rest + root.state + root.count, width: root.count, at-end: true, sortable: true, sorted: root.sorted(3) },
+        { title: @tr("Seeds"), x: 8px + root.rest + root.state, width: root.seeds, at-end: true, sortable: true, sorted: root.sorted(2) },
+        { title: @tr("Leechers"), x: 8px + root.rest + root.state + root.seeds, width: root.leechers, at-end: true, sortable: true, sorted: root.sorted(3) },
     ];
     property <bool> menu-by-keys;
     function open-menu(x: length, y: length, by-keys: bool) {
@@ -140,7 +145,7 @@ export component TrackersTab inherits VerticalLayout {
         root.menu-by-keys = by-keys;
         tracker-menu.show();
     }
-    PlainHeader { columns: root.columns; sort(column) => { TorrentTabsState.sort-trackers(column); } }
+    PlainHeader { table: "trackers"; fill-min: 60px; columns: root.columns; sort(column) => { TorrentTabsState.sort-trackers(column); } }
     if TorrentTabsState.trackers.length == 0 && TorrentTabsState.other-sources.length == 0: EmptyNote { text: @tr("The trackers aren't known yet."); }
     keys := RowKeys {
         vertical-stretch: 1;
@@ -260,22 +265,32 @@ export component PeersTab inherits VerticalLayout {
     property <length> menu-x;
     property <length> menu-y;
     // Narrower than its columns the table scrolls sideways.
-    property <length> wide: max(list.visible-width, 928px);
-    property <length> client: root.wide - 808px;
-    property <length> after: 168px + root.client;
+    property <length> wide: max(list.visible-width, 16px + root.others + root.client);
+    property <length> address: ColumnWidths.pick(ColumnWidths.peers[0], 160px);
+    property <length> kind: ColumnWidths.pick(ColumnWidths.peers[2], 64px);
+    property <length> direction: ColumnWidths.pick(ColumnWidths.peers[3], 118px);
+    property <length> pieces: ColumnWidths.pick(ColumnWidths.peers[4], 66px);
+    property <length> down: ColumnWidths.pick(ColumnWidths.peers[5], 92px);
+    property <length> up: ColumnWidths.pick(ColumnWidths.peers[6], 92px);
+    property <length> downloaded: ColumnWidths.pick(ColumnWidths.peers[7], 100px);
+    property <length> uploaded: ColumnWidths.pick(ColumnWidths.peers[8], 100px);
+    property <length> others: root.address + root.kind + root.direction + root.pieces + root.down + root.up + root.downloaded + root.uploaded;
+    property <length> client: ColumnWidths.pick(ColumnWidths.peers[1], max(120px, list.visible-width - 16px - root.others));
+    property <length> after: 8px + root.address + root.client;
+    property <length> after-pieces: root.after + root.kind + root.direction + root.pieces;
     pure function sorted(column: int) -> int {
         TorrentTabsState.peers-sort != column ? 0 : TorrentTabsState.peers-descending ? 2 : 1
     }
     property <[TableColumn]> columns: [
-        { title: @tr("Address"), x: 8px, width: 160px, sortable: true, sorted: root.sorted(0) },
-        { title: @tr("Client"), x: 168px, width: root.client, sortable: true, sorted: root.sorted(1) },
-        { title: @tr("Peer" => "Type"), x: root.after, width: 64px, sortable: true, sorted: root.sorted(2) },
-        { title: @tr("Direction"), x: root.after + 64px, width: 118px, sortable: true, sorted: root.sorted(3) },
-        { title: @tr("Pieces"), x: root.after + 182px, width: 66px, at-end: true, sortable: true, sorted: root.sorted(4) },
-        { title: @tr("Peer" => "Download"), x: root.after + 248px, width: 92px, at-end: true, sortable: true, sorted: root.sorted(5) },
-        { title: @tr("Upload"), x: root.after + 340px, width: 92px, at-end: true, sortable: true, sorted: root.sorted(6) },
-        { title: @tr("Downloaded"), x: root.after + 432px, width: 100px, at-end: true, sortable: true, sorted: root.sorted(7) },
-        { title: @tr("Uploaded"), x: root.after + 532px, width: 100px, at-end: true, sortable: true, sorted: root.sorted(8) },
+        { title: @tr("Address"), x: 8px, width: root.address, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Client"), x: 8px + root.address, width: root.client, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Peer" => "Type"), x: root.after, width: root.kind, sortable: true, sorted: root.sorted(2) },
+        { title: @tr("Direction"), x: root.after + root.kind, width: root.direction, sortable: true, sorted: root.sorted(3) },
+        { title: @tr("Pieces"), x: root.after + root.kind + root.direction, width: root.pieces, at-end: true, sortable: true, sorted: root.sorted(4) },
+        { title: @tr("Peer" => "Download"), x: root.after-pieces, width: root.down, at-end: true, sortable: true, sorted: root.sorted(5) },
+        { title: @tr("Upload"), x: root.after-pieces + root.down, width: root.up, at-end: true, sortable: true, sorted: root.sorted(6) },
+        { title: @tr("Downloaded"), x: root.after-pieces + root.down + root.up, width: root.downloaded, at-end: true, sortable: true, sorted: root.sorted(7) },
+        { title: @tr("Uploaded"), x: root.after-pieces + root.down + root.up + root.downloaded, width: root.uploaded, at-end: true, sortable: true, sorted: root.sorted(8) },
     ];
     property <bool> menu-by-keys;
     function open-menu(x: length, y: length, by-keys: bool) {
@@ -284,7 +299,7 @@ export component PeersTab inherits VerticalLayout {
         root.menu-by-keys = by-keys;
         peer-menu.show();
     }
-    PlainHeader { columns: root.columns; content-x: list.content-x; content-width: root.wide; sort(column) => { TorrentTabsState.sort-peers(column); } }
+    PlainHeader { table: "peers"; fill: 1; scrolls: true; columns: root.columns; content-x: list.content-x; content-width: root.wide; sort(column) => { TorrentTabsState.sort-peers(column); } }
     if TorrentTabsState.peers.length == 0: EmptyNote { text: @tr("No peer is connected."); }
     keys := RowKeys {
         vertical-stretch: 1;

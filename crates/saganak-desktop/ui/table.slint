@@ -222,9 +222,37 @@ export component TableRow inherits Rectangle {
     }
 }
 
-/// The titles of a small table whose columns keep their places; a click on a sortable one asks for its order.
+/// The widths somebody gave the columns of the small tables; 0 for the one a column comes with.
+export global ColumnWidths {
+    in property <[length]> files;
+    in property <[length]> trackers;
+    in property <[length]> peers;
+    in property <[length]> parts;
+    in property <[length]> sources;
+    in property <[length]> requests;
+    callback resized(/* table */ string, /* as they are now */ [TableColumn], /* column */ int, length);
+    callback reset(/* table */ string, /* column */ int);
+    callback done();
+    public pure function pick(given: length, own: length) -> length {
+        given > 0px ? given : own
+    }
+    /// What the columns shrink by where they need more than the room there is.
+    public pure function shrink(room: length, wanted: length) -> float {
+        wanted <= room || wanted <= 0px ? 1 : max(0, room / wanted)
+    }
+}
+
+/// The titles of a small table whose columns keep their places; a click on a sortable one asks for its order, and the
+/// lines between them change the widths of a table that has a name.
 export component PlainHeader inherits Rectangle {
     in property <[TableColumn]> columns;
+    /// Its name in `ColumnWidths`; none for fixed widths.
+    in property <string> table;
+    /// The column that takes the room the others leave, and the least it needs.
+    in property <int> fill;
+    in property <length> fill-min: 80px;
+    /// A table that scrolls sideways grows instead.
+    in property <bool> scrolls;
     in property <length> content-x;
     in property <length> content-width: root.width;
     callback sort(/* column */ int);
@@ -272,6 +300,41 @@ export component PlainHeader inherits Rectangle {
                 width: 1px;
                 height: parent.height - 12px;
                 background: Theme.outline-variant;
+            }
+        }
+        // Counted, as rows of the columns would be made anew with every width, also the one that is held.
+        for j in root.table == "" ? 0 : 10: line := Rectangle {
+            property <TableColumn> column: root.columns[j];
+            // The line that follows the mouse is on the side away from the column that takes the rest.
+            property <bool> after: root.scrolls || j < root.fill;
+            x: Locale.at((self.after ? self.column.x + self.column.width : self.column.x) - 5px, self.width, strip.width);
+            width: 10px;
+            height: 100%;
+            visible: self.column.width > 0px && (root.scrolls || j != root.fill);
+            if grip.has-hover || grip.pressed: Rectangle {
+                width: 2px;
+                background: Theme.primary;
+            }
+            grip := TouchArea {
+                property <length> grab;
+                property <bool> started;
+                mouse-cursor: ew-resize;
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                        self.grab = self.mouse-x;
+                        self.started = false;
+                    }
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up && self.started) { ColumnWidths.done(); }
+                }
+                moved => {
+                    // From now on the line would not follow the mouse if this one still took the rest.
+                    if (root.scrolls && !self.started) { ColumnWidths.resized(root.table, root.columns, root.fill, root.columns[root.fill].width); }
+                    self.started = true;
+                    ColumnWidths.resized(root.table, root.columns, j, min(
+                        line.column.width + (root.scrolls ? 100000px : max(0px, root.columns[root.fill].width - root.fill-min)),
+                        line.column.width + (line.after != Locale.rtl ? self.mouse-x - self.grab : self.grab - self.mouse-x)));
+                }
+                double-clicked => { ColumnWidths.reset(root.table, j); }
             }
         }
     }

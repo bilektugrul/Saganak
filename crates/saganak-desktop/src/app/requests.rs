@@ -383,6 +383,7 @@ impl Presenter {
 
     fn connect_requests_window(self: &Rc<Self>, w: &RequestsWindow) {
         crate::menu_keys::install(&w.global());
+        super::widths::install(&w.global());
         follow(w);
         Self::connect_requests(&w.global(), &self.on());
         w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));

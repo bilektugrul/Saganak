@@ -250,6 +250,59 @@ fn render_trackers(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = TorrentTabsState::get(app);
     let tracker = |url: &str, state: &str, tone, message: &str| TrackerItem {
         url: url.into(),
+    window.set_size(slint::PhysicalSize::new(1900, 1100));
+    super::settle(window, 50);
+    check_file_widths(app, window, y - 28.0);
+}
+
+/// The line before the sizes is dragged; it widens its column to the left, as the names take what is left.
+#[cfg(feature = "torrent")]
+fn check_file_widths(app: &AppWindow, window: &MinimalSoftwareWindow, y: f32) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+
+    let st = crate::ColumnWidths::get(app);
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = std::rc::Rc::clone(&log);
+    st.on_resized(move |table, columns, column, width| {
+        let before = usize::try_from(column).ok().and_then(|c| columns.row_data(c));
+        let wider = width - before.map_or(0.0, |c| c.width);
+        seen.borrow_mut().push(format!("{table} {column} {wider:.0}"));
+    });
+    let seen = std::rc::Rc::clone(&log);
+    st.on_done(move || seen.borrow_mut().push("keep".into()));
+    let seen = std::rc::Rc::clone(&log);
+    st.on_reset(move |table, column| seen.borrow_mut().push(format!("{table} {column} reset")));
+    let drag = |from: f32| {
+        let at = |x: f32| slint::LogicalPosition::new(x, y);
+        window.dispatch_event(WindowEvent::PointerMoved { position: at(from) });
+        window.dispatch_event(WindowEvent::PointerPressed {
+            position: at(from),
+            button: PointerEventButton::Left,
+        });
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: at(from - 30.0),
+        });
+        window.dispatch_event(WindowEvent::PointerReleased {
+            position: at(from - 30.0),
+            button: PointerEventButton::Left,
+        });
+        super::settle(window, 600);
+    };
+    // The names end somewhere in the middle; the first line after them is the one before the sizes.
+    let line = (0..80u16).map(|i| 1100.0 + f32::from(i) * 6.0).find(|x| {
+        drag(*x);
+        !log.borrow().is_empty()
+    });
+    let line = line.expect("a line in the titles");
+    assert_eq!(*log.borrow(), ["files 1 30", "keep"]);
+    log.borrow_mut().clear();
+    super::click(window, line, y, 2);
+    super::click(window, line, y, 2);
+    assert!(log.borrow().contains(&"files 1 reset".to_owned()), "{:?}", log.borrow());
+    super::settle(window, 600);
+    st.set_files(ModelRc::new(VecModel::from(vec![0.0, 160.0, 90.0, 0.0, 0.0, 140.0])));
+    save(window, "detail-torrent-files-widths.png", 1900, 1100);
+    st.set_files(ModelRc::default());
         tier: "Katman 1".into(),
         state: state.into(),
         tone,

@@ -3,7 +3,7 @@ import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry, DialogBox, Dropdown, CheckRow, Snackbar } from "components.slint";
-import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
+import { TableColumn, ColumnWidths, PlainHeader, TableRow, Cell } from "table.slint";
 import { LabelColumn, FormRow } from "form.slint";
 import { Labels } from "download_row.slint";
 import { DevicesState } from "devices.slint";
@@ -309,10 +309,15 @@ component RequestTable inherits VerticalLayout {
     callback menu(length, length, /* by keys */ bool);
     property <bool> small: root.width < 640px;
     property <bool> tight: root.width < 860px;
-    property <length> sender: root.tight ? 100px : 150px;
-    property <length> host: root.small ? 0px : root.tight ? 120px : 170px;
-    property <length> note: root.small ? 0px : root.tight ? 130px : 180px;
-    property <length> when: root.tight ? 80px : 100px;
+    property <length> own-sender: ColumnWidths.pick(ColumnWidths.requests[1], root.tight ? 100px : 150px);
+    property <length> own-host: root.small ? 0px : ColumnWidths.pick(ColumnWidths.requests[2], root.tight ? 120px : 170px);
+    property <length> own-note: root.small ? 0px : ColumnWidths.pick(ColumnWidths.requests[3], root.tight ? 130px : 180px);
+    property <length> own-when: ColumnWidths.pick(ColumnWidths.requests[4], root.tight ? 80px : 100px);
+    property <float> shrink: ColumnWidths.shrink(list.visible-width - 120px, root.own-sender + root.own-host + root.own-note + root.own-when);
+    property <length> sender: root.own-sender * root.shrink;
+    property <length> host: root.own-host * root.shrink;
+    property <length> note: root.own-note * root.shrink;
+    property <length> when: root.own-when * root.shrink;
     property <length> rest: max(120px, list.visible-width - root.sender - root.host - root.note - root.when);
     pure function sorted(column: int) -> int {
         RequestsState.sort != column ? 0 : RequestsState.sort-descending ? 2 : 1
@@ -353,7 +358,7 @@ component RequestTable inherits VerticalLayout {
             if (RequestsState.focused-row >= 0) { list.ensure-row-visible(RequestsState.focused-row, ScrollBehavior.instant); }
         }
     }
-    PlainHeader { columns: root.columns; sort(column) => { RequestsState.sort-by(column); } }
+    PlainHeader { table: "requests"; fill-min: 120px; columns: root.columns; sort(column) => { RequestsState.sort-by(column); } }
     list := ListView {
         vertical-stretch: 1;
         for row[i] in RequestsState.waiting: line := TableRow {
