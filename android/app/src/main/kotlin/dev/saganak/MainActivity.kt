@@ -59,13 +59,13 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val vm: MainViewModel by viewModels {
+    internal val vm: MainViewModel by viewModels {
         viewModelFactory { initializer { app.run { MainViewModel(controller, prefs, logger) } } }
     }
     private val platformUi by lazy { AndroidPlatformUi(this, app.storage, app.scheduler, app.logger) }
     private val openDetail = mutableStateListOf<Long>()
     /** What a notification asked to show. */
-    private val openScreen = MutableStateFlow<Screen?>(null)
+    internal val openScreen = MutableStateFlow<Screen?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
     }
 
-    private sealed interface Screen : java.io.Serializable {
+    internal sealed interface Screen : java.io.Serializable {
         data object Main : Screen
         data class Detail(val id: Long) : Screen
         data object Settings : Screen

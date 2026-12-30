@@ -1,0 +1,229 @@
+package dev.saganak
+
+import dev.saganak.core.DownloadController
+import dev.saganak.core.LiveStats
+import dev.saganak.core.ThreadState
+import dev.saganak.core.ThreadStats
+import dev.saganak.core.UpdateOffer
+import dev.saganak.core.ffi.Core
+import dev.saganak.core.ffi.FfiBucket
+import dev.saganak.core.ffi.FfiBuild
+import dev.saganak.core.ffi.FfiDevice
+import dev.saganak.core.ffi.FfiDeviceKind
+import dev.saganak.core.ffi.FfiFileRow
+import dev.saganak.core.ffi.FfiInstalled
+import dev.saganak.core.ffi.FfiNoteBlock
+import dev.saganak.core.ffi.FfiNoteKind
+import dev.saganak.core.ffi.FfiNoteRun
+import dev.saganak.core.ffi.FfiPeer
+import dev.saganak.core.ffi.FfiPieces
+import dev.saganak.core.ffi.FfiProbe
+import dev.saganak.core.ffi.FfiRelease
+import dev.saganak.core.ffi.FfiRequest
+import dev.saganak.core.ffi.FfiRequestLinks
+import dev.saganak.core.ffi.FfiRequestOptions
+import dev.saganak.core.ffi.FfiSending
+import dev.saganak.core.ffi.FfiSent
+import dev.saganak.core.ffi.FfiSentFile
+import dev.saganak.core.ffi.FfiSentOffer
+import dev.saganak.core.ffi.FfiShare
+import dev.saganak.core.ffi.FfiStatsReport
+import dev.saganak.core.ffi.FfiTorrentFileRow
+import dev.saganak.core.ffi.FfiTorrentGeneral
+import dev.saganak.core.ffi.FfiTorrentLive
+import dev.saganak.core.ffi.FfiTorrentSummary
+import dev.saganak.core.ffi.FfiTracker
+import dev.saganak.core.ffi.FfiUpdateAnswer
+import dev.saganak.core.ffi.FfiVersionNotes
+import dev.saganak.core.ffi.UniffiWithHandle
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
+import dev.saganak.engine.SegmentState
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.concurrent.atomic.AtomicLong
+
+private const val MB = 1_000_000L
+private const val GB = 1_000 * MB
+private const val HOUR = 3_600_000L
+private const val DAY = 24 * HOUR
+
+/** 30 December 2026, 09:00 UTC. */
+private const val NOW = 1_798_621_200_000L
+
+const val ISO = 1L
+const val TORRENT = 5L
+const val SENT = 7L
+const val SENT_NAME = "tatil-videosu.mp4"
+
+/** The real core, which answers with samples where the screens ask about them. */
+class SampleCore(core: Core) : Core(UniffiWithHandle, core.uniffiCloneHandle()) {
+
+    override fun devices() = listOf(
+        FfiDevice("a", "Masaüstü", FfiDeviceKind.WINDOWS, NOW, true),
+        FfiDevice("b", "Dizüstü", FfiDeviceKind.LINUX, NOW - 2 * DAY, true),
+        FfiDevice("c", "Eski telefon", FfiDeviceKind.PHONE, NOW - 40 * DAY, false),
+    )
+
+    override fun requests() = listOf(
+        request(1, "Firefox", "EXTENSION", "LINKS", "yaz-kampi-programi.pdf", "example.com", 1u),
+        request(2, "Masaüstü", "DEVICE", "FILES", "sunum.pptx", "", 3u),
+        request(3, "Firefox", "EXTENSION", "TORRENT", "acik-kaynak-film", "example.org", 1u, choose = true),
+        request(4, "Dizüstü", "DEVICE", "LINKS", "harita-verisi.zip", "example.net", 1u, state = "ACCEPTED"),
+    )
+
+    override fun requestLinks(id: Long) = when (id) {
+        2L -> FfiRequestLinks(listOf("sunum.pptx", "bütçe.xlsx", "logo.png"), listOf(48_000_000uL, 2_100_000uL, 640_000uL), false)
+        else -> FfiRequestLinks(listOf("yaz-kampi-programi.pdf"), emptyList(), false)
+    }
+
+    override fun sent() = listOf(
+        FfiSent(SENT, "a", "Masaüstü", NOW, SENT_NAME, "ACCEPTED", 0u, null, offer(3u, 4_000, 1_000)),
+        FfiSent(8, "b", "Dizüstü", NOW - 9 * DAY, "fotograflar.zip", "DONE", 0u, null, offer(1u, 820, 820)),
+    )
+
+    override fun sentFiles(id: Long) = listOf(
+        FfiSentFile(SENT_NAME, 3_200_000_000uL, 1_000_000_000uL, "RUNNING", null, "/storage/emulated/0/DCIM/$SENT_NAME"),
+        FfiSentFile("plaj.jpg", 6_000_000uL, 0uL, "WAITING", null, "/storage/emulated/0/DCIM/plaj.jpg"),
+        FfiSentFile("gun-batimi.mov", 794_000_000uL, 0uL, "WAITING", null, "/storage/emulated/0/DCIM/gun-batimi.mov"),
+    )
+
+    override fun stats(period: String, from: String?, to: String?) = FfiStatsReport(
+        unit = "DAY",
+        buckets = List(7) { FfiBucket(NOW - (6 - it) * DAY - 9 * HOUR, (4 + it * 5 % 9) * GB, (1 + it * 3 % 5) * GB) },
+        bytes = 52 * GB, uploaded = 21 * GB, ratioPercent = 40, completed = 64, failed = 3,
+        averageSpeed = 31 * MB, peakSpeed = 94 * MB, activeMs = 5 * HOUR,
+        busiestDay = "2026-12-28", busiestDayBytes = 12 * GB,
+        domains = listOf(FfiShare("example.com", 24 * GB, 31), FfiShare("devices", 16 * GB, 12), FfiShare("example.org", 5 * GB, 8)),
+        categories = listOf(FfiShare("VIDEO", 30 * GB, 22), FfiShare("ARCHIVE", 14 * GB, 9), FfiShare("DOCUMENT", GB, 33)),
+        largest = FfiFileRow(1, "ubuntu-26.04-desktop-amd64.iso", "example.com", "ARCHIVE", 5_800 * MB, 240_000, NOW - DAY),
+        fastest = FfiFileRow(2, "belgesel-bolum-1.mp4", "example.org", "VIDEO", 1_400 * MB, 15_000, NOW - 2 * DAY),
+        allTimeBytes = 1_840 * GB, allTimeUploaded = 610 * GB, allTimeRatioPercent = 33, allTimeFiles = 2_117, firstRecord = NOW - 300 * DAY,
+    )
+
+    override suspend fun probe(url: String, options: FfiRequestOptions) =
+        FfiProbe(url, 842 * MB, "SUPPORTED", "harita-verisi.zip", "application/zip", null, null, null, null, false, null)
+
+    override suspend fun checkUpdate(installed: FfiInstalled) = FfiUpdateAnswer(null, emptyList(), null, false, null)
+
+    override fun torrentGeneral(id: Long) =
+        FfiTorrentGeneral(1_900_000_000uL, 240_000_000uL, 3_000_000uL, 38, 21, 17, 100u, 412, 57, 900_000, 0, torrentPieces(id))
+
+    override fun torrentPieces(id: Long) =
+        FfiPieces(ByteArray(100) { if (it < 55) -1 else if (it % 3 == 0) 0x3c else 0 }, 800u, listOf(470u, 471u, 512u))
+
+    override fun torrentFiles(id: Long) = listOf(
+        FfiTorrentFileRow(0u, "acik-kaynak-film/film-2160p.mkv", 3_000_000_000uL, "NORMAL", false),
+        FfiTorrentFileRow(1u, "acik-kaynak-film/altyazi/tr.srt", 90_000uL, "HIGH", true),
+        FfiTorrentFileRow(2u, "acik-kaynak-film/altyazi/en.srt", 84_000uL, "SKIP", false),
+    )
+
+    override fun torrentFileProgress(id: Long) = listOf(1_810_000_000uL, 90_000uL, 0uL)
+
+    override fun torrentTrackers(id: Long) = listOf(
+        FfiTracker(0u, "https://tracker.example.org/announce", "WORKING", null, 412, 57, NOW),
+        FfiTracker(1u, "udp://tracker.example.net:1337/announce", "FAILED", "Zaman aşımı", -1, -1, 0),
+    )
+
+    override fun torrentPeers(id: Long) = List(6) {
+        FfiPeer("203.0.113.${10 + it}:51413", listOf("qBittorrent 5.1", "Transmission 4.0", null)[it % 3], it % 2 == 0, (9_000_000 - it * 1_300_000).toULong(), (it * 40_000).toULong(), 210_000_000uL, 4_000_000uL, (800 - it * 60).toUInt())
+    }
+
+    private fun offer(files: UInt, size: Int, done: Int) =
+        FfiSentOffer(files, (size * MB).toULong(), (done * MB).toULong(), paused = false, failed = false, held = false, pick = false, onHold = false)
+
+    private fun request(
+        id: Long, sender: String, from: String, kind: String, title: String, hosts: String, items: UInt, choose: Boolean = false, state: String = "WAITING",
+    ) = FfiRequest(
+        id, sender, from, NOW - id * 60_000, if (state == "WAITING") null else NOW, state, kind, title, hosts, items,
+        cookies = false, choose = choose, local = from == "DEVICE",
+    )
+}
+
+/** Puts [core] in the place of the real one, whose look for updates doesn't count any more. */
+fun DownloadController.use(core: SampleCore) {
+    field("core").set(this, core)
+    (field("updateRound").get(this) as AtomicLong).incrementAndGet()
+    forgetUpdate()
+    requestsChanged()
+    devicesChanged()
+}
+
+/** What the core tells by itself; putting it in place again changes nothing. */
+fun DownloadController.showSamples(core: SampleCore) {
+    set("_items", items())
+    set("_live", mapOf(ISO to liveIso()))
+    set("_torrentLive", mapOf(TORRENT to liveTorrent()))
+    set("_requests", core.requests())
+    set("_devices", core.devices())
+    set("_sent", core.sent())
+    set("_sending", mapOf(SENT to FfiSending(SENT, 1_000_000_000uL, 4_000_000_000uL, 83_000_000uL, true)))
+}
+
+fun DownloadController.offerUpdate() = set(
+    "_update",
+    UpdateOffer(
+        FfiRelease("sample", "0.9.0", "https://example.com", "saganak.apk", "https://example.com/saganak.apk", 33_600_000uL, null, FfiBuild(2_000u, "9e8f954d")),
+        listOf(
+            FfiVersionNotes(
+                "9e8f954d",
+                listOf(
+                    note(FfiNoteKind.HEADING, "Added"),
+                    note(FfiNoteKind.ITEM, "send files between devices from the share menu"),
+                    note(FfiNoteKind.HEADING, "Fixed"),
+                    note(FfiNoteKind.ITEM, "keep the desktop shortcut in its place"),
+                ),
+            ),
+        ),
+        2,
+    ),
+)
+
+/** A small .torrent file with two files. */
+fun torrentFile(): ByteArray {
+    val piece = 4 * 1024 * 1024
+    val sizes = listOf("film-2160p.mkv" to 3_000 * MB, "tr.srt" to 90_000L)
+    val pieces = ((sizes.sumOf { it.second } + piece - 1) / piece).toInt()
+    val files = sizes.joinToString("") { (name, size) -> "d6:lengthi${size}e4:pathl${name.length}:${name}ee" }
+    val name = "acik-kaynak-film"
+    val head = "d8:announce36:https://tracker.example.org/announce4:infod5:filesl${files}e4:name${name.length}:${name}12:piece lengthi${piece}e6:pieces${pieces * 20}:"
+    return head.toByteArray() + ByteArray(pieces * 20) { it.toByte() } + "ee".toByteArray()
+}
+
+private fun note(kind: FfiNoteKind, text: String) = FfiNoteBlock(kind, 0u, listOf(FfiNoteRun(text, false, false, false, null)))
+
+private fun items() = listOf(
+    item(ISO, "ubuntu-26.04-desktop-amd64.iso", 5_800, 2_300, DownloadStatus.DOWNLOADING),
+    item(2, "podcast-142.mp3", 84, 84, DownloadStatus.COMPLETED),
+    item(3, "proje-dosyalari.zip", 640, 210, DownloadStatus.PAUSED),
+    item(TORRENT, "acik-kaynak-film", 3_000, 1_810, DownloadStatus.DOWNLOADING).copy(torrent = summary()),
+    item(6, "sunum.pdf", 12, 0, DownloadStatus.QUEUED),
+)
+
+private fun item(id: Long, name: String, total: Int, done: Int, status: DownloadStatus) = DownloadItem(
+    id = id, url = "https://example.com/$name", fileName = name, totalBytes = total * MB, downloadedBytes = done * MB, status = status,
+    createdAt = NOW - id * 60_000, activeMs = done * 40L,
+)
+
+private fun summary() = FfiTorrentSummary(
+    "0123456789abcdef0123456789abcdef01234567", "acik-kaynak-film", false, 800u, 4_194_304u, 3u, null, "ORIGINAL", null, null, false, "Açık kaynak film", false,
+)
+
+private fun liveIso(): LiveStats {
+    val part = 725 * MB
+    val threads = List(8) {
+        val start = it * part
+        ThreadStats(SegmentState(start, start + part - 1, start + (180 + it * 30) * MB), (2 + it % 3) * MB, if (it == 5) ThreadState.CONNECTING else ThreadState.RECEIVING, worker = it)
+    }
+    return LiveStats(2_300 * MB, 5_800 * MB, 24 * MB, 146, 8, threads.map { it.segment }, List(60) { 20 * MB + it % 7 * MB }, threads, average = 22 * MB, activeMs = 92_000)
+}
+
+private fun liveTorrent() = FfiTorrentLive(
+    TORRENT, 38_000_000uL, 1_200_000uL, 240_000_000uL, 13u, 38u, 21u, ByteArray(64) { if (it < 38) -1 else (it * 3).toByte() }, false, null, -1,
+)
+
+private fun DownloadController.field(name: String) = DownloadController::class.java.getDeclaredField(name).apply { isAccessible = true }
+
+@Suppress("UNCHECKED_CAST")
+private fun DownloadController.set(name: String, value: Any) {
+    (field(name).get(this) as MutableStateFlow<Any>).value = value
+}

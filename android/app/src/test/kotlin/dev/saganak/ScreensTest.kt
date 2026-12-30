@@ -1,17 +1,19 @@
 package dev.saganak
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import dev.saganak.core.DownloadController
-import dev.saganak.core.LiveStats
-import dev.saganak.core.ffi.FfiSending
-import dev.saganak.core.ffi.FfiSent
-import dev.saganak.core.ffi.FfiSentOffer
-import dev.saganak.data.DownloadItem
-import dev.saganak.data.DownloadStatus
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.ui.test.performScrollTo
+import dev.saganak.MainActivity.Screen
+import dev.saganak.core.ffi.Core
+import dev.saganak.ui.AddRequest
+import dev.saganak.ui.FileToSend
+import dev.saganak.ui.FilesToSend
+import dev.saganak.ui.SettingsCategory
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val LIGHT = "tr-w360dp-h780dp-xhdpi"
 private const val DARK = "tr-w360dp-h780dp-night-xhdpi"
-private const val SENT = "tatil-videosu.mp4"
+private const val TALL = "tr-w360dp-h1500dp-xhdpi"
 
 /** Draws the app's own screens, on the core built for this computer, with made-up downloads. */
 @RunWith(RobolectricTestRunner::class)
@@ -32,73 +34,111 @@ class ScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test
-    fun list() {
-        fill()
-        compose.saveScreen("list")
+    private val controller get() = compose.activity.app.controller
+    private lateinit var core: SampleCore
+
+    /** What the core read while the app was opening may come late, so the samples are put in until they stay. */
+    @Before
+    fun fill() {
+        val field = controller.javaClass.getDeclaredField("core").apply { isAccessible = true }
+        core = SampleCore(field.get(controller) as Core)
+        controller.use(core)
+        compose.waitUntil(30_000) {
+            controller.showSamples(core)
+            compose.onAllNodes(hasText(SENT_NAME, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
+
+    @Test
+    fun list() = save("list")
 
     @Test
     @Config(qualifiers = DARK)
-    fun listDark() {
-        fill()
-        compose.saveScreen("list-dark")
-    }
+    fun listDark() = save("list-dark")
 
     @Test
-    fun sending() {
-        openSending()
-        compose.saveScreen("sending")
-    }
+    fun details() = open(Screen.Detail(ISO), "details")
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun detailsWhole() = open(Screen.Detail(ISO), "details-whole")
+
+    @Test
+    fun sending() = open(Screen.Detail(-1 - SENT), "sending")
 
     @Test
     @Config(qualifiers = DARK)
-    fun sendingDark() {
-        openSending()
-        compose.saveScreen("sending-dark")
+    fun sendingDark() = open(Screen.Detail(-1 - SENT), "sending-dark")
+
+    @Test
+    fun torrent() {
+        open(Screen.Detail(TORRENT), "torrent-status")
+        for ((tab, name) in listOf("Dosyalar" to "files", "İzleyiciler" to "trackers", "Eşler" to "peers", "Parçalar" to "pieces")) {
+            tap(tab)
+            save("torrent-$name")
+        }
     }
 
-    private fun openSending() {
-        fill()
-        compose.onAllNodes(hasText(SENT, substring = true)).onFirst().performClick()
+    @Test
+    fun requests() = open(Screen.Requests(), "requests")
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun statistics() = open(Screen.Stats, "statistics")
+
+    @Test
+    fun update() {
+        controller.offerUpdate()
+        save("update-card")
+        compose.activity.vm.updateOpen.value = true
+        save("update-notes")
+    }
+
+    @Test
+    fun add() {
+        compose.activity.vm.addRequest.value = AddRequest("https://example.com/harita-verisi.zip")
+        save("add")
+    }
+
+    @Test
+    fun addTorrent() {
+        compose.activity.vm.addRequest.value = AddRequest(torrentBytes = torrentFile())
+        save("add-torrent")
+    }
+
+    @Test
+    fun share() {
+        compose.activity.vm.askWhereTo(
+            FilesToSend(listOf(FileToSend(SENT_NAME, 3_200_000_000), FileToSend("plaj.jpg", 6_000_000)), device = "a") { null },
+        )
+        save("share")
+    }
+
+    @Test
+    fun settings() = open(Screen.Settings, "settings")
+
+    @Test
+    @Config(qualifiers = DARK)
+    fun settingsDark() = open(Screen.Settings, "settings-dark")
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun settingsPages() = (SettingsCategory.entries - setOf(SettingsCategory.BROWSER, SettingsCategory.LOGS)).forEach {
+        open(Screen.SettingsPage(it), "settings-${it.name.lowercase().replace('_', '-')}")
+        compose.activity.openScreen.value = Screen.Main
         compose.waitForIdle()
     }
 
-    /** The core tells what it has once the app is open, so this goes on until that is over. */
-    private fun fill() {
-        val controller = compose.activity.app.controller
-        compose.waitUntil(30_000) {
-            controller.show()
-            compose.onAllNodes(hasText(SENT, substring = true)).fetchSemanticsNodes().isNotEmpty()
-        }
-        Thread.sleep(1000)
-        controller.show()
+    private fun open(screen: Screen, name: String) {
+        compose.activity.openScreen.value = screen
+        save(name)
     }
 
-    private fun DownloadController.show() {
-        val now = System.currentTimeMillis()
-        set(
-            "_items",
-            listOf(
-                item(1, "ubuntu-26.04-desktop-amd64.iso", 5_800_000_000, 2_300_000_000, DownloadStatus.DOWNLOADING, now),
-                item(2, "podcast-142.mp3", 84_000_000, 84_000_000, DownloadStatus.COMPLETED, now - 60_000),
-                item(3, "proje-dosyalari.zip", 640_000_000, 210_000_000, DownloadStatus.PAUSED, now - 120_000),
-                item(4, "sunum.pdf", 12_000_000, 0, DownloadStatus.QUEUED, now - 180_000),
-            ),
-        )
-        set("_live", mapOf(1L to LiveStats(2_300_000_000, 5_800_000_000, 24_000_000, 146, 8, emptyList(), List(60) { 20_000_000L + it * 70_000 })))
-        val offer = FfiSentOffer(3u, 4_000_000_000uL, 1_000_000_000uL, paused = false, failed = false, held = false, pick = false, onHold = false)
-        set("_sent", listOf(FfiSent(7, "a", "Masaüstü", now + 1, SENT, "ACCEPTED", 0u, null, offer)))
-        set("_sending", mapOf(7L to FfiSending(7, 1_000_000_000uL, 4_000_000_000uL, 83_000_000uL, true)))
-    }
+    private fun tap(tab: String) =
+        compose.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performScrollTo().performClick()
 
-    private fun item(id: Long, name: String, total: Long, done: Long, status: DownloadStatus, at: Long) = DownloadItem(
-        id = id, url = "https://example.com/$name", fileName = name, totalBytes = total, downloadedBytes = done, status = status, createdAt = at,
-    )
-
-    @Suppress("UNCHECKED_CAST")
-    private fun DownloadController.set(name: String, value: Any) {
-        val field = DownloadController::class.java.getDeclaredField(name).apply { isAccessible = true }
-        (field.get(this) as MutableStateFlow<Any>).value = value
+    private fun save(name: String) {
+        controller.showSamples(core)
+        compose.saveScreen(name)
     }
 }

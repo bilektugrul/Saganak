@@ -11,18 +11,36 @@ import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import java.io.File
 
-/** Draws every open window, dialogs and menus on top of the screen, into `build/screens/<name>.png`. */
+private const val STILL = 4
+private const val LONGEST = 40
+
+/** Lets the screen go on until it stops changing, then draws it into `build/screens/<name>.png`. */
 fun ComposeTestRule.saveScreen(name: String) {
+    var last = drawScreen()
+    var same = 0
+    for (i in 1..LONGEST) {
+        Thread.sleep(100)
+        mainClock.advanceTimeBy(250)
+        val now = drawScreen()
+        same = if (now.sameAs(last)) same + 1 else 0
+        last.recycle()
+        last = now
+        if (same == STILL) break
+    }
+    val file = File("build/screens/$name.png").apply { parentFile?.mkdirs() }
+    file.outputStream().use { last.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
+/** Every open window, dialogs and menus on top of the screen. */
+private fun ComposeTestRule.drawScreen(): Bitmap {
     waitForIdle()
-    val picture = runOnUiThread {
+    return runOnUiThread {
         val windows = WindowInspector.getGlobalWindowViews()
         val screen = Rect(0, 0, windows.first().width, windows.first().height)
         Bitmap.createBitmap(screen.width(), screen.height(), Bitmap.Config.ARGB_8888).also { picture ->
             windows.forEach { Canvas(picture).drawWindow(it, screen) }
         }
     }
-    val file = File("build/screens/$name.png").apply { parentFile?.mkdirs() }
-    file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }
 
 private fun Canvas.drawWindow(window: View, screen: Rect) {
