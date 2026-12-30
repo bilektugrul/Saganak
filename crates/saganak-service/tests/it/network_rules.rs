@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use saganak_domain::download::{NetworkChoice, Status};
 use saganak_domain::network::{NetColumn, NetworkRule, NetworkState, TransferKind};
@@ -32,6 +33,7 @@ async fn a_rule_holds_a_running_download() {
     app.network.send_modify(|n| n.unmetered = false);
     wait_status(&app, id, Status::WaitingNetwork).await;
     assert_eq!(app.service.network_hold(id), Hold::Rule(vec![NetColumn::Metered]));
+    server.set(|c| c.chunk_delay = Duration::ZERO);
     app.network.send_modify(|n| n.unmetered = true);
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
