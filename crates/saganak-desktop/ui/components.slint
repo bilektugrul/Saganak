@@ -1324,20 +1324,22 @@ export component CheckMark inherits Rectangle {
     property <bool> full: root.checked || root.partial;
     width: 16px;
     height: 16px;
-    border-radius: 3px;
-    border-width: root.full ? 0 : 1px;
-    border-color: root.hovered && root.enabled ? root.content : root.content.with-alpha(0.6);
-    background: root.full ? Theme.primary : transparent;
-    opacity: root.enabled ? 1 : 0.42;
-    if root.checked: Icon {
-        size: 14px;
-        source: Icons.check;
-        colorize: Theme.on-primary;
-    }
-    if !root.checked && root.partial: Rectangle {
-        width: 8px;
-        height: 2px;
-        background: Theme.on-primary;
+    Rectangle {
+        border-radius: 3px;
+        border-width: root.full ? 0 : 1px;
+        border-color: root.hovered && root.enabled ? root.content : root.content.with-alpha(0.6);
+        background: root.full ? Theme.primary : transparent;
+        opacity: root.enabled ? 1 : 0.42;
+        if root.checked: Icon {
+            size: 14px;
+            source: Icons.check;
+            colorize: Theme.on-primary;
+        }
+        if !root.checked && root.partial: Rectangle {
+            width: 8px;
+            height: 2px;
+            background: Theme.on-primary;
+        }
     }
 }
 
