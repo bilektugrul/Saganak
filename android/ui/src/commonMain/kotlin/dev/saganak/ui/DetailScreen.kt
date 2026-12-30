@@ -374,7 +374,7 @@ private fun FileFigures(item: DownloadItem, live: LiveStats?, sender: String?) {
 
 @Composable
 private fun fileTransfer(item: DownloadItem, live: LiveStats?): List<Figure> = listOf(
-    Figure(stringResource(Res.string.figure_active), if (item.activeMs >= 1000) durationText(item.activeMs / 1000) else "—"),
+    Figure(stringResource(Res.string.figure_active), activeOf(item, live).let { if (it >= 1000) durationText(it / 1000) else "—" }),
     if (live?.recording == true) Figure(stringResource(Res.string.live_recorded), Format.clock(live.recordingMs))
     else Figure(stringResource(Res.string.detail_eta), live?.eta?.takeIf { it >= 0 }?.let { durationText(it) } ?: "—"),
     Figure(

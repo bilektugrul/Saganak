@@ -260,7 +260,7 @@ private fun StatusPage(
             SummaryCard(item, live, details.bar, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
         }
         FigureTitle(stringResource(Res.string.figure_transfer))
-        FigureTable(transferFigures(item, live, details, downloaded))
+        FigureTable(transferFigures(item, live, details, downloaded, activeOf(item, running)))
     }
 }
 
@@ -272,7 +272,9 @@ private const val LEAST_AVERAGE_MS = 10_000L
 
 /** Downloading beside uploading, then the peers. */
 @Composable
-private fun transferFigures(item: DownloadItem, live: FfiTorrentLive?, details: TorrentDetails, downloaded: Long): List<Figure> {
+private fun transferFigures(
+    item: DownloadItem, live: FfiTorrentLive?, details: TorrentDetails, downloaded: Long, loadingMs: Long,
+): List<Figure> {
     val sharing = details.sharing
     val general = details.general
     val flow = live?.takeIf { item.status == DownloadStatus.DOWNLOADING || item.status.isSeeding }
@@ -281,7 +283,7 @@ private fun transferFigures(item: DownloadItem, live: FfiTorrentLive?, details: 
     val uploaded = (live?.uploaded ?: sharing?.uploaded)?.toLong()
     val ratio = live?.ratioPercent ?: sharing?.ratioPercent
     val seedingMs = sharing?.seedingMs?.toLong() ?: 0L
-    val activeMs = item.activeMs + seedingMs
+    val activeMs = loadingMs + seedingMs
     val unlimited = stringResource(Res.string.unlimited)
 
     @Composable
@@ -325,7 +327,7 @@ private fun transferFigures(item: DownloadItem, live: FfiTorrentLive?, details: 
         Figure(stringResource(Res.string.torrent_uploaded), uploaded?.let { Format.bytes(it) } ?: "—", session(general?.sessionUp), sessionTip),
         Figure(
             stringResource(Res.string.figure_down_speed), if (flow != null && !item.status.isSeeding) speedText(down) else "—",
-            average(downloaded, item.activeMs),
+            average(downloaded, loadingMs),
         ),
         Figure(stringResource(Res.string.figure_up_speed), flow?.let { speedText(it.up.toLong()) } ?: "—", average(uploaded ?: 0L, activeMs)),
         Figure(stringResource(Res.string.figure_down_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else unlimited),
