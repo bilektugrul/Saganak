@@ -43,7 +43,7 @@ jobs:
         with:
           cache-on-failure: true
       - name: Install build tools
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS
@@ -86,7 +86,7 @@ jobs:
           cache-on-failure: true
       - name: Install build tools
         if: runner.os == 'Linux'
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS ffmpeg
@@ -188,7 +188,7 @@ jobs:
           cache-on-failure: true
       - name: Install build tools
         if: runner.os == 'Linux'
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS
