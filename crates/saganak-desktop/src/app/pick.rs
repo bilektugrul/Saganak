@@ -8,9 +8,16 @@ use rfd::AsyncFileDialog;
 
 use super::Presenter;
 
+/// The window the open one was asked from.
+#[derive(Clone, Copy)]
+struct Over {
+    address: usize,
+    #[cfg(windows)]
+    hwnd: Option<isize>,
+}
+
 thread_local! {
-    /// The window the open one was asked from, by its address.
-    static OVER: Cell<Option<usize>> = const { Cell::new(None) };
+    static OVER: Cell<Option<Over>> = const { Cell::new(None) };
 }
 
 fn address(window: &slint::Window) -> usize {
@@ -19,7 +26,7 @@ fn address(window: &slint::Window) -> usize {
 
 /// Whether a file is being picked for this window.
 pub fn is_over(window: &slint::Window) -> bool {
-    OVER.get() == Some(address(window))
+    OVER.get().is_some_and(|o| o.address == address(window))
 }
 
 #[derive(Clone, Copy)]
@@ -30,7 +37,8 @@ pub enum Ask {
     Save,
 }
 
-/// Asks for one path and gives it to `done`; nothing happens when the person cancels or another one is still open.
+/// Asks for one path and gives it to `done`; nothing happens when the person cancels. One that is still open
+/// comes to the front instead.
 pub fn pick(
     over: &slint::Window,
     dialog: AsyncFileDialog,
@@ -51,9 +59,17 @@ pub fn pick_all(
     done: impl FnOnce(&Rc<Presenter>, Vec<PathBuf>) + 'static,
 ) {
     if OVER.get().is_some() {
+        #[cfg(windows)]
+        if let Some(hwnd) = OVER.get().and_then(|o| o.hwnd) {
+            crate::os::raise(hwnd);
+        }
         return;
     }
-    OVER.set(Some(address(over)));
+    OVER.set(Some(Over {
+        address: address(over),
+        #[cfg(windows)]
+        hwnd: crate::os::hwnd(over),
+    }));
     let dialog = dialog.set_parent(&over.window_handle());
     let spawned = slint::spawn_local(async move {
         let picked = match ask {

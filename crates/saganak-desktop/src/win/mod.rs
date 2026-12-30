@@ -173,13 +173,35 @@ pub fn set_owner(hwnd: isize, owner: Option<isize>) {
     }
 }
 
-/// Brings the window in front of others, restoring it when minimized.
+/// The system's dialog that belongs to this window, or the window itself.
+fn dialog_over(h: windows_sys::Win32::Foundation::HWND) -> windows_sys::Win32::Foundation::HWND {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, GW_OWNER, GetWindow, IsWindowVisible};
+    let class = wide("#32770");
+    let mut found = std::ptr::null_mut();
+    loop {
+        // SAFETY: the class name ends with a zero and outlives the call; the system checks the handles.
+        unsafe {
+            found = FindWindowExW(std::ptr::null_mut(), found, class.as_ptr(), std::ptr::null());
+            if found.is_null() {
+                return h;
+            }
+            if GetWindow(found, GW_OWNER) == h && IsWindowVisible(found) != 0 {
+                return found;
+            }
+        }
+    }
+}
+
+/// Brings the window in front of others, restoring it when minimized. While a dialog of the system blocks it, the
+/// dialog gets the keys.
 pub fn raise(hwnd: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GWL_STYLE, GetWindowLongW, WS_DISABLED};
     let h = hwnd as windows_sys::Win32::Foundation::HWND;
     unsafe {
         if IsIconic(h) != 0 {
             ShowWindow(h, SW_RESTORE);
         }
-        SetForegroundWindow(h);
+        let blocked = GetWindowLongW(h, GWL_STYLE).cast_unsigned() & WS_DISABLED != 0;
+        SetForegroundWindow(if blocked { dialog_over(h) } else { h });
     }
 }
