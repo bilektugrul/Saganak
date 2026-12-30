@@ -900,6 +900,23 @@ mod tests {
     }
 
     #[test]
+    fn the_update_settings_are_reset_on_their_own_page() {
+        let mut s = Settings::default();
+        set_bool(&mut s, "check-updates", false);
+        set_int(&mut s, "update-channel", 1);
+        let general = reset(cat::GENERAL, s.clone());
+        assert_eq!(
+            (general.check_updates, general.update_channel),
+            (false, UpdateChannel::Latest)
+        );
+        assert_eq!(reset(cat::UPDATES, s), Settings::default());
+        let mut s = Settings::default();
+        set_bool(&mut s, "stats-record", false);
+        set_bool(&mut s, "ytdlp-auto-update", false);
+        assert_eq!(reset(cat::UPDATES, s.clone()), s);
+    }
+
+    #[test]
     fn keys_change_the_right_settings() {
         let mut s = Settings::default();
         set_int(&mut s, "theme", 2);
@@ -925,13 +942,8 @@ mod tests {
         set_int(&mut s, "corner", 2);
         assert_eq!(s.corner_radius, 32);
         set_bool(&mut s, "stats-record", false);
-        set_int(&mut s, "update-channel", 1);
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((s.stats_record, back.stats_record), (false, true));
-        assert_eq!(
-            (s.update_channel, back.update_channel),
-            (UpdateChannel::Latest, UpdateChannel::Release)
-        );
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
         assert_eq!(back.density, ListDensity::Normal);

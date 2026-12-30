@@ -805,11 +805,12 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            14, 34, 3, 3, 6, 10, 5, 8, 8, 4, 26, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
+            10, 34, 3, 3, 6, 6, 10, 5, 8, 8, 4, 26, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
 
+    check_updates_page_keys(&st, window, &calls);
     st.set_category(cat::GENERAL);
     settle(window, 100);
     calls.borrow_mut().clear();
@@ -821,7 +822,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert!(!st.get_confirm_reset());
     focus_search();
     press(window, Key::Tab);
-    for _ in 0..13 {
+    for _ in 0..9 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
@@ -831,11 +832,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
         "close-to-tray",
         "prevent-sleep",
         "clipboard",
-        "check-updates",
         "stats-record",
-        "update-channel=0",
-        "update-channel=1",
-        "update-check",
         "export",
         "import",
         "category 0",
@@ -867,6 +864,35 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
         "Shift+Tab from the first category goes back into the page"
     );
     save(window, "settings-focus.png", 1132, 760);
+}
+
+fn check_updates_page_keys(
+    st: &SettingsState<'_>,
+    window: &MinimalSoftwareWindow,
+    calls: &std::cell::RefCell<Vec<String>>,
+) {
+    use slint::platform::Key;
+    st.set_category(cat::UPDATES);
+    settle(window, 100);
+    calls.borrow_mut().clear();
+    st.set_search_focus(st.get_search_focus() + 1);
+    settle(window, 50);
+    press(window, Key::Tab);
+    for _ in 0..5 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+    }
+    assert_eq!(
+        *calls.borrow(),
+        [
+            "check-updates",
+            "update-channel=0",
+            "update-channel=1",
+            "update-check",
+            "category 0"
+        ],
+        "every setting of the updates, then the first category"
+    );
 }
 
 /// Only the button of the question resets the windows; the focus comes back to the row's own button each time.
@@ -3591,8 +3617,8 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
     let status = pick("1a2b3c4 son derlemesi çıktı", "Latest Build 1a2b3c4 is available");
     for (category, name) in [
         (cat::GENERAL, "settings.png"),
-        (cat::GENERAL, "settings-channel.png"),
         (cat::APPEARANCE, "settings-appearance.png"),
+        (cat::UPDATES, "settings-updates.png"),
         (cat::DOWNLOADS, "settings-downloads.png"),
         (cat::QUEUES, "settings-queues.png"),
         (cat::SPEED, "settings-speed.png"),
@@ -3609,10 +3635,10 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
         (cat::ABOUT, "settings-about.png"),
     ] {
         st.set_category(category);
-        let channel = name == "settings-channel.png";
-        st.set_update_channel(i32::from(channel));
-        st.set_update_status(if channel { status } else { "" }.into());
-        save(window, name, 1000, if channel { 1100 } else { 720 });
+        let updates = category == cat::UPDATES;
+        st.set_update_channel(i32::from(updates));
+        st.set_update_status(if updates { status } else { "" }.into());
+        save(window, name, 1000, 720);
     }
     render_ytdlp_settings(&st, window);
     st.set_category(cat::PROXY);
