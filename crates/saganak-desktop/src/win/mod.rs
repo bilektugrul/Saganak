@@ -17,6 +17,8 @@ pub mod firefox;
 pub mod firewall;
 pub mod motion;
 pub mod network;
+#[cfg(test)]
+mod own_window_test;
 pub mod power;
 pub mod proxy;
 mod registry;

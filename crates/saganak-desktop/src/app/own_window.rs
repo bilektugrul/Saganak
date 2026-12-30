@@ -464,3 +464,19 @@ impl Presenter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Stay;
+
+    #[test]
+    fn a_window_that_nobody_asked_for_only_visits() {
+        let away = Stay::Away { small: true };
+        assert_eq!(away.shown(false), Stay::Visiting);
+        assert_eq!(Stay::Visiting.shown(false), Stay::Visiting, "a second request");
+        assert_eq!(Stay::Open.shown(false), Stay::Open, "it was open before the request");
+        for before in [away, Stay::Visiting, Stay::Open] {
+            assert_eq!(before.shown(true), Stay::Open, "{before:?}");
+        }
+    }
+}

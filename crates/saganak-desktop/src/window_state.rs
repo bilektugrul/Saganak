@@ -366,7 +366,13 @@ mod tests {
     use saganak_domain::settings::{ListColumn, ListDensity, Settings};
     use saganak_store::Database;
 
-    use super::{Layout, MAIN, MINI, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save};
+    use slint::winit_030::winit::dpi::PhysicalSize;
+    use slint::winit_030::winit::event::WindowEvent;
+
+    use super::{
+        LOGS, Layout, MAIN, MINI, NORMAL_KEY, REQUESTS, SETTINGS, STATS, WindowState, load, normal_density_once, save,
+        shows_again,
+    };
 
     #[test]
     fn a_new_install_starts_with_the_normal_density() {
@@ -429,6 +435,22 @@ mod tests {
             (load(&db, MAIN), load(&db, SETTINGS)),
             (Some(place(1180)), Some(place(1000)))
         );
+        let widths = [(STATS, 980), (LOGS, 990), (REQUESTS, 900)];
+        for (key, width) in widths {
+            save(&db, key, place(width));
+        }
+        for (key, width) in widths.into_iter().chain([(MAIN, 1180), (SETTINGS, 1000)]) {
+            assert_eq!(load(&db, key), Some(place(width)), "{key}");
+        }
+    }
+
+    #[test]
+    fn an_event_that_may_show_a_window_is_noticed() {
+        assert!(shows_again(&WindowEvent::Resized(PhysicalSize::new(900, 560))));
+        assert!(shows_again(&WindowEvent::Focused(true)));
+        assert!(shows_again(&WindowEvent::Occluded(false)));
+        assert!(!shows_again(&WindowEvent::Focused(false)));
+        assert!(!shows_again(&WindowEvent::Occluded(true)));
     }
 
     #[test]
