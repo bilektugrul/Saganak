@@ -405,17 +405,19 @@ impl<'a> Sent<'a> {
         Ok(removed == 1)
     }
 
-    /// Drops what was taken out of the list, and what was settled and is older than `before` or isn't among the newest
-    /// `most`. Offers that may still be fetched stay, and so do ended ones their device doesn't know about yet.
+    /// Drops offers that were taken out of the list once their device knows or had until `before` to learn it, and links
+    /// that were settled and are older than `before` or not among the newest `most`. Other offers stay.
     pub fn prune(&self, before: i64, most: usize) -> Result<()> {
         let conn = self.db.conn();
         conn.execute(
-            &format!(
-                "DELETE FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
-                 AND (coalesce(touched_at, created_at) < ?2 OR (end_due = 0 AND (hidden = 1 OR id NOT IN
-                 (SELECT id FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER} AND hidden = 0
-                  ORDER BY created_at DESC, id DESC LIMIT ?3))))"
-            ),
+            "UPDATE sent_requests SET end_due = 0 WHERE end_due = 1 AND touched_at < ?1",
+            [before],
+        )?;
+        conn.execute("DELETE FROM sent_requests WHERE hidden = 1 AND end_due = 0", [])?;
+        conn.execute(
+            "DELETE FROM sent_requests WHERE offer = 0 AND state <> ?1 AND (created_at < ?2 OR id NOT IN
+             (SELECT id FROM sent_requests WHERE offer = 0 AND state <> ?1
+              ORDER BY created_at DESC, id DESC LIMIT ?3))",
             params![
                 SentState::Queued.as_str(),
                 before,
@@ -595,7 +597,7 @@ mod tests {
     }
 
     #[test]
-    fn offers_that_may_be_fetched_are_kept() {
+    fn offers_stay_until_they_are_removed() {
         let db = Database::open_in_memory().unwrap();
         let s = db.sent();
         for (uid, at) in [("open", 1), ("untold", 2), ("told", 3)] {
@@ -607,12 +609,16 @@ mod tests {
         assert!(s.end("told", SentState::Stopped, None, 60).unwrap());
         s.end_told("aa", &["told".into()]).unwrap();
         s.prune(55, 0).unwrap();
-        let left = || -> Vec<String> { s.all().unwrap().into_iter().map(|r| r.uid).collect() };
-        assert_eq!(left(), ["untold", "open"]);
-        assert_eq!(s.files("told").unwrap(), Vec::new(), "its files go with it");
-        assert_eq!(s.files("open").unwrap().len(), 1);
+        assert_eq!(s.ended("aa").unwrap(), ["untold"]);
         s.prune(100, 0).unwrap();
-        assert_eq!(left(), ["open"], "the device had long enough to be told");
+        assert_eq!(
+            s.ended("aa").unwrap(),
+            Vec::<String>::new(),
+            "the device had long enough to be told"
+        );
+        let left: Vec<String> = s.all().unwrap().into_iter().map(|r| r.uid).collect();
+        assert_eq!(left, ["told", "untold", "open"], "only a person removes them");
+        assert_eq!(s.files("told").unwrap().len(), 1);
     }
 
     #[test]
@@ -694,12 +700,12 @@ mod tests {
             "it can't be brought back there"
         );
         assert_eq!(s.ended("aa").unwrap(), ["rejected"]);
-        s.prune(0, 2).unwrap();
+        s.prune(0, 1).unwrap();
         assert_eq!(state(&s, "rejected"), SentState::Stopped, "its device doesn't know yet");
         s.end_told("aa", &["rejected".into()]).unwrap();
-        s.prune(0, 2).unwrap();
+        s.prune(0, 1).unwrap();
         assert_eq!(s.offered("aa", "rejected").unwrap(), None);
         assert_eq!(s.files("rejected").unwrap(), Vec::new());
-        assert_eq!(left(), ["open", "shown", "links"], "it took no place among the newest");
+        assert_eq!(left(), ["open", "shown", "links"]);
     }
 }

@@ -21,7 +21,8 @@ use crate::service::{DownloadService, lock};
 const GIVE_UP_MS: i64 = 7 * DAY_MS;
 /// How long an offer stays open while nobody asks for its files; a request waits a day less for its answer.
 const OFFER_MS: i64 = 8 * DAY_MS;
-/// A little longer than the other device remembers its answers.
+/// How long sent links are kept, a little longer than the other device remembers its answers. Sent files stay until
+/// they are removed.
 const HISTORY_MS: i64 = 9 * DAY_MS;
 const MAX_HISTORY: usize = 100;
 pub(super) const MAX_QUEUED: usize = 100;
