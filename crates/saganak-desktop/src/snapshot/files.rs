@@ -2,17 +2,19 @@
 //! a screen.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use saganak_domain::requests::{
-    IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind, SentOffer, SentRequest, SentState,
+    FileState, IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind, SentFile, SentOffer,
+    SentRequest, SentState,
 };
 use saganak_domain::settings::{Settings, ThemeMode};
 use saganak_service::{Device, DeviceKind, SendingStats};
 use slint::platform::Key;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::private_unstable_api::re_exports::{AccessibilityAction, AccessibleRole, AccessibleStringProperty};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::{
     SECOND, chord, comma, desktop, forced_language, language, open, open_dark, pick, press, save, settle, spoken,
@@ -20,11 +22,15 @@ use super::{
 };
 use crate::app::requests::{Links, RowTexts, request_row};
 use crate::app::send_files::device_choice;
-use crate::app::sent::{Going, sent_row};
+use crate::app::sends::row;
 use crate::app::share_window::fill;
 use crate::calendar::Names;
 use crate::list::Formats;
-use crate::{AppWindow, RequestRow, RequestsState, SendDeviceRow, SendFileRow, SendFilesState, SentRow, ShareWindow};
+use crate::list::sends::{Going, Sending};
+use crate::{
+    AppWindow, DevicesState, RequestRow, RequestsState, SendDeviceRow, SendFileRow, SendFilesState, SendState,
+    ShareWindow,
+};
 
 const NOW: i64 = 1_798_300_000_000;
 
@@ -47,7 +53,7 @@ const OFFER: SentOffer = SentOffer {
     on_hold: false,
 };
 
-fn sent(id: i64, state: SentState, offer: Option<SentOffer>, going: Going, error: Option<&str>) -> SentRow {
+fn sending(id: i64, state: SentState, offer: SentOffer, going: Going, error: Option<&str>) -> Sending {
     let request = SentRequest {
         id,
         uid: id.to_string(),
@@ -55,19 +61,22 @@ fn sent(id: i64, state: SentState, offer: Option<SentOffer>, going: Going, error
         device_name: "Pixel 9".into(),
         created_at: NOW - 120_000,
         title: "holiday.mp4".into(),
-        items: 3,
+        items: offer.files,
         state,
         tries: 0,
         next_try: None,
         error: error.map(str::to_owned),
-        offer,
+        offer: Some(offer),
     };
-    let formats = Formats {
+    Sending::new(request, going)
+}
+
+fn formats() -> Formats<'static> {
+    Formats {
         decimal: comma(),
         bits: false,
         units: tr_units(),
-    };
-    with_texts(|t| sent_row(&request, going, t, &formats))
+    }
 }
 
 fn going(connected: bool) -> Going {
@@ -82,23 +91,24 @@ fn going(connected: bool) -> Going {
     }
 }
 
-/// A row for everything that can become of offered files.
-fn every_state() -> Vec<SentRow> {
-    let accepted = |id, offer, going| sent(id, SentState::Accepted, Some(offer), going, None);
+/// Everything that can become of offered files.
+fn every_state() -> Vec<Sending> {
+    let accepted = |id, offer, going| sending(id, SentState::Accepted, offer, going, None);
     let still = Going::default();
     let begun = SentOffer {
         done: 1_000_000_000,
         ..OFFER
     };
-    let plain = |id, state, error| sent(id, state, Some(OFFER), still, error);
-    let paused = SentOffer { paused: true, ..begun };
+    let plain = |id, state, error| sending(id, state, OFFER, still, error);
+    let there = SentOffer { paused: true, ..begun };
+    let here = SentOffer { on_hold: true, ..begun };
     let failed = SentOffer { failed: true, ..begun };
     let held = Going { held: true, ..still };
     vec![
         accepted(1, OFFER, going(true)),
         accepted(2, OFFER, still),
         accepted(3, begun, still),
-        accepted(4, paused, still),
+        accepted(4, there, still),
         accepted(5, begun, held),
         accepted(6, failed, still),
         plain(7, SentState::Queued, None),
@@ -108,85 +118,174 @@ fn every_state() -> Vec<SentRow> {
         plain(11, SentState::Failed, Some("changed")),
         plain(12, SentState::Done, None),
         plain(13, SentState::Stopped, None),
+        accepted(14, here, still),
     ]
 }
 
 #[test]
-fn a_row_tells_how_offered_files_go_and_what_can_be_done() {
-    let told: Vec<_> = every_state()
-        .iter()
-        .map(|r| (r.state, r.can_cancel, r.can_stop, r.can_repeat, r.progress >= 0.0))
-        .collect();
+fn a_row_tells_what_is_sent_and_to_whom() {
+    let (_window, _app) = open_dark();
+    let running = row(&every_state()[0], false, &formats());
     assert_eq!(
-        told,
-        [
-            (7, false, true, false, true),
-            (0, false, true, false, true),
-            (8, false, true, false, true),
-            (9, false, true, false, true),
-            (10, false, true, false, true),
-            (13, false, false, true, false),
-            (0, false, false, false, false),
-            (2, true, false, false, false),
-            (4, false, false, false, false),
-            (5, false, false, false, false),
-            (6, false, false, true, false),
-            (11, false, false, false, false),
-            (12, false, false, false, false),
-        ]
+        (running.id, running.between, running.files, running.device.as_str()),
+        (-2, 1, 3, "Pixel 9")
     );
-    let running = sent(1, SentState::Accepted, Some(OFFER), going(true), None);
+    assert_ne!(running.name, "holiday.mp4", "it tells of the other files");
+    assert!(running.name.contains("holiday.mp4"));
+    assert_eq!(running.speed, "", "nothing is downloaded");
+    assert_ne!(running.up_speed, "");
+    assert_ne!(running.eta, "");
     assert!((running.progress - 0.25).abs() < 0.001);
+    let one = SentOffer { files: 1, ..OFFER };
+    let one = sending(1, SentState::Delivered, one, Going::default(), None);
+    let one = row(&one, true, &formats());
     assert_eq!(
-        (running.more, running.left.is_empty(), running.speed.is_empty()),
-        (2, false, false)
+        (one.name.as_str(), one.up_speed.as_str(), one.eta.as_str()),
+        ("holiday.mp4", "", "")
     );
-    let links = sent(1, SentState::Accepted, None, Going::default(), None);
-    assert_eq!((links.state, links.more, links.can_stop), (3, 0, false));
-    assert_eq!((links.amount.as_str(), links.progress), ("", -1.0));
+    assert!(one.selected);
 }
 
-fn show_sent(app: &AppWindow, rows: Vec<SentRow>) {
-    let st = app.global::<RequestsState>();
-    st.set_history(true);
-    st.set_sent(ModelRc::new(VecModel::from(rows)));
-    app.set_section(4);
+/// Puts these in the list, as the presenter does.
+fn show_sent(app: &AppWindow, sends: &[Sending]) {
+    let rows: Vec<_> = sends.iter().map(|x| row(x, false, &formats())).collect();
+    let counts = crate::list::counts(sends.iter().map(|x| &x.entry), &BTreeSet::new());
+    app.set_rows(ModelRc::new(VecModel::from(rows)));
+    crate::app::sidebar::paint_counts(app, &counts, &counts, 0, &[], None);
+    app.set_section(0);
 }
 
 #[test]
-fn a_sent_row_has_the_buttons_it_needs() {
+fn a_screen_reader_hears_the_device_and_the_reason() {
     let (window, app) = open_dark();
-    let calls = Rc::new(RefCell::new(Vec::<String>::new()));
-    let st = app.global::<RequestsState>();
-    let log = Rc::clone(&calls);
-    st.on_stop_sent(move |id| log.borrow_mut().push(format!("stop {id}")));
-    let log = Rc::clone(&calls);
-    st.on_send_again(move |id| log.borrow_mut().push(format!("again {id}")));
-    let log = Rc::clone(&calls);
-    st.on_cancel_sent(move |id| log.borrow_mut().push(format!("cancel {id}")));
-    let buttons = || {
-        settle(&window, 50);
-        spoken::all(app.window(), AccessibleRole::Button)
-    };
-    let label = |b: &_| spoken::text(b, AccessibleStringProperty::Label);
-    let rows = every_state();
-    show_sent(&app, vec![rows[11].clone()]);
-    let before: Vec<String> = buttons().iter().map(label).collect();
-    for place in [0, 5, 7] {
-        show_sent(&app, vec![rows[place].clone()]);
-        let added: Vec<_> = buttons().into_iter().filter(|b| !before.contains(&label(b))).collect();
-        assert_eq!(added.len(), 1, "row {place}");
-        added[0].accessible_action(&AccessibilityAction::Default);
+    let told: Vec<String> = every_state()
+        .iter()
+        .map(|x| {
+            show_sent(&app, std::slice::from_ref(x));
+            settle(&window, 50);
+            let rows = spoken::all(app.window(), AccessibleRole::ListItem);
+            assert_eq!(rows.len(), 1);
+            spoken::text(&rows[0], AccessibleStringProperty::Description)
+        })
+        .collect();
+    for text in &told {
+        assert!(text.contains("Pixel 9"), "{text}");
     }
-    assert_eq!(*calls.borrow(), ["stop 1", "again 6", "cancel 8"]);
+    let parts = |n: usize| told[n].split(" · ").count();
+    assert_eq!(parts(2), parts(3) + 1, "why it waits, which pausing there doesn't need");
+    assert_eq!(parts(10), parts(8) + 1, "why it failed, which a rejection doesn't need");
+}
+
+#[test]
+fn the_sidebar_shows_what_goes_between_devices() {
+    let (window, app) = open_dark();
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&calls);
+    app.on_set_between(move |i| log.borrow_mut().push(i));
+    let tabs = || {
+        settle(&window, 50);
+        spoken::all(app.window(), AccessibleRole::Tab)
+    };
+    let count = |sent: i32, received: i32| {
+        app.set_between_counts(ModelRc::new(VecModel::from(vec![sent, received])));
+    };
+    count(0, 0);
+    let none = tabs().len();
+    count(4, 0);
+    assert_eq!(tabs().len(), none + 1);
+    count(4, 7);
+    let press = |ending: &str| {
+        let found: Vec<_> = tabs()
+            .into_iter()
+            .filter(|t| spoken::text(t, AccessibleStringProperty::Label).ends_with(ending))
+            .collect();
+        assert_eq!(found.len(), 1, "{ending}");
+        found[0].accessible_action(&AccessibilityAction::Default);
+    };
+    press(", 4");
+    press(", 7");
+    app.set_between_filter(1);
+    press(", 7");
+    assert_eq!(*calls.borrow(), [0, 1, -1]);
+    count(0, 0);
+    assert_eq!(tabs().len(), none + 1, "the chosen one stays");
+}
+
+#[test]
+fn the_menu_of_what_is_sent_offers_what_can_be_done() {
+    let (window, app) = open_dark();
+    let picked = Rc::new(RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&picked);
+    app.on_row_menu(move |id, action| log.borrow_mut().push(format!("{id} {action}")));
+    app.set_selected_count(0);
+    let all = every_state();
+    let choose = |x: &Sending, downs: usize| {
+        show_sent(&app, std::slice::from_ref(x));
+        app.set_focused_row(0);
+        app.invoke_restore_focus();
+        press(&window, Key::Menu);
+        for _ in 0..downs {
+            press(&window, Key::DownArrow);
+        }
+        press(&window, Key::Return);
+        std::mem::take(&mut *picked.borrow_mut())
+    };
+    // Those that can't be chosen are passed over, and several files have no "Open".
+    assert_eq!(choose(&all[0], 0), ["-2 folder"]);
+    assert_eq!(choose(&all[0], 1), ["-2 pause"]);
+    assert_eq!(choose(&all[0], 2), ["-2 stop"]);
+    assert_eq!(choose(&all[13], 1), ["-15 resume"]);
+    assert_eq!(choose(&all[8], 1), ["-10 again"]);
+    let one = SentOffer { files: 1, ..OFFER };
+    let one = sending(1, SentState::Done, one, Going::default(), None);
+    assert_eq!(choose(&one, 0), ["-2 open"]);
+}
+
+fn sent_files() -> Vec<SentFile> {
+    [FileState::Done, FileState::Running, FileState::Waiting]
+        .into_iter()
+        .zip(0..)
+        .map(|(state, no)| SentFile {
+            no,
+            name: format!("holiday-{no}.mp4"),
+            size: 1_000,
+            tag: String::new(),
+            place: String::new(),
+            state,
+            done: 500,
+            error: None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_details_show_each_of_the_files() {
+    let (window, app) = open_dark();
+    let st = app.global::<SendState>();
+    app.set_rows(ModelRc::default());
+    app.set_details_open(true);
+    app.set_selected_id(-2);
+    let missing = save(&window, "send-missing.png", 1180, 760);
+    crate::app::sends::fill(&st, &every_state()[0], &sent_files(), &[10, 40, 20], &formats());
+    assert_eq!((st.get_files(), st.get_arrived(), st.get_points()), (3, 1, 3));
+    let rows: Vec<_> = st.get_rows().iter().map(|f| (f.state, f.progress)).collect();
+    assert_eq!(rows, [(4, 1.0), (1, 0.5), (0, 0.5)]);
+    let general = save(&window, "send-general.png", 1180, 760);
+    assert_ne!(missing, general);
+    save(&window, "send-general-narrow.png", 760, 760);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    st.set_tab(1);
+    settle(&window, 50);
+    assert_eq!(spoken::all(app.window(), AccessibleRole::ListItem).len(), 3);
+    assert_ne!(general, save(&window, "send-files.png", 1180, 760));
 }
 
 #[test]
 fn renders_the_files_being_sent() {
     let (window, app) = open_dark();
-    show_sent(&app, Vec::new());
+    show_sent(&app, &[]);
     let empty = save(&window, "files-sent-none.png", 1180, 900);
-    show_sent(&app, every_state());
+    show_sent(&app, &every_state());
     assert_ne!(empty, save(&window, "files-sent.png", 1180, 900));
     save(&window, "files-sent-narrow.png", 720, 900);
     super::dress(&app, &super::desktop(ThemeMode::Light));
@@ -195,7 +294,7 @@ fn renders_the_files_being_sent() {
     let open = save(&window, "files-status-bar.png", 1180, 760);
     assert_ne!(quiet, open);
 
-    let st = app.global::<RequestsState>();
+    let st = app.global::<DevicesState>();
     st.set_blocked_name("Pixel 9".into());
     let unreached = save(&window, "files-unreached.png", 1180, 760);
     st.set_blocked_firewall(true);

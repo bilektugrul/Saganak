@@ -169,3 +169,126 @@ impl Sending {
         matches!(self.state, REJECTED | EXPIRED | FAILED | DONE | STOPPED)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(state: SentState, offer: SentOffer) -> SentRequest {
+        SentRequest {
+            id: 4,
+            uid: "u".into(),
+            device_id: "a".into(),
+            device_name: "Pixel 9".into(),
+            created_at: 7,
+            title: "holiday.mp4".into(),
+            items: 1,
+            state,
+            tries: 0,
+            next_try: None,
+            error: None,
+            offer: Some(offer),
+        }
+    }
+
+    const BEGUN: SentOffer = SentOffer {
+        files: 1,
+        size: 100,
+        done: 40,
+        paused: false,
+        failed: false,
+        on_hold: false,
+    };
+
+    fn going(connected: bool) -> Going {
+        Going {
+            stats: Some(SendingStats {
+                done: 50,
+                total: 100,
+                speed: 10,
+                connected,
+            }),
+            held: false,
+        }
+    }
+
+    #[test]
+    fn only_numbers_below_minus_one_are_sent() {
+        assert_eq!(entry_id(1), DownloadId(-2));
+        let ids = [entry_id(1), DownloadId(3), entry_id(9), DownloadId(-1)];
+        assert_eq!(split(&ids), (vec![1, 9], vec![DownloadId(3), DownloadId(-1)]));
+        assert!(all_sent(&ids[..1]) && !all_sent(&ids) && !all_sent(&[]));
+    }
+
+    #[test]
+    fn an_accepted_offer_tells_why_it_stands() {
+        let accepted = |offer, going| {
+            let x = Sending::new(request(SentState::Accepted, offer), going);
+            (x.state, x.entry.status, x.can_pause(), x.can_repeat())
+        };
+        let still = Going::default();
+        let held = Going { held: true, ..still };
+        let fresh = SentOffer { done: 0, ..BEGUN };
+        let on_hold = SentOffer { on_hold: true, ..BEGUN };
+        let paused = SentOffer { paused: true, ..BEGUN };
+        let failed = SentOffer { failed: true, ..BEGUN };
+        assert_eq!(accepted(fresh, still), (STARTING, Status::Queued, true, false));
+        assert_eq!(
+            accepted(BEGUN, going(true)),
+            (RUNNING, Status::Downloading, true, false)
+        );
+        assert_eq!(
+            accepted(BEGUN, going(false)),
+            (AWAY, Status::WaitingNetwork, true, false)
+        );
+        assert_eq!(accepted(BEGUN, held), (HELD, Status::WaitingNetwork, true, false));
+        assert_eq!(accepted(on_hold, held), (PAUSED, Status::Paused, false, false));
+        assert_eq!(accepted(paused, still), (PAUSED_THERE, Status::Paused, false, false));
+        assert_eq!(accepted(failed, still), (NOT_SAVED, Status::Failed, false, true));
+    }
+
+    #[test]
+    fn an_offer_without_an_answer_or_over_has_nothing_to_pause() {
+        let of = |state, tries| {
+            let mut r = request(state, BEGUN);
+            r.tries = tries;
+            let x = Sending::new(r, Going::default());
+            assert!(!x.can_pause(), "{state:?}");
+            (x.state, x.entry.status, x.can_repeat(), x.is_over())
+        };
+        assert_eq!(of(SentState::Queued, 0), (ASKING, Status::Queued, false, false));
+        assert_eq!(
+            of(SentState::Queued, 1),
+            (WAITS_FOR_DEVICE, Status::Queued, false, false)
+        );
+        assert_eq!(
+            of(SentState::Delivered, 0),
+            (WAITS_FOR_ANSWER, Status::Queued, false, false)
+        );
+        assert_eq!(of(SentState::Rejected, 0), (REJECTED, Status::Failed, true, true));
+        assert_eq!(of(SentState::Expired, 0), (EXPIRED, Status::Failed, true, true));
+        assert_eq!(of(SentState::Failed, 0), (FAILED, Status::Failed, true, true));
+        assert_eq!(of(SentState::Done, 0), (DONE, Status::Completed, false, true));
+        assert_eq!(of(SentState::Stopped, 0), (STOPPED, Status::Failed, true, true));
+    }
+
+    #[test]
+    fn only_what_was_taken_back_is_stopped() {
+        let of = |state| is_stopped(&Sending::new(request(state, BEGUN), Going::default()).entry);
+        assert_eq!(
+            [SentState::Stopped, SentState::Failed, SentState::Rejected].map(of),
+            [true, false, false]
+        );
+    }
+
+    #[test]
+    fn the_speed_counts_only_while_files_go() {
+        let mut x = Sending::new(request(SentState::Accepted, BEGUN), Going::default());
+        assert_eq!((x.entry.downloaded_bytes, x.speed, x.left()), (40, 0, None));
+        assert!(x.go(going(true)), "it began to go");
+        assert!(!x.go(going(true)), "it goes on");
+        assert_eq!((x.entry.downloaded_bytes, x.speed, x.left()), (50, 10, Some(5)));
+        assert!(x.go(going(false)));
+        assert_eq!((x.entry.downloaded_bytes, x.speed, x.left()), (50, 0, None));
+    }
+}

@@ -880,6 +880,56 @@ mod tests {
     }
 
     #[test]
+    fn what_goes_between_devices_has_filters_of_its_own() {
+        let mut received = item(2, "b.mp4", Status::Completed, 2, 1);
+        received.url = "device://a/b/1".into();
+        let mut cancelled = item(-3, "d.mp4", Status::Failed, 4, 1);
+        cancelled.failure = Some(saganak_domain::download::Failure {
+            kind: saganak_domain::download::ErrorKind::OfferEnded,
+            message: None,
+        });
+        let items = [
+            item(1, "a.mp4", Status::Completed, 1, 1),
+            received,
+            item(-2, "c.mp4", Status::Downloading, 3, 1),
+            cancelled,
+        ];
+        let shown = |filter: ListFilter| {
+            visible(&items, &filter, SortOrder::DateAsc, false, &none)
+                .iter()
+                .map(|d| d.id.0)
+                .collect::<Vec<_>>()
+        };
+        let between = |i| ListFilter {
+            between: Between::from_index(i),
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(between(-1)), [1, 2, -2, -3]);
+        assert_eq!(shown(between(0)), [-2, -3]);
+        assert_eq!(shown(between(1)), [2]);
+        let video = ListFilter {
+            category: Some(FileCategory::Video),
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(video), [1, 2], "what is sent has no category");
+        let main = ListFilter {
+            queue: Some(Queue::Main),
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(main), [1, 2], "and no queue");
+        let failed = ListFilter {
+            status: StatusFilter::Failed,
+            ..ListFilter::default()
+        };
+        assert_eq!(shown(failed).len(), 0, "what was cancelled didn't fail");
+
+        let c = counts(&items, &BTreeSet::new());
+        assert_eq!(c.status, [4, 1, 2, 0, 0]);
+        assert_eq!((c.sent, c.sending, c.received), (2, 1, 1));
+        assert_eq!((c.categories[0], c.queues.get(&None)), (2, Some(&2)));
+    }
+
+    #[test]
     fn deleted_records_sort_by_when_they_were_deleted() {
         let mut first = item(1, "a.zip", Status::Completed, 10, 100);
         first.deleted_at = Some(50);
