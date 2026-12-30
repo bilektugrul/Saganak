@@ -42,6 +42,8 @@ pub struct EngineConfig {
     pub workers: usize,
     /// How long the engine stays up with nothing to do.
     pub idle: Duration,
+    /// How long the first attempt of a lookup runs.
+    pub first_attempt: Duration,
 }
 
 /// A network device by name, and by the index that tells it from an earlier one of the same name.
@@ -160,6 +162,11 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
             Duration::from_secs(60)
         } else {
             Duration::MAX
+        },
+        first_attempt: if facts.test {
+            Duration::from_secs(2)
+        } else {
+            crate::lookup::FIRST_ATTEMPT
         },
     }
 }

@@ -418,6 +418,7 @@ impl Actor {
         };
         self.lookups.retain(|_, task| !task.is_finished());
         let dht_on = self.config.dht;
+        let first_attempt = self.config.first_attempt;
         let url = saganak_domain::torrent::magnet::build(&magnet.hash, magnet.name.as_deref(), &magnet.trackers);
         let trackers = u32::try_from(magnet.trackers.len()).unwrap_or(u32::MAX);
         let folder = self.config.data_dir.join("torrent").join("unused");
@@ -459,7 +460,7 @@ impl Actor {
                 let mut failures = 0;
                 loop {
                     let attempt = session.add_torrent(AddTorrent::from_url(url.as_str()), Some(options()));
-                    match tokio::time::timeout(crate::lookup::attempt_time(n), attempt).await {
+                    match tokio::time::timeout(crate::lookup::attempt_time(first_attempt, n), attempt).await {
                         Ok(Err(_)) if names_peers && failures < crate::lookup::PEER_RETRIES => {
                             tokio::time::sleep(Duration::from_secs(1 << failures)).await;
                             failures += 1;
