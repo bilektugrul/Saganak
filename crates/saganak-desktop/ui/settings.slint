@@ -443,30 +443,32 @@ component Switch inherits Rectangle {
     callback toggled(bool);
     width: 36px;
     height: 18px;
-    border-radius: self.height / 2;
-    background: root.checked ? Theme.primary : Theme.surface-container-highest;
-    border-width: root.checked ? 0 : 1px;
-    border-color: Theme.outline;
-    opacity: root.enabled ? 1 : 0.42;
     Rectangle {
-        property <length> size: root.checked ? 12px : 10px;
-        width: self.size;
-        height: self.size;
-        border-radius: self.size / 2;
-        x: Locale.at(root.checked ? root.width - self.size - 3px : 4px, self.width, parent.width);
-        y: (root.height - self.size) / 2;
-        background: root.checked ? Theme.on-primary : Theme.outline;
-        animate x, width, height { duration: Theme.reduce-motion ? 0ms : 150ms; easing: ease-out; }
-    }
-    KeyFocus {
-        enabled: root.enabled;
-        tab-stop: root.tab-stop;
-        radius: root.border-radius;
-        pressed => { root.toggled(!root.checked); }
-    }
-    TouchArea {
-        enabled: root.enabled;
-        clicked => { root.toggled(!root.checked); }
+        border-radius: self.height / 2;
+        background: root.checked ? Theme.primary : Theme.surface-container-highest;
+        border-width: root.checked ? 0 : 1px;
+        border-color: Theme.outline;
+        opacity: root.enabled ? 1 : 0.42;
+        Rectangle {
+            property <length> size: root.checked ? 12px : 10px;
+            width: self.size;
+            height: self.size;
+            border-radius: self.size / 2;
+            x: Locale.at(root.checked ? root.width - self.size - 3px : 4px, self.width, parent.width);
+            y: (root.height - self.size) / 2;
+            background: root.checked ? Theme.on-primary : Theme.outline;
+            animate x, width, height { duration: Theme.reduce-motion ? 0ms : 150ms; easing: ease-out; }
+        }
+        KeyFocus {
+            enabled: root.enabled;
+            tab-stop: root.tab-stop;
+            radius: root.height / 2;
+            pressed => { root.toggled(!root.checked); }
+        }
+        TouchArea {
+            enabled: root.enabled;
+            clicked => { root.toggled(!root.checked); }
+        }
     }
 }
 
