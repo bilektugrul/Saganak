@@ -832,9 +832,12 @@ impl Presenter {
     }
 }
 
+fn rgb(c: slint::Color) -> slint::Rgb8Pixel {
+    slint::Rgb8Pixel::new(c.red(), c.green(), c.blue())
+}
+
 fn piece_colors(w: &AppWindow) -> Colors {
     let theme = w.global::<Theme>();
-    let rgb = |c: slint::Color| slint::Rgb8Pixel::new(c.red(), c.green(), c.blue());
     Colors {
         have: rgb(theme.get_primary()),
         none: rgb(theme.get_surface_container_highest()),
@@ -869,7 +872,11 @@ pub fn show_piece_map(w: &AppWindow, map: &PieceMap) {
     if room.width == 0 {
         return;
     }
-    let image = piece_image::draw(map, piece_colors(w), room);
+    let colors = Colors {
+        none: rgb(w.global::<Theme>().get_missing_piece()),
+        ..piece_colors(w)
+    };
+    let image = piece_image::draw(map, colors, room);
     #[allow(clippy::cast_precision_loss)]
     let length = |pixels: u32| pixels as f32 / scale;
     st.set_pieces_width(length(image.width()));

@@ -516,7 +516,7 @@ private fun PieceMap(grid: PieceGrid) {
         style = MaterialTheme.typography.bodyMedium,
     )
     val full = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
+    val empty = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.outline, 0.65f)
     val coming = MaterialTheme.colorScheme.tertiary
     val rows = (cells.size + PIECE_COLUMNS - 1) / PIECE_COLUMNS
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(10.dp * rows)) {
