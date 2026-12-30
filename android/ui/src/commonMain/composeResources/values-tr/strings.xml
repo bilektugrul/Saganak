@@ -108,6 +108,9 @@
     <string name="sort_name">Ada göre</string>
     <string name="sort_size">Boyuta göre</string>
     <string name="sort_progress">İlerlemeye göre</string>
+    <string name="sort_number">Numaraya göre</string>
+    <string name="sort_downloaded">İndirilen boyuta göre</string>
+    <string name="sort_speed">Hıza göre</string>
     <string name="empty_title">Henüz indirme yok</string>
     <string name="empty_text">Bir bağlantı ekleyin ya da tarayıcıdan “Sağanak ile aç”ı seçin.</string>
     <string name="clipboard_found">Panoda bir bağlantı var</string>

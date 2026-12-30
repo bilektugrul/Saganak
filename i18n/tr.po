@@ -12497,6 +12497,21 @@ msgid "By progress"
 msgstr "İlerlemeye göre"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sort_number"
+msgid "By number"
+msgstr "Numaraya göre"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sort_downloaded"
+msgid "By downloaded size"
+msgstr "İndirilen boyuta göre"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sort_speed"
+msgid "By speed"
+msgstr "Hıza göre"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:empty_title"
 msgid "No downloads yet"
 msgstr "Henüz indirme yok"

@@ -110,6 +110,9 @@
     <string name="sort_name">By name</string>
     <string name="sort_size">By size</string>
     <string name="sort_progress">By progress</string>
+    <string name="sort_number">By number</string>
+    <string name="sort_downloaded">By downloaded size</string>
+    <string name="sort_speed">By speed</string>
     <string name="empty_title">No downloads yet</string>
     <string name="empty_text">Add a link, or choose “Open with Sağanak” in your browser.</string>
     <string name="clipboard_found">There is a link on the clipboard</string>

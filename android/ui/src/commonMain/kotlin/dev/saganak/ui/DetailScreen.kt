@@ -821,8 +821,15 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
     // Refused and finished segments are always summarised in cards; the expanded view only lists segments waiting their
     // turn or stopped, one by one.
     val open = !collapsible || expanded
-    val shown = working
-    val listedAfterCard = if (open) otherWaiting else emptyList()
+    var sort by rememberSaveable { mutableStateOf(PartSort.NUMBER) }
+    var reversed by rememberSaveable { mutableStateOf(false) }
+    val figures = { (i, t): IndexedValue<ThreadStats> ->
+        val s = t.segment
+        val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else 0L
+        PartFigures(i, s.downloaded, if (len > 0) s.downloaded.toDouble() / len else null, t.speed.takeIf { t.state == ThreadState.RECEIVING })
+    }
+    val shown = rememberSortedParts(working, sort, reversed, figures)
+    val listedAfterCard = rememberSortedParts(if (open) otherWaiting else emptyList(), sort, reversed, figures)
     val summarized = if (open) refused else waiting
     Card(Modifier.bringIntoViewRequester(bring), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
@@ -832,8 +839,9 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     stringResource(Res.string.threads_active, receiving, connections),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(end = if (collapsible) 0.dp else 8.dp),
+                    modifier = Modifier.padding(end = if (collapsible || threads.size > 1) 0.dp else 8.dp),
                 )
+                if (threads.size > 1) PartSortButton(sort, reversed) { by, turned -> sort = by; reversed = turned }
                 if (collapsible) {
                     IconButton(onClick = toggle) {
                         Icon(
@@ -897,6 +905,15 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
     val colors = MaterialTheme.colorScheme
     val receiving = connections.count { it.state == ThreadState.RECEIVING }
     val working = { i: Int -> connections.filter { it.state != ThreadState.IDLE && it.track == i } }
+    var sort by rememberSaveable { mutableStateOf(PartSort.NUMBER) }
+    var reversed by rememberSaveable { mutableStateOf(false) }
+    val sorted = rememberSortedParts(connections.withIndex().toList(), sort, reversed) { (i, c) ->
+        val busy = c.state != ThreadState.IDLE
+        PartFigures(
+            i, c.received.takeIf { busy }, if (busy && c.expected > 0) c.received.toDouble() / c.expected else null,
+            c.speed.takeIf { c.state == ThreadState.RECEIVING },
+        )
+    }
     Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
@@ -906,6 +923,7 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
                     modifier = Modifier.weight(1f),
                 )
                 Text(stringResource(Res.string.threads_active, receiving, connections.size.coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                if (connections.size > 1) PartSortButton(sort, reversed) { by, turned -> sort = by; reversed = turned }
             }
             if (tracks.isNotEmpty()) {
                 Text(stringResource(Res.string.parts_tracks), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
@@ -937,7 +955,7 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
                 }
                 Text(stringResource(Res.string.parts_connections), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
-            connections.forEachIndexed { i, c ->
+            sorted.forEach { (i, c) ->
                 val busy = c.state != ThreadState.IDLE
                 var title = "#${i + 1}"
                 if (busy && tracks.size > 1) {
