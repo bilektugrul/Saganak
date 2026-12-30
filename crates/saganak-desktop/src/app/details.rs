@@ -245,7 +245,7 @@ impl Presenter {
             }
             "pause" => self.pause(&[id]),
             "resume" => self.resume(&[id]),
-            "restart" => self.ask_restart(vec![id]),
+            "restart" => self.ask_restart(&[id]),
             "locate" => self.locate(id),
             "delete" => self.ask_delete(vec![id]),
             "copy" => crate::clipboard::set_text(&d.url),

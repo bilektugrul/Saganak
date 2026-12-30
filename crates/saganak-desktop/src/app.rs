@@ -1013,9 +1013,9 @@ impl Presenter {
         });
     }
 
-    fn ask_restart(&self, ids: Vec<DownloadId>) {
+    fn ask_restart(&self, ids: &[DownloadId]) {
         let Some(w) = self.window() else { return };
-        let (sent, mut ids) = split(&ids);
+        let (sent, mut ids) = split(ids);
         self.repeat_sends(&sent);
         // A device no longer offers what arrived.
         let given = |id| {
@@ -1295,7 +1295,7 @@ impl Presenter {
             }
             "pause" => self.pause(&[id]),
             "resume" => self.resume(&[id]),
-            "restart" => self.ask_restart(vec![id]),
+            "restart" => self.ask_restart(&[id]),
             "locate" => self.locate(id),
             "copy" => crate::clipboard::set_text(&d.url),
             "delete" => self.ask_delete(vec![id]),
@@ -1479,7 +1479,7 @@ impl Presenter {
                 "resume" => p.resume(&ids),
                 "pause" => p.pause(&ids),
                 "copy" => p.copy_links(&ids),
-                "restart" => p.ask_restart(ids),
+                "restart" => p.ask_restart(&ids),
                 "delete" => p.ask_delete(ids),
                 "restore" => {
                     p.restore(ids);
