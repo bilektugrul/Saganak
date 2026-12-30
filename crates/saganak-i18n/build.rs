@@ -10,12 +10,20 @@ mod po;
 
 const FOLDER: &str = "../../i18n";
 const TABLE: &str = "../../i18n/languages.tsv";
+const COUNTRIES: &str = "../../i18n/countries.tsv";
 
 fn main() {
     println!("cargo:rerun-if-changed={FOLDER}");
     let dir = std::env::var("OUT_DIR").expect("cargo sets OUT_DIR");
     let codes = write_languages(Path::new(&dir));
     write_catalogs(Path::new(&dir), &codes);
+    write_countries(Path::new(&dir));
+}
+
+fn write_packed(path: &Path, text: &str) {
+    let mut deflate = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
+    deflate.write_all(text.as_bytes()).expect("the texts pack");
+    std::fs::write(path, deflate.finish().expect("the texts pack")).expect("the packed texts are writable");
 }
 
 /// Packs `i18n/<code>.po` of each language: the core's texts, and the interface's for the desktop.
@@ -32,9 +40,7 @@ fn write_catalogs(dir: &Path, codes: &[String]) {
         let live = file.entries.iter().filter(|e| !e.obsolete);
         let done: Vec<&po::Entry> = file.entries.iter().filter(|e| e.translated()).collect();
         let packed = dir.join(format!("{code}.texts"));
-        let mut deflate = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
-        deflate.write_all(file.packed(ui).as_bytes()).expect("the texts pack");
-        std::fs::write(&packed, deflate.finish().expect("the texts pack")).expect("the packed texts are writable");
+        write_packed(&packed, &file.packed(ui));
         let _ = writeln!(
             out,
             "Packed {{ code: {code:?}, texts: include_bytes!({:?}), done: {}, total: {}, machine: {}, translators: &{:?} }},",
@@ -47,6 +53,23 @@ fn write_catalogs(dir: &Path, codes: &[String]) {
     }
     out.push(']');
     std::fs::write(dir.join("catalogs.rs"), out).expect("the generated catalogs are writable");
+}
+
+/// Packs the countries' names in English and in each language with translations.
+fn write_countries(dir: &Path) {
+    let table = std::fs::read_to_string(COUNTRIES).expect("the countries' names are readable");
+    let mut out = String::from("&[\n");
+    for line in table.lines() {
+        let (code, names) = line.split_once('\t').expect("a language and its names");
+        if code != "en" && !Path::new(&format!("{FOLDER}/{code}.po")).exists() {
+            continue;
+        }
+        let packed = dir.join(format!("{code}.countries"));
+        write_packed(&packed, &names.replace('\t', "\n"));
+        let _ = writeln!(out, "({code:?}, include_bytes!({:?})),", packed.display().to_string());
+    }
+    out.push(']');
+    std::fs::write(dir.join("countries.rs"), out).expect("the generated names are writable");
 }
 
 fn write_languages(dir: &Path) -> Vec<String> {

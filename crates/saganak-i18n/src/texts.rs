@@ -1,9 +1,10 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError, RwLock};
 
 use crate::catalog::Catalog;
+use crate::countries::{self, Names};
 use crate::languages::{Language, find, negotiate};
 use crate::own::missing;
 use crate::source::{self, Text};
@@ -39,6 +40,7 @@ pub fn texts() -> Arc<Texts> {
 pub struct Texts {
     language: &'static Language,
     chain: Vec<Catalog>,
+    countries: OnceLock<Names>,
 }
 
 impl Texts {
@@ -56,6 +58,7 @@ impl Texts {
                     .flat_map(|l| [Catalog::own(l), Catalog::load(l)])
                     .flatten()
                     .collect(),
+                countries: OnceLock::new(),
             })
         });
         Arc::clone(texts)
@@ -110,6 +113,16 @@ impl Texts {
     /// The desktop interface's text `english` of `context`; `count` picks the plural form.
     pub fn ui(&self, context: &str, english: &str, count: Option<u64>) -> Option<&str> {
         self.chain.iter().find_map(|c| c.ui(context, english, count))
+    }
+
+    /// A country's place in the alphabetical order of the names and its name, by its two letters.
+    pub fn country(&self, code: &str) -> Option<(usize, &str)> {
+        let names = self.countries.get_or_init(|| {
+            let languages = [Some(self.language.code), self.language.parent, Some("en")];
+            let mut names = languages.into_iter().flatten().filter_map(countries::load);
+            names.next().unwrap_or_default()
+        });
+        names.get(code).map(|(place, name)| (*place, name.as_ref()))
     }
 }
 

@@ -3,6 +3,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 pub mod catalog;
+mod countries;
 pub mod languages;
 pub mod own;
 pub mod plural;
