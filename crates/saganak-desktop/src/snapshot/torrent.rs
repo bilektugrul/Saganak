@@ -882,7 +882,16 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_torrent_filter("".into());
     app.set_engine_line("".into());
     app.set_engine_warns(false);
-    save(window, "status-bar-addresses.png", 2360, 600);
+    save_addresses(app, window);
+}
+
+/// Both addresses in a window with room for them, and the first one beside the engine's line.
+#[cfg(feature = "torrent")]
+fn save_addresses(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    save(window, "status-bar-addresses.png", 1180, 600);
+    app.set_engine_line("Port 51413 · DHT 212 · 80,0 GB boş".into());
+    save(window, "status-bar-address.png", 1180, 600);
+    app.set_engine_line("".into());
     app.set_external_ip("".into());
     app.set_external_ips("".into());
 }
