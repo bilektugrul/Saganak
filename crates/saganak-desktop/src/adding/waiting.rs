@@ -15,6 +15,16 @@ pub fn pasted(text: &str) -> String {
     crate::add::links(text).join("\n")
 }
 
+/// Whether a request brings something to a form that is already open: not when the form is only asked for again, or
+/// for a link that it shows or that waits.
+pub(super) fn is_new(request: &Request, known: &[String]) -> bool {
+    if request.incoming.is_some() || request.choice.is_some() {
+        return true;
+    }
+    let text = request.text.trim();
+    !text.is_empty() && known.iter().all(|k| k.trim() != text)
+}
+
 impl AddView {
     /// "2 / 4" and how many of the waiting requests are torrents.
     pub(super) fn show_waiting(&self, w: &AddWindow) {
@@ -273,5 +283,30 @@ mod torrents {
             assert!(has_torrent(&text));
             assert!(!has_torrent("https://x.org/a.zip"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::requests::RequestId;
+
+    use super::*;
+
+    #[test]
+    fn asking_for_the_open_form_again_adds_nothing_to_it() {
+        let known = ["https://x.org/a.zip".to_owned(), "https://x.org/b.zip".to_owned()];
+        let of = |text: &str| Request {
+            text: text.to_owned(),
+            ..Request::default()
+        };
+        for text in ["", " \n", "https://x.org/a.zip", "https://x.org/b.zip\n"] {
+            assert!(!is_new(&of(text), &known), "{text:?}");
+        }
+        assert!(is_new(&of("https://x.org/c.zip"), &known));
+        let offered = Request {
+            incoming: Some(RequestId(7)),
+            ..of("https://x.org/a.zip")
+        };
+        assert!(is_new(&offered, &known), "it waits for its own answer");
     }
 }

@@ -343,9 +343,12 @@ impl AddView {
         }
         let mut requests = self.split_request(request);
         if a.get_adding() {
-            self.waiting
-                .borrow_mut()
-                .extend(requests.into_iter().map(|r| (r, decimal)));
+            let mut waiting = self.waiting.borrow_mut();
+            let mut known: Vec<String> = waiting.iter().map(|(r, _)| r.text.clone()).collect();
+            known.push(a.get_text().into());
+            requests.retain(|r| waiting::is_new(r, &known));
+            waiting.extend(requests.into_iter().map(|r| (r, decimal)));
+            drop(waiting);
             self.show_waiting(&w);
             Self::show(&w);
             return;
