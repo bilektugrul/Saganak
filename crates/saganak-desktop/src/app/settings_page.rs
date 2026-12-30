@@ -98,29 +98,30 @@ pub(crate) mod cat {
     pub const APPEARANCE: i32 = 1;
     pub const REGIONAL: i32 = 2;
     pub const NOTIFICATIONS: i32 = 3;
-    pub const DOWNLOADS: i32 = 4;
-    pub const QUEUES: i32 = 5;
-    pub const SPEED: i32 = 6;
-    pub const FILES: i32 = 7;
-    pub const DELETING: i32 = 8;
-    pub const STREAMS: i32 = 9;
-    pub const TORRENTS: i32 = 10;
-    pub const VIDEO: i32 = 11;
-    pub const YTDLP: i32 = 12;
-    pub const CONNECTION: i32 = 13;
-    pub const BITTORRENT: i32 = 14;
-    pub const PROXY: i32 = 15;
-    pub const DNS: i32 = 16;
+    pub const UPDATES: i32 = 4;
+    pub const DOWNLOADS: i32 = 5;
+    pub const QUEUES: i32 = 6;
+    pub const SPEED: i32 = 7;
+    pub const FILES: i32 = 8;
+    pub const DELETING: i32 = 9;
+    pub const STREAMS: i32 = 10;
+    pub const TORRENTS: i32 = 11;
+    pub const VIDEO: i32 = 12;
+    pub const YTDLP: i32 = 13;
+    pub const CONNECTION: i32 = 14;
+    pub const BITTORRENT: i32 = 15;
+    pub const PROXY: i32 = 16;
+    pub const DNS: i32 = 17;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SITE_RULES: i32 = 17;
+    pub const SITE_RULES: i32 = 18;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SERVERS: i32 = 18;
-    pub const BROWSER: i32 = 19;
-    pub const REMOTE: i32 = 20;
+    pub const SERVERS: i32 = 19;
+    pub const BROWSER: i32 = 20;
+    pub const REMOTE: i32 = 21;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ABOUT: i32 = 21;
+    pub const ABOUT: i32 = 22;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const COUNT: usize = 22;
+    pub const COUNT: usize = 23;
 }
 
 /// The settings of one category back at their defaults.
@@ -130,8 +131,6 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         cat::GENERAL => {
             s.language = d.language;
             s.clipboard_detection = d.clipboard_detection;
-            s.check_updates = d.check_updates;
-            s.update_channel = d.update_channel;
             s.stats_record = d.stats_record;
             s.close_to_tray = d.close_to_tray;
             s.prevent_sleep = d.prevent_sleep;
@@ -148,6 +147,10 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         }
         cat::REGIONAL => s.speed_in_bits = d.speed_in_bits,
         cat::NOTIFICATIONS => s.notify_per_download = d.notify_per_download,
+        cat::UPDATES => {
+            s.check_updates = d.check_updates;
+            s.update_channel = d.update_channel;
+        }
         cat::DOWNLOADS => {
             s.max_concurrent = d.max_concurrent;
             s.auto_retries = d.auto_retries;

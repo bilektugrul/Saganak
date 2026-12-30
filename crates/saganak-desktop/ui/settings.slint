@@ -747,24 +747,25 @@ export global Cat {
     out property <int> appearance: 1;
     out property <int> regional: 2;
     out property <int> notifications: 3;
-    out property <int> downloads: 4;
-    out property <int> queues: 5;
-    out property <int> speed: 6;
-    out property <int> files: 7;
-    out property <int> deleting: 8;
-    out property <int> streams: 9;
-    out property <int> torrents: 10;
-    out property <int> video: 11;
-    out property <int> ytdlp: 12;
-    out property <int> connection: 13;
-    out property <int> bittorrent: 14;
-    out property <int> proxy: 15;
-    out property <int> dns: 16;
-    out property <int> site-rules: 17;
-    out property <int> servers: 18;
-    out property <int> browser: 19;
-    out property <int> remote: 20;
-    out property <int> about: 21;
+    out property <int> updates: 4;
+    out property <int> downloads: 5;
+    out property <int> queues: 6;
+    out property <int> speed: 7;
+    out property <int> files: 8;
+    out property <int> deleting: 9;
+    out property <int> streams: 10;
+    out property <int> torrents: 11;
+    out property <int> video: 12;
+    out property <int> ytdlp: 13;
+    out property <int> connection: 14;
+    out property <int> bittorrent: 15;
+    out property <int> proxy: 16;
+    out property <int> dns: 17;
+    out property <int> site-rules: 18;
+    out property <int> servers: 19;
+    out property <int> browser: 20;
+    out property <int> remote: 21;
+    out property <int> about: 22;
 }
 
 export global SettingsIndex {
@@ -774,9 +775,7 @@ export global SettingsIndex {
         { category: Cat.general, anchor: "general-close-to-tray", reveal: "", title: @tr("General" => "Close button hides to the tray"), description: @tr("General" => "Sağanak keeps downloading in the tray when its window is closed; turn off to quit instead"), keywords: "close kapat tray tepsi quit çık minimize küçült" },
         { category: Cat.general, anchor: "general-prevent-sleep", reveal: "", title: @tr("General" => "Keep the computer awake while downloading"), description: @tr("General" => "The computer doesn't go to sleep on its own while downloads are running; the screen can still turn off"), keywords: "sleep uyku awake uyanık power güç standby bekleme" },
         { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
-        { category: Cat.general, anchor: "general-check-updates-at-start", reveal: "", title: @tr("General" => "Check for updates at start"), description: @tr("General" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
         { category: Cat.general, anchor: "general-keep-statistics", reveal: "", title: @tr("General" => "Keep statistics"), description: @tr("General" => "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."), keywords: "statistics record privacy history istatistik kayıt gizlilik geçmiş" },
-        { category: Cat.general, anchor: "general-release-channel", reveal: "", title: @tr("General" => "Release channel"), description: "", keywords: "release channel update latest build beta kanal sürüm derleme güncelleme" },
         { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
         { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
@@ -789,6 +788,8 @@ export global SettingsIndex {
         { category: Cat.appearance, anchor: "appearance-corner-radius", reveal: "", title: @tr("Appearance" => "Corner radius"), description: @tr("Appearance" => "How round the corners of cards, buttons and windows are"), keywords: "corner radius köşe yuvarlak" },
         { category: Cat.regional, anchor: "regional-show-speed-bit-s", reveal: "", title: @tr("Regional" => "Show speed in bit/s"), description: @tr("Regional" => "E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes"), keywords: "bits bit mbps units birim hız" },
         { category: Cat.notifications, anchor: "notifications-notification-per-download", reveal: "", title: @tr("Notifications" => "Notification per download"), description: @tr("Notifications" => "Show a notification when each download finishes or fails"), keywords: "notification bildirim" },
+        { category: Cat.updates, anchor: "updates-check-at-start", reveal: "", title: @tr("Updates" => "Check for updates at start"), description: @tr("Updates" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
+        { category: Cat.updates, anchor: "updates-release-channel", reveal: "", title: @tr("Updates" => "Release channel"), description: "", keywords: "release channel update latest build beta kanal sürüm derleme güncelleme" },
         { category: Cat.downloads, anchor: "downloads-simultaneous-downloads", reveal: "", title: @tr("Downloads" => "Simultaneous downloads"), description: @tr("Downloads" => "How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit."), keywords: "simultaneous concurrent eşzamanlı aynı anda main queue ana kuyruk" },
         { category: Cat.downloads, anchor: "downloads-automatic-retries", reveal: "", title: @tr("Downloads" => "Automatic retries"), description: @tr("Downloads" => "A download that fails for a passing reason (the network, a busy server) starts again this many times"), keywords: "retry retries yeniden dene tekrar" },
         { category: Cat.downloads, anchor: "downloads-restart-non-resumable-downloads", reveal: "", title: @tr("Downloads" => "Restart non-resumable downloads"), description: @tr("Downloads" => "Start over automatically if the connection drops"), keywords: "restart resume devam yeniden başlat" },
@@ -1000,50 +1001,11 @@ component General inherits VerticalLayout {
             toggled(v) => { SettingsState.set-bool("clipboard", v); }
         }
         ToggleRow {
-            anchor: "general-check-updates-at-start";
-            title: @tr("Check for updates at start");
-            description: @tr("Looks for a newer Sağanak on GitHub");
-            checked: SettingsState.check-updates;
-            toggled(v) => { SettingsState.set-bool("check-updates", v); }
-        }
-        ToggleRow {
             anchor: "general-keep-statistics";
             title: @tr("Keep statistics");
             description: @tr("Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.");
             checked: SettingsState.stats-record;
             toggled(v) => { SettingsState.set-bool("stats-record", v); }
-        }
-    }
-    Group {
-        anchor: "general-release-channel";
-        title: @tr("Release channel");
-        RadioRow {
-            title: @tr("Release");
-            description: @tr("Finished versions with release notes. Recommended.");
-            selected: SettingsState.update-channel == 0;
-            picked => { SettingsState.set-int("update-channel", 0); }
-        }
-        RadioRow {
-            title: @tr("Latest Build");
-            description: @tr("The newest build that passed its tests. It can have unfinished features and new faults; make a backup first.");
-            selected: SettingsState.update-channel == 1;
-            picked => { SettingsState.set-int("update-channel", 1); }
-        }
-        PlainRow {
-            HorizontalLayout {
-                spacing: 12px;
-                Button { kind: ButtonKind.outlined; text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
-                Text {
-                    horizontal-stretch: 1;
-                    min-width: 0px;
-                    text: SettingsState.update-status;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                    accessible-live-region: AccessibleLiveness.polite;
-                }
-            }
         }
     }
     Group {
@@ -3225,6 +3187,51 @@ component Notifications inherits VerticalLayout {
     }
 }
 
+component Updates inherits VerticalLayout {
+    spacing: 16px;
+    Group {
+        ToggleRow {
+            anchor: "updates-check-at-start";
+            title: @tr("Check for updates at start");
+            description: @tr("Looks for a newer Sağanak on GitHub");
+            checked: SettingsState.check-updates;
+            toggled(v) => { SettingsState.set-bool("check-updates", v); }
+        }
+    }
+    Group {
+        anchor: "updates-release-channel";
+        title: @tr("Release channel");
+        RadioRow {
+            title: @tr("Release");
+            description: @tr("Finished versions with release notes. Recommended.");
+            selected: SettingsState.update-channel == 0;
+            picked => { SettingsState.set-int("update-channel", 0); }
+        }
+        RadioRow {
+            title: @tr("Latest Build");
+            description: @tr("The newest build that passed its tests. It can have unfinished features and new faults; make a backup first.");
+            selected: SettingsState.update-channel == 1;
+            picked => { SettingsState.set-int("update-channel", 1); }
+        }
+        PlainRow {
+            HorizontalLayout {
+                spacing: 12px;
+                Button { kind: ButtonKind.outlined; text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: SettingsState.update-status;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    accessible-live-region: AccessibleLiveness.polite;
+                }
+            }
+        }
+    }
+}
+
 component Browser inherits VerticalLayout {
     spacing: 16px;
     Text {
@@ -3422,6 +3429,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.appearance) { return @tr("Appearance"); }
         if (i == Cat.regional) { return @tr("Regional"); }
         if (i == Cat.notifications) { return @tr("Notifications"); }
+        if (i == Cat.updates) { return @tr("Updates"); }
         if (i == Cat.downloads) { return @tr("Downloads"); }
         if (i == Cat.queues) { return @tr("Queues"); }
         if (i == Cat.speed) { return @tr("Speed and Connections"); }
@@ -3441,9 +3449,9 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.remote) { return @tr("Remote Control"); }
         return @tr("About");
     }
-    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19), root.title(20), root.title(21)];
+    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19), root.title(20), root.title(21), root.title(22)];
     pure function section(i: int) -> string {
-        if (i <= Cat.notifications) { return @tr("App"); }
+        if (i <= Cat.updates) { return @tr("App"); }
         if (i <= Cat.torrents) { return @tr("Downloading"); }
         if (i <= Cat.ytdlp) { return @tr("Video"); }
         if (i <= Cat.servers) { return @tr("Network"); }
@@ -3458,6 +3466,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.appearance) { return Icons.palette-o; }
         if (i == Cat.regional) { return Icons.translate-o; }
         if (i == Cat.notifications) { return Icons.notifications-o; }
+        if (i == Cat.updates) { return Icons.update-o; }
         if (i == Cat.downloads) { return Icons.download-o; }
         if (i == Cat.queues) { return Icons.format-list-numbered; }
         if (i == Cat.speed) { return Icons.speed-o; }
@@ -3539,6 +3548,7 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.appearance: Appearance { }
                     if SettingsState.category == Cat.regional: Regional { }
                     if SettingsState.category == Cat.notifications: Notifications { }
+                    if SettingsState.category == Cat.updates: Updates { }
                     if SettingsState.category == Cat.downloads: Downloads { }
                     if SettingsState.category == Cat.queues: Queues { }
                     if SettingsState.category == Cat.speed: Speed { }
@@ -3639,7 +3649,7 @@ export component SettingsPane inherits Rectangle {
                 padding-bottom: 12px;
                 spacing: 2px;
                 for section in [
-                    { title: @tr("App"), from: Cat.general, to: Cat.notifications },
+                    { title: @tr("App"), from: Cat.general, to: Cat.updates },
                     { title: @tr("Downloading"), from: Cat.downloads, to: Cat.torrents },
                     { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
                     { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
