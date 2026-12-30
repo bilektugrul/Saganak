@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_store::Database;
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Global};
 
 use super::desktop::{minimized, rescale, when_ready};
@@ -15,11 +16,30 @@ use crate::add_window::Rect;
 use crate::window_state::{self, Placement, SETTINGS, STATS, put_back};
 use crate::{MenuKeys, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
 
+/// Whether a window goes with the main one to the tray and back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Stay {
+    #[default]
+    Open,
+    /// It waits in the tray for the main window.
+    Away { small: bool },
+}
+
+/// Where a window comes up among the others.
+#[derive(Clone, Copy)]
+pub(super) enum Landing {
+    Front,
+    /// Behind the main window, which is shown with it.
+    Behind,
+    Minimized,
+}
+
 pub(super) struct Slot<W> {
     window: Option<W>,
     placement: Option<Placement>,
     /// Something wasn't painted while nobody could see the window.
     missed: bool,
+    stay: Stay,
 }
 
 impl<W> Default for Slot<W> {
@@ -28,6 +48,7 @@ impl<W> Default for Slot<W> {
             window: None,
             placement: None,
             missed: false,
+            stay: Stay::Open,
         }
     }
 }
@@ -69,6 +90,8 @@ pub(super) trait Follows: Kept {
     fn make(p: &Rc<Presenter>) -> Option<Self>;
     /// Loads what it shows again.
     fn renew(&self, p: &Presenter);
+    /// Answers every open question with no and closes the menus.
+    fn leave_questions(&self);
 }
 
 macro_rules! kept {
@@ -151,7 +174,7 @@ pub(super) fn keep<W: Kept>(w: &W) {
         *W::slot(all) = Slot {
             window: Some(w.clone_strong()),
             placement,
-            missed: false,
+            ..Slot::default()
         };
     });
 }
@@ -195,6 +218,32 @@ pub fn remember_all() {
         }
     }
     one::<SettingsWindow>();
+    one::<StatsWindow>();
+}
+
+fn take_away<W: Follows>() {
+    let Some(w) = own::<W>().filter(|w| w.surface().is_visible()) else {
+        return;
+    };
+    w.leave_questions();
+    remember(&w);
+    let small = minimized(w.surface());
+    with_slot::<W, _>(|s| s.stay = Stay::Away { small });
+    if !super::pick::is_over(w.surface()) {
+        let _ = w.hide();
+    }
+}
+
+/// Takes the windows to the tray that waited for a file to be picked.
+pub(super) fn picker_closed() {
+    fn one<W: Follows>() {
+        let leaves = with_slot::<W, _>(|s| matches!(s.stay, Stay::Away { .. }));
+        if let Some(w) = own::<W>().filter(|w| leaves && w.surface().is_visible())
+            && !super::pick::is_over(w.surface())
+        {
+            let _ = w.hide();
+        }
+    }
     one::<StatsWindow>();
 }
 
@@ -257,17 +306,46 @@ pub(super) fn note_first_places() {
 }
 
 impl Presenter {
-    /// Shows the window; an open one comes to the front.
+    /// Shows the window; an open one comes to the front, also from the tray.
     pub(super) fn show_own<W: Follows>(self: &Rc<Self>) {
         if let Some(w) = own::<W>() {
-            raise(w.surface());
+            with_slot::<W, _>(|s| s.stay = Stay::Open);
+            if w.surface().is_visible() {
+                raise(w.surface());
+            } else {
+                self.come_up(&w, Landing::Front);
+            }
             return;
         }
         let Some(w) = W::make(self) else { return };
         w.dress(self);
         keep(&w);
-        self.put_on_screen(&w);
+        self.come_up(&w, Landing::Front);
+    }
+
+    fn come_up<W: Follows>(&self, w: &W, landing: Landing) {
+        self.put_on_screen(w, landing);
+        with_slot::<W, _>(|s| s.missed = false);
         w.renew(self);
+    }
+
+    /// Takes the windows that belong to the main one to the tray with it.
+    pub(super) fn take_windows_away() {
+        take_away::<StatsWindow>();
+    }
+
+    /// Shows those that went to the tray again, behind the main one.
+    pub(super) fn bring_windows_back(&self) {
+        self.bring_back::<StatsWindow>();
+    }
+
+    fn bring_back<W: Follows>(&self) {
+        let Stay::Away { small } = with_slot::<W, _>(|s| std::mem::take(&mut s.stay)) else {
+            return;
+        };
+        if let Some(w) = own::<W>().filter(|w| !w.surface().is_visible()) {
+            self.come_up(&w, if small { Landing::Minimized } else { Landing::Behind });
+        }
     }
 
     /// Paints what was left out while nobody could see the window.
@@ -282,30 +360,44 @@ impl Presenter {
     }
 
     /// Shows a window where it was the last time, or over the main one.
-    pub(super) fn put_on_screen<W: Kept>(&self, w: &W) {
+    pub(super) fn put_on_screen<W: Kept>(&self, w: &W, landing: Landing) {
         let placement = with_slot::<W, _>(|s| s.placement.clone());
-        let restored = placement.as_ref().is_some_and(|p| p.restore(w.surface()));
-        if !restored {
-            let (size, place) = self.first_place(w.first(), w.least(), self.main_rect());
-            w.surface().set_size(size);
-            if let Some(place) = place {
-                w.surface().set_position(place);
+        // Where the system's window outlives hiding it is still in its place.
+        if !w.surface().has_winit_window() {
+            w.surface().set_minimized(false);
+            w.surface().set_maximized(false);
+            let restored = placement.as_ref().is_some_and(|p| p.restore(w.surface()));
+            if !restored {
+                let (size, place) = self.first_place(w.first(), w.least(), self.main_rect());
+                w.surface().set_size(size);
+                if let Some(place) = place {
+                    w.surface().set_position(place);
+                }
             }
         }
         let _ = w.show();
         if let Some(p) = &placement {
             p.maximize(w.surface());
         }
-        when_ready(w, |p, w| p.own_ready(w));
+        when_ready(w, move |p, w| p.own_ready(w, landing));
     }
 
     /// Does what needs the system's own window, which `show` only asks for.
-    fn own_ready<W: Kept>(&self, w: &W) {
+    fn own_ready<W: Kept>(&self, w: &W, landing: Landing) {
         rescale(w.surface(), self.factor_of(w.surface()), false);
         note_first(w);
         w.ready();
         self.paint_title_bars();
-        raise(w.surface());
+        match landing {
+            Landing::Front => raise(w.surface()),
+            Landing::Behind => {}
+            Landing::Minimized => {
+                w.surface().set_minimized(true);
+                if let Some(main) = self.window() {
+                    raise(main.window());
+                }
+            }
+        }
     }
 
     /// The open ones follow the settings and the language.
@@ -317,7 +409,7 @@ impl Presenter {
 
     /// Gives the open ones their first size and place, in front of the others.
     pub(super) fn put_own_windows_back(&self, over: Option<Rect>) {
-        for w in open_ones() {
+        for w in open_ones().into_iter().filter(|w| w.surface().is_visible()) {
             let (size, place) = self.first_place(w.first(), w.least(), over);
             put_back(w.surface(), size, place);
             raise(w.surface());

@@ -6,7 +6,7 @@ use std::time::Duration;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::{ComponentHandle, Global};
 
-use super::own_window::{keep, let_go, own};
+use super::own_window::{Landing, keep, let_go, own};
 use super::settings_page::cat;
 use super::window_places::raise;
 use super::{Presenter, later};
@@ -102,7 +102,7 @@ impl Presenter {
             self.settings_category_opened(SettingsState::get(&w).get_category());
         }
         w.set_ready(true);
-        self.put_on_screen(&w);
+        self.put_on_screen(&w, Landing::Front);
         if SettingsState::get(&w).get_category() == cat::REMOTE {
             self.devices_page(true);
         }

@@ -26,6 +26,13 @@ export component StatsWindow inherits Window {
     public function paint-widgets(scheme: int) {
         Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
     }
+    /// Answers every open question with no and closes the menus.
+    public function leave-questions() {
+        StatsState.picking = false;
+        StatsState.confirm-clear = false;
+        StatsState.confirm-remove = false;
+        MenuKeys.left += 1;
+    }
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
     forward-focus: frame;

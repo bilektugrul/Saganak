@@ -6,7 +6,7 @@ use i_slint_core::styled_text::get_raw_text;
 use saganak_service::{NoteBlock, NoteKind, NoteRun, VersionNotes};
 use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
 
-use super::own_window::{keep, let_go, own};
+use super::own_window::{Landing, keep, let_go, own};
 use super::window_places::raise;
 use super::{Presenter, later};
 use crate::window_state;
@@ -132,7 +132,7 @@ impl Presenter {
         keep(&w);
         self.paint_update();
         self.paint_notes(true);
-        self.put_on_screen(&w);
+        self.put_on_screen(&w, Landing::Front);
     }
 
     fn connect_update_window(self: &Rc<Self>, w: &UpdateWindow) {

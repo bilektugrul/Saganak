@@ -104,6 +104,10 @@ impl Follows for StatsWindow {
     fn renew(&self, p: &Presenter) {
         p.refresh_stats();
     }
+
+    fn leave_questions(&self) {
+        self.invoke_leave_questions();
+    }
 }
 
 impl Presenter {

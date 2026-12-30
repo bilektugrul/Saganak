@@ -188,6 +188,9 @@ impl Presenter {
             placement.maximize(w.window());
         }
         VISIBLE.set(true);
+        if opens {
+            self.bring_windows_back();
+        }
         tray::look_for_host(1, || super::later(|p| p.show_without_tray()));
         renew_motion();
         when_ready(&w, |p, w| p.window_ready(w));
@@ -240,6 +243,7 @@ impl Presenter {
         self.close_settings();
         self.close_update();
         self.set_add_owner(None);
+        Self::take_windows_away();
         if let Some(w) = self.window() {
             if let Some(placement) = window_places::placement() {
                 placement.remember(w.window());

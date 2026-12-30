@@ -7,7 +7,7 @@ use saganak_domain::settings::Settings;
 use slint::ComponentHandle;
 
 use super::desktop::when_ready;
-use super::own_window::{keep, let_go, own};
+use super::own_window::{Landing, keep, let_go, own};
 use super::settings_page::{cat, kb_text};
 use super::window_places::raise;
 use super::{Presenter, later};
@@ -39,7 +39,7 @@ impl Presenter {
         self.dress_share_window(&w);
         keep(&w);
         self.start_sending_anew();
-        self.put_on_screen(&w);
+        self.put_on_screen(&w, Landing::Front);
     }
 
     /// Opens the window and asks which files to send.

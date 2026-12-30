@@ -9,7 +9,17 @@ use rfd::AsyncFileDialog;
 use super::Presenter;
 
 thread_local! {
-    static OPEN: Cell<bool> = const { Cell::new(false) };
+    /// The window the open one was asked from, by its address.
+    static OVER: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+fn address(window: &slint::Window) -> usize {
+    std::ptr::from_ref(window).addr()
+}
+
+/// Whether a file is being picked for this window.
+pub fn is_over(window: &slint::Window) -> bool {
+    OVER.get() == Some(address(window))
 }
 
 #[derive(Clone, Copy)]
@@ -40,9 +50,10 @@ pub fn pick_all(
     ask: Ask,
     done: impl FnOnce(&Rc<Presenter>, Vec<PathBuf>) + 'static,
 ) {
-    if OPEN.replace(true) {
+    if OVER.get().is_some() {
         return;
     }
+    OVER.set(Some(address(over)));
     let dialog = dialog.set_parent(&over.window_handle());
     let spawned = slint::spawn_local(async move {
         let picked = match ask {
@@ -51,13 +62,14 @@ pub fn pick_all(
             Ask::Folder => dialog.pick_folder().await.map(|f| vec![f]),
             Ask::Save => dialog.save_file().await.map(|f| vec![f]),
         };
-        OPEN.set(false);
+        OVER.set(None);
         let paths: Vec<PathBuf> = picked.iter().flatten().map(|f| f.path().to_owned()).collect();
         if !paths.is_empty() {
             super::with_presenter(|p| done(p, paths));
         }
+        super::own_window::picker_closed();
     });
     if spawned.is_err() {
-        OPEN.set(false);
+        OVER.set(None);
     }
 }
