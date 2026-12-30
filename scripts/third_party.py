@@ -6,7 +6,15 @@ Run from the repository root: python scripts/third_party.py
 import json
 import subprocess
 
-FFMPEG = {"name": "FFmpeg", "version": "", "license": "LGPL-2.1-or-later", "url": "https://ffmpeg.org"}
+SHARED = [
+    {"name": "DB-IP IP to Country Lite (shortened)", "version": "", "license": "CC-BY-4.0", "url": "https://db-ip.com/db/download/ip-to-country-lite"},
+    {"name": "FFmpeg", "version": "", "license": "LGPL-2.1-or-later", "url": "https://ffmpeg.org"},
+    {"name": "Unicode CLDR", "version": "49.1.0", "license": "Unicode-3.0", "url": "https://cldr.unicode.org"},
+]
+
+DESKTOP = [
+    {"name": "flag-icons", "version": "7.10.0", "license": "MIT", "url": "https://github.com/lipis/flag-icons"},
+]
 
 ANDROID = [
     {"name": "AndroidX and Jetpack Compose", "version": "", "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx"},
@@ -57,6 +65,6 @@ def write(path, libraries):
     print(path, len(libraries), "libraries")
 
 
-write("crates/saganak-desktop/assets/third-party.json", crates("saganak-desktop", "x86_64-pc-windows-msvc") + [FFMPEG])
+write("crates/saganak-desktop/assets/third-party.json", crates("saganak-desktop", "x86_64-pc-windows-msvc") + DESKTOP + SHARED)
 write("android/ui/src/commonMain/composeResources/files/third-party.json",
-      crates("saganak-ffi", "aarch64-linux-android") + ANDROID + [FFMPEG])
+      crates("saganak-ffi", "aarch64-linux-android") + ANDROID + SHARED)

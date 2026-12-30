@@ -3327,6 +3327,12 @@ component About inherits VerticalLayout {
         font-size: Type.small;
     }
     Text {
+        text: @tr("Countries of IP addresses: {}, shortened", "DB-IP.com (CC BY 4.0)");
+        wrap: word-wrap;
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+    }
+    Text {
         text: @tr("Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes.");
         wrap: word-wrap;
         color: Theme.on-surface-variant;

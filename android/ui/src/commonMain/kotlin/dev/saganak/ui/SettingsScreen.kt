@@ -2259,6 +2259,11 @@ private fun AboutSection() {
         uri.openUri("https://creativecommons.org/licenses/by-nc-sa/4.0/")
     }
     NavRow(stringResource(Res.string.about_libraries), stringResource(Res.string.about_libraries_desc)) { libraries = true }
+    Text(
+        stringResource(Res.string.about_countries, "DB-IP.com (CC BY 4.0)"), Modifier.padding(vertical = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Translators()
     if (libraries) LibrariesDialog(onOpen = uri::openUri, onDismiss = { libraries = false })
 }

@@ -6807,6 +6807,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
+msgid "Countries of IP addresses: {}, shortened"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:About"
 msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes."
 msgstr ""
 
@@ -12991,6 +12996,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:about_libraries_desc"
 msgid "Libraries Sağanak is built with and their licenses"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:about_countries"
+msgid "Countries of IP addresses: %1$s, shortened"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

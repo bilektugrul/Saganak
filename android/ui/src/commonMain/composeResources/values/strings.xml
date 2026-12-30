@@ -221,6 +221,7 @@
     <string name="about_license_desc">CC BY-NC-SA 4.0: free to use, change and share, not for sale</string>
     <string name="about_libraries">Open-source libraries</string>
     <string name="about_libraries_desc">Libraries Sağanak is built with and their licenses</string>
+    <string name="about_countries">Countries of IP addresses: %1$s, shortened</string>
     <string name="about_close">Close</string>
     <string name="settings_receive_links">Receive requests</string>
     <string name="settings_receive_links_desc">Your devices and the browser extension can send downloads here. Nothing starts until you accept it.</string>

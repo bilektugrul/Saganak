@@ -678,6 +678,12 @@
   "url": "https://github.com/servo/rust-url"
  },
  {
+  "name": "DB-IP IP to Country Lite (shortened)",
+  "version": "",
+  "license": "CC-BY-4.0",
+  "url": "https://db-ip.com/db/download/ip-to-country-lite"
+ },
+ {
   "name": "dbl",
   "version": "0.3.2",
   "license": "MIT OR Apache-2.0",
@@ -892,6 +898,12 @@
   "version": "0.7.3",
   "license": "Unicode-3.0",
   "url": "https://github.com/unicode-org/icu4x"
+ },
+ {
+  "name": "flag-icons",
+  "version": "7.10.0",
+  "license": "MIT",
+  "url": "https://github.com/lipis/flag-icons"
  },
  {
   "name": "flate2",
@@ -3190,6 +3202,12 @@
   "version": "2.10.0",
   "license": "MIT OR Apache-2.0",
   "url": "https://github.com/seanmonstar/unicase"
+ },
+ {
+  "name": "Unicode CLDR",
+  "version": "49.1.0",
+  "license": "Unicode-3.0",
+  "url": "https://cldr.unicode.org"
  },
  {
   "name": "unicode-bidi",
