@@ -610,6 +610,18 @@ fn bars(d: &Download, states: &[SegmentState], downloaded: u64, total: u64) -> V
     }
 }
 
+/// The download with its live figures: its record is only written every few seconds.
+#[cfg(feature = "torrent")]
+pub fn up_to_date<'a>(d: &'a Download, live: Option<&LiveStats>) -> std::borrow::Cow<'a, Download> {
+    use std::borrow::Cow;
+
+    let Some(live) = live else { return Cow::Borrowed(d) };
+    let mut d = d.clone();
+    d.downloaded_bytes = live.downloaded;
+    d.active_ms = live.active_ms;
+    Cow::Owned(d)
+}
+
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Instant) -> Detail {
     let downloaded = live.map_or(d.downloaded_bytes, |l| l.downloaded);

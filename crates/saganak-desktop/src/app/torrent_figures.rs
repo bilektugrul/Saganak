@@ -23,6 +23,7 @@ use super::torrent_settings::{ratio_from, ratio_shown};
 use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
 use super::{Presenter, keep_rows, later};
 use crate::adding::now_ms;
+use crate::detail::up_to_date;
 use crate::list::Formats;
 use crate::list::columns::popularity;
 use crate::order::{Order, compare};
@@ -244,21 +245,37 @@ impl Presenter {
         if w.global::<crate::TorrentDetailState>().get_tab() != GENERAL {
             return;
         }
-        let flow = self.state.borrow().torrents.get(&d.id).and_then(|live| flow(d, live));
+        let (d, live) = {
+            let s = self.state.borrow();
+            (up_to_date(d, s.live.get(&d.id)), s.torrents.get(&d.id).cloned())
+        };
+        let flow = live.as_ref().and_then(|live| flow(&d, live));
         let tabs = self.tabs.borrow();
         let moving = match &tabs.asking.last {
-            Some(Figures::General(Some(general), _)) => Some(self.moving(d, general, tabs.asking.origin.as_ref())),
+            Some(Figures::General(Some(general), _)) => {
+                Some(self.moving(&d, live.as_deref(), general, tabs.asking.origin.as_ref()))
+            }
             _ => None,
         };
         drop(tabs);
-        let cells = facts::of_torrent(&texts(), d, moving.as_ref(), flow, location, f);
+        let cells = facts::of_torrent(&texts(), &d, moving.as_ref(), flow, location, f);
         show_cells(&w.global(), cells);
     }
 
-    fn moving(&self, d: &Download, g: &TorrentGeneral, origin: Option<&TorrentOriginFacts>) -> Moving {
+    fn moving(
+        &self,
+        d: &Download,
+        live: Option<&TorrentLive>,
+        g: &TorrentGeneral,
+        origin: Option<&TorrentOriginFacts>,
+    ) -> Moving {
         let decimal = self.decimal();
         let s = &g.sharing;
-        let popularity = popularity(s.ratio_percent, d.active_ms + s.seeding_ms);
+        let session = self.service.torrent_session(d.id);
+        let (uploaded, ratio) = live
+            .filter(|_| matches!(d.status, Status::Downloading | Status::Seeding))
+            .map_or((s.uploaded, s.ratio_percent), |l| (l.uploaded, l.ratio_percent));
+        let popularity = popularity(ratio, d.active_ms + s.seeding_ms);
         Moving {
             peers: g.peers.map(|p| Peers {
                 connections: p.connected + p.connecting,
@@ -268,16 +285,16 @@ impl Presenter {
             peer_limit: g.peer_limit,
             swarm_seeds: g.swarm_seeds,
             swarm_leechers: g.swarm_leechers,
-            uploaded: s.uploaded,
-            ratio: ratio_shown(s.ratio_percent, decimal),
+            uploaded,
+            ratio: ratio_shown(ratio, decimal),
             popularity: popularity.map(|p| ratio_shown(p, decimal)),
             seeding_ms: s.seeding_ms,
             time_left_ms: s.time_left_ms,
             complete_at: s.complete_at,
             next_announce_ms: g.next_announce_ms,
-            session_down: g.session.down,
-            session_up: g.session.up,
-            wasted: g.session.wasted,
+            session_down: session.down,
+            session_up: session.up,
+            wasted: session.wasted,
             since_started: self.settings.borrow().torrent_session_from == SessionFrom::Started,
             have: g.pieces.as_ref().map(piece_image::count),
             created_by: origin.and_then(|o| o.created_by.clone()),

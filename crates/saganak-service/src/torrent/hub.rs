@@ -263,6 +263,7 @@ impl TorrentHub {
             if let Some(id) = keys.get(key) {
                 let session = sessions.entry(*id).or_default();
                 session.look(snap.fetched_session, snap.downloaded_session, snap.unfinished);
+                session.arriving(snap.arriving);
             }
         }
     }

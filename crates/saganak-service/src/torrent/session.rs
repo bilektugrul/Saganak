@@ -29,12 +29,18 @@ pub(super) struct Session {
     fetched: u64,
     unchecked: u64,
     last: u64,
+    /// Came already, but in pieces that aren't complete.
+    arriving: u64,
 }
 
 impl Session {
     pub(super) const fn moved(&mut self, down: u64, up: u64) {
         self.totals.down += down;
         self.totals.up += up;
+    }
+
+    pub(super) const fn arriving(&mut self, bytes: u64) {
+        self.arriving = bytes;
     }
 
     /// `fetched` and `checked` count from when the engine last started the torrent; `unfinished` is what the pieces
@@ -69,11 +75,14 @@ impl Session {
     }
 
     pub(super) const fn since_opened(&self) -> SessionTotals {
-        self.totals
+        SessionTotals {
+            down: self.totals.down + self.arriving,
+            ..self.totals
+        }
     }
 
     pub(super) const fn since_started(&self) -> SessionTotals {
-        self.totals.since(self.mark)
+        self.since_opened().since(self.mark)
     }
 }
 
