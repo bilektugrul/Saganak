@@ -14,6 +14,7 @@ pub mod blocklist_file;
 mod budget;
 pub mod command;
 pub mod config;
+mod counted;
 pub mod details;
 mod engine;
 mod error;

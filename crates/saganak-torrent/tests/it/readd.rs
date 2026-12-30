@@ -501,6 +501,8 @@ async fn rechecking_fetches_only_damaged_pieces() {
     assert_eq!(map.have.iter().map(|b| b.count_ones()).sum::<u32>(), map.total);
 
     engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    let rests = wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
+    assert_eq!(rests.downloaded_session, 600_000, "still told after the pause");
     let mut bytes = std::fs::read(&file).expect("ok");
     bytes[150_000] ^= 0xff;
     std::fs::write(&file, &bytes).expect("ok");

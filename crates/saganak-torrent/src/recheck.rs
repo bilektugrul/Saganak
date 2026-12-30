@@ -8,7 +8,7 @@ use librqbit::{ManagedTorrent, ManagedTorrentState, Session};
 use tokio::time::Instant;
 
 use crate::TorrentError;
-use crate::engine::Actor;
+use crate::engine::{Actor, fetched};
 use crate::readd::Return;
 use crate::status::HashKey;
 
@@ -52,9 +52,11 @@ impl Actor {
         if recent || handle.live().is_none() {
             return Ok(false);
         }
+        let last = fetched(&handle);
         session.pause(&handle).await?;
         unpause(session, &handle).await?;
         if let Some(known) = self.torrents.get_mut(&key) {
+            known.counted.paused(last);
             known.announced_at = Some(Instant::now());
         }
         Ok(true)

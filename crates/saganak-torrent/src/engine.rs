@@ -18,6 +18,7 @@ use crate::arriving::{add_to_files, arriving};
 use crate::budget::{PausedBudget, to_release};
 use crate::command::{AddSpec, Command, Reconfigured};
 use crate::config::{ConfigChange, EngineConfig, classify};
+use crate::counted::{Counted, Fetched};
 use crate::details::PeerMarks;
 use crate::lease::{Lease, LeaseKind, Leases};
 use crate::limits::limit;
@@ -166,6 +167,7 @@ pub(crate) struct Known {
     pub(crate) failed: Option<String>,
     detail: Detail,
     pub(crate) pieces_done: u64,
+    pub(crate) counted: Counted,
     pub(crate) announced_at: Option<Instant>,
     pub(crate) peer_marks: PeerMarks,
     buckets: Option<Arc<[u8]>>,
@@ -380,6 +382,7 @@ impl Actor {
             .unwrap_or_default()
             .into();
         let total = sizes.iter().sum();
+        let counted = self.torrents.get(&spec.key).map_or_default(|t| t.counted);
         self.torrents.insert(
             spec.key,
             Known {
@@ -392,6 +395,7 @@ impl Actor {
                 failed: None,
                 detail: Detail::List,
                 pieces_done: u64::MAX,
+                counted,
                 announced_at: None,
                 peer_marks: PeerMarks::default(),
                 buckets: None,
@@ -492,11 +496,13 @@ impl Actor {
 
     async fn pause(&mut self, key: HashKey) -> Result<(), TorrentError> {
         let (session, handle) = self.handle_of(key)?;
+        let last = fetched(&handle);
         if !handle.is_paused() {
             session.pause(&handle).await?;
         }
         let tick = self.tick;
         if let Some(known) = self.torrents.get_mut(&key) {
+            known.counted.paused(last);
             known.paused_at.get_or_insert(tick);
         }
         let paused: Vec<_> = self
@@ -617,6 +623,8 @@ impl Actor {
                 count_all(&mut snap, &wanted, &handle.stats().file_progress, &known.sizes);
             }
             count_arriving(&mut snap, &handle, self.registry.arriving(key).1);
+            let sum = known.counted.look(fetched(&handle));
+            (snap.fetched_session, snap.downloaded_session) = (sum.all, sum.checked);
             if let Some(until) = known.settling {
                 if snap.state == EngineTorrentState::Initializing
                     && Instant::now() < until
@@ -855,12 +863,19 @@ fn count_all(snap: &mut TorrentSnapshot, wanted: &BTreeSet<u32>, progress: &[u64
 }
 
 fn count_arriving(snap: &mut TorrentSnapshot, handle: &Arc<ManagedTorrent>, unfinished: u64) {
-    let Some(live) = handle.live() else { return };
-    let counters = live.stats_snapshot();
-    snap.arriving = arriving(unfinished, snap.selected.saturating_sub(snap.have));
-    snap.fetched_session = counters.fetched_bytes;
-    snap.downloaded_session = counters.downloaded_and_checked_bytes;
-    snap.unfinished = unfinished;
+    if handle.live().is_some() {
+        snap.arriving = arriving(unfinished, snap.selected.saturating_sub(snap.have));
+        snap.unfinished = unfinished;
+    }
+}
+
+/// What it downloaded since it last started; `None` while it isn't running.
+pub(crate) fn fetched(handle: &Arc<ManagedTorrent>) -> Option<Fetched> {
+    let counters = handle.live()?.stats_snapshot();
+    Some(Fetched {
+        all: counters.fetched_bytes,
+        checked: counters.downloaded_and_checked_bytes,
+    })
 }
 
 fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
@@ -901,7 +916,6 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
         snap.up_bps = live.up_speed_estimator().bps();
         snap.uploaded_session = live.get_uploaded_bytes();
         let counters = live.stats_snapshot();
-        snap.downloaded_session = counters.downloaded_and_checked_bytes;
         snap.pieces_done = counters.downloaded_and_checked_pieces;
         let p = counters.peer_stats;
         snap.peers = PeerCounts {

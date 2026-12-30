@@ -43,7 +43,7 @@ impl Session {
         self.arriving = bytes;
     }
 
-    /// `fetched` and `checked` count from when the engine last started the torrent; `unfinished` is what the pieces
+    /// `fetched` and `checked` count from when the torrent was added to the engine; `unfinished` is what the pieces
     /// still coming hold. What was fetched counts as wasted once it is in neither, on two looks in a row since it may
     /// still be on its way to the disk.
     pub(super) fn look(&mut self, fetched: u64, checked: u64, unfinished: u64) {
@@ -56,6 +56,11 @@ impl Session {
         let now = self.unchecked.saturating_sub(unfinished);
         self.totals.wasted = self.before + now.min(self.last);
         self.last = now;
+    }
+
+    /// Nothing is on its way to the disk while it is paused, so one look is enough.
+    pub(super) const fn paused(&mut self) {
+        self.totals.wasted = self.before + self.last;
     }
 
     pub(super) const fn rest(&mut self) {
@@ -108,6 +113,17 @@ mod tests {
     fn what_came_twice_is_wasted() {
         assert_eq!(wasted(&[(150, 100, 0)]), 0, "it may still be written");
         assert_eq!(wasted(&[(150, 100, 0), (150, 100, 0)]), 50);
+    }
+
+    #[test]
+    fn one_look_is_enough_while_paused() {
+        let mut s = Session::default();
+        s.look(150, 100, 0);
+        s.paused();
+        assert_eq!(s.since_opened().wasted, 50);
+        s.look(150, 100, 0);
+        s.paused();
+        assert_eq!(s.since_opened().wasted, 50);
     }
 
     #[test]

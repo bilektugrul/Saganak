@@ -9,7 +9,7 @@ use saganak_domain::torrent::{SeedCounters, SessionFrom, TorrentFiles};
 use saganak_engine::now_ms;
 use saganak_torrent::EngineHandle;
 use saganak_torrent::config::EngineConfig;
-use saganak_torrent::snapshot::Snapshots;
+use saganak_torrent::snapshot::{EngineTorrentState, Snapshots};
 use saganak_torrent::status::{EngineStatus, HashKey};
 use saganak_torrent::storage::{HandleBudget, StorageRegistry};
 use tokio::sync::watch;
@@ -263,6 +263,9 @@ impl TorrentHub {
             if let Some(id) = keys.get(key) {
                 let session = sessions.entry(*id).or_default();
                 session.look(snap.fetched_session, snap.downloaded_session, snap.unfinished);
+                if snap.state == EngineTorrentState::Paused {
+                    session.paused();
+                }
                 session.arriving(snap.arriving);
             }
         }
@@ -482,7 +485,7 @@ impl crate::DownloadService {
 
 #[cfg(test)]
 mod tests {
-    use saganak_torrent::snapshot::{EngineTorrentState, PeerCounts, TorrentSnapshot};
+    use saganak_torrent::snapshot::{PeerCounts, TorrentSnapshot};
 
     use super::*;
 

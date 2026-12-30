@@ -32,8 +32,9 @@ pub struct TorrentSnapshot {
     pub down_bps: u64,
     pub up_bps: u64,
     pub uploaded_session: u64,
+    /// Counted over its pauses, like `fetched_session`, until it is checked again or leaves the engine.
     pub downloaded_session: u64,
-    /// Everything peers sent since the torrent last started, also what was of no use.
+    /// Everything peers sent, also what was of no use.
     pub fetched_session: u64,
     /// What the pieces that aren't complete and checked hold on disk.
     pub unfinished: u64,

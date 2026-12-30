@@ -12,6 +12,7 @@ use tokio::time::Instant;
 
 use crate::TorrentError;
 use crate::command::Reply;
+use crate::counted::Counted;
 use crate::engine::{Actor, has_failed, id};
 use crate::status::HashKey;
 
@@ -187,6 +188,11 @@ impl Actor {
         known.paused_at = how.paused.then_some(tick);
         known.settling = how.trust_resume_data.then(|| Instant::now() + SETTLES);
         known.pieces_done = u64::MAX;
+        if how.trust_resume_data {
+            known.counted.paused(None);
+        } else {
+            known.counted = Counted::default();
+        }
         known.failed = result.as_ref().err().map(ToString::to_string);
         if let Some(why) = &known.failed {
             for reply in known.waiting.replies.drain(..) {

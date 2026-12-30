@@ -42,6 +42,8 @@ pub(crate) struct TorrentProgress {
     pub checking: AtomicBool,
     /// Something came from other peers, so not all of it was here already.
     pub fetched: AtomicBool,
+    /// What the engine had counted for it before this run.
+    pub counted: u64,
     pub key: HashKey,
 }
 
@@ -410,6 +412,11 @@ impl Inner {
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
         let files = Arc::clone(&placing.files);
+        let counted = engine
+            .snapshots()
+            .borrow()
+            .get(&key)
+            .map_or(0, |snap| snap.downloaded_session);
         let progress = Arc::new(TorrentProgress {
             have: AtomicU64::new(d.downloaded_bytes),
             arriving: AtomicU64::new(0),
@@ -417,6 +424,7 @@ impl Inner {
             peers: AtomicUsize::new(0),
             checking: AtomicBool::new(false),
             fetched: AtomicBool::new(false),
+            counted,
             key,
         });
         run.begin(&d.url, Active::Torrent(Arc::clone(&progress)));
@@ -486,6 +494,7 @@ impl Inner {
         let mut rx = engine.snapshots();
         let mut rules = self.watch_rules();
         let mut shown = None;
+        let mut counted = progress.counted;
         loop {
             let snap = rx.borrow_and_update().get(&progress.key).cloned();
             if let Some(snap) = snap {
@@ -497,9 +506,10 @@ impl Inner {
                     .checking
                     .store(snap.state == EngineTorrentState::Initializing, Ordering::Relaxed);
                 self.publish_live(run);
-                if snap.downloaded_session > 0 {
+                if snap.downloaded_session > counted {
                     progress.fetched.store(true, Ordering::Relaxed);
                 }
+                counted = counted.min(snap.downloaded_session);
                 if let EngineTorrentState::Error(e) = &snap.state {
                     return Err(DownloadError::Torrent(e.clone()));
                 }
