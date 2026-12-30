@@ -1,22 +1,25 @@
 //! The windows beside the main one that are made when they are opened and let go when they are closed.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_store::Database;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Global};
 
-use super::Presenter;
-use super::desktop::{rescale, when_ready};
+use super::desktop::{minimized, rescale, when_ready};
 use super::window_places::raise;
+use super::{Presenter, later};
 use crate::add_window::Rect;
-use crate::window_state::{Placement, SETTINGS, put_back};
-use crate::{SettingsWindow, ShareWindow, UpdateWindow};
+use crate::window_state::{self, Placement, SETTINGS, STATS, put_back};
+use crate::{MenuKeys, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
 
 pub(super) struct Slot<W> {
     window: Option<W>,
     placement: Option<Placement>,
+    /// Something wasn't painted while nobody could see the window.
+    missed: bool,
 }
 
 impl<W> Default for Slot<W> {
@@ -24,6 +27,7 @@ impl<W> Default for Slot<W> {
         Self {
             window: None,
             placement: None,
+            missed: false,
         }
     }
 }
@@ -32,6 +36,7 @@ impl<W> Default for Slot<W> {
 pub(super) struct Windows {
     db: Option<Arc<Database>>,
     settings: Slot<SettingsWindow>,
+    stats: Slot<StatsWindow>,
     share: Slot<ShareWindow>,
     update: Slot<UpdateWindow>,
 }
@@ -56,6 +61,14 @@ pub(super) trait Kept: Frame + ComponentHandle + Sized + 'static {
     /// Where its place is kept between runs; none for a window that always opens over the main one.
     const KEY: Option<&'static str>;
     fn slot(all: &mut Windows) -> &mut Slot<Self>;
+}
+
+/// A page of the main window that went to a window of its own.
+pub(super) trait Follows: Kept {
+    /// A new window with everything connected; none when the system can't make one.
+    fn make(p: &Rc<Presenter>) -> Option<Self>;
+    /// Loads what it shows again.
+    fn renew(&self, p: &Presenter);
 }
 
 macro_rules! kept {
@@ -89,6 +102,12 @@ macro_rules! kept {
 kept!(SettingsWindow, settings, Some(SETTINGS), {
     fn dress(&self, p: &Presenter) {
         p.dress_settings_window(self);
+    }
+});
+
+kept!(StatsWindow, stats, Some(STATS), {
+    fn dress(&self, p: &Presenter) {
+        p.dress_stats_window(self);
     }
 });
 
@@ -132,7 +151,32 @@ pub(super) fn keep<W: Kept>(w: &W) {
         *W::slot(all) = Slot {
             window: Some(w.clone_strong()),
             placement,
+            missed: false,
         };
+    });
+}
+
+/// Whether nobody sees the window, so painting it can wait; `caught_up` makes up for it when it is open.
+pub(super) fn unseen<W: Kept>() -> bool {
+    let Some(w) = own::<W>() else { return true };
+    let unseen = !w.surface().is_visible() || minimized(w.surface());
+    if unseen {
+        with_slot::<W, _>(|s| s.missed = true);
+    }
+    unseen
+}
+
+/// Follows the system's events of a window, which paints what it left out once it can be seen again.
+pub(super) fn follow<W>(w: &W)
+where
+    W: Follows,
+    for<'a> MenuKeys<'a>: Global<'a, W>,
+{
+    window_state::watch(w, |event| {
+        if window_state::shows_again(event) {
+            later(|p| p.caught_up::<W>());
+        }
+        false
     });
 }
 
@@ -151,6 +195,7 @@ pub fn remember_all() {
         }
     }
     one::<SettingsWindow>();
+    one::<StatsWindow>();
 }
 
 /// Closes the window at once.
@@ -171,6 +216,7 @@ pub(super) fn open_ones() -> Vec<Box<dyn Frame>> {
     }
     let mut list = Vec::new();
     add::<SettingsWindow>(&mut list);
+    add::<StatsWindow>(&mut list);
     add::<ShareWindow>(&mut list);
     add::<UpdateWindow>(&mut list);
     list
@@ -188,6 +234,7 @@ pub(super) fn forget_places() {
     }
     WINDOWS.with_borrow_mut(|all| {
         forget::<SettingsWindow>(all);
+        forget::<StatsWindow>(all);
     });
 }
 
@@ -206,13 +253,39 @@ pub(super) fn note_first_places() {
         }
     }
     one::<SettingsWindow>();
+    one::<StatsWindow>();
 }
 
 impl Presenter {
+    /// Shows the window; an open one comes to the front.
+    pub(super) fn show_own<W: Follows>(self: &Rc<Self>) {
+        if let Some(w) = own::<W>() {
+            raise(w.surface());
+            return;
+        }
+        let Some(w) = W::make(self) else { return };
+        w.dress(self);
+        keep(&w);
+        self.put_on_screen(&w);
+        w.renew(self);
+    }
+
+    /// Paints what was left out while nobody could see the window.
+    fn caught_up<W: Follows>(&self) {
+        let missed = with_slot::<W, _>(|s| s.missed);
+        if missed && !unseen::<W>() {
+            with_slot::<W, _>(|s| s.missed = false);
+            if let Some(w) = own::<W>() {
+                w.renew(self);
+            }
+        }
+    }
+
     /// Shows a window where it was the last time, or over the main one.
     pub(super) fn put_on_screen<W: Kept>(&self, w: &W) {
         let placement = with_slot::<W, _>(|s| s.placement.clone());
-        if !placement.as_ref().is_some_and(|p| p.restore(w.surface())) {
+        let restored = placement.as_ref().is_some_and(|p| p.restore(w.surface()));
+        if !restored {
             let (size, place) = self.first_place(w.first(), w.least(), self.main_rect());
             w.surface().set_size(size);
             if let Some(place) = place {

@@ -38,7 +38,7 @@ use crate::list::{self, Formats};
 use crate::window_state::{self, Placement, WindowState};
 use crate::{
     AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, SettingsState, SettingsWindow,
-    StreamState, TickRow,
+    StatsWindow, StreamState, TickRow,
 };
 
 struct Headless(Rc<MinimalSoftwareWindow>);
@@ -298,6 +298,35 @@ fn open_settings_sized(
     (window, w)
 }
 
+/// Gives a window beside the main one its language and look, and returns how its widgets are painted.
+fn dress_own(locale: &crate::Locale<'_>, theme: &crate::Theme<'_>, theme_mode: ThemeMode) -> i32 {
+    crate::locale::dress(locale);
+    if MIRRORED.get() {
+        locale.set_rtl(true);
+    }
+    let s = desktop(theme_mode);
+    let scheme = crate::theme::scheme(s.theme_mode, s.accent, false);
+    crate::app::paint_theme(theme, &scheme, &s);
+    if theme_mode == ThemeMode::Light { 1 } else { 2 }
+}
+
+fn dress_stats(w: &StatsWindow, theme_mode: ThemeMode) {
+    w.invoke_paint_widgets(dress_own(&w.global(), &w.global(), theme_mode));
+}
+
+/// The statistics window without a presenter behind it.
+fn open_stats(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, StatsWindow) {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    SECOND.set(Some(Rc::clone(&window)));
+    let w = StatsWindow::new().unwrap();
+    w.show().unwrap();
+    crate::menu_keys::install(&w.global());
+    dress_stats(&w, theme_mode);
+    window.set_size(slint::PhysicalSize::new(980, 740));
+    settle(&window, 50);
+    (window, w)
+}
+
 /// The window with these settings, as the presenter paints it.
 pub(super) fn dress(app: &AppWindow, s: &Settings) {
     crate::app::apply_settings(app, s);
@@ -334,8 +363,9 @@ fn renders_the_details() {
 
 #[test]
 fn renders_the_statistics() {
-    let (window, app) = open_dark();
-    render_stats(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_stats(ThemeMode::Dark);
+    render_stats(&w, &window);
 }
 
 #[test]
@@ -2204,6 +2234,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
         log.borrow_mut().push(match a.as_str() {
             "zoom-in" => "zoom-in",
             "open-torrent" => "open-torrent",
+            "show-stats" => "show-stats",
             _ => "window",
         });
     });
@@ -2211,12 +2242,12 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&asked);
     app.on_settings_asked(move |c| log.borrow_mut().push(c));
     app.set_selected_count(1);
-    app.set_section(1);
+    app.set_section(2);
     settle(window, 50);
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "a");
     press(window, Key::Delete);
-    assert!(calls.borrow().is_empty(), "statistics: {:?}", calls.borrow());
+    assert!(calls.borrow().is_empty(), "logs: {:?}", calls.borrow());
     app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
@@ -2234,14 +2265,17 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 50);
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "2");
-    assert_eq!(app.get_section(), 1, "Ctrl+2 opens Statistics");
+    assert_eq!(*calls.borrow(), ["show-stats"], "Ctrl+2 opens Statistics");
+    calls.borrow_mut().clear();
+    app.set_section(2);
+    settle(window, 50);
     chord(window, &[Key::Control], ",");
     chord(window, &[Key::Control], "4");
     // The last entry of the sidebar, over the status bar.
     click(window, 100.0, 714.0, 1);
     assert_eq!(
         (asked.borrow().as_slice(), app.get_section()),
-        ([-1, -1, -1].as_slice(), 1),
+        ([-1, -1, -1].as_slice(), 2),
         "the settings open in their own window, where they were left"
     );
     app.invoke_restore_focus();
@@ -3135,9 +3169,8 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// The arrows walk along the days of the chart, and Escape lets go of them.
-fn check_chart_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let chosen = || app.global::<crate::StatsState>().get_selected_bar();
-    app.invoke_restore_focus();
+fn check_chart_keys(w: &StatsWindow, window: &MinimalSoftwareWindow) {
+    let chosen = || w.global::<crate::StatsState>().get_selected_bar();
     tab_until(window, slint::platform::Key::RightArrow, || chosen() == 0);
     press(window, slint::platform::Key::End);
     assert_eq!(chosen(), 6, "the last day of the chart");
@@ -3145,7 +3178,7 @@ fn check_chart_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(chosen(), -1);
 }
 
-fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn render_stats(w: &StatsWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::stats::{BucketUnit, CategoryStat, DomainStat, FileRow, StatsBucket, StatsPeriod, StatsReport};
     let f = Formats {
         decimal: comma(),
@@ -3228,54 +3261,49 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
         all_time_files: 81,
         first_record: Some(start - 40 * day),
     };
-    app.set_section(1);
-    let st = app.global::<crate::StatsState>();
+    let st = w.global::<crate::StatsState>();
     crate::app::stats::fill(&st, &report, &f, &names, None);
-    let downloads = save(window, "stats.png", 1180, 1500);
-    check_chart_keys(app, window);
-    save(window, "stats-1180.png", 1180, 760);
+    let downloads = save(window, "stats.png", 980, 1500);
+    check_chart_keys(w, window);
+    save(window, "stats-first.png", 980, 740);
     st.set_show_uploads(true);
-    assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
+    assert_ne!(downloads, save(window, "stats-uploads.png", 980, 1500));
     st.set_show_uploads(false);
     st.set_recording(false);
-    assert_ne!(downloads, save(window, "stats-off.png", 1180, 1500));
+    assert_ne!(downloads, save(window, "stats-off.png", 980, 1500));
     st.set_recording(true);
     st.set_remove_name("ubuntu-26.04-desktop-amd64-with-a-rather-long-name.iso".into());
     st.set_confirm_remove(true);
-    save(window, "stats-remove.png", 1180, 760);
+    save(window, "stats-remove.png", 980, 740);
     st.set_confirm_remove(false);
-    render_stats_days(app, window, report, &f, &names);
-    app.set_section(0);
+    render_stats_days(w, window, report, &f, &names);
 }
 
 /// In light and English, with the longest range at the narrowest width that still shows it on the button.
 fn render_stats_light(
-    app: &AppWindow,
+    w: &StatsWindow,
     window: &MinimalSoftwareWindow,
     report: &saganak_domain::stats::StatsReport,
     f: &Formats<'_>,
 ) {
-    let theme = |theme_mode| {
-        dress(app, &desktop(theme_mode));
-    };
-    theme(ThemeMode::Light);
+    dress_stats(w, ThemeMode::Light);
     language("en");
     let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("en"));
     let (from, to) = (jiff::civil::date(2025, 11, 28), jiff::civil::date(2026, 12, 12));
-    let st = app.global::<crate::StatsState>();
+    let st = w.global::<crate::StatsState>();
     crate::app::stats::fill(&st, report, f, &names, Some(names.span(from, to)));
-    save(window, "stats-days-light.png", 878, 760);
+    save(window, "stats-days-light.png", 940, 740);
     let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
     crate::app::stats::fill_calendar(&st, &names, &grid, Some((from, Some(to))), to);
     st.set_picking(true);
-    save(window, "stats-calendar-light.png", 878, 760);
+    save(window, "stats-calendar-light.png", 940, 740);
     st.set_picking(false);
     language("tr");
-    theme(ThemeMode::Dark);
+    dress_stats(w, ThemeMode::Dark);
 }
 
 fn render_stats_days(
-    app: &AppWindow,
+    w: &StatsWindow,
     window: &MinimalSoftwareWindow,
     report: saganak_domain::stats::StatsReport,
     f: &Formats<'_>,
@@ -3298,17 +3326,17 @@ fn render_stats_days(
         buckets,
         ..report
     };
-    let st = app.global::<crate::StatsState>();
+    let st = w.global::<crate::StatsState>();
     crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
-    save(window, "stats-days.png", 1180, 900);
-    save(window, "stats-days-narrow.png", 720, 560);
-    render_stats_light(app, window, &report, f);
+    save(window, "stats-days.png", 980, 900);
+    save(window, "stats-days-narrow.png", 560, 560);
+    render_stats_light(w, window, &report, f);
     crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
 
     let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
     crate::app::stats::fill_calendar(&st, names, &grid, None, to);
     st.set_picking(true);
-    save(window, "stats-calendar-empty.png", 1180, 760);
+    save(window, "stats-calendar-empty.png", 980, 740);
     let calls = Rc::new(RefCell::new(Vec::new()));
     let log = Rc::clone(&calls);
     st.on_move_cursor(move |days| log.borrow_mut().push(format!("move {days}")));
@@ -3321,7 +3349,7 @@ fn render_stats_days(
     press(window, Key::Return);
     assert_eq!(calls.borrow().len(), 0, "nothing is picked yet");
     crate::app::stats::fill_calendar(&st, names, &grid, Some((from, Some(to))), to);
-    save(window, "stats-calendar.png", 1180, 760);
+    save(window, "stats-calendar.png", 980, 740);
     for key in [Key::RightArrow, Key::UpArrow, Key::PageDown, Key::Space, Key::Return] {
         press(window, key);
     }

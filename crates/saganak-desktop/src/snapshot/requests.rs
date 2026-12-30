@@ -180,13 +180,6 @@ fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "5");
     assert_eq!(app.get_section(), 4, "Ctrl+5 opens Requests");
-    let tab = SharedString::from(Key::Tab);
-    let mut seen = Vec::new();
-    for _ in 0..4 {
-        chord(window, &[Key::Control], &tab);
-        seen.push(app.get_section());
-    }
-    assert_eq!(seen, [1, 2, 0, 4], "Ctrl+Tab follows the rail");
     press(window, Key::DownArrow);
     press(window, Key::Return);
     press(window, Key::Delete);

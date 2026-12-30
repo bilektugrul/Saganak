@@ -1,5 +1,5 @@
-//! The size, place and maximized state of the main window and of the settings, kept in the database between runs. Only
-//! this machine's; it isn't part of the settings or a backup.
+//! The size, place and maximized state of the windows, kept in the database between runs. Only this machine's; it isn't
+//! part of the settings or a backup.
 
 use std::rc::Rc;
 
@@ -15,6 +15,7 @@ use crate::MenuKeys;
 /// The keys of the windows whose places are kept.
 pub const MAIN: &str = "desktop.window";
 pub const SETTINGS: &str = "desktop.settings";
+pub const STATS: &str = "desktop.stats";
 pub const MINI: &str = "desktop.mini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -264,10 +265,10 @@ fn closed_groups(w: &crate::AppWindow) -> u32 {
     .fold(0, |mask, (folded, bit)| mask | u32::from(*folded) << bit)
 }
 
-/// The page the app opens on; the settings were one of them before they got a window of their own.
+/// The page the app opens on; the statistics and the settings were among them before they got windows of their own.
 const fn section_at_start(kept: i32, requests: i32) -> i32 {
     match kept {
-        1 | 2 => kept,
+        2 => kept,
         4 if requests > 0 => kept,
         _ => 0,
     }
@@ -354,15 +355,20 @@ where
     });
 }
 
+/// Whether a window may be seen again after this event.
+pub const fn shows_again(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::Resized(_) | WindowEvent::Focused(true) | WindowEvent::Occluded(false)
+    )
+}
+
 /// Follows the main window, and sends the mouse's back button to it, which Slint's own pointer events don't reach past
 /// a button.
 pub fn watch_main(window: &crate::AppWindow) {
     let weak = window.as_weak();
     watch(window, move |event| {
-        if matches!(
-            event,
-            WindowEvent::Resized(_) | WindowEvent::Focused(true) | WindowEvent::Occluded(false)
-        ) {
+        if shows_again(event) {
             crate::app::later(|p| p.come_back());
         }
         if let WindowEvent::MouseInput {
@@ -437,7 +443,11 @@ mod tests {
     #[test]
     fn a_kept_page_opens_again_unless_it_is_gone() {
         let opened: Vec<i32> = (-1..6).map(|kept| section_at_start(kept, 2)).collect();
-        assert_eq!(opened, [0, 0, 1, 2, 0, 4, 0], "the settings are no page any more");
+        assert_eq!(
+            opened,
+            [0, 0, 0, 2, 0, 4, 0],
+            "the statistics and the settings are no pages any more"
+        );
         assert_eq!(section_at_start(4, 0), 0, "no requests are left");
     }
 

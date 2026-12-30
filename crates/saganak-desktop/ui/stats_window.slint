@@ -1,0 +1,47 @@
+import { Palette } from "std-widgets.slint";
+import { Locale } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { KeyFrame, MenuKeys } from "components.slint";
+import { StatsPane, StatsDialogs, StatsState } from "stats.slint";
+
+/// The statistics, with the dialogs that belong to them.
+export component StatsWindow inherits Window {
+    callback cancelled();
+    callback window-key(string);
+    out property <bool> boxed: StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove;
+    out property <length> first-width: 980px;
+    out property <length> first-height: 740px;
+    out property <length> least-width: 560px;
+    out property <length> least-height: 420px;
+    title: @tr("Statistics");
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: root.first-width;
+    preferred-height: root.first-height;
+    min-width: root.least-width;
+    min-height: root.least-height;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
+    forward-focus: frame;
+    frame := KeyFrame {
+        width: 100%;
+        height: 100%;
+        boxed: root.boxed;
+        goes-on: true;
+        cancelled => { root.cancelled(); }
+        window-key(action) => { root.window-key(action); }
+        StatsPane {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+    StatsDialogs { }
+}

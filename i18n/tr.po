@@ -7552,11 +7552,6 @@ msgstr "Tümü"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsBar"
-msgid "Statistics"
-msgstr "İstatistikler"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsBar"
 msgid "Pick dates"
 msgstr "Tarih seç"
 
@@ -7724,6 +7719,11 @@ msgstr "İstatistikleri sıfırla"
 msgctxt "desktop:StatsDialogs"
 msgid "Delete all statistics? Your downloads are not affected."
 msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
+
+#: crates/saganak-desktop/ui/stats_window.slint
+msgctxt "desktop:StatsWindow"
+msgid "Statistics"
+msgstr "İstatistikler"
 
 #: crates/saganak-desktop/ui/status_bar.slint
 msgctxt "desktop:StatusBar"
@@ -20727,6 +20727,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:StatsBar"
+#~ msgid "Statistics"
+#~ msgstr "İstatistikler"
 
 #~ msgctxt "android:sent_away"
 #~ msgid "The device went away; continues when it is back"

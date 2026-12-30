@@ -7508,11 +7508,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsBar"
-msgid "Statistics"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsBar"
 msgid "Pick dates"
 msgstr ""
 
@@ -7679,6 +7674,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsDialogs"
 msgid "Delete all statistics? Your downloads are not affected."
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats_window.slint
+msgctxt "desktop:StatsWindow"
+msgid "Statistics"
 msgstr ""
 
 #: crates/saganak-desktop/ui/status_bar.slint

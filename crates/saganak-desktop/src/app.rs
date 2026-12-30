@@ -379,7 +379,6 @@ const fn widget_scheme(theme: ThemeMode) -> i32 {
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
     crate::os::trash::set_enabled(s.recycle_deleted);
     w.global::<crate::LogState>().set_verbose(s.verbose_log);
-    w.global::<crate::StatsState>().set_recording(s.stats_record);
     w.invoke_paint_widgets(widget_scheme(s.theme_mode));
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
@@ -926,6 +925,7 @@ impl Presenter {
         self.apply_settings();
         self.show_settings();
         self.refresh();
+        self.refresh_stats();
         if moved {
             self.channel_changed();
         }
@@ -1941,6 +1941,18 @@ impl Presenter {
         });
     }
 
+    fn connect_stats(ss: &crate::StatsState<'_>, on: &On) {
+        bind!(ss, on, on_period_picked, |p, i: i32| p.stats_period_picked(i));
+        bind!(ss, on, on_pick_dates, |p| p.stats_pick_dates());
+        bind!(ss, on, on_month_shift, |p, by: i32| p.stats_month_shift(by));
+        bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
+        bind!(ss, on, on_move_cursor, |p, days: i32| p.stats_move_cursor(days));
+        bind!(ss, on, on_show_days, |p| p.stats_show_days());
+        bind!(ss, on, on_ask_remove, |p, i: i32| p.stats_ask_remove(i));
+        bind!(ss, on, on_remove, |p| p.stats_remove());
+        bind!(ss, on, on_clear, |p| p.stats_clear());
+    }
+
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
         let sending = w.global::<crate::SendState>();
         bind!(sending, on, on_tab_picked, |p| p.show_detail());
@@ -1956,7 +1968,6 @@ impl Presenter {
         ));
         bind!(w, on, on_selected_changed, |p| p.selected_changed());
         bind!(w, on, on_section_changed, |p| {
-            p.refresh_stats();
             p.refresh_logs();
             p.requests_tick();
             p.ask_for_answers();
@@ -1983,16 +1994,6 @@ impl Presenter {
         bind!(ls, on, on_verbose_toggled, |p| {
             p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
         });
-        let ss = w.global::<crate::StatsState>();
-        bind!(ss, on, on_period_picked, |p, i: i32| p.stats_period_picked(i));
-        bind!(ss, on, on_pick_dates, |p| p.stats_pick_dates());
-        bind!(ss, on, on_month_shift, |p, by: i32| p.stats_month_shift(by));
-        bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
-        bind!(ss, on, on_move_cursor, |p, days: i32| p.stats_move_cursor(days));
-        bind!(ss, on, on_show_days, |p| p.stats_show_days());
-        bind!(ss, on, on_ask_remove, |p, i: i32| p.stats_ask_remove(i));
-        bind!(ss, on, on_remove, |p| p.stats_remove());
-        bind!(ss, on, on_clear, |p| p.stats_clear());
         let st = w.global::<crate::StreamState>();
         bind!(st, on, on_track_picked, |p, i: i32| p.stream_track_picked(i));
         bind!(st, on, on_filter_picked, |p, i: i32| p.stream_filter_picked(i));

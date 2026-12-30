@@ -86,6 +86,8 @@ export component KeyFocus inherits FocusScope {
 export component KeyFrame inherits FocusScope {
     /// A question is open over the page, which has the keys then.
     in property <bool> boxed;
+    /// Ctrl and a number go to the other windows.
+    in property <bool> goes-on;
     callback cancelled();
     callback window-key(string);
     /// The keys of the page itself.
@@ -116,6 +118,13 @@ export component KeyFrame inherits FocusScope {
             if (k == "-") { root.window-key("zoom-out"); return EventResult.accept; }
             if (k == "0") { root.window-key("zoom-reset"); return EventResult.accept; }
             if (k == "q") { root.window-key("quit"); return EventResult.accept; }
+            if (root.goes-on) {
+                if (k == "1") { root.window-key("show-main"); return EventResult.accept; }
+                if (k == "2") { root.window-key("show-stats"); return EventResult.accept; }
+                if (k == "3") { root.window-key("show-logs"); return EventResult.accept; }
+                if (k == "4" || k == ",") { root.window-key("show-settings"); return EventResult.accept; }
+                if (k == "5") { root.window-key("show-requests"); return EventResult.accept; }
+            }
         }
         EventResult.reject
     }

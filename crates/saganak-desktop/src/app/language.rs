@@ -138,6 +138,7 @@ impl Presenter {
         self.devices_changed();
         self.refresh_extension_rows();
         self.refresh_torrent_status();
+        self.refresh_stats();
         #[cfg(windows)]
         self.rt.spawn_blocking(crate::os::explorer::follow_language);
     }

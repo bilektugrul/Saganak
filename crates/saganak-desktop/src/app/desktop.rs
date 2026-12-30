@@ -68,15 +68,16 @@ pub fn visible() -> bool {
     if !VISIBLE.get() {
         return false;
     }
-    let mut minimized = false;
-    super::with_presenter(|p| {
-        minimized = p
-            .window()
-            .and_then(|w| w.window().with_winit_window(Window::is_minimized))
-            .flatten()
-            .unwrap_or(false);
-    });
-    !minimized
+    let mut small = false;
+    super::with_presenter(|p| small = p.window().is_some_and(|w| minimized(w.window())));
+    !small
+}
+
+pub(super) fn minimized(window: &slint::Window) -> bool {
+    window
+        .with_winit_window(Window::is_minimized)
+        .flatten()
+        .unwrap_or(false)
 }
 
 /// Whether painting can wait because nobody sees the window; `come_back` makes up for it.
@@ -193,7 +194,6 @@ impl Presenter {
         self.extension_window_shown();
         self.check_clipboard();
         self.check_missing();
-        self.refresh_stats();
         self.refresh_logs();
         self.refresh_detail_logs(true);
         self.show_detail();
@@ -204,7 +204,6 @@ impl Presenter {
         if MISSED.get() && visible() {
             MISSED.set(false);
             self.rebuild();
-            self.refresh_stats();
             self.refresh_logs();
             self.refresh_detail_logs(true);
         }

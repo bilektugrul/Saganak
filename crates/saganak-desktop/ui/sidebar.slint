@@ -203,6 +203,7 @@ export component SideBar inherits Rectangle {
     /// The filters the narrow sidebar keeps in a menu.
     in property <[MenuEntry]> filter-entries;
     callback open(/* section */ int);
+    callback open-window(string);
     callback open-settings();
     callback open-share();
     callback set-status(int);
@@ -361,7 +362,7 @@ export component SideBar inherits Rectangle {
             Rectangle { height: 6px; }
             SideItem { narrow: root.narrow; text: @tr("Requests"); icon: Icons.inbox-o; place: 500; selected: root.section == 4; badge: root.requests; clicked => { root.open(4); } }
             SideItem { narrow: root.narrow; text: @tr("Share between devices"); icon: Icons.devices-o; place: 501; clicked => { root.open-share(); } }
-            SideItem { narrow: root.narrow; text: @tr("Statistics"); icon: Icons.insights-o; place: 502; selected: root.section == 1; clicked => { root.open(1); } }
+            SideItem { narrow: root.narrow; text: @tr("Statistics"); icon: Icons.insights-o; place: 502; clicked => { root.open-window("show-stats"); } }
             SideItem { narrow: root.narrow; text: @tr("Logs"); icon: Icons.receipt-long-o; place: 503; selected: root.section == 2; clicked => { root.open(2); } }
             SideItem { narrow: root.narrow; text: @tr("Settings"); icon: Icons.settings-o; place: 504; clicked => { root.open-settings(); } }
         }
