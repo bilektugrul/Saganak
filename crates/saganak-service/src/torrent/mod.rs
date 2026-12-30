@@ -19,6 +19,7 @@ pub mod machine;
 mod mapping;
 mod multicast;
 mod network;
+mod outside;
 mod pump;
 mod queue;
 mod reconfigure;

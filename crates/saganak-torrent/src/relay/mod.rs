@@ -62,7 +62,7 @@ pub struct Relay {
     routes: RwLock<HashMap<RouteId, Arc<Route>>>,
     client: RwLock<HttpClient>,
     reach: RwLock<Reach>,
-    /// Our addresses as trackers see them, one of each kind.
+    /// Our addresses as trackers and the DHT see them, one of each kind.
     external: Mutex<(Option<Ipv4Addr>, Option<Ipv6Addr>)>,
     /// What trackers are told instead of the address they see.
     announce_ip: Mutex<Option<String>>,
@@ -116,13 +116,18 @@ impl Relay {
         Ok(relay)
     }
 
-    /// Our addresses as the last trackers that told them see them, IPv4 first.
+    /// Our addresses as whoever told them last sees them, IPv4 first.
     pub fn external_ips(&self) -> Vec<IpAddr> {
         let (v4, v6) = *self.external.lock().unwrap_or_else(PoisonError::into_inner);
         v4.map(IpAddr::V4).into_iter().chain(v6.map(IpAddr::V6)).collect()
     }
 
-    fn saw_us_as(&self, ip: IpAddr) {
+    /// The network changed, so they may no longer be ours.
+    pub fn forget_us(&self) {
+        *self.external.lock().unwrap_or_else(PoisonError::into_inner) = (None, None);
+    }
+
+    pub fn saw_us_as(&self, ip: IpAddr) {
         let mut external = self.external.lock().unwrap_or_else(PoisonError::into_inner);
         match ip.to_canonical() {
             IpAddr::V4(ip) => external.0 = Some(ip),

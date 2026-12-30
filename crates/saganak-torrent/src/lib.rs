@@ -22,6 +22,7 @@ pub mod limits;
 pub mod lookup;
 pub mod meta;
 mod options;
+pub mod outside;
 mod pauses;
 mod pieces;
 pub mod ports;
