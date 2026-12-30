@@ -124,6 +124,7 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
         slow_secs: int(s.torrent_slow_secs),
         proxy: index_of(&PROXIES, &s.torrent_proxy),
         session_from: index_of(&SESSIONS, &s.torrent_session_from),
+        peer_countries: s.torrent_peer_countries,
         share_ratio: limits
             .ratio_percent
             .map_or_else(String::new, |p| ratio_shown(p, decimal))
@@ -178,6 +179,7 @@ pub fn set_bool(s: &mut Settings, key: &str, v: bool) -> bool {
         "torrent-notify-done" => s.torrent_notify_seed_done = v,
         "torrent-notify-errors" => s.torrent_notify_errors = v,
         "torrent-links-as-files" => s.torrent_links_as_files = v,
+        "torrent-peer-countries" => s.torrent_peer_countries = v,
         "torrent-leave-magnets" => s.torrent_leave_magnets = v,
         "torrent-ignore-slow" => s.torrent_ignore_slow = v,
         "torrent-upload-auto" => s.torrent_upload_limit = if v { None } else { Some(0) },
@@ -259,6 +261,7 @@ pub fn reset_torrents(s: &mut Settings, d: &Settings) {
     s.torrent_links_as_files = d.torrent_links_as_files;
     s.torrent_leave_magnets = d.torrent_leave_magnets;
     s.torrent_session_from = d.torrent_session_from;
+    s.torrent_peer_countries = d.torrent_peer_countries;
 }
 
 pub fn reset_bittorrent(s: &mut Settings, d: &Settings) {

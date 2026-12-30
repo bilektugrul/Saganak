@@ -4722,6 +4722,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Show the countries of peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Open .torrent files and magnet links with Sağanak"
 msgstr ""
 
@@ -6146,6 +6151,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "When the torrent was last started"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Adds a column to the Peers tab. The country is found on this computer; nothing is sent."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
