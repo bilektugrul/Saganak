@@ -23,6 +23,8 @@ const LEVELS: [LogLevel; 4] = [LogLevel::Debug, LogLevel::Info, LogLevel::Warn, 
 #[derive(Default)]
 struct Page {
     entries: Vec<LogEntry>,
+    /// The least important records shown, as a place in `LEVELS`.
+    level: i32,
     /// Only this download's records, when opened from its details.
     download: Option<i64>,
     /// The latest records of the download shown in the details, and which download they belong to.
@@ -59,10 +61,10 @@ const fn category_code(c: LogCategory) -> i32 {
     }
 }
 
-/// The records the log screen shows at this level, with its search and its download.
-fn shown_filter(level: i32) -> LogFilter {
+/// The records the log screen shows now, by its level, its search and its download.
+fn shown_filter() -> LogFilter {
     PAGE.with_borrow(|p| LogFilter {
-        min_level: LEVELS[usize::try_from(level).unwrap_or(0).min(3)],
+        min_level: LEVELS[usize::try_from(p.level).unwrap_or(0).min(3)],
         search: p.search.clone(),
         download_id: p.download.map(DownloadId),
         ..LogFilter::default()
@@ -123,12 +125,11 @@ impl Presenter {
         if w.get_section() != 2 || super::desktop::unseen() {
             return;
         }
-        let filter = shown_filter(w.global::<LogState>().get_level());
-        let filtered = hides_some(&filter);
+        let filter = shown_filter();
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
             let entries = service.logger().query(&filter);
-            later(move |p| p.logs_loaded(entries, filtered));
+            later(move |p| p.logs_loaded(entries, &filter));
         });
     }
 
@@ -206,16 +207,20 @@ impl Presenter {
         self.refresh_logs();
     }
 
-    fn logs_loaded(&self, entries: Vec<LogEntry>, filtered: bool) {
+    fn logs_loaded(&self, entries: Vec<LogEntry>, filter: &LogFilter) {
+        if *filter != shown_filter() {
+            return;
+        }
         PAGE.with_borrow_mut(|p| p.entries = entries);
         if let Some(w) = self.window() {
-            w.global::<LogState>().set_filtered(filtered);
+            w.global::<LogState>().set_filtered(hides_some(filter));
         }
         self.show_logs();
     }
 
     pub(super) fn log_clear_filters(&self) {
         PAGE.with_borrow_mut(|p| {
+            p.level = 0;
             p.search.clear();
             p.debounce = None;
         });
@@ -318,6 +323,7 @@ impl Presenter {
     }
 
     pub(super) fn log_level_picked(&self, level: i32) {
+        PAGE.with_borrow_mut(|p| p.level = level);
         if let Some(w) = self.window() {
             w.global::<LogState>().set_level(level);
         }
@@ -364,7 +370,7 @@ impl Presenter {
 
     pub(super) fn log_export(&self) {
         let Some(w) = self.window() else { return };
-        let filter = shown_filter(w.global::<LogState>().get_level());
+        let filter = shown_filter();
         let header = vec![format!("Sağanak {} · {}", crate::version::label(), os_name())];
         let name = format!("saganak-log-{}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
         let dialog = rfd::AsyncFileDialog::new()
@@ -425,19 +431,24 @@ mod tests {
 
     #[test]
     fn the_filter_holds_what_the_page_shows() {
-        assert!(!hides_some(&shown_filter(0)));
-        assert!(hides_some(&shown_filter(2)));
-        assert_eq!(shown_filter(2).min_level, LogLevel::Warn);
-        PAGE.with_borrow_mut(|p| p.search = "  ".into());
-        assert!(!hides_some(&shown_filter(0)), "spaces look for nothing");
-        PAGE.with_borrow_mut(|p| p.search = "refused".into());
-        assert!(hides_some(&shown_filter(0)));
-        PAGE.with_borrow_mut(|p| {
-            p.search.clear();
-            p.download = Some(7);
-        });
-        let filter = shown_filter(0);
-        assert_eq!(filter.download_id, Some(DownloadId(7)));
-        assert!(hides_some(&filter));
+        let with = |change: fn(&mut Page)| {
+            PAGE.with_borrow_mut(|p| {
+                *p = Page::default();
+                change(p);
+            });
+            shown_filter()
+        };
+        assert!(!hides_some(&with(|_| {})));
+        let warnings = with(|p| p.level = 2);
+        assert_eq!(warnings.min_level, LogLevel::Warn);
+        assert!(hides_some(&warnings));
+        assert!(
+            !hides_some(&with(|p| p.search = "  ".into())),
+            "spaces look for nothing"
+        );
+        assert!(hides_some(&with(|p| p.search = "refused".into())));
+        let one = with(|p| p.download = Some(7));
+        assert_eq!(one.download_id, Some(DownloadId(7)));
+        assert!(hides_some(&one));
     }
 }
