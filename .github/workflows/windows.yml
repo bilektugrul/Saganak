@@ -7,6 +7,10 @@ on:
         description: Name the build after the version instead of the commit
         type: boolean
         default: false
+      update:
+        description: Try updating from the latest release and check that the shortcuts stay as they are
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -52,6 +56,12 @@ jobs:
         with:
           name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
           path: target/Saganak-*.msi
+      - name: Update from the latest release, then again
+        if: inputs.update && matrix.arch == 'x86_64'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/msi-update-test.ps1
 
   starts:
     needs: windows
