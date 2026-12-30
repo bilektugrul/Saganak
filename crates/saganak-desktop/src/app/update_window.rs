@@ -6,8 +6,7 @@ use i_slint_core::styled_text::get_raw_text;
 use saganak_service::{NoteBlock, NoteKind, NoteRun, VersionNotes};
 use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
 
-use super::own_window::{Landing, keep, let_go, own};
-use super::window_places::raise;
+use super::own_window::{Follows, Landing, keep, let_go, own};
 use super::{Presenter, later};
 use crate::window_state;
 use crate::{NoteLine, UpdateWindow, version};
@@ -110,6 +109,8 @@ pub fn note_lines(notes: &[VersionNotes]) -> Vec<NoteLine> {
     lines
 }
 
+impl Follows for UpdateWindow {}
+
 impl Presenter {
     /// The update window while it is open.
     #[allow(clippy::unused_self)]
@@ -119,8 +120,7 @@ impl Presenter {
 
     /// Opens the window over the main one, or brings it to the front when it is open.
     pub(super) fn open_update(self: &Rc<Self>) {
-        if let Some(w) = self.update_window() {
-            raise(w.window());
+        if self.show_open::<UpdateWindow>(true).is_some() {
             return;
         }
         if !Self::update_offered() {

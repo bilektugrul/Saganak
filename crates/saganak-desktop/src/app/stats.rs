@@ -10,7 +10,7 @@ use saganak_domain::stats::{DEVICES, StatsPeriod, StatsReport};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::own_window::{self, Follows, follow, let_go, own};
+use super::own_window::{self, Follows, Made, follow, let_go, own};
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
 use crate::list::Formats;
@@ -88,7 +88,7 @@ fn picked(period: StatsPeriod) -> Option<(Date, Date)> {
     }
 }
 
-impl Follows for StatsWindow {
+impl Made for StatsWindow {
     fn make(p: &Rc<Presenter>) -> Option<Self> {
         let w = Self::new().ok()?;
         p.connect_stats_window(&w);
@@ -100,7 +100,9 @@ impl Follows for StatsWindow {
         }
         Some(w)
     }
+}
 
+impl Follows for StatsWindow {
     fn renew(&self, p: &Presenter) {
         p.refresh_stats();
     }

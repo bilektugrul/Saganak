@@ -80,18 +80,22 @@ pub fn device_choice(d: &Device, chosen: bool, seen: String, now: i64) -> SendDe
     }
 }
 
+fn at_paths(paths: Vec<PathBuf>) -> Vec<ShareFile> {
+    let file = |p: PathBuf| {
+        let place = p.to_string_lossy().into_owned();
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+        ShareFile {
+            name: name.unwrap_or_else(|| place.clone()),
+            place,
+        }
+    };
+    paths.into_iter().map(file).collect()
+}
+
 impl Presenter {
     /// Opens the window with these files, or adds them to it when it is open.
     pub(super) fn send_paths(self: &Rc<Self>, paths: Vec<PathBuf>) {
-        let files = paths.into_iter().map(|p| {
-            let place = p.to_string_lossy().into_owned();
-            let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
-            ShareFile {
-                name: name.unwrap_or_else(|| place.clone()),
-                place,
-            }
-        });
-        self.send_box(files.collect());
+        self.send_box(at_paths(paths));
     }
 
     /// Opens the window with the files of finished downloads.
@@ -123,6 +127,10 @@ impl Presenter {
 
     fn send_box(self: &Rc<Self>, files: Vec<ShareFile>) {
         self.show_share();
+        self.add_to_box(files);
+    }
+
+    fn add_to_box(&self, files: Vec<ShareFile>) {
         let Some(w) = self.share_window().filter(|_| !files.is_empty()) else {
             return;
         };
@@ -195,7 +203,7 @@ impl Presenter {
     pub(super) fn add_files_to_send(&self) {
         let Some(w) = self.share_window() else { return };
         pick_all(w.window(), rfd::AsyncFileDialog::new(), Ask::Files, |p, files| {
-            p.send_paths(files);
+            p.add_to_box(at_paths(files));
         });
     }
 

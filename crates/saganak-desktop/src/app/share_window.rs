@@ -7,9 +7,8 @@ use saganak_domain::settings::Settings;
 use slint::ComponentHandle;
 
 use super::desktop::when_ready;
-use super::own_window::{Landing, keep, let_go, own};
+use super::own_window::{Follows, Landing, keep, let_go, own};
 use super::settings_page::{cat, kb_text};
-use super::window_places::raise;
 use super::{Presenter, later};
 use crate::window_state;
 use crate::{SendFilesState, ShareWindow};
@@ -21,6 +20,12 @@ pub fn fill(st: &SendFilesState<'_>, s: &Settings) {
     st.set_local_receive_limit(kb_text(s.local_receive_limit).into());
 }
 
+impl Follows for ShareWindow {
+    fn renew(&self, p: &Presenter) {
+        p.paint_send_box();
+    }
+}
+
 impl Presenter {
     /// The window while it is open.
     #[allow(clippy::unused_self)]
@@ -30,8 +35,7 @@ impl Presenter {
 
     /// Opens the window over the main one, or brings it to the front when it is open.
     pub(super) fn show_share(self: &Rc<Self>) {
-        if let Some(w) = self.share_window() {
-            raise(w.window());
+        if self.show_open::<ShareWindow>(true).is_some() {
             return;
         }
         let Ok(w) = ShareWindow::new() else { return };

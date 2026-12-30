@@ -6,9 +6,8 @@ use std::time::Duration;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::{ComponentHandle, Global};
 
-use super::own_window::{Landing, keep, let_go, own};
+use super::own_window::{Follows, Landing, keep, let_go, own};
 use super::settings_page::cat;
-use super::window_places::raise;
 use super::{Presenter, later};
 use crate::window_state;
 use crate::{DeviceStage, DevicesState, ExtensionState, LanguageState, SettingsJump, SettingsState, SettingsWindow};
@@ -62,6 +61,19 @@ pub fn carry(from: &SettingsState<'_>, to: &SettingsState<'_>) {
     );
 }
 
+impl Follows for SettingsWindow {
+    fn renew(&self, p: &Presenter) {
+        if SettingsState::get(self).get_category() == cat::REMOTE {
+            p.devices_page(true);
+        }
+        p.renew_system_facts();
+    }
+
+    fn leave_questions(&self) {
+        self.invoke_leave_questions();
+    }
+}
+
 impl Presenter {
     /// The settings window while it is open.
     #[allow(clippy::unused_self)]
@@ -80,11 +92,10 @@ impl Presenter {
 
     /// Opens the settings where they were left, or at `category`; an open window comes to the front.
     pub(super) fn open_settings(self: &Rc<Self>, category: Option<i32>) {
-        if let Some(w) = self.settings_window() {
+        if let Some(w) = self.show_open::<SettingsWindow>(true) {
             if let Some(category) = category.filter(|_| !w.get_boxed()) {
                 SettingsJump::get(&w).invoke_open(category, "".into(), "".into());
             }
-            raise(w.window());
             return;
         }
         let Some(main) = self.window() else { return };
@@ -121,15 +132,24 @@ impl Presenter {
         });
     }
 
-    /// Closes the window at once; what is under way goes on.
-    pub(super) fn close_settings(&self) {
-        let Some(w) = self.settings_window() else { return };
+    /// Ends what goes on only while somebody has the settings open.
+    pub(super) fn rest_settings(&self) {
+        let Some(w) = self.settings_window().filter(|w| w.window().is_visible()) else {
+            return;
+        };
+        w.invoke_restore_focus();
         if DevicesState::get(&w).get_stage() != DeviceStage::None {
             self.close_device_dialog();
         }
         if SettingsState::get(&w).get_category() == cat::REMOTE {
             self.devices_page(false);
         }
+    }
+
+    /// Closes the window at once; what is under way goes on.
+    fn close_settings(&self) {
+        let Some(w) = self.settings_window() else { return };
+        self.rest_settings();
         if let Some(main) = self.window() {
             carry(&SettingsState::get(&w), &SettingsState::get(&main));
         }

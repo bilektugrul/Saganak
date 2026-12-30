@@ -44,6 +44,21 @@ export component SettingsWindow inherits Window {
     public function restore-focus() {
         frame.focus();
     }
+    /// Answers every open question with no and closes the menus.
+    public function leave-questions() {
+        SettingsState.editing-queue = false;
+        SettingsState.deleting-queue = false;
+        SettingsState.confirm-reset = false;
+        SettingsState.confirm-stats = false;
+        SettingsState.confirm-places = false;
+        SettingsState.showing-libraries = false;
+        SettingsState.editing-agent = false;
+        SettingsState.editing-rule = false;
+        LanguageState.open = false;
+        ExtensionState.open = false;
+        root.firewall-ask = false;
+        MenuKeys.left += 1;
+    }
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
     forward-focus: frame;

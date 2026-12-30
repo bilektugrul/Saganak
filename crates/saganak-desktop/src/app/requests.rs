@@ -15,7 +15,7 @@ use saganak_service::{AcceptHow, AcceptQueue, Accepted, OfferedFile, RequestPayl
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 
 use super::desktop::when_ready;
-use super::own_window::{self, Follows, Stay, follow, let_go, own, stay, take_away};
+use super::own_window::{self, Follows, Made, Stay, follow, let_go, own, stay, take_away};
 use super::pick::{Ask, pick};
 use super::undo::{SnackAction, WAIT};
 use super::{Presenter, keep_rows, later};
@@ -328,13 +328,15 @@ fn like_kept(mut row: RequestRow, kept: Option<RequestRow>) -> RequestRow {
     row
 }
 
-impl Follows for RequestsWindow {
+impl Made for RequestsWindow {
     fn make(p: &Rc<Presenter>) -> Option<Self> {
         let w = Self::new().ok()?;
         p.connect_requests_window(&w);
         Some(w)
     }
+}
 
+impl Follows for RequestsWindow {
     fn renew(&self, p: &Presenter) {
         p.devices_changed();
         p.requests_changed();

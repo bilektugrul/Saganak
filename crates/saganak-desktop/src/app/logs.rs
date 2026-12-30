@@ -10,7 +10,7 @@ use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, Model};
 
-use super::own_window::{self, Follows, follow, let_go, own};
+use super::own_window::{self, Follows, Made, follow, let_go, own};
 use super::pick::{Ask, pick};
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
@@ -131,14 +131,16 @@ fn show_filter(w: &LogsWindow) {
     s.set_download_name(name.into());
 }
 
-impl Follows for LogsWindow {
+impl Made for LogsWindow {
     fn make(p: &Rc<Presenter>) -> Option<Self> {
         let w = Self::new().ok()?;
         p.connect_logs_window(&w);
         show_filter(&w);
         Some(w)
     }
+}
 
+impl Follows for LogsWindow {
     fn renew(&self, p: &Presenter) {
         p.refresh_logs();
     }
