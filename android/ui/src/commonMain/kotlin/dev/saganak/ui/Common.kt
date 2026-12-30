@@ -140,6 +140,8 @@ fun singleReasonText(reason: SingleReason): String = stringResource(
 
 /** Combines the persistent record with live statistics. */
 fun downloadedOf(item: DownloadItem, live: LiveStats?) = live?.downloaded ?: item.downloadedBytes
+
+fun activeOf(item: DownloadItem, live: LiveStats?) = live?.activeMs ?: item.activeMs
 fun totalOf(item: DownloadItem, live: LiveStats?) = live?.total?.takeIf { it > 0 } ?: item.totalBytes
 
 /** A horizontal map showing the range each connection downloads. */

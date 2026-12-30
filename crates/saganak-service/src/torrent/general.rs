@@ -72,7 +72,7 @@ impl DownloadService {
         let (swarm_seeds, swarm_leechers) = swarm(&heard);
         Some(TorrentGeneral {
             sharing,
-            session: inner.torrent.session_totals(id, settings.torrent_session_from),
+            session: self.torrent_session(id),
             peers,
             peer_limit: u32::from(if own_limit > 0 {
                 own_limit
@@ -84,6 +84,11 @@ impl DownloadService {
             next_announce_ms: peers.and_then(|_| next_announce(&heard, now_ms())),
             pieces: self.torrent_pieces(id).await,
         })
+    }
+
+    pub fn torrent_session(&self, id: DownloadId) -> SessionTotals {
+        let from = self.inner.settings().torrent_session_from;
+        self.inner.torrent.session_totals(id, from)
     }
 
     /// Reads the torrent file, so it is asked for once.

@@ -11,7 +11,7 @@ use saganak_service::ServiceEvent;
 use saganak_service::torrent::{
     DetailTab, SessionTotals, TorrentCallError, TorrentGeneral, TorrentSource, TrackerState,
 };
-use saganak_testkit::swarm::{SeederOptions, Swarm};
+use saganak_testkit::swarm::{Seeder, SeederOptions, Swarm};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
 const SKIP: FilePriority = FilePriority::Skip;
@@ -103,13 +103,60 @@ async fn a_session_can_count_from_the_last_start() {
     app.service.pause(&[id]);
     app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
     let paused = app.service.torrent_general(id).await.unwrap();
-    assert!(paused.session.down >= before.session.down, "a pause alone keeps it");
+    assert!(
+        paused.session.down + 16 * 1024 >= before.session.down,
+        "a pause alone keeps all but the piece on its way"
+    );
     swarm.limit(Some(1_000));
     app.service.resume(&[id]);
     app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
         .await;
     let resumed = app.service.torrent_general(id).await.unwrap();
     assert!(resumed.session.down < before.session.down);
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_piece_counts_while_it_comes_and_nothing_is_wasted() {
+    const SIZE: u64 = 4 << 20;
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::in_pieces(&[("a.bin", SIZE)], 4 << 20).await;
+    swarm.limit(Some(300_000));
+    let id = app.run(&swarm).await;
+    let coming = general(&app, id, "part of the only piece", |g| g.session.down > 0).await;
+    assert!(coming.session.down < SIZE);
+    swarm.limit(None);
+    finished(&app, id).await;
+    let g = general(&app, id, "all of it is counted", |g| g.session.down == SIZE).await;
+    assert_eq!(g.session.wasted, 0);
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+/// The engine gives a slow peer's piece to a faster one, which downloads all of it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_a_faster_peer_downloads_again_is_wasted() {
+    const SIZE: u64 = 8 << 20;
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let mut swarm = Swarm::in_pieces(&[("a.bin", SIZE)], 1 << 20).await;
+    swarm.limit(Some(2_000_000));
+    let crawling = Seeder::start(&swarm.content, slow(32_768)).await;
+    swarm.tracker.add_peer(swarm.content.info_hash, crawling.addr);
+    swarm.seeders.push(crawling);
+    let id = app.run(&swarm).await;
+    finished(&app, id).await;
+    let g = general(&app, id, "something is wasted", |g| {
+        g.session.down == SIZE && g.session.wasted > 0
+    })
+    .await;
+    until("the seeders sent all of it", || {
+        let sent = |s: &Seeder| s.session.stats_snapshot().counters.uploaded_bytes;
+        swarm.seeders.iter().map(sent).sum::<u64>() >= SIZE + g.session.wasted
+    })
+    .await;
     app.service.shutdown().await;
     swarm.stop();
 }

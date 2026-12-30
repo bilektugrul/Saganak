@@ -108,6 +108,7 @@ internal enum class TorrentTab(val title: StringResource, val watch: String?) {
 }
 
 private const val REFRESH_MS = 2_000L
+private const val STATUS_REFRESH_MS = 1_000L
 private const val TRACKER_REFRESH_MS = 10_000L
 
 /** How full each of the map's [cells] is, 0 to 1, and in which of them a piece is on its way. */
@@ -179,7 +180,15 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
                     }
                 }
                 details.loaded += tab
-                if (running) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
+                if (running) {
+                    delay(
+                        when (tab) {
+                            TorrentTab.STATUS -> STATUS_REFRESH_MS
+                            TorrentTab.TRACKERS -> TRACKER_REFRESH_MS
+                            else -> REFRESH_MS
+                        },
+                    )
+                }
             } while (running)
         }
     }

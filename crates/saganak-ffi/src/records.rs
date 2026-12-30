@@ -855,6 +855,8 @@ pub struct FfiLive {
     pub recording_ms: i64,
     /// Average speed over the time spent downloading; 0 until a second has passed.
     pub average: i64,
+    /// Time spent downloading over every session.
+    pub active_ms: i64,
     /// A stream's connections, one per place in its pool.
     pub stream_connections: Vec<FfiConnection>,
     pub track_parts: Vec<FfiTrackParts>,
@@ -883,6 +885,7 @@ impl FfiLive {
             } else {
                 0
             },
+            active_ms: int(l.active_ms),
             stream_connections: l.stream_connections.iter().map(Into::into).collect(),
             track_parts: l
                 .track_parts

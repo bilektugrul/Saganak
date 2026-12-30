@@ -29,12 +29,18 @@ pub(super) struct Session {
     fetched: u64,
     unchecked: u64,
     last: u64,
+    /// Came already, but in pieces that aren't complete.
+    arriving: u64,
 }
 
 impl Session {
     pub(super) const fn moved(&mut self, down: u64, up: u64) {
         self.totals.down += down;
         self.totals.up += up;
+    }
+
+    pub(super) const fn arriving(&mut self, bytes: u64) {
+        self.arriving = bytes;
     }
 
     /// `fetched` and `checked` count from when the engine last started the torrent; `unfinished` is what the pieces
@@ -69,11 +75,14 @@ impl Session {
     }
 
     pub(super) const fn since_opened(&self) -> SessionTotals {
-        self.totals
+        SessionTotals {
+            down: self.totals.down + self.arriving,
+            ..self.totals
+        }
     }
 
     pub(super) const fn since_started(&self) -> SessionTotals {
-        self.totals.since(self.mark)
+        self.since_opened().since(self.mark)
     }
 }
 
@@ -107,6 +116,19 @@ mod tests {
         assert_eq!(wasted(&paused), 50);
         let again = [paused.as_slice(), &[(30, 0, 30), (30, 0, 30)]].concat();
         assert_eq!(wasted(&again), 50);
+    }
+
+    #[test]
+    fn unfinished_pieces_count_as_downloaded_while_they_come() {
+        let mut s = Session::default();
+        s.moved(100, 0);
+        s.arriving(30);
+        assert_eq!((s.since_opened().down, s.since_started().down), (130, 130));
+        s.arriving(0);
+        s.rest();
+        s.start();
+        s.arriving(20);
+        assert_eq!((s.since_opened().down, s.since_started().down), (120, 20));
     }
 
     #[test]
