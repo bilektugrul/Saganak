@@ -125,7 +125,7 @@ class SampleCore(core: Core) : Core(UniffiWithHandle, core.uniffiCloneHandle()) 
     )
 
     override fun torrentPeers(id: Long) = List(6) {
-        FfiPeer("203.0.113.${10 + it}:51413", listOf("qBittorrent 5.1", "Transmission 4.0", null)[it % 3], it % 2 == 0, (9_000_000 - it * 1_300_000).toULong(), (it * 40_000).toULong(), 210_000_000uL, 4_000_000uL, (800 - it * 60).toUInt())
+        FfiPeer("203.0.113.${10 + it}:51413", listOf("qBittorrent 5.1", "Transmission 4.0", null)[it % 3], it % 2 == 0, (9_000_000 - it * 1_300_000).toULong(), (it * 40_000).toULong(), 210_000_000uL, 4_000_000uL, (800 - it * 60).toUInt(), listOf("DE", "TR", null)[it % 3], listOf("Almanya", "Türkiye", null)[it % 3])
     }
 
     private fun offer(files: UInt, size: Int, done: Int) =

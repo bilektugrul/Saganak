@@ -129,3 +129,94 @@ fn number(bytes: &mut Iter<'_, u8>) -> Option<u64> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write as _;
+
+    use flate2::Compression;
+    use flate2::write::DeflateEncoder;
+
+    use super::*;
+
+    /// From 0 on the first country, from 10 on none and from 310 on the second.
+    const RANGES: [u8; 11] = [3, 0, 0, 0, 0, 10, 0xac, 2, 0, UNKNOWN, 1];
+
+    fn pack(bytes: &[u8]) -> Vec<u8> {
+        let mut deflate = DeflateEncoder::new(Vec::new(), Compression::fast());
+        deflate.write_all(bytes).expect("it packs");
+        deflate.finish().expect("it packs")
+    }
+
+    fn walked(packed: &[u8], key: u64) -> Option<Country> {
+        let mut found = [None];
+        walk(packed, &[(key, 0)], &mut found);
+        found[0]
+    }
+
+    #[test]
+    fn one_walk_finds_every_address() {
+        let wanted = [(0, 3), (9, 1), (10, 0), (309, 4), (310, 2), (310, 6), (u64::MAX, 5)];
+        let mut found = [None; 7];
+        walk(&pack(&RANGES), &wanted, &mut found);
+        let [first, second] = [Some(Country(0)), Some(Country(1))];
+        assert_eq!(found, [None, first, second, first, None, second, second]);
+    }
+
+    #[test]
+    fn a_broken_table_tells_no_country() {
+        assert_eq!(walked(&pack(&RANGES), 500), Some(Country(1)));
+        for length in 0..RANGES.len() {
+            assert_eq!(walked(&pack(&RANGES[..length]), 500), None, "{length} bytes");
+        }
+        assert_eq!(walked(&pack(&RANGES)[..4], 500), None);
+    }
+
+    #[test]
+    fn addresses_are_looked_up_where_they_belong() {
+        let at = |text: &str| place(text.parse().expect("an address"));
+        for text in ["8.8.4.4", "::ffff:8.8.4.4", "64:ff9b::808:404", "2002:808:404::1"] {
+            assert_eq!(at(text), Some((0, 0x0808_0404)), "{text}");
+        }
+        assert_eq!(at("2a02:e0:1:2::3"), Some((1, 0x2a02_00e0_0001)));
+        for text in ["10.0.0.1", "::ffff:10.0.0.1", "100.64.0.1", "fe80::1", "2001:0:4136::1"] {
+            assert_eq!(at(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_built_in_table_is_whole() {
+        let mut table = &TABLE[MONTH..];
+        for name in ["IPv4", "IPv6"] {
+            let (packed, rest) = split_part(table).expect("a part");
+            table = rest;
+            let mut bytes = Vec::new();
+            DeflateDecoder::new(packed).read_to_end(&mut bytes).expect("it unpacks");
+            let (count, rest) = bytes.split_first_chunk().expect("a count");
+            let count = u32::from_le_bytes(*count) as usize;
+            assert!(count > 100_000, "{name}: {count} ranges");
+            let (gaps, countries) = rest.split_at(rest.len() - count);
+            let mut gaps = gaps.iter();
+            assert_eq!(number(&mut gaps), Some(0), "{name} begins at 0");
+            for i in 1..count {
+                assert!(number(&mut gaps).is_some_and(|gap| gap > 0), "{name}: range {i}");
+            }
+            assert_eq!(gaps.len(), 0, "{name}");
+            assert!(
+                countries.iter().all(|c| *c == UNKNOWN || Country::at(*c).is_some()),
+                "{name}"
+            );
+        }
+        assert_eq!(table.len(), 0);
+    }
+
+    #[test]
+    fn countries_have_two_letters() {
+        assert_eq!(CODES.split(' ').count(), 250);
+        for (i, code) in (0..).zip(CODES.split(' ')) {
+            assert_eq!(Country::at(i).map(Country::code), Some(code));
+            assert_eq!(Country::from_code(code).map(Country::index), Some(i));
+        }
+        assert_eq!((Country::at(250), Country::from_code("ZZ")), (None, None));
+    }
+}

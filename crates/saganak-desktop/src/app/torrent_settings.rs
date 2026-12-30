@@ -438,6 +438,16 @@ mod tests {
     }
 
     #[test]
+    fn countries_of_peers_can_be_turned_off() {
+        let mut s = Settings::default();
+        assert!(more(&s, '.').peer_countries);
+        assert!(set_bool(&mut s, "torrent-peer-countries", false));
+        assert!(!s.torrent_peer_countries && !more(&s, '.').peer_countries);
+        reset_torrents(&mut s, &Settings::default());
+        assert!(s.torrent_peer_countries);
+    }
+
+    #[test]
     fn typed_limits_are_read_and_empty_means_none() {
         let mut s = Settings::default();
         assert!(set_text(&mut s, "torrent-share-ratio", "1,5"));

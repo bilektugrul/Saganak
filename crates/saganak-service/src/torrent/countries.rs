@@ -28,3 +28,25 @@ impl Countries {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_new_addresses_are_looked_up() {
+        let [here, gone]: [IpAddr; 2] = ["10.0.0.1", "10.0.0.2"].map(|ip| ip.parse().unwrap());
+        let germany = Country::from_code("DE");
+        // The table has no country for these, so one that is told was remembered.
+        let countries = Countries(Mutex::new(HashMap::from([(here, germany), (gone, germany)])));
+        let row = |addr: &str| PeerRow {
+            addr: addr.into(),
+            ..PeerRow::default()
+        };
+        let mut rows = [row("10.0.0.1:6881"), row("[fe80::1]:6881"), row("peer.example:6881")];
+        countries.tell(&mut rows);
+        assert_eq!(rows.map(|r| r.country), [germany, None, None]);
+        let known = lock(&countries.0);
+        assert_eq!((known.len(), known.contains_key(&gone)), (2, false));
+    }
+}

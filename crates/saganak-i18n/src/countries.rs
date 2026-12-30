@@ -21,3 +21,35 @@ pub fn load(language: &str) -> Option<Names> {
             .collect(),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Texts;
+
+    #[test]
+    fn every_country_has_a_name_in_every_language() {
+        let codes = include_str!("../../saganak-net/data/codes.txt");
+        for (language, _) in PACKED {
+            let names = load(language).unwrap();
+            assert_eq!(names.len(), 250, "{language}");
+            for code in codes.split(' ') {
+                assert!(
+                    names.get(code).is_some_and(|(_, name)| !name.is_empty()),
+                    "{language}: {code}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn names_come_in_the_languages_own_order() {
+        let tr = Texts::new("tr");
+        assert_eq!(tr.country("DE").map(|(_, name)| name), Some("Almanya"));
+        let place = |code| tr.country(code).unwrap().0;
+        let sorted = ["DE", "GI", "CN", "DK"].map(place);
+        assert!(sorted.is_sorted(), "Almanya, Cebelitarık, Çin, Danimarka: {sorted:?}");
+        assert_eq!(tr.country("ZZ"), None);
+        assert_eq!(Texts::new("en").country("DE").map(|(_, name)| name), Some("Germany"));
+    }
+}

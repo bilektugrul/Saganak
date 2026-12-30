@@ -934,6 +934,8 @@ pub(super) fn fill_choices(w: &AppWindow, d: &Download, decimal: char) {
 
 #[cfg(test)]
 mod tests {
+    use saganak_net::countries::Country;
+
     use super::*;
 
     #[test]
@@ -973,6 +975,36 @@ mod tests {
         assert_eq!(order(4, true), [2, 1, 0]);
         assert_eq!(order(5, true), [0, 1, 2]);
         assert_eq!(order(5, false), [1, 2, 0]);
+    }
+
+    #[test]
+    fn peers_are_sorted_by_the_name_of_their_country() {
+        // Albania comes before Zimbabwe in English and in Turkish.
+        let rows = [Some("ZW"), None, Some("AL")].map(|code| PeerRow {
+            country: code.and_then(Country::from_code),
+            ..PeerRow::default()
+        });
+        let order = |descending| {
+            let sorted = sorted_peers(
+                &rows,
+                Order {
+                    column: COUNTRY,
+                    descending,
+                },
+            );
+            sorted.iter().map(|r| r.country.map(Country::code)).collect::<Vec<_>>()
+        };
+        assert_eq!(order(false), [Some("AL"), Some("ZW"), None]);
+        assert_eq!(order(true), [Some("ZW"), Some("AL"), None], "an unknown one stays last");
+    }
+
+    #[test]
+    fn every_country_has_a_flag_in_the_picture() {
+        let picture = include_bytes!("../../assets/flags.png");
+        let side = |at: usize| u32::from_be_bytes(picture[at..at + 4].try_into().unwrap());
+        assert_eq!(side(16), 16 * 34);
+        let last = Country::from_code("ZW").unwrap().index();
+        assert!((u32::from(last) / 16 + 1) * 26 <= side(20));
     }
 
     #[test]

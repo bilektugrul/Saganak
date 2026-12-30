@@ -305,12 +305,12 @@ fn check_file_widths(app: &AppWindow, window: &MinimalSoftwareWindow, y: f32) {
     st.set_files(ModelRc::default());
 }
 
-/// Clicks up the end of the table until its last title answers.
+/// Clicks up the table at `x` until a title answers.
 #[cfg(feature = "torrent")]
-fn last_title(window: &MinimalSoftwareWindow, asked: &std::cell::Cell<i32>) -> i32 {
+fn title_at(window: &MinimalSoftwareWindow, x: f32, asked: &std::cell::Cell<i32>) -> i32 {
     let mut y = 720.0;
     while asked.get() < 0 && y > 400.0 {
-        super::click(window, 1127.0, y, 2);
+        super::click(window, x, y, 2);
         y -= 10.0;
     }
     asked.replace(-1)
@@ -362,7 +362,7 @@ fn render_trackers(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let asked = std::rc::Rc::new(std::cell::Cell::new(-1));
     let seen = std::rc::Rc::clone(&asked);
     st.on_sort_trackers(move |column| seen.set(column));
-    assert_eq!(last_title(window, &asked), 3, "the trackers' leechers");
+    assert_eq!(title_at(window, 1127.0, &asked), 3, "the trackers' leechers");
 }
 
 /// The focused table tells which of its rows is chosen, and the row says what it shows.
@@ -386,7 +386,7 @@ fn check_spoken_peers(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
     let first = text(row("203.0.113.5:6881"), Of::Description);
     assert!(
-        first.contains("qBittorrent 5.1.0") && first.contains("2.4 MB/s"),
+        first.starts_with("Türkiye, ") && first.contains("qBittorrent 5.1.0") && first.contains("2.4 MB/s"),
         "{first}"
     );
     st.set_peer_row(-1);
@@ -394,13 +394,15 @@ fn check_spoken_peers(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 #[cfg(feature = "torrent")]
 fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use saganak_net::countries::Country;
+
     use crate::{PeerItem, TorrentTabsState};
 
     render_trackers(app, window);
     let t = crate::TorrentDetailState::get(app);
     let st = TorrentTabsState::get(app);
 
-    let peer = |addr: &str, client: &str, incoming| PeerItem {
+    let peer = |addr: &str, client: &str, incoming, (code, country): (&str, &str)| PeerItem {
         addr: addr.into(),
         client: client.into(),
         kind: "TCP".into(),
@@ -411,12 +413,19 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         up: "0 B/s".into(),
         downloaded: "184 MB".into(),
         uploaded: "12.0 MB".into(),
+        country: country.into(),
+        flag: Country::from_code(code).map_or(0, |c| c.index().into()),
     };
     st.set_peers_line("38 eş bağlı".into());
     st.set_peers(ModelRc::new(VecModel::from(vec![
-        peer("203.0.113.5:6881", "qBittorrent 5.1.0", false),
-        peer("[2001:db8:85a3::8a2e:370:7334]:51413", "Transmission 4.0.6", true),
-        peer("198.51.100.23:49160", "", false),
+        peer("203.0.113.5:6881", "qBittorrent 5.1.0", false, ("TR", "Türkiye")),
+        peer(
+            "[2001:db8:85a3::8a2e:370:7334]:51413",
+            "Transmission 4.0.6",
+            true,
+            ("US", "Amerika Birleşik Devletleri"),
+        ),
+        peer("198.51.100.23:49160", "", false, ("", "")),
     ])));
     t.set_tab(3);
     st.set_peers_sort(5);
@@ -425,7 +434,12 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let asked = std::rc::Rc::new(std::cell::Cell::new(-1));
     let seen = std::rc::Rc::clone(&asked);
     st.on_sort_peers(move |column| seen.set(column));
-    assert_eq!(last_title(window, &asked), 8, "what the peers were sent");
+    assert_eq!(title_at(window, 1127.0, &asked), 8, "what the peers were sent");
+    assert_eq!(title_at(window, 266.0, &asked), 9, "the countries come first");
+    st.set_peer_countries(false);
+    settle(window, 50);
+    assert_eq!(title_at(window, 266.0, &asked), 0, "without them the addresses do");
+    st.set_peer_countries(true);
     check_spoken_peers(app, window);
 
     st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());
