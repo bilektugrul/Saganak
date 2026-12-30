@@ -17,8 +17,8 @@ use slint::private_unstable_api::re_exports::{AccessibilityAction, AccessibleRol
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::{
-    SECOND, chord, comma, desktop, forced_language, language, open, open_dark, pick, press, save, settle, spoken,
-    tr_units,
+    SECOND, chord, comma, desktop, forced_language, language, open, open_dark, open_requests, pick, press, save,
+    settle, spoken, tr_units,
 };
 use crate::app::requests::{Links, RowTexts, request_row};
 use crate::app::send_files::device_choice;
