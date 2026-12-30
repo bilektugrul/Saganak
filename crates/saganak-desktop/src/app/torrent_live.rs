@@ -53,6 +53,7 @@ impl Presenter {
                 self.rows.set_row_data(index, row);
             }
         }
+        self.paint_torrent_filters();
         self.keep_sorted();
         self.show_detail();
         self.update_taskbar();
