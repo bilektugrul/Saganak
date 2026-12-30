@@ -21,6 +21,7 @@ use super::undo::{SnackAction, WAIT};
 use super::{Presenter, keep_rows, later};
 use crate::adding::{Request, now_ms};
 use crate::calendar::{self, Names};
+use crate::order::{Order, compare};
 use crate::os::is_active;
 use crate::selection::{Move, Pick, Selection};
 use crate::{AnsweredRow, LogsWindow, RequestRow, RequestsState, RequestsWindow, SettingsWindow, StatsWindow, list};
@@ -67,6 +68,8 @@ struct Page {
     unfolded: BTreeSet<RequestId>,
     /// The waiting requests in the order they are shown.
     order: Vec<RequestId>,
+    /// How the table's titles sort them; until one is clicked the newest is first.
+    sort: Option<Order>,
     /// Which of them are chosen.
     selection: Selection<RequestId>,
     /// When the window opened by itself, or another key was pressed soon after that.
@@ -81,6 +84,24 @@ struct Page {
     place_read: Option<Instant>,
     /// The offer whose options are open, and the folder chosen for it.
     options: Option<(RequestId, Option<PathBuf>)>,
+}
+
+const ARRIVED: i32 = 4;
+const NEWEST_FIRST: Order = Order {
+    column: ARRIVED,
+    descending: true,
+};
+
+/// Sorts the waiting requests by a column of their table; those without a source come last when it is by that.
+fn sort_waiting(rows: &mut [&IncomingRequest], order: Order) {
+    let down = order.descending;
+    let text = |s: &str| (!s.is_empty()).then(|| s.to_lowercase());
+    rows.sort_by(|a, b| match order.column {
+        0 => compare(text(&a.title), text(&b.title), down),
+        1 => compare(text(&a.sender.name), text(&b.sender.name), down),
+        2 => compare(text(&a.hosts), text(&b.hosts), down),
+        _ => compare(Some(a.received_at), Some(b.received_at), down),
+    });
 }
 
 /// Where the window is when a request comes from the browser.
@@ -421,8 +442,9 @@ impl Presenter {
 
     pub(super) fn requests_changed(&self) {
         let list = self.service.requests();
-        let waiting = list.iter().filter(|r| r.state == RequestState::Waiting);
-        let order: Vec<RequestId> = waiting.map(|r| r.id).collect();
+        let (mut waiting, answered): (Vec<_>, Vec<_>) = list.iter().partition(|r| r.state == RequestState::Waiting);
+        sort_waiting(&mut waiting, PAGE.with_borrow(|p| p.sort.unwrap_or(NEWEST_FIRST)));
+        let order: Vec<RequestId> = waiting.iter().map(|r| r.id).collect();
         let count = i32::try_from(order.len()).unwrap_or(i32::MAX);
         let same = PAGE.with_borrow_mut(|page| {
             page.links.retain(|id, _| order.contains(id));
@@ -437,7 +459,7 @@ impl Presenter {
         }
         let seen = !own_window::unseen::<RequestsWindow>();
         if let Some(w) = own::<RequestsWindow>().filter(|_| seen) {
-            self.paint_requests(&RequestsState::get(&w), &list);
+            self.paint_requests(&RequestsState::get(&w), &waiting, &answered);
             if !same && !w.get_boxed() {
                 w.invoke_restore_focus();
             }
@@ -445,14 +467,13 @@ impl Presenter {
         self.leave_answered();
     }
 
-    fn paint_requests(&self, st: &RequestsState<'_>, list: &[IncomingRequest]) {
+    fn paint_requests(&self, st: &RequestsState<'_>, waiting: &[&IncomingRequest], answered: &[&IncomingRequest]) {
         let names = Names::new(&texts());
         let t = RowTexts {
             texts: &texts(),
             names: &names,
             now: now_ms(),
         };
-        let (waiting, answered): (Vec<_>, Vec<_>) = list.iter().partition(|r| r.state == RequestState::Waiting);
         let rows: Vec<RequestRow> = PAGE.with_borrow_mut(|page| {
             let state = self.state.borrow();
             let known: HashSet<&str> = state.items.iter().map(|d| d.url.as_str()).collect();
@@ -482,9 +503,21 @@ impl Presenter {
             .map(|(i, row)| like_kept(row, kept.row_data(i)))
             .collect();
         st.set_count(i32::try_from(rows.len()).unwrap_or(i32::MAX));
+        let sort = PAGE.with_borrow(|p| p.sort.unwrap_or(NEWEST_FIRST));
+        st.set_sort(sort.column);
+        st.set_sort_descending(sort.descending);
         keep_rows(&kept, rows, |m| st.set_waiting(m));
         keep_rows(&st.get_answered(), answered, |m| st.set_answered(m));
         self.paint_chosen(st);
+    }
+
+    /// A click on a title of the table: the same one turns the order around.
+    pub(super) fn sort_requests(&self, column: i32) {
+        PAGE.with_borrow_mut(|p| {
+            let sort = p.sort.unwrap_or(NEWEST_FIRST);
+            p.sort = Some(sort.flipped(column, column == ARRIVED));
+        });
+        self.requests_changed();
     }
 
     /// Says what became of an answer, with Undo for the requests in `undo`.
@@ -937,6 +970,36 @@ mod tests {
             now: 1_030_000,
         };
         request_row(r, links, unfolded, false, &t)
+    }
+
+    #[test]
+    fn the_titles_sort_the_waiting_requests() {
+        let list = [
+            IncomingRequest {
+                received_at: 3,
+                ..request(1, "beta.zip", "", 1)
+            },
+            IncomingRequest {
+                received_at: 1,
+                ..request(2, "Alpha.zip", "b.example.com", 1)
+            },
+            IncomingRequest {
+                received_at: 2,
+                ..request(3, "gamma.zip", "a.example.com", 1)
+            },
+        ];
+        let sorted = |column, descending| {
+            let mut rows: Vec<&IncomingRequest> = list.iter().collect();
+            sort_waiting(&mut rows, Order { column, descending });
+            rows.iter().map(|r| r.id.0).collect::<Vec<_>>()
+        };
+        assert_eq!(sorted(0, false), [2, 1, 3], "capitals don't matter");
+        assert_eq!(sorted(0, true), [3, 1, 2]);
+        assert_eq!(sorted(1, true), [1, 2, 3], "the same sender keeps the order");
+        assert_eq!(sorted(2, false), [3, 2, 1], "no source comes last");
+        assert_eq!(sorted(2, true), [2, 3, 1]);
+        assert_eq!(sorted(ARRIVED, true), [1, 3, 2]);
+        assert_eq!(sorted(ARRIVED, false), [2, 3, 1]);
     }
 
     #[test]

@@ -1578,6 +1578,7 @@ impl Presenter {
             c,
             s
         ));
+        bind!(st, on, on_sort_by, |p, column: i32| p.sort_requests(column));
         bind!(st, on, on_act, |p, what: SharedString| p.request_act(&what));
         bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));

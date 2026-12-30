@@ -68,6 +68,9 @@ export global RequestsState {
     /// The request the keys act on, or -1.
     in-out property <int> focused: -1;
     in property <int> focused-row;
+    /// The column the waiting ones are sorted by.
+    in property <int> sort: 4;
+    in property <bool> sort-descending: true;
     in property <int> selected-count;
     /// The only one chosen; empty when there are none or several.
     in property <RequestRow> shown;
@@ -94,6 +97,7 @@ export global RequestsState {
     callback notice-clicked();
 
     callback clicked(int, /* ctrl */ bool, /* shift */ bool);
+    callback sort-by(/* column */ int);
     /// Does something with the chosen ones: accept, reject, options, browser, or the way to accept them.
     callback act(string);
     callback restore(int);
@@ -310,12 +314,15 @@ component RequestTable inherits VerticalLayout {
     property <length> note: root.small ? 0px : root.tight ? 130px : 180px;
     property <length> when: root.tight ? 80px : 100px;
     property <length> rest: max(120px, list.visible-width - root.sender - root.host - root.note - root.when);
+    pure function sorted(column: int) -> int {
+        RequestsState.sort != column ? 0 : RequestsState.sort-descending ? 2 : 1
+    }
     property <[TableColumn]> columns: [
-        { title: @tr("Name"), x: 0px, width: root.rest },
-        { title: @tr("Sender"), x: root.rest, width: root.sender },
-        { title: @tr("Source"), x: root.rest + root.sender, width: root.host },
+        { title: @tr("Name"), x: 0px, width: root.rest, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Sender"), x: root.rest, width: root.sender, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Source"), x: root.rest + root.sender, width: root.host, sortable: root.host > 0px, sorted: root.host > 0px ? root.sorted(2) : 0 },
         { title: @tr("Note"), x: root.rest + root.sender + root.host, width: root.note },
-        { title: @tr("Arrived"), x: root.rest + root.sender + root.host + root.note, width: root.when },
+        { title: @tr("Arrived"), x: root.rest + root.sender + root.host + root.note, width: root.when, sortable: true, sorted: root.sorted(4) },
     ];
     pure function noted(r: RequestRow) -> string {
         return r.files > 0 ? @tr("{n} file" | "{n} files" % r.files) + " · " + r.size
@@ -346,7 +353,7 @@ component RequestTable inherits VerticalLayout {
             if (RequestsState.focused-row >= 0) { list.ensure-row-visible(RequestsState.focused-row, ScrollBehavior.instant); }
         }
     }
-    PlainHeader { columns: root.columns; }
+    PlainHeader { columns: root.columns; sort(column) => { RequestsState.sort-by(column); } }
     list := ListView {
         vertical-stretch: 1;
         for row[i] in RequestsState.waiting: line := TableRow {

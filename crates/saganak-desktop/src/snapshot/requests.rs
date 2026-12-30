@@ -157,6 +157,24 @@ fn what_became_of_an_answer_lies_above_the_facts() {
 }
 
 #[test]
+fn the_titles_ask_for_an_order() {
+    let _main = open_dark();
+    let (window, w) = open_requests(ThemeMode::Dark);
+    fill(&w);
+    let st = w.global::<RequestsState>();
+    st.set_sort(0);
+    st.set_sort_descending(false);
+    save(&window, "requests-sorted.png", 900, 560);
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&asked);
+    st.on_sort_by(move |column| log.borrow_mut().push(column));
+    for x in [100.0, 375.0, 535.0, 710.0, 850.0] {
+        super::click(&window, x, row_at(0) - 30.0, 1);
+    }
+    assert_eq!(*asked.borrow(), [0, 1, 2, 4], "notes have no order");
+}
+
+#[test]
 fn the_requests_answer_keys() {
     let _main = open_dark();
     let (window, w) = open_requests(ThemeMode::Dark);
