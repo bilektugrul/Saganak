@@ -638,13 +638,15 @@ component MenuPanel inherits Rectangle {
         }
     }
     height: min(MenuKeys.top(root.entries, root.entries.length, Metrics.line) + 8px, MenuKeys.window-height - 8px);
-    background: Theme.surface-container;
-    border-radius: Theme.radius-window;
-    border-width: 1px;
-    border-color: Theme.outline-variant;
-    drop-shadow-blur: 24px;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-color: #00000060;
+    Rectangle {
+        background: Theme.surface-container;
+        border-radius: Theme.radius-window;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #00000060;
+    }
     flick := Flickable {
         x: 4px;
         y: 4px;
