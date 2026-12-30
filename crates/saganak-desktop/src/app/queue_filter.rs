@@ -41,6 +41,9 @@ impl Presenter {
         let names = self.queue_names();
         let queue = list::queue_at(index, &names);
         let index = if queue.is_some() { index } else { -1 };
+        if queue.is_some() {
+            self.leave_sent();
+        }
         self.state.borrow_mut().filter.queue = queue;
         if let Some(w) = self.window() {
             w.set_queue_filter(index);

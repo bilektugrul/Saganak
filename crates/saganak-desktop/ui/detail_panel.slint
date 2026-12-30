@@ -8,6 +8,7 @@ import { SpeedGraph } from "detail_parts.slint";
 import { GeneralTab, ConnectionsTab, SourcesTab, SpeedTab, LogTab } from "detail_tabs.slint";
 import { TorrentDetailState, FilesTab } from "torrent_detail.slint";
 import { TrackersTab, PeersTab, PiecesTab, SharingTab, TorrentSpeedTab } from "torrent_tabs.slint";
+import { SendState, SendGeneralTab, SendFilesTab } from "send_detail.slint";
 import { SegmentsTab, MirrorsTab } from "stream.slint";
 
 /// The speed of everything together, while no download is chosen.
@@ -84,8 +85,12 @@ export component DetailsPanel inherits Rectangle {
     property <bool> one: !root.several && root.chosen && DetailState.found;
     property <bool> torrent: root.one && TorrentDetailState.torrent;
     property <bool> http: root.one && !TorrentDetailState.torrent;
-    property <int> tab: root.torrent ? TorrentDetailState.tab
-        : !root.http || (DetailState.tab == 5 && !DetailState.is-stream) ? 0 : DetailState.tab;
+    property <bool> sending: !root.several && root.chosen && SendState.shown;
+    property <int> tab: root.sending ? SendState.tab : root.torrent ? TorrentDetailState.tab
+        : !root.http || (DetailState.tab == 5 && !DetailState.is-stream) || (DetailState.tab == 2 && root.received) ? 0 : DetailState.tab;
+    /// A file from another device has that one source.
+    property <bool> received: root.http && DetailState.sender != "";
+    property <[string]> received-labels: [@tr("Tab" => "General"), @tr("Tab" => "Connections"), @tr("Tab" => "Speed"), @tr("Tab" => "Log")];
     property <[string]> file-labels: [@tr("Tab" => "General"), @tr("Tab" => "Connections"), @tr("Tab" => "Sources"), @tr("Tab" => "Speed"), @tr("Tab" => "Log")];
     property <[string]> stream-labels: [@tr("Tab" => "General"), @tr("Tab" => "Connections"), @tr("Tab" => "Sources"), @tr("Tab" => "Speed"), @tr("Tab" => "Log"), @tr("Tab" => "Segments")];
     property <[string]> torrent-labels: [@tr("Tab" => "General"), @tr("Files"), @tr("Trackers"), @tr("Peers"), @tr("Pieces"), @tr("Sharing"), @tr("Tab" => "Speed"), @tr("Tab" => "Log")];
@@ -121,16 +126,21 @@ export component DetailsPanel inherits Rectangle {
             width: parent.width - 8px - buttons.width - 8px;
             labels: root.several ? [@tr("{n} download selected" | "{n} downloads selected" % root.summary.count)]
                 : !root.chosen ? [@tr("All downloads")]
+                : root.sending ? [@tr("Tab" => "General"), @tr("Files")]
                 : !DetailState.found ? [@tr("Tab" => "General")]
                 : root.torrent ? root.torrent-labels
+                : root.received ? root.received-labels
                 : DetailState.is-stream ? root.stream-labels : root.file-labels;
-            current: root.tab;
+            current: root.received && root.tab > 2 ? root.tab - 1 : root.tab;
             picked(i) => {
-                if (root.torrent) {
+                if (root.sending) {
+                    SendState.tab = i;
+                    SendState.tab-picked();
+                } else if (root.torrent) {
                     TorrentDetailState.tab = i;
                     TorrentDetailState.tab-picked(i);
                 } else if (root.http) {
-                    DetailState.tab = i;
+                    DetailState.tab = root.received && i > 1 ? i + 1 : i;
                     DetailState.tab-picked();
                 }
             }
@@ -171,7 +181,9 @@ export component DetailsPanel inherits Rectangle {
             accessible-label: tabs.labels[tabs.current];
             if root.several: SummaryTab { width: 100%; height: 100%; summary: root.summary; }
             if !root.several && !root.chosen: TotalTab { width: 100%; height: 100%; }
-            if !root.several && root.chosen && !DetailState.found: Text { text: @tr("Download not found."); color: Theme.on-surface-variant; font-size: Type.small; }
+            if !root.several && root.chosen && !root.sending && !DetailState.found: Text { text: @tr("Download not found."); color: Theme.on-surface-variant; font-size: Type.small; }
+            if root.sending && root.tab == 0: SendGeneralTab { width: 100%; height: 100%; }
+            if root.sending && root.tab == 1: SendFilesTab { width: 100%; height: 100%; }
             if root.one && root.tab == 0: GeneralTab { width: 100%; height: 100%; }
             if root.http && root.tab == 1: ConnectionsTab { width: 100%; height: 100%; }
             if root.http && root.tab == 2 && !DetailState.is-stream: SourcesTab { width: 100%; height: 100%; }

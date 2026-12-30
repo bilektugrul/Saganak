@@ -15,7 +15,7 @@ impl Presenter {
     /// How many downloads, how many run and are shared, and the speed of all of them; the tray icon says the same.
     pub(super) fn paint_status_line(&self) {
         let Some(w) = self.window() else { return };
-        let (count, running, sharing, sending, speed, up) = {
+        let (count, mixed, running, sharing, sending, speed, up) = {
             let s = self.state.borrow();
             let [count, active, ..] = s.counts.status;
             #[cfg(not(feature = "torrent"))]
@@ -31,7 +31,8 @@ impl Presenter {
             let up = up + s.sending.values().map(|g| g.speed).sum::<u64>();
             (
                 count,
-                active.saturating_sub(sharing),
+                s.counts.sent > 0,
+                active.saturating_sub(sharing + s.counts.sending),
                 sharing,
                 s.sending.len(),
                 speed,
@@ -42,7 +43,7 @@ impl Presenter {
         let t = texts();
         let (decimal, bits, _) = self.formats();
         let part = |n: usize, key: &str| if n > 0 { t.get(key, &[&n]) } else { String::new() };
-        let count = t.get("status_downloads", &[&count]);
+        let count = t.get(if mixed { "status_items" } else { "status_downloads" }, &[&count]);
         let running = part(running, "status_active");
         let sharing = part(sharing, "status_sharing");
         let (down, upload) = (format::speed(speed, bits, decimal), format::speed(up, bits, decimal));

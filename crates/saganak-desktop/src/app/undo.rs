@@ -13,6 +13,7 @@ use saganak_service::LiveStats;
 
 use super::Presenter;
 use crate::list::loses_progress_on_pause;
+use crate::list::sends::split;
 
 const WAIT: Duration = Duration::from_secs(6);
 
@@ -91,7 +92,7 @@ impl Presenter {
         let count = ids.len();
         self.choose_after(&ids);
         let earlier = self.state.borrow_mut().undo.start(ids, resume);
-        self.delete_now(earlier);
+        self.delete_now(&earlier);
         self.refresh();
         let text = texts().get("snack_deleted", &[&count]);
         self.snack(&text, SnackAction::Delete);
@@ -112,7 +113,7 @@ impl Presenter {
     /// Carries out a waiting delete now: when its time is up, on quit, or before the computer shuts down.
     pub fn finish_deletes(&self) {
         let ids = self.state.borrow_mut().undo.take();
-        self.delete_now(ids);
+        self.delete_now(&ids);
         if self.state.borrow().snack == SnackAction::Delete {
             self.hide_snack();
         }
@@ -120,7 +121,10 @@ impl Presenter {
 
     /// Waits for a waiting delete before the app exits, since the runtime stops right after.
     pub fn finish_deletes_before_exit(&self) {
-        let ids = self.state.borrow_mut().undo.take();
+        let (sent, ids) = split(&self.state.borrow_mut().undo.take());
+        if !sent.is_empty() {
+            self.service.remove_sent(&sent);
+        }
         if !ids.is_empty() {
             self.rt.block_on(self.service.delete(&ids, DeleteMode::Record));
         }
@@ -147,7 +151,9 @@ impl Presenter {
         self.refresh();
     }
 
-    fn delete_now(&self, ids: Vec<DownloadId>) {
+    fn delete_now(&self, ids: &[DownloadId]) {
+        let (sent, ids) = split(ids);
+        self.remove_sends(&sent);
         if ids.is_empty() {
             return;
         }

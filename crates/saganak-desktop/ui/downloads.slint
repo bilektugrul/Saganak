@@ -104,6 +104,9 @@ export component DownloadsPane inherits Rectangle {
     in property <data-transfer> drag-data;
     in property <string> torrent-filter;
     callback set-torrent-filter(string);
+    /// 0 only what goes to other devices, 1 what came from them, -1 everything.
+    in property <int> between-filter: -1;
+    callback set-between(int);
     /// The columns the table's menu offers at once and behind "More columns".
     in property <[MenuEntry]> column-entries;
     in property <[MenuEntry]> more-column-entries;
@@ -136,7 +139,7 @@ export component DownloadsPane inherits Rectangle {
     in property <bool> can-drag;
     /// Whether an empty list may only be hiding downloads.
     property <bool> hides-some: root.status-filter == 5 ? root.deleted-count > 0
-        : root.status-filter != 0 || root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "" || root.query != "";
+        : root.status-filter != 0 || root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "" || root.between-filter != -1 || root.query != "";
     callback open-detail(int);
     callback toggle-select(int);
     callback row-clicked(int, /* ctrl */ bool, /* shift */ bool);
@@ -186,6 +189,10 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-no-links;
     property <bool> menu-blocked;
     property <bool> menu-by-keys;
+    // Files sent to a device, how that stands, and whether they are several.
+    property <bool> menu-sends;
+    property <int> menu-sending;
+    property <bool> menu-several;
     callback row-right-clicked(int);
     /// Everything that may hide a download, but not the Deleted list itself.
     function clear-filters() {
@@ -193,6 +200,7 @@ export component DownloadsPane inherits Rectangle {
         if (root.category-filter != -1) { root.set-category(-1); }
         if (root.queue-filter != -1) { root.set-queue-filter(-1); }
         if (root.torrent-filter != "") { root.set-torrent-filter(root.torrent-filter); }
+        if (root.between-filter != -1) { root.set-between(-1); }
         root.clear-query();
     }
     callback paste();
@@ -214,6 +222,22 @@ export component DownloadsPane inherits Rectangle {
             dismiss => { root.requests-put-off = root.requests-waiting; }
             accept => { root.open-requests(); }
             open => { root.open-requests(); }
+        }
+        if DevicesState.blocked-name != "" && DevicesState.blocked-firewall: OfferBar {
+            icon: Icons.warning-amber-o;
+            title: @tr("{} can't reach this computer", DevicesState.blocked-name);
+            text: @tr("Windows Firewall may be blocking it.");
+            dismiss-text: @tr("Later");
+            accept-text: @tr("Allow…");
+            dismiss => { DevicesState.blocked-later(); }
+            accept => { DevicesState.blocked-allow(); }
+        }
+        if DevicesState.blocked-name != "" && !DevicesState.blocked-firewall: OfferBar {
+            icon: Icons.warning-amber-o;
+            title: @tr("{} can't be reached", DevicesState.blocked-name);
+            text: @tr("Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart.");
+            dismiss-text: @tr("Close");
+            dismiss => { DevicesState.blocked-later(); }
         }
         if UpdateState.version != "": OfferBar {
             icon: Icons.cloud-download-o;
@@ -397,7 +421,7 @@ export component DownloadsPane inherits Rectangle {
                 for row[i] in root.rows: DragArea {
                     width: list.content-width;
                     height: Metrics.row;
-                    enabled: row.deleted == "" && root.can-drag;
+                    enabled: row.deleted == "" && row.between != 1 && root.can-drag;
                     allow-move: true;
                     data: root.drag-data;
                     line := DownloadLine {
@@ -517,6 +541,9 @@ export component DownloadsPane inherits Rectangle {
         root.menu-failed = row.status == S.failed || row.error-kind >= 0;
         root.menu-waiting = row.status == 0;
         root.menu-held = root.menu-multi ? root.selection-held : row.status == 4 && row.hold != "";
+        root.menu-sends = !root.menu-multi && row.between == 1;
+        root.menu-sending = row.send-state;
+        root.menu-several = row.files > 1;
         root.menu-by-keys = by-keys;
         root.menu-x = x;
         root.menu-y = y;
@@ -560,7 +587,19 @@ export component DownloadsPane inherits Rectangle {
             { of: "order-menu", width: 220px, entries: root.order-entries },
             { of: "queue", width: 220px, entries: root.queue-entries },
         ];
-        entries: root.menu-multi && root.menu-gone ? [
+        entries: root.menu-sends ? [
+            { id: "open", text: root.menu-several ? "" : @tr("Open"), icon: Icons.open-in-new, shortcut: "Enter" },
+            { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o, shortcut: "Ctrl+Shift+O" },
+            { separator: true },
+            { id: "resume", text: root.menu-sending == 14 ? @tr("Resume") : "", icon: Icons.play-arrow, shortcut: "Ctrl+R" },
+            { id: "pause", text: root.menu-sending == 14 ? "" : @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P", off: !Labels.can-pause-sending(root.menu-sending) },
+            { id: "again", text: @tr("Send again"), icon: Icons.refresh, off: !Labels.can-repeat-sending(root.menu-sending) },
+            { id: "stop", text: @tr("Cancel sending"), icon: Icons.close, off: !Labels.can-stop-sending(root.menu-sending) },
+            { separator: true },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
+            { separator: true },
+            { id: "delete", text: @tr("Remove from list"), icon: Icons.delete, shortcut: "Del" },
+        ] : root.menu-multi && root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
             { id: "copy", text: root.menu-no-links ? "" : @tr("Copy links"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { separator: true },

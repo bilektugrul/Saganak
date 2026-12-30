@@ -58,6 +58,13 @@ export global DevicesState {
     in property <string> error;
     in-out property <string> new-name;
 
+    /// A device that can't connect to this computer to fetch files; empty when there is none.
+    in property <string> blocked-name;
+    in property <string> blocked-id;
+    /// Windows has no rule that lets devices in.
+    in property <bool> blocked-firewall;
+    callback blocked-later();
+    callback blocked-allow();
     callback save-name();
     callback be-findable();
     callback find();

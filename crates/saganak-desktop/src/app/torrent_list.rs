@@ -16,6 +16,7 @@ use slint::{ModelRc, SharedString, VecModel};
 use super::{ListState, Presenter, later};
 use crate::detail::up_to_date;
 use crate::list::columns::{self, Facts};
+use crate::list::sends::Sending;
 use crate::list::torrent_filters::{self, Hosts, TorrentFilter};
 use crate::list::{Figures, Formats};
 use crate::{AppWindow, DownloadRow, SideFilter};
@@ -125,6 +126,31 @@ pub fn fill(row: &mut DownloadRow, d: &Download, s: &ListState, f: &Formats<'_>)
             .collect();
         row.extras = ModelRc::new(VecModel::from(texts));
     }
+}
+
+/// The extra columns of something sent to a device, which have most of a torrent's upload.
+pub fn fill_send(row: &mut DownloadRow, x: &Sending, s: &ListState, f: &Formats<'_>) {
+    if s.extra.columns.is_empty() {
+        return;
+    }
+    let bytes = |n: u64| format::bytes(n, f.decimal);
+    let left = x
+        .entry
+        .total_bytes
+        .unwrap_or(0)
+        .saturating_sub(x.entry.downloaded_bytes);
+    let texts: Vec<SharedString> = s
+        .extra
+        .columns
+        .iter()
+        .map(|c| match c {
+            ListColumn::Upload => row.up_speed.clone(),
+            ListColumn::Uploaded => bytes(x.entry.downloaded_bytes).into(),
+            ListColumn::Remaining if left > 0 => bytes(left).into(),
+            _ => SharedString::new(),
+        })
+        .collect();
+    row.extras = ModelRc::new(VecModel::from(texts));
 }
 
 impl Presenter {
@@ -253,6 +279,7 @@ impl Presenter {
     }
 
     pub(super) fn torrent_filter_picked(&self, key: &str) {
+        self.leave_sent();
         {
             let mut s = self.state.borrow_mut();
             let picked = TorrentFilter::from_key(key);

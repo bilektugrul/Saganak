@@ -934,6 +934,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
+msgid "What you sent to your devices is only removed from the list; those files are never deleted."
+msgstr ""
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
 msgid "Deleted records stay in Deleted, where you can restore them."
 msgstr ""
 
@@ -1573,6 +1578,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/detail_panel.slint
 #: crates/saganak-desktop/ui/download_row.slint
+#: crates/saganak-desktop/ui/send_detail.slint
 #: crates/saganak-desktop/ui/settings.slint
 #: crates/saganak-desktop/ui/table.slint
 msgctxt "desktop:Percent"
@@ -1611,17 +1617,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/detail_panel.slint
 msgctxt "desktop:Tab"
-msgid "Sources"
-msgstr ""
-
-#: crates/saganak-desktop/ui/detail_panel.slint
-msgctxt "desktop:Tab"
 msgid "Speed"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_panel.slint
 msgctxt "desktop:Tab"
 msgid "Log"
+msgstr ""
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Sources"
 msgstr ""
 
 #: crates/saganak-desktop/ui/detail_panel.slint
@@ -2463,6 +2469,111 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "Waiting for the device"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Rejected"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Not answered"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Couldn't be sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Paused there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Cancelled"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Waiting for approval"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "It is offered as soon as the device can be reached."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device went away; it continues when it is back."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sending files isn't allowed on this network; it continues on one where it is."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "It couldn't be saved there; there may be no room."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The file changed while it was sent."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The file can no longer be read."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "It was cancelled there."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sağanak there can't receive files; update it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The devices are no longer paired."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device couldn't be reached for a week."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device has another version of Sağanak."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device didn't take it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "Network error; retry limit reached"
 msgstr ""
 
@@ -2619,6 +2730,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "Receiving"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Received"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Sharing waits: {}"
 msgstr ""
 
@@ -2664,6 +2785,31 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "Pause"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Resume"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Send again"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Show in folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Cancel sending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Restore"
 msgstr ""
 
@@ -2674,22 +2820,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
-msgid "Show in folder"
-msgstr ""
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
 msgid "Stop recording"
-msgstr ""
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
-msgid "Pause"
-msgstr ""
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
-msgid "Resume"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -2711,6 +2842,36 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Review"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "{} can't reach this computer"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Windows Firewall may be blocking it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Allow…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "{} can't be reached"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Close"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -2961,6 +3122,46 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Open"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Show in folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Resume"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Pause"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Send again"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Cancel sending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Details"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Remove from list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Restore"
 msgstr ""
 
@@ -2972,16 +3173,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Delete for good"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Resume"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Pause"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3046,22 +3237,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Show in folder"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "Find the file"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Details"
-msgstr ""
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Open"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -3714,56 +3890,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
-msgid "The device went away; continues when it is back"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Paused there"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Sending files isn't allowed on this network; continues on one where it is"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Sent"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Stopped"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Couldn't send: it couldn't be saved there, there may be no room"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Couldn't send: the file changed while it was sent"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Couldn't send: the file can no longer be read"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Cancelled there"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Not sent: Sağanak there can't receive files; update it"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
 msgid "Not sent: the devices are no longer paired"
 msgstr ""
 
@@ -3784,33 +3910,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
-msgid "{} left"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "and {n} more file"
-msgid_plural "and {n} more files"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
 msgid "Try now"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
 msgid "Cancel"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Stop"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Send again"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3876,7 +3981,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestHistory"
-msgid "Sent to your devices"
+msgid "Links sent to your devices"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3916,12 +4021,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestBar"
-msgid "Sent and answered"
+msgid "Sent links and answered requests"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestBar"
 msgid "Send files…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Sent and answered"
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -3966,41 +4076,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "{} can't reach this computer"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Windows Firewall may be blocking it."
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Later"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Allow…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "{} can't be reached"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Close"
-msgstr ""
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
 msgid "No requests waiting"
 msgstr ""
 
@@ -4016,7 +4091,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "What you send to your devices, and the requests you answered, show up here."
+msgid "The links you send to your devices, and the requests you answered, show up here. Files you send are in the download list."
 msgstr ""
 
 #: crates/saganak-desktop/ui/requests.slint
@@ -4062,6 +4137,123 @@ msgstr ""
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
 msgid "Reject all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Status"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Device"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{} · over the local network, encrypted"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{n} was sent"
+msgid_plural "{n} were sent"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Added"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Note"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "This computer has to stay on until everything is sent."
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Sent {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{} left"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Sending"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Paused there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Couldn't be saved there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Cancelled there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Couldn't be read"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Queued"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Name"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Size"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Progress"
+msgstr ""
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Status"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -7174,6 +7366,21 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideBar"
+msgid "Between devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Received"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
 msgid "Torrents"
 msgstr ""
 
@@ -10042,6 +10249,23 @@ msgstr ""
 
 #. The number is { $a2 }.
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_name"
+msgid "{ $a1 } and { $a2 } more file"
+msgid_plural "{ $a1 } and { $a2 } more files"
+msgstr[0] ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:between_sent"
+msgid "Sent"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:between_received"
+msgid "Received"
+msgstr ""
+
+#. The number is { $a2 }.
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:send_on_way"
 msgid "Sending { $a2 } file to { $a1 }"
 msgid_plural "Sending { $a2 } files to { $a1 }"
@@ -10071,6 +10295,13 @@ msgstr[0] ""
 msgctxt "core:status_downloads"
 msgid "{ $a1 } download"
 msgid_plural "{ $a1 } downloads"
+msgstr[0] ""
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_items"
+msgid "{ $a1 } item"
+msgid_plural "{ $a1 } items"
 msgstr[0] ""
 
 #: crates/saganak-i18n/ftl/en.ftl

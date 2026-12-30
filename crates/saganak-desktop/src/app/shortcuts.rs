@@ -6,6 +6,7 @@ use saganak_service::Move;
 use slint::ComponentHandle;
 
 use super::{Presenter, StatusFilter, has_file, later, ui_id};
+use crate::list::sends::sent_id;
 use crate::os::tray;
 use crate::platform::show_in_folder;
 
@@ -66,9 +67,10 @@ impl Presenter {
                 }
             }
             "toggle" if !deleted => {
-                let running = targets
-                    .iter()
-                    .any(|id| self.download(*id).is_some_and(|d| d.status.can_pause()));
+                let running = {
+                    let s = self.state.borrow();
+                    s.entries().any(|d| targets.contains(&d.id) && s.can_pause(d))
+                };
                 if running {
                     self.pause(&targets);
                 } else {
@@ -80,6 +82,10 @@ impl Presenter {
             "copy" => self.copy_links(&targets),
             "undo" => self.undo_snack(),
             "folder" if !deleted => {
+                if let Some(sent) = focus.and_then(sent_id) {
+                    self.show_send_folder(sent);
+                    return;
+                }
                 let chosen = focus.and_then(|id| self.download(id)).filter(has_file);
                 if let Some(path) = chosen.as_ref().and_then(Self::file_path) {
                     show_in_folder(&path);

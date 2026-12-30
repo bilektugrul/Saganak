@@ -18,6 +18,7 @@ use saganak_service::{DownloadService, LiveStats, SendingStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::adding::{AddView, Request};
+use crate::list::sends::{Sending, all_sent, is_stopped, sent_id, split};
 use crate::list::table::TableLayout;
 use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
@@ -46,6 +47,7 @@ mod remote_server;
 pub mod requests;
 mod schedule;
 pub mod send_files;
+pub mod sends;
 pub mod sent;
 pub mod settings_page;
 pub mod settings_search;
@@ -123,6 +125,10 @@ struct ListState {
     live: BTreeMap<DownloadId, LiveStats>,
     /// The files going to paired devices now.
     sending: BTreeMap<i64, SendingStats>,
+    /// Everything sent to devices, shown among the downloads.
+    sends: Vec<Sending>,
+    /// Their speeds of the last minutes.
+    send_speeds: sends::Speeds,
     #[cfg(feature = "torrent")]
     torrents: saganak_service::torrent::LiveMap,
     #[cfg(feature = "torrent")]
@@ -154,13 +160,11 @@ struct ListState {
 }
 
 impl ListState {
-    /// The downloads the list shows: the live ones, or the deleted records while that filter is on.
-    fn source(&self) -> &[Download] {
-        if self.filter.status == StatusFilter::Deleted {
-            &self.deleted
-        } else {
-            &self.items
-        }
+    /// What the list shows: the live downloads and what is sent, or the deleted records while that filter is on.
+    fn source(&self) -> impl Iterator<Item = &Download> {
+        let deleted = self.filter.status == StatusFilter::Deleted;
+        let gone = self.deleted.iter().filter(move |_| deleted);
+        gone.chain(self.entries().filter(move |_| !deleted))
     }
 
     /// The device that gives a file; one no longer paired has no name.
@@ -172,7 +176,7 @@ impl ListState {
     /// Whether the details can show this download: it is still there, also when a filter hides it.
     fn has_details(&self, id: i32) -> bool {
         let id = id_of(id);
-        !self.undo.hidden.contains(&id) && self.items.iter().chain(&self.deleted).any(|d| d.id == id)
+        !self.undo.hidden.contains(&id) && self.entries().chain(&self.deleted).any(|d| d.id == id)
     }
 
     /// The downloads to show, in order.
@@ -215,17 +219,21 @@ fn detail_of(s: &Selection) -> Option<i32> {
 }
 
 fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Formats<'_>) -> DownloadRow {
-    let mut row = ui_row(
-        d,
-        live,
-        s.selection.selected.contains(&d.id),
-        s.missing.contains(&d.id),
-        f,
-    );
-    row.focused = s.selection.focus == Some(d.id);
+    let selected = s.selection.selected.contains(&d.id);
+    let focused = s.selection.focus == Some(d.id);
+    if let Some(x) = s.send(d.id) {
+        let mut row = sends::row(x, selected, f);
+        row.focused = focused;
+        #[cfg(feature = "torrent")]
+        torrent_list::fill_send(&mut row, x, s, f);
+        return row;
+    }
+    let mut row = ui_row(d, live, selected, s.missing.contains(&d.id), f);
+    row.focused = focused;
     row.hold = s.holds.get(&d.id).map_or_default(|h| h.as_str().into());
     if let Some(sender) = s.sender(d) {
         row.site = sender.into();
+        row.device = row.site.clone();
     }
     #[cfg(feature = "torrent")]
     if row.torrent {
@@ -238,20 +246,21 @@ fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Form
 
 /// Finds downloads by their id, through a map when there are enough of them to be worth making one.
 struct ById<'a> {
-    items: &'a [Download],
+    items: Vec<&'a Download>,
     map: Option<HashMap<DownloadId, &'a Download>>,
 }
 
 impl<'a> ById<'a> {
-    fn new(items: &'a [Download], wanted: usize) -> Self {
-        let map = (wanted > 8).then(|| items.iter().map(|d| (d.id, d)).collect());
+    fn new(items: impl IntoIterator<Item = &'a Download>, wanted: usize) -> Self {
+        let items: Vec<&Download> = items.into_iter().collect();
+        let map = (wanted > 8).then(|| items.iter().map(|d| (d.id, *d)).collect());
         Self { items, map }
     }
 
     fn get(&self, id: DownloadId) -> Option<&'a Download> {
         match &self.map {
             Some(map) => map.get(&id).copied(),
-            None => self.items.iter().find(|d| d.id == id),
+            None => self.items.iter().find(|d| d.id == id).copied(),
         }
     }
 }
@@ -348,6 +357,11 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         share_stop: -1,
         ratio_limit: SharedString::new(),
         extras: ModelRc::default(),
+        between: if d.from_device() { 2 } else { 0 },
+        device: SharedString::new(),
+        send_state: 0,
+        send_error: SharedString::new(),
+        files: 0,
     }
 }
 
@@ -503,6 +517,7 @@ impl Presenter {
             s.items = p.service.downloads();
             s.deleted = p.service.deleted();
         }
+        p.load_sends();
         p.refresh();
         p.requests_changed();
         p.devices_changed();
@@ -599,6 +614,7 @@ impl Presenter {
             s.items = self.service.downloads();
             s.deleted = self.service.deleted();
         }
+        self.load_sends();
         self.requests_changed();
         self.queue_refresh();
     }
@@ -749,16 +765,15 @@ impl Presenter {
         let summary = {
             let s = self.state.borrow();
             let deleted = s.filter.status == StatusFilter::Deleted;
-            let source = if deleted { &s.deleted } else { &s.items };
-            let chosen: Vec<&Download> = source.iter().filter(|d| s.selection.selected.contains(&d.id)).collect();
-            w.set_selection_can_resume(chosen.iter().any(|d| d.status.can_resume()));
-            w.set_selection_can_pause(chosen.iter().any(|d| d.status.can_pause()));
+            let chosen: Vec<&Download> = s.source().filter(|d| s.selection.selected.contains(&d.id)).collect();
+            w.set_selection_can_resume(chosen.iter().any(|d| s.can_resume(d)));
+            w.set_selection_can_pause(chosen.iter().any(|d| s.can_pause(d)));
             w.set_selection_held(
                 chosen
                     .iter()
                     .any(|d| d.status == Status::WaitingNetwork && s.holds.get(&d.id).is_some_and(|h| !h.is_empty())),
             );
-            w.set_selection_can_show(chosen.len() == 1 && has_file(chosen[0]));
+            w.set_selection_can_show(chosen.len() == 1 && (has_file(chosen[0]) || s.send(chosen[0].id).is_some()));
             w.set_selection_all_torrents(!chosen.is_empty() && chosen.iter().all(|d| d.torrent.is_some()));
             let whole = |d: &&Download| is_one_file(d) && !s.missing.contains(&d.id);
             w.set_selection_all_files(!deleted && !chosen.is_empty() && chosen.iter().all(whole));
@@ -769,7 +784,8 @@ impl Presenter {
                 SelectionSummary::default()
             } else {
                 let count = |f: fn(Status) -> bool| {
-                    i32::try_from(chosen.iter().filter(|d| f(d.status)).count()).unwrap_or(i32::MAX)
+                    let counted = chosen.iter().filter(|d| f(d.status) && !is_stopped(d));
+                    i32::try_from(counted.count()).unwrap_or(i32::MAX)
                 };
                 let done: u64 = chosen
                     .iter()
@@ -807,7 +823,7 @@ impl Presenter {
             {
                 let mut guard = self.state.borrow_mut();
                 let s = &mut *guard;
-                s.counts = list::counts(&s.items, &s.undo.hidden);
+                s.counts = list::counts(s.entries(), &s.undo.hidden);
             }
             self.update_taskbar();
             self.paint_status_line();
@@ -825,6 +841,7 @@ impl Presenter {
             ((settings.sort_order, settings.sort_reversed), settings.keep_deleted)
         };
         self.note_holds();
+        self.renew_sends();
         #[cfg(feature = "torrent")]
         self.prepare_torrent_rows();
         let (rows, old, selected, focused, deleted, detail) = {
@@ -952,6 +969,8 @@ impl Presenter {
 
     /// Pauses at once, but first asks about downloads that would lose their progress.
     fn pause(&self, ids: &[DownloadId]) {
+        let (sent, ids) = split(ids);
+        self.pause_sends(&sent);
         let (lossy, lost): (Vec<DownloadId>, u64) = {
             let s = self.state.borrow();
             let lossy: Vec<&Download> = s
@@ -982,7 +1001,9 @@ impl Presenter {
     }
 
     fn resume(&self, ids: &[DownloadId]) {
-        self.service.resume(ids);
+        let (sent, ids) = split(ids);
+        self.resume_sends(&sent);
+        self.service.resume(&ids);
     }
 
     fn restore(&self, ids: Vec<DownloadId>) {
@@ -992,8 +1013,10 @@ impl Presenter {
         });
     }
 
-    fn ask_restart(&self, mut ids: Vec<DownloadId>) {
+    fn ask_restart(&self, ids: Vec<DownloadId>) {
         let Some(w) = self.window() else { return };
+        let (sent, mut ids) = split(&ids);
+        self.repeat_sends(&sent);
         // A device no longer offers what arrived.
         let given = |id| {
             self.download(id)
@@ -1024,8 +1047,13 @@ impl Presenter {
         self.ask_delete_as(ids, None);
     }
 
-    /// Asks before deleting, with `mode` chosen in the dialog, or the usual one from the settings.
+    /// Asks before deleting, with `mode` chosen in the dialog, or the usual one from the settings. What was sent has
+    /// only its record to lose, so that alone needs no question.
     fn ask_delete_as(&self, ids: Vec<DownloadId>, mode: Option<DeleteMode>) {
+        if all_sent(&ids) {
+            self.delete_later(ids);
+            return;
+        }
         let Some(w) = self.window() else { return };
         let mode = match mode.unwrap_or(self.settings.borrow().delete_mode) {
             DeleteMode::Record => 0,
@@ -1033,6 +1061,7 @@ impl Presenter {
             DeleteMode::Files => 2,
         };
         w.set_delete_keeps(self.settings.borrow().keep_deleted);
+        w.set_delete_sent(!split(&ids).0.is_empty());
         w.invoke_open_delete(i32::try_from(ids.len()).unwrap_or(i32::MAX), mode);
         #[cfg(feature = "torrent")]
         self.show_spared_files(&ids);
@@ -1192,6 +1221,10 @@ impl Presenter {
             self.restore(vec![id]);
             return;
         }
+        if let Some(sent) = sent_id(id) {
+            self.send_primary(sent);
+            return;
+        }
         let Some(d) = self.download(id) else { return };
         if d.status == Status::Completed && self.is_missing(id) {
             self.locate(id);
@@ -1213,6 +1246,10 @@ impl Presenter {
             self.restore(vec![id]);
             return;
         }
+        if let Some(sent) = sent_id(id) {
+            self.send_activated(sent);
+            return;
+        }
         let Some(d) = self.download(id) else { return };
         if d.status == Status::Completed && self.is_missing(id) {
             self.locate(id);
@@ -1220,7 +1257,14 @@ impl Presenter {
             && let Some(path) = Self::file_path(&d)
         {
             open_file(&path);
-        } else if let Some(w) = self.window() {
+        } else {
+            self.open_details_of(id);
+        }
+    }
+
+    /// Shows the details, or goes to them when they already show.
+    fn open_details_of(&self, id: DownloadId) {
+        if let Some(w) = self.window() {
             if w.get_details_open() {
                 w.global::<DetailState>().set_focus_wanted(true);
             }
@@ -1231,6 +1275,10 @@ impl Presenter {
     fn row_menu(self: &Rc<Self>, id: DownloadId, action: &str) {
         if self.state.borrow().filter.status == StatusFilter::Deleted {
             self.deleted_menu(id, action);
+            return;
+        }
+        if let Some(sent) = sent_id(id) {
+            self.send_menu(sent, action);
             return;
         }
         let Some(d) = self.download(id) else { return };
@@ -1342,6 +1390,9 @@ impl Presenter {
                 w.set_selected_id(-1);
             }
         }
+        if status == StatusFilter::Deleted {
+            self.leave_sent();
+        }
         self.refresh();
     }
 
@@ -1354,6 +1405,7 @@ impl Presenter {
             bind!(w, on, on_set_torrent_filter, |p, key: SharedString| p
                 .torrent_filter_picked(&key));
         }
+        bind!(w, on, on_set_between, |p, i: i32| p.set_between(i));
         bind!(w, on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
         bind!(w, on, on_list_step, |p,
                                     kind: i32,
@@ -1440,6 +1492,9 @@ impl Presenter {
             }
         });
         bind!(w, &on, on_set_category, |p, c: i32| {
+            if c >= 0 {
+                p.leave_sent();
+            }
             p.state.borrow_mut().filter.category = list::category_at(c);
             if let Some(w) = p.window() {
                 w.set_category_filter(c);
@@ -1489,8 +1544,7 @@ impl Presenter {
                     let ids: Vec<DownloadId> = p
                         .state
                         .borrow()
-                        .items
-                        .iter()
+                        .entries()
                         .filter(|d| d.status == Status::Completed)
                         .map(|d| d.id)
                         .collect();
@@ -1517,11 +1571,10 @@ impl Presenter {
         bind!(st, on, on_act, |p, what: SharedString| p.request_act(&what));
         bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
-        bind!(st, on, on_stop_sent, |p, id: i32| p.stop_sent(id));
-        bind!(st, on, on_send_again, |p, id: i32| p.send_again(id));
         bind!(st, on, on_send_files, |p| p.choose_files_to_send());
-        bind!(st, on, on_blocked_later, |p| p.put_off_blocked());
-        bind!(st, on, on_blocked_allow, |p| p.allow_blocked());
+        let ds = w.global::<crate::DevicesState>();
+        bind!(ds, on, on_blocked_later, |p| p.put_off_blocked());
+        bind!(ds, on, on_blocked_allow, |p| p.allow_blocked());
         bind!(st, on, on_restore, |p, id: i32| p
             .service
             .restore_request(requests::id_of(id)));
@@ -1560,11 +1613,13 @@ impl Presenter {
             if mode == DeleteMode::Record {
                 p.delete_later(ids);
             } else {
+                let (sent, downloads) = split(&ids);
                 if mode == DeleteMode::RecordAndFiles {
                     p.choose_after(&ids);
+                    p.remove_sends(&sent);
                 }
                 let service = p.service.clone();
-                p.rt.spawn(async move { service.delete(&ids, mode).await });
+                p.rt.spawn(async move { service.delete(&downloads, mode).await });
             }
         });
         bind!(w, on, on_system_theme_changed, |p| p.apply_settings());
@@ -1888,6 +1943,11 @@ impl Presenter {
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
+        let sending = w.global::<crate::SendState>();
+        bind!(sending, on, on_tab_picked, |p| p.show_detail());
+        bind!(sending, on, on_copy, |_p, value: SharedString| {
+            crate::clipboard::set_text(&value)
+        });
         bind!(d, on, on_act, |p, action: SharedString| p.detail_action(&action));
         bind!(d, on, on_tab_picked, |p| p.show_detail());
         bind!(d, on, on_sort_parts, |p, column: i32| p.sort_parts(column));

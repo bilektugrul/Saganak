@@ -945,6 +945,11 @@ msgstr "Bunlar Sağanak'tan önce vardı, bu yüzden silinmeyecek:"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
+msgid "What you sent to your devices is only removed from the list; those files are never deleted."
+msgstr "Cihazlarınıza gönderdikleriniz yalnızca listeden kaldırılır; o dosyalar hiçbir zaman silinmez."
+
+#: crates/saganak-desktop/ui/app.slint
+msgctxt "desktop:AppWindow"
 msgid "Deleted records stay in Deleted, where you can restore them."
 msgstr "Silinen kayıtlar Silinenler'de kalır; oradan geri yükleyebilirsiniz."
 
@@ -1591,6 +1596,7 @@ msgstr "Ayrıntıları görmek için bir indirme seçin"
 
 #: crates/saganak-desktop/ui/detail_panel.slint
 #: crates/saganak-desktop/ui/download_row.slint
+#: crates/saganak-desktop/ui/send_detail.slint
 #: crates/saganak-desktop/ui/settings.slint
 #: crates/saganak-desktop/ui/table.slint
 msgctxt "desktop:Percent"
@@ -1629,11 +1635,6 @@ msgstr "Bağlantılar"
 
 #: crates/saganak-desktop/ui/detail_panel.slint
 msgctxt "desktop:Tab"
-msgid "Sources"
-msgstr "Kaynaklar"
-
-#: crates/saganak-desktop/ui/detail_panel.slint
-msgctxt "desktop:Tab"
 msgid "Speed"
 msgstr "Hız"
 
@@ -1641,6 +1642,11 @@ msgstr "Hız"
 msgctxt "desktop:Tab"
 msgid "Log"
 msgstr "Günlük"
+
+#: crates/saganak-desktop/ui/detail_panel.slint
+msgctxt "desktop:Tab"
+msgid "Sources"
+msgstr "Kaynaklar"
 
 #: crates/saganak-desktop/ui/detail_panel.slint
 msgctxt "desktop:Tab"
@@ -2488,6 +2494,111 @@ msgstr "I2P çalışmıyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "Waiting for the device"
+msgstr "Cihaz bekleniyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sending"
+msgstr "Gönderiliyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Rejected"
+msgstr "Reddedildi"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Not answered"
+msgstr "Yanıtlanmadı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Couldn't be sent"
+msgstr "Gönderilemedi"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Paused there"
+msgstr "Orada duraklatıldı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sent"
+msgstr "Gönderildi"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Cancelled"
+msgstr "İptal edildi"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Waiting for approval"
+msgstr "Onay bekliyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "It is offered as soon as the device can be reached."
+msgstr "Cihaza ulaşılır ulaşılmaz sunulur."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device went away; it continues when it is back."
+msgstr "Cihazın bağlantısı kesildi; geri gelince sürer."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sending files isn't allowed on this network; it continues on one where it is."
+msgstr "Bu ağda dosya göndermeye izin verilmiyor; izin verilen bir ağda sürer."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "It couldn't be saved there; there may be no room."
+msgstr "Orada kaydedilemedi; yer kalmamış olabilir."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The file changed while it was sent."
+msgstr "Dosya gönderilirken değişti."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The file can no longer be read."
+msgstr "Dosya artık okunamıyor."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "It was cancelled there."
+msgstr "Orada iptal edildi."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "Sağanak there can't receive files; update it."
+msgstr "Oradaki Sağanak dosya alamıyor; güncelleyin."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The devices are no longer paired."
+msgstr "Cihazlar artık eşleştirilmiş değil."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device couldn't be reached for a week."
+msgstr "Cihaza bir hafta boyunca ulaşılamadı."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device has another version of Sağanak."
+msgstr "Cihazda Sağanak'ın başka bir sürümü var."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
+msgid "The device didn't take it."
+msgstr "Cihaz kabul etmedi."
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "Network error; retry limit reached"
 msgstr "Ağ hatası; yeniden deneme sınırı aşıldı"
 
@@ -2645,6 +2756,16 @@ msgstr "Cihaz bekleniyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "Receiving"
+msgstr "Alınıyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Received"
+msgstr "Alındı"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Sharing waits: {}"
 msgstr "Paylaşım bekliyor: {}"
 
@@ -2690,6 +2811,31 @@ msgstr "{} tarihinde silindi"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Resume"
+msgstr "Devam et"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Send again"
+msgstr "Yeniden gönder"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "Cancel sending"
+msgstr "Göndermeyi iptal et"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Restore"
 msgstr "Geri yükle"
 
@@ -2700,23 +2846,8 @@ msgstr "Dosyayı bul"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
-msgid "Show in folder"
-msgstr "Klasörde göster"
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
 msgid "Stop recording"
 msgstr "Kaydı durdur"
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
-msgid "Pause"
-msgstr "Duraklat"
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
-msgid "Resume"
-msgstr "Devam et"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -2739,6 +2870,36 @@ msgstr "Sonra"
 msgctxt "desktop:DownloadsPane"
 msgid "Review"
 msgstr "İncele"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "{} can't reach this computer"
+msgstr "{} bu bilgisayara bağlanamıyor"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Windows Firewall may be blocking it."
+msgstr "Windows güvenlik duvarı engelliyor olabilir."
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Allow…"
+msgstr "İzin ver…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "{} can't be reached"
+msgstr "{} cihazına ulaşılamıyor"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
+msgstr "İki cihaz aynı Wi-Fi'da ve Sağanak orada açık olmalı. Misafir ağları cihazları birbirinden ayırabilir."
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Close"
+msgstr "Kapat"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -2989,6 +3150,46 @@ msgstr "En alta"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Open"
+msgstr "Aç"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Resume"
+msgstr "Devam et"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Send again"
+msgstr "Yeniden gönder"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Cancel sending"
+msgstr "Göndermeyi iptal et"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Details"
+msgstr "Ayrıntılar"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Remove from list"
+msgstr "Listeden kaldır"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Restore"
 msgstr "Geri yükle"
 
@@ -3001,16 +3202,6 @@ msgstr "Bağlantıları kopyala"
 msgctxt "desktop:DownloadsPane"
 msgid "Delete for good"
 msgstr "Kalıcı olarak sil"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Resume"
-msgstr "Devam et"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Pause"
-msgstr "Duraklat"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3074,23 +3265,8 @@ msgstr "Kaynak sayfayı aç"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
-msgid "Show in folder"
-msgstr "Klasörde göster"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
 msgid "Find the file"
 msgstr "Dosyayı bul"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Details"
-msgstr "Ayrıntılar"
-
-#: crates/saganak-desktop/ui/downloads.slint
-msgctxt "desktop:DownloadsPane"
-msgid "Open"
-msgstr "Aç"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3745,56 +3921,6 @@ msgstr "Yanıtlanmadı"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
-msgid "The device went away; continues when it is back"
-msgstr "Cihaz uzaklaştı, geri gelince sürer"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Paused there"
-msgstr "Orada duraklatıldı"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Sending files isn't allowed on this network; continues on one where it is"
-msgstr "Bu ağda dosya göndermeye izin yok, izin verilen ağda sürer"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Sent"
-msgstr "Gönderildi"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Stopped"
-msgstr "Durduruldu"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Couldn't send: it couldn't be saved there, there may be no room"
-msgstr "Gönderilemedi: orada kaydedilemedi, yer kalmamış olabilir"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Couldn't send: the file changed while it was sent"
-msgstr "Gönderilemedi: dosya gönderilirken değişti"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Couldn't send: the file can no longer be read"
-msgstr "Gönderilemedi: dosya artık okunamıyor"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Cancelled there"
-msgstr "Orada iptal edildi"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Not sent: Sağanak there can't receive files; update it"
-msgstr "Gönderilmedi: oradaki Sağanak dosya alamıyor, güncelleyin"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
 msgid "Not sent: the devices are no longer paired"
 msgstr "Gönderilmedi: cihazlar artık eşleşmiş değil"
 
@@ -3815,18 +3941,6 @@ msgstr "Gönderilmedi: cihaz kabul etmedi"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:SentItem"
-msgid "{} left"
-msgstr "{} kaldı"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "and {n} more file"
-msgid_plural "and {n} more files"
-msgstr[0] "ve {n} dosya daha"
-msgstr[1] "ve {n} dosya daha"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
 msgid "Try now"
 msgstr "Şimdi dene"
 
@@ -3834,16 +3948,6 @@ msgstr "Şimdi dene"
 msgctxt "desktop:SentItem"
 msgid "Cancel"
 msgstr "İptal"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Stop"
-msgstr "Durdur"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:SentItem"
-msgid "Send again"
-msgstr "Yeniden gönder"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestTable"
@@ -3909,8 +4013,8 @@ msgstr "Yerel ağ"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestHistory"
-msgid "Sent to your devices"
-msgstr "Cihazlarınıza gönderilenler"
+msgid "Links sent to your devices"
+msgstr "Cihazlarınıza gönderilen bağlantılar"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestHistory"
@@ -3949,13 +4053,18 @@ msgstr "Kuyruğa kabul et"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestBar"
-msgid "Sent and answered"
-msgstr "Gönderilenler"
+msgid "Sent links and answered requests"
+msgstr "Gönderilen bağlantılar ve yanıtlananlar"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestBar"
 msgid "Send files…"
 msgstr "Dosya gönder…"
+
+#: crates/saganak-desktop/ui/requests.slint
+msgctxt "desktop:RequestBar"
+msgid "Sent and answered"
+msgstr "Gönderilenler"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestBar"
@@ -3999,41 +4108,6 @@ msgstr "Duraklatılmış ekle"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "{} can't reach this computer"
-msgstr "{} bu bilgisayara bağlanamıyor"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Windows Firewall may be blocking it."
-msgstr "Windows güvenlik duvarı engelliyor olabilir."
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Later"
-msgstr "Sonra"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Allow…"
-msgstr "İzin ver…"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "{} can't be reached"
-msgstr "{} cihazına ulaşılamıyor"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
-msgstr "İki cihaz aynı Wi-Fi'da ve Sağanak orada açık olmalı. Misafir ağları cihazları birbirinden ayırabilir."
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
-msgid "Close"
-msgstr "Kapat"
-
-#: crates/saganak-desktop/ui/requests.slint
-msgctxt "desktop:RequestsPane"
 msgid "No requests waiting"
 msgstr "Bekleyen istek yok"
 
@@ -4049,8 +4123,8 @@ msgstr "Henüz gönderilen ya da yanıtlanan yok"
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
-msgid "What you send to your devices, and the requests you answered, show up here."
-msgstr "Cihazlarınıza gönderdikleriniz ve yanıtladığınız istekler burada görünür."
+msgid "The links you send to your devices, and the requests you answered, show up here. Files you send are in the download list."
+msgstr "Cihazlarınıza gönderdiğiniz bağlantılar ve yanıtladığınız istekler burada görünür. Gönderdiğiniz dosyalar indirme listesindedir."
 
 #: crates/saganak-desktop/ui/requests.slint
 msgctxt "desktop:RequestsPane"
@@ -4096,6 +4170,125 @@ msgstr "Tümünü bir klasöre kabul et…"
 msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr "Tümünü reddet"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Status"
+msgstr "Durum"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Device"
+msgstr "Cihaz"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{} · over the local network, encrypted"
+msgstr "{} · yerel ağdan, şifreli"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{n} was sent"
+msgid_plural "{n} were sent"
+msgstr[0] "{n} tanesi gönderildi"
+msgstr[1] "{n} tanesi gönderildi"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Added"
+msgstr "Eklendi"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Note"
+msgstr "Not"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "This computer has to stay on until everything is sent."
+msgstr "Aktarım bitene kadar bu bilgisayar açık kalmalı."
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "Sent {}"
+msgstr "Gönderilen {}"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendGeneralTab"
+msgid "{} left"
+msgstr "{} kaldı"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Sending"
+msgstr "Gönderiliyor"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Paused there"
+msgstr "Orada duraklatıldı"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Couldn't be saved there"
+msgstr "Orada kaydedilemedi"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Sent"
+msgstr "Gönderildi"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Cancelled there"
+msgstr "Orada iptal edildi"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Couldn't be read"
+msgstr "Okunamadı"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:FileLine"
+msgid "Queued"
+msgstr "Sırada"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Name"
+msgstr "Ad"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Progress"
+msgstr "İlerleme"
+
+#: crates/saganak-desktop/ui/send_detail.slint
+msgctxt "desktop:SendFilesTab"
+msgid "Status"
+msgstr "Durum"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsState"
@@ -7215,6 +7408,21 @@ msgstr "Ana kuyruk"
 
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideBar"
+msgid "Between devices"
+msgstr "Cihazlar arası"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Sent"
+msgstr "Gönderilenler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Received"
+msgstr "Alınanlar"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
 msgid "Torrents"
 msgstr "Torrentler"
 
@@ -10091,6 +10299,24 @@ msgstr "Klasörler gönderilemez, listeye alınmadı"
 
 #. The number is { $a2 }.
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_name"
+msgid "{ $a1 } and { $a2 } more file"
+msgid_plural "{ $a1 } and { $a2 } more files"
+msgstr[0] "{ $a1 } ve { $a2 } dosya daha"
+msgstr[1] "{ $a1 } ve { $a2 } dosya daha"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:between_sent"
+msgid "Sent"
+msgstr "Gönderilenler"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:between_received"
+msgid "Received"
+msgstr "Alınanlar"
+
+#. The number is { $a2 }.
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:send_on_way"
 msgid "Sending { $a2 } file to { $a1 }"
 msgid_plural "Sending { $a2 } files to { $a1 }"
@@ -10125,6 +10351,14 @@ msgid "{ $a1 } download"
 msgid_plural "{ $a1 } downloads"
 msgstr[0] "{ $a1 } indirme"
 msgstr[1] "{ $a1 } indirme"
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_items"
+msgid "{ $a1 } item"
+msgid_plural "{ $a1 } items"
+msgstr[0] "{ $a1 } kayıt"
+msgstr[1] "{ $a1 } kayıt"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:status_active"
@@ -20383,6 +20617,92 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "The device went away; continues when it is back"
+#~ msgstr "Cihaz uzaklaştı, geri gelince sürer"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Paused there"
+#~ msgstr "Orada duraklatıldı"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Sending files isn't allowed on this network; continues on one where it is"
+#~ msgstr "Bu ağda dosya göndermeye izin yok, izin verilen ağda sürer"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Sent"
+#~ msgstr "Gönderildi"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Stopped"
+#~ msgstr "Durduruldu"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Couldn't send: it couldn't be saved there, there may be no room"
+#~ msgstr "Gönderilemedi: orada kaydedilemedi, yer kalmamış olabilir"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Couldn't send: the file changed while it was sent"
+#~ msgstr "Gönderilemedi: dosya gönderilirken değişti"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Couldn't send: the file can no longer be read"
+#~ msgstr "Gönderilemedi: dosya artık okunamıyor"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Cancelled there"
+#~ msgstr "Orada iptal edildi"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Not sent: Sağanak there can't receive files; update it"
+#~ msgstr "Gönderilmedi: oradaki Sağanak dosya alamıyor, güncelleyin"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "{} left"
+#~ msgstr "{} kaldı"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "and {n} more file"
+#~ msgid_plural "and {n} more files"
+#~ msgstr[0] "ve {n} dosya daha"
+#~ msgstr[1] "ve {n} dosya daha"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Stop"
+#~ msgstr "Durdur"
+
+#~ msgctxt "desktop:SentItem"
+#~ msgid "Send again"
+#~ msgstr "Yeniden gönder"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "{} can't reach this computer"
+#~ msgstr "{} bu bilgisayara bağlanamıyor"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Windows Firewall may be blocking it."
+#~ msgstr "Windows güvenlik duvarı engelliyor olabilir."
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Later"
+#~ msgstr "Sonra"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Allow…"
+#~ msgstr "İzin ver…"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "{} can't be reached"
+#~ msgstr "{} cihazına ulaşılamıyor"
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Both devices must be on the same Wi-Fi with Sağanak open. Guest networks may keep devices apart."
+#~ msgstr "İki cihaz aynı Wi-Fi'da ve Sağanak orada açık olmalı. Misafir ağları cihazları birbirinden ayırabilir."
+
+#~ msgctxt "desktop:RequestsPane"
+#~ msgid "Close"
+#~ msgstr "Kapat"
 
 #~ msgctxt "desktop:SendFilesBox"
 #~ msgid "Send files"
