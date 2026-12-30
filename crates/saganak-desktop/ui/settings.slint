@@ -3042,9 +3042,9 @@ component Remote inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "remote-explorer-entry";
         title: @tr("Files between your devices");
         if SettingsState.platform == "Windows": ToggleRow {
-            anchor: "remote-explorer-entry";
             title: @tr("Show in the right-click menu of files");
             description: @tr("Adds \"Send to a device with Sağanak\" in Explorer. In Windows 11 it is under \"Show more options\".");
             checked: SettingsState.explorer-entry;
