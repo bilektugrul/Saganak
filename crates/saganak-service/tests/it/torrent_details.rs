@@ -306,7 +306,7 @@ async fn a_paused_torrent_is_paused_again_after_its_check() {
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, slow(300_000)).await;
     let id = app.run(&swarm).await;
-    app.wait_for(id, "some data", |d| d.downloaded_bytes > 100_000).await;
+    app.wait_for(id, "some data", |_| app.arrived(id) > 200_000).await;
     app.service.pause(&[id]);
     app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
     app.service.recheck_torrents(&[id]).await;
@@ -335,7 +335,7 @@ async fn peers_are_added_by_hand_and_banned() {
         (report.added, report.bad.as_slice()),
         (1, ["nonsense".to_owned()].as_slice())
     );
-    app.wait_for(id, "data", |d| d.downloaded_bytes > 0).await;
+    app.wait_for(id, "data", |_| app.arrived(id) > 200_000).await;
     let peers = app.service.torrent_peers(id).await;
     assert_eq!(peers.len(), 1);
     assert_eq!(peers[0].addr, seeder.to_string());
@@ -346,11 +346,12 @@ async fn peers_are_added_by_hand_and_banned() {
     assert_eq!(refused, texts[..1]);
     tokio::time::sleep(Duration::from_secs(4)).await;
     assert_eq!(app.service.torrent_peers(id).await, []);
+    app.wait_for(id, "back without peers", |_| app.arrived(id) > 0).await;
+    let had = app.arrived(id);
     app.service.unban_peers(&[seeder.ip()]);
     app.wait_for(id, "running again", |d| d.status == Status::Downloading)
         .await;
-    let had = app.get(id).unwrap().downloaded_bytes;
-    app.wait_for(id, "more data", |d| d.downloaded_bytes > had).await;
+    app.wait_for(id, "more data", |_| app.arrived(id) > had).await;
     app.service.shutdown().await;
     swarm.stop();
 }

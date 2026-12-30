@@ -228,7 +228,7 @@ async fn reopened_with_other_names(dir: &std::path::Path, swarm: &Swarm, part: b
     };
     let app = open(dir, Some(&named(part)), true);
     let id = app.run(swarm).await;
-    app.wait_for(id, "downloading", |d| d.downloaded_bytes > 500_000).await;
+    app.wait_for(id, "downloading", |_| app.arrived(id) > 1_000_000).await;
     app.service.pause(&[id]);
     app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
     app.service.shutdown().await;
@@ -323,9 +323,9 @@ async fn the_engine_stops_after_the_last_torrent() {
 async fn a_privacy_change_restarts_the_engine_and_the_torrent_goes_on() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
-    let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(400_000)).await;
+    let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, limited(800_000)).await;
     let id = app.run(&swarm).await;
-    app.wait_for(id, "downloading", |d| d.downloaded_bytes > 500_000).await;
+    app.wait_for(id, "downloading", |_| app.arrived(id) > 2_000_000).await;
     let mut engine = app.service.torrent_engine();
     assert_eq!(engine.borrow().listen, None);
     let checked = app.disk.checked();

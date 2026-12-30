@@ -315,6 +315,11 @@ impl App {
         self.service.downloads().into_iter().find(|d| d.id == id)
     }
 
+    /// What a running torrent has now; its row in the list follows only every few seconds.
+    pub fn arrived(&self, id: DownloadId) -> u64 {
+        self.service.live().borrow().get(&id).map_or(0, |l| l.downloaded)
+    }
+
     pub async fn wait_for(&self, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
         self.wait_within(id, what, Duration::from_secs(60), done).await
     }
