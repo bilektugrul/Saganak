@@ -828,7 +828,7 @@ impl Presenter {
     pub(super) fn pick_offer_folder(&self) {
         let Some(w) = own::<RequestsWindow>() else { return };
         let dialog = rfd::AsyncFileDialog::new().set_directory(self.adding.default_dir());
-        pick(w.window(), dialog, Ask::Folder, |p, dir| {
+        pick(w.window(), dialog, Ask::Folder, |_, dir| {
             if let Some(w) = own::<RequestsWindow>() {
                 RequestsState::get(&w).set_options_folder(dir.display().to_string().into());
             }
