@@ -53,7 +53,12 @@ function Install-Msi($msi) {
 
 function Get-Icons {
     $shell = New-Object -ComObject WScript.Shell
-    foreach ($link in $links) { $shell.CreateShortcut($link).IconLocation }
+    # It can't open a name with letters outside the system's code page.
+    $copy = "$root\target\link.lnk"
+    foreach ($link in $links) {
+        Copy-Item $link $copy -Force
+        $shell.CreateShortcut($copy).IconLocation
+    }
 }
 
 function Get-Marks {
