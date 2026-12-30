@@ -237,7 +237,7 @@ async fn reopened_with_other_names(dir: &std::path::Path, swarm: &Swarm, part: b
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_changed_working_name_keeps_what_was_fetched() {
-    for part in [true, false] {
+    let renamed = async |part: bool| {
         let dir = saganak_tempdir::tempdir().unwrap();
         let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(400_000)).await;
         let (app, id) = reopened_with_other_names(dir.path(), &swarm, part).await;
@@ -250,7 +250,8 @@ async fn a_changed_working_name_keeps_what_was_fetched() {
         assert_eq!(std::fs::read(folder.join("a.bin")).unwrap(), swarm.content.bytes_of(0));
         assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
         swarm.stop();
-    }
+    };
+    tokio::join!(renamed(true), renamed(false));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

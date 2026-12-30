@@ -109,14 +109,15 @@ async fn told(settings: Settings) -> (Option<String>, String) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn anonymous_mode_does_not_name_the_app() {
-    let (agent, peer_id) = told(quiet_settings()).await;
-    assert!(agent.is_some());
-    assert_eq!(peer_id, "-SG");
     let anonymous = Settings {
         torrent_anonymous: true,
         ..quiet_settings()
     };
-    let (agent, peer_id) = told(anonymous).await;
+    let (named, nameless) = tokio::join!(told(quiet_settings()), told(anonymous));
+    let (agent, peer_id) = named;
+    assert!(agent.is_some());
+    assert_eq!(peer_id, "-SG");
+    let (agent, peer_id) = nameless;
     assert_eq!(agent, None);
     assert_ne!(peer_id, "-SG");
 }
