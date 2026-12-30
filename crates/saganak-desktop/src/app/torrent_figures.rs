@@ -18,7 +18,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 use super::details::show_cells;
 use super::facts::{self, Flow, Moving, Peers};
-use super::piece_image::{self, Colors};
+use super::piece_image::{self, Colors, Room};
 use super::torrent_settings::{ratio_from, ratio_shown};
 use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
 use super::{Presenter, keep_rows, later};
@@ -530,10 +530,20 @@ impl Presenter {
             &whole
         };
         show_piece_map(w, map);
+        self.tabs.borrow_mut().pieces = Some(map.clone());
         let st = w.global::<TorrentTabsState>();
         let size = format::bytes(u64::from(spec.piece_length), self.decimal());
         let line = texts().get("torrent_pieces_line", &[&piece_image::count(map), &map.total, &size]);
         st.set_pieces_line(line.into());
+    }
+
+    /// The Pieces tab opened or got another size.
+    pub(super) fn redraw_pieces(&self) {
+        if let Some(w) = self.window()
+            && let Some(map) = &self.tabs.borrow().pieces
+        {
+            show_piece_map(&w, map);
+        }
     }
 
     fn show_sharing(&self, st: &TorrentTabsState<'_>, s: Option<&SharingState>) {
@@ -846,10 +856,24 @@ pub fn show_piece_bar(w: &AppWindow, map: Option<&PieceMap>) {
 }
 
 pub fn show_piece_map(w: &AppWindow, map: &PieceMap) {
-    let image = piece_image::draw(map, piece_colors(w));
     let st = w.global::<TorrentTabsState>();
+    let scale = w.window().scale_factor();
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let pixels = |length: f32| (length * scale).max(0.0) as usize;
+    let room = Room {
+        width: pixels(st.get_pieces_room_width()),
+        height: pixels(st.get_pieces_room_height()),
+        scale,
+    };
+    // The tab isn't on screen yet; it asks once it is.
+    if room.width == 0 {
+        return;
+    }
+    let image = piece_image::draw(map, piece_colors(w), room);
     #[allow(clippy::cast_precision_loss)]
-    st.set_pieces_aspect(image.height() as f32 / image.width().max(1) as f32);
+    let length = |pixels: u32| pixels as f32 / scale;
+    st.set_pieces_width(length(image.width()));
+    st.set_pieces_height(length(image.height()));
     st.set_pieces(slint::Image::from_rgb8(image));
 }
 

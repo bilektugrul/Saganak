@@ -2,6 +2,7 @@
 
 use saganak_domain::download::{Download, DownloadId};
 use saganak_service::torrent::{DetailTab, TorrentSubscription};
+use saganak_torrent::details::PieceMap;
 use slint::ComponentHandle;
 
 use super::Presenter;
@@ -24,6 +25,8 @@ pub struct Tabs {
     _watching: Option<TorrentSubscription>,
     pub files: Option<FilesTab>,
     pub asking: Asking,
+    /// What the Pieces tab showed last.
+    pub pieces: Option<PieceMap>,
 }
 
 impl Tabs {

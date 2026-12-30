@@ -73,7 +73,12 @@ export global TorrentTabsState {
     callback peer-chosen(int);
 
     in property <image> pieces;
-    in property <float> pieces-aspect: 1;
+    in property <length> pieces-width;
+    in property <length> pieces-height;
+    /// What the picture is drawn for.
+    in-out property <length> pieces-room-width;
+    in-out property <length> pieces-room-height;
+    callback pieces-room-changed();
     in property <string> pieces-line;
 
     in property <string> uploaded;
@@ -358,12 +363,24 @@ export component PeersTab inherits VerticalLayout {
 component Legend inherits HorizontalLayout {
     in property <string> text;
     in property <color> tint;
+    horizontal-stretch: 0;
     spacing: 6px;
     Rectangle { width: 12px; height: 12px; y: (parent.height - self.height) / 2; border-radius: 2px; background: root.tint; }
     Small { text: root.text; }
 }
 
 export component PiecesTab inherits ScrollView {
+    // Of the whole tab, as the scrollbar comes and goes with the picture.
+    property <length> room-width: root.width - 32px;
+    property <length> room-height: root.height - 36px - legend.preferred-height;
+    function measure() {
+        TorrentTabsState.pieces-room-width = root.room-width;
+        TorrentTabsState.pieces-room-height = root.room-height;
+        TorrentTabsState.pieces-room-changed();
+    }
+    init => { root.measure(); }
+    changed room-width => { root.measure(); }
+    changed room-height => { root.measure(); }
     horizontal-scrollbar-policy: always-off;
     content-width: self.visible-width;
     content-height: body.preferred-height;
@@ -372,7 +389,7 @@ export component PiecesTab inherits ScrollView {
         padding: 16px;
         padding-top: 10px;
         spacing: 10px;
-        HorizontalLayout {
+        legend := HorizontalLayout {
             spacing: 16px;
             Text { horizontal-stretch: 1; min-width: 0px; text: TorrentTabsState.pieces-line; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
             Legend { text: @tr("Here"); tint: Theme.primary; }
@@ -381,10 +398,11 @@ export component PiecesTab inherits ScrollView {
             Legend { text: @tr("Missing"); tint: Theme.surface-container-highest; }
         }
         Image {
-            width: root.visible-width - 32px;
-            height: self.width * TorrentTabsState.pieces-aspect;
+            width: TorrentTabsState.pieces-width;
+            height: TorrentTabsState.pieces-height;
             source: TorrentTabsState.pieces;
             image-fit: fill;
+            image-rendering: pixelated;
         }
     }
 }

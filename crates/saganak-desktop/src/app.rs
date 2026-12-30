@@ -1721,6 +1721,7 @@ impl Presenter {
         bind!(t, on, on_sort_trackers, |p, column: i32| p
             .sort_torrent_trackers(column));
         bind!(t, on, on_sort_peers, |p, column: i32| p.sort_torrent_peers(column));
+        bind!(t, on, on_pieces_room_changed, |_p| later(|p| p.redraw_pieces()));
         bind!(t, on, on_announce, |p| p.torrent_announce());
         bind!(t, on, on_edit_trackers, |p| p.torrent_edit_trackers());
         bind!(t, on, on_add_trackers, |p| p.torrent_add_trackers());

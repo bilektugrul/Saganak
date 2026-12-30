@@ -428,10 +428,19 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(last_title(window, &asked), 8, "what the peers were sent");
     check_spoken_peers(app, window);
 
-    crate::app::show_piece_map(app, &piece_map());
     st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());
     t.set_tab(4);
-    save(window, "detail-torrent-pieces.png", 1180, 760);
+    for (name, width, height) in [
+        ("detail-torrent-pieces-wide.png", 1900, 1100),
+        ("detail-torrent-pieces.png", 1180, 760),
+    ] {
+        window.set_size(slint::PhysicalSize::new(width, height));
+        super::render(window, width, height);
+        crate::app::show_piece_map(app, &piece_map());
+        let (wide, room) = (st.get_pieces_width(), st.get_pieces_room_width());
+        assert!(room > 0.0 && wide > room - 14.0 && wide <= room, "{wide} of {room} px");
+        save(window, name, width, height);
+    }
 
     st.set_uploaded("3.00 GB".into());
     st.set_ratio("0.37".into());
