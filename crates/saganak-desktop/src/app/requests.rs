@@ -14,7 +14,7 @@ use saganak_service::{AcceptHow, AcceptQueue, Accepted, OfferedFile, RequestPayl
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 
 use super::pick::{Ask, pick};
-use super::undo::SnackAction;
+use super::undo::{SnackAction, WAIT};
 use super::{Presenter, keep_rows, later};
 use crate::adding::{Request, now_ms};
 use crate::calendar::{self, Names};
@@ -77,6 +77,19 @@ struct Page {
     options: Option<(RequestId, Option<PathBuf>)>,
 }
 
+/// What the page tells about the last answer.
+#[derive(Default)]
+struct Notice {
+    text: String,
+    /// The rejected requests that Undo brings back.
+    undo: Vec<RequestId>,
+    timer: Option<slint::Timer>,
+}
+
+fn can_undo() -> bool {
+    NOTICE.with_borrow(|n| !n.undo.is_empty())
+}
+
 /// How long the free space that was read is good for.
 const PLACE_KEPT: Duration = Duration::from_secs(10);
 
@@ -90,6 +103,7 @@ fn guarded(since: Option<Instant>, now: Instant) -> bool {
 
 thread_local! {
     static PAGE: RefCell<Page> = RefCell::default();
+    static NOTICE: RefCell<Notice> = RefCell::default();
 }
 
 fn ui_id(id: RequestId) -> i32 {
@@ -311,8 +325,68 @@ impl Presenter {
             w.invoke_restore_focus();
         }
         self.paint_status_line();
-        if order.is_empty() && PAGE.with_borrow_mut(|p| std::mem::take(&mut p.go_back)) && w.get_section() == 4 {
+        let leaves = order.is_empty() && !can_undo();
+        if leaves && PAGE.with_borrow_mut(|p| std::mem::take(&mut p.go_back)) && w.get_section() == 4 {
             w.set_section(0);
+            self.pass_notice_on();
+        }
+    }
+
+    /// Says what became of an answer, with Undo for the requests in `undo`.
+    fn note(&self, text: String, undo: Vec<RequestId>) {
+        let shown = self.window().filter(|w| w.get_section() == 4);
+        let Some(w) = shown else {
+            self.tell_in_main(&text);
+            return;
+        };
+        let st = RequestsState::get(&w);
+        st.set_notice(text.as_str().into());
+        st.set_notice_action(if undo.is_empty() {
+            SharedString::new()
+        } else {
+            texts().get("snack_undo", &[]).into()
+        });
+        st.set_notice_shown(true);
+        let timer = slint::Timer::default();
+        timer.start(slint::TimerMode::SingleShot, WAIT, || later(|p| p.note_over()));
+        NOTICE.with_borrow_mut(|n| {
+            n.text = text;
+            n.undo = undo;
+            n.timer = Some(timer);
+        });
+    }
+
+    fn take_notice(&self) -> Notice {
+        if let Some(w) = self.window() {
+            RequestsState::get(&w).set_notice_shown(false);
+        }
+        NOTICE.take()
+    }
+
+    fn note_over(&self) {
+        self.take_notice();
+        self.requests_changed();
+    }
+
+    pub(super) fn undo_notice(&self) {
+        for id in self.take_notice().undo {
+            self.service.restore_request(id);
+        }
+    }
+
+    /// Tells in the main window what the page was still telling as it went.
+    fn pass_notice_on(&self) {
+        let notice = self.take_notice();
+        if !notice.text.is_empty() && notice.undo.is_empty() {
+            self.tell_in_main(&notice.text);
+        }
+    }
+
+    /// Says it there unless a delete waits behind its Undo, which another message would carry out.
+    fn tell_in_main(&self, text: &str) {
+        let free = self.state.borrow().snack != SnackAction::Delete;
+        if free && super::desktop::shown() {
+            self.snack(text, SnackAction::None);
         }
     }
 
@@ -555,11 +629,11 @@ impl Presenter {
             self.request_options(*id);
         } else if !done.choose.is_empty() {
             let text = texts().get("req_accepted_choose", &[&done.accepted, &done.choose.len()]);
-            self.snack(&text, SnackAction::None);
+            self.note(text, Vec::new());
         } else if let Some((_, more)) = done.no_room.first() {
-            self.snack(&texts().get("req_no_room", &[&self.bytes(*more)]), SnackAction::None);
+            self.note(texts().get("req_no_room", &[&self.bytes(*more)]), Vec::new());
         } else if done.accepted > 0 {
-            self.snack(&texts().get("req_accepted", &[&done.accepted]), SnackAction::None);
+            self.note(texts().get("req_accepted", &[&done.accepted]), Vec::new());
         }
     }
 
@@ -636,7 +710,7 @@ impl Presenter {
     pub(super) fn reject(&self, ids: Vec<RequestId>) {
         let rejected = self.service.reject_requests(&ids);
         if rejected > 0 {
-            self.snack(&texts().get("req_rejected", &[&rejected]), SnackAction::Requests(ids));
+            self.note(texts().get("req_rejected", &[&rejected]), ids);
         }
     }
 
@@ -654,10 +728,10 @@ impl Presenter {
         }
     }
 
-    /// Brings back what the snackbar offers, or the last request rejected a short while ago.
+    /// Brings back what the page offers, or the last request rejected a short while ago.
     fn undo_request(&self) {
-        if self.state.borrow().snack != SnackAction::None {
-            self.undo_snack();
+        if can_undo() {
+            self.undo_notice();
             return;
         }
         let now = now_ms();

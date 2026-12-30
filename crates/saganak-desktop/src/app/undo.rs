@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId};
-use saganak_domain::requests::RequestId;
 use saganak_domain::settings::DeleteMode;
 use saganak_i18n::texts;
 use saganak_service::LiveStats;
@@ -15,7 +14,7 @@ use super::Presenter;
 use crate::list::loses_progress_on_pause;
 use crate::list::sends::split;
 
-const WAIT: Duration = Duration::from_secs(6);
+pub(super) const WAIT: Duration = Duration::from_secs(6);
 
 /// What the snackbar's Undo brings back.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -23,8 +22,6 @@ pub enum SnackAction {
     #[default]
     None,
     Delete,
-    /// These rejected requests wait again.
-    Requests(Vec<RequestId>),
 }
 
 #[derive(Default)]
@@ -131,16 +128,8 @@ impl Presenter {
     }
 
     pub(super) fn undo_snack(&self) {
-        let action = self.state.borrow().snack.clone();
-        match action {
-            SnackAction::None => {}
-            SnackAction::Delete => self.undo_delete(),
-            SnackAction::Requests(ids) => {
-                for id in ids {
-                    self.service.restore_request(id);
-                }
-                self.hide_snack();
-            }
+        if self.state.borrow().snack == SnackAction::Delete {
+            self.undo_delete();
         }
     }
 

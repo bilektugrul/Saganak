@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry, DialogBox, Dropdown, CheckRow } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, ContextMenu, MenuEntry, DialogBox, Dropdown, CheckRow, Snackbar } from "components.slint";
 import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
 import { LabelColumn, FormRow } from "form.slint";
 import { Labels } from "download_row.slint";
@@ -87,6 +87,11 @@ export global RequestsState {
     in-out property <bool> history;
     /// Goes up when a key asks for the menu of the chosen ones.
     in-out property <int> menu-asked;
+    /// What became of the last answer, and what takes it back.
+    in property <string> notice;
+    in property <string> notice-action;
+    in property <bool> notice-shown;
+    callback notice-clicked();
 
     callback clicked(int, /* ctrl */ bool, /* shift */ bool);
     /// Does something with the chosen ones: accept, reject, options, browser, or the way to accept them.
@@ -547,6 +552,14 @@ export component RequestsPane inherits Rectangle {
                 visible: self.height > 0px;
             }
             if RequestsState.history: RequestHistory { }
+            if RequestsState.notice-shown: Snackbar {
+                x: (parent.width - self.width) / 2;
+                y: facts.y - self.height - 16px;
+                width: min(560px, parent.width - 32px);
+                text: RequestsState.notice;
+                action: RequestsState.notice-action;
+                action-clicked => { RequestsState.notice-clicked(); }
+            }
         }
     }
     more := ContextMenu {

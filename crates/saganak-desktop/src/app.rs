@@ -1595,6 +1595,7 @@ impl Presenter {
         bind!(st, on, on_key, |p, key: SharedString| p.request_key(&key));
         bind!(st, on, on_options_pick_folder, |p| p.pick_offer_folder());
         bind!(st, on, on_options_accept, |p| p.accept_offer());
+        bind!(st, on, on_notice_clicked, |p| p.undo_notice());
     }
 
     fn connect_send_files(st: &crate::SendFilesState<'_>, on: &On) {
