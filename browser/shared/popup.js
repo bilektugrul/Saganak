@@ -387,7 +387,7 @@ function renderSelection() {
   const total = picked.reduce((s, e) => s + (chosen(e).size > 0 ? chosen(e).size : 0), 0);
   $("all").checked = visible.length > 0 && picked.length === visible.length;
   $("all").indeterminate = picked.length > 0 && picked.length < visible.length;
-  $("all").disabled = visible.length === 0;
+  $("all").hidden = visible.length === 0;
   $("summary").textContent = picked.length ? i18n("countSelected", picked.length, visible.length)
     : visible.length ? `${i18n("countItems", visible.length)} · ${i18n("selectHint")}` : i18n("countItems", 0);
   $("selinfo").textContent = picked.length && total ? formatBytes(total) : "";
