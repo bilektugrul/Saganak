@@ -282,7 +282,7 @@ async fn nothing_is_joined_or_saved_after_a_download_stopped() {
     let media = f.media("/stop/list.txt").await;
     f.server.route("/stop/", |path, file| Reply {
         delay: match path {
-            "/stop/seg0.ts" => Duration::from_millis(300),
+            "/stop/seg0.ts" => Duration::ZERO,
             "/stop/seg5.ts" => Duration::from_secs(60),
             _ => Duration::from_millis(200),
         },
