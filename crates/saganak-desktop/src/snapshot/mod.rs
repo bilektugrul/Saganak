@@ -573,6 +573,7 @@ fn enter_in_a_single_line_field_downloads() {
 fn the_table_header_sorts_and_resizes() {
     let (window, app) = open_dark();
     check_table_header(&app, &window);
+    check_name_width(&app);
 }
 
 #[test]
@@ -1820,6 +1821,23 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
         press(window, Key::Return);
         assert_eq!(*log.borrow(), ["SIZE", "PEERS"]);
     }
+}
+
+/// A name that was given a width makes way for the other columns in a narrow window.
+fn check_name_width(app: &AppWindow) {
+    let table = app.global::<crate::Table>();
+    let before = table.get_columns();
+    let mut columns: Vec<_> = before.iter().collect();
+    columns[0].width = 700.0;
+    table.set_columns(ModelRc::new(VecModel::from(columns)));
+    let others = table.get_rest() + 2.0 * table.get_edge() + table.get_end_room();
+    let widths = [900.0, 500.0, 100.0].map(|left| format!("{:.0}", table.invoke_name_width(others + left)));
+    assert_eq!(widths, ["700", "500", "240"]);
+    table.set_held_name(700.0);
+    let held = table.invoke_name_width(others + 500.0);
+    assert_eq!(format!("{held:.0}"), "700", "while a line is held");
+    table.set_held_name(0.0);
+    table.set_columns(before);
 }
 
 /// The last of ten thousand rows is a jump away.

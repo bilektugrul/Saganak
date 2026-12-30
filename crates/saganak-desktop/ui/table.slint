@@ -31,9 +31,12 @@ export global Table {
         : root.columns[root.columns.length - 1].x + root.columns[root.columns.length - 1].width;
     /// The button that stays at the end of the comfortable list's rows.
     out property <length> end-room: Theme.density == 2 ? 48px : 0px;
-    /// The name's width in a list with this much room.
+    /// The name's width while the line after another column is held, so that line follows the mouse; 0 otherwise.
+    in-out property <length> held-name;
+    /// The name's width in a list with this much room; one that was given a width still makes way in a narrow window.
     pure public function name-width(room: length) -> length {
-        root.columns[0].width > 0 ? root.columns[0].width : max(root.name-min, room - root.rest - 2 * root.edge - root.end-room)
+        let free = max(root.name-min, room - root.rest - 2 * root.edge - root.end-room);
+        root.held-name > 0px ? root.held-name : root.columns[0].width > 0 ? min(root.columns[0].width, free) : free
     }
     pure public function row-width(name: length) -> length {
         name + root.rest + 2 * root.edge + root.end-room
@@ -156,7 +159,11 @@ export component TableHeader inherits Rectangle {
                 property <length> grab;
                 mouse-cursor: ew-resize;
                 pointer-event(e) => {
-                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { self.grab = self.mouse-x; }
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                        self.grab = self.mouse-x;
+                        if (c.kind != 0) { Table.held-name = root.name-width; }
+                    }
+                    if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { Table.held-name = 0px; }
                     if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { root.resize-done(); }
                 }
                 moved => {
