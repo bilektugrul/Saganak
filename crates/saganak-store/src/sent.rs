@@ -6,7 +6,7 @@ use saganak_domain::requests::{FileState, SentFile, SentOffer, SentRequest, Sent
 use crate::{Database, Result};
 
 const COLUMNS: &str = "id, uid, device_id, device_name, created_at, title, items, state, tries, next_try, error, offer,
-    files, bytes, arrived, running, paused, failed FROM sent_requests LEFT JOIN
+    files, bytes, arrived, running, paused, failed, on_hold FROM sent_requests LEFT JOIN
     (SELECT uid AS offer_uid, COUNT(*) AS files, SUM(size) AS bytes,
         SUM(CASE state WHEN 'DONE' THEN size ELSE done END) AS arrived, SUM(state = 'RUNNING') AS running,
         SUM(state = 'PAUSED') AS paused, SUM(state = 'FAILED') AS failed
@@ -39,6 +39,7 @@ fn offer_from(row: &Row<'_>) -> rusqlite::Result<Option<SentOffer>> {
         done: unsigned(count(14)?),
         paused: idle && count(16)? > 0,
         failed: idle && count(17)? > 0,
+        on_hold: row.get(18)?,
     }))
 }
 
@@ -223,11 +224,50 @@ impl<'a> Sent<'a> {
         Ok(())
     }
 
-    /// The offers whose files may still be fetched and weren't since `before`.
+    /// Holds the files of an accepted offer back, or lets them go again; false when nothing changed.
+    pub fn set_on_hold(&self, id: i64, on: bool, now: i64) -> Result<bool> {
+        let changed = self
+            .db
+            .conn()
+            .prepare_cached(
+                "UPDATE sent_requests SET on_hold = ?2, touched_at = ?3
+                 WHERE id = ?1 AND offer = 1 AND state = 'ACCEPTED' AND on_hold <> ?2",
+            )?
+            .execute(params![id, on, now])?;
+        Ok(changed == 1)
+    }
+
+    pub fn on_hold(&self, uid: &str) -> Result<bool> {
+        let held = self
+            .db
+            .conn()
+            .prepare_cached("SELECT on_hold FROM sent_requests WHERE uid = ?1")?
+            .query_row([uid], |row| row.get(0))
+            .optional()?;
+        Ok(held.unwrap_or_default())
+    }
+
+    /// Takes an offer that is over out of the list; it is dropped once its device knows. A rejected one can't be
+    /// brought back afterwards. False when it isn't over.
+    pub fn hide(&self, id: i64, now: i64) -> Result<bool> {
+        let changed = self
+            .db
+            .conn()
+            .prepare_cached(
+                "UPDATE sent_requests SET hidden = 1, touched_at = ?2,
+                 end_due = CASE state WHEN 'REJECTED' THEN 1 ELSE end_due END,
+                 state = CASE state WHEN 'REJECTED' THEN 'STOPPED' ELSE state END
+                 WHERE id = ?1 AND offer = 1 AND hidden = 0 AND state NOT IN ('QUEUED', 'DELIVERED', 'ACCEPTED')",
+            )?
+            .execute(params![id, now])?;
+        Ok(changed == 1)
+    }
+
+    /// The offers whose files may still be fetched and weren't since `before`. One that is held back isn't among them.
     pub fn stale(&self, before: i64) -> Result<Vec<String>> {
         let conn = self.db.conn();
         let mut statement = conn.prepare_cached(&format!(
-            "SELECT uid FROM sent_requests WHERE {OPEN_OFFER} AND touched_at < ?1"
+            "SELECT uid FROM sent_requests WHERE {OPEN_OFFER} AND on_hold = 0 AND touched_at < ?1"
         ))?;
         let rows = statement.query_map([before], |row| row.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -288,10 +328,12 @@ impl<'a> Sent<'a> {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Newest first.
+    /// Newest first, without those taken out of the list.
     pub fn all(&self) -> Result<Vec<SentRequest>> {
         let conn = self.db.conn();
-        let mut statement = conn.prepare_cached(&format!("SELECT {COLUMNS} ORDER BY created_at DESC, id DESC"))?;
+        let mut statement = conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} WHERE hidden = 0 ORDER BY created_at DESC, id DESC"
+        ))?;
         let rows = statement.query_map([], from_row)?;
         Ok(rows
             .filter_map(rusqlite::Result::transpose)
@@ -363,16 +405,17 @@ impl<'a> Sent<'a> {
         Ok(removed == 1)
     }
 
-    /// Drops what was settled and is older than `before`, or isn't among the newest `most`. Offers that may still be
+    /// Drops what was taken out of the list, and what was settled and is older than `before` or isn't among the newest
+    /// `most`. Offers that may still be
     /// fetched stay, and so do ended ones their device doesn't know about yet.
     pub fn prune(&self, before: i64, most: usize) -> Result<()> {
         let conn = self.db.conn();
         conn.execute(
             &format!(
                 "DELETE FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
-                 AND (coalesce(touched_at, created_at) < ?2 OR (end_due = 0 AND id NOT IN
-                 (SELECT id FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER}
-                  ORDER BY created_at DESC, id DESC LIMIT ?3)))"
+                 AND (coalesce(touched_at, created_at) < ?2 OR (end_due = 0 AND (hidden = 1 OR id NOT IN
+                 (SELECT id FROM sent_requests WHERE state <> ?1 AND NOT {OPEN_OFFER} AND hidden = 0
+                  ORDER BY created_at DESC, id DESC LIMIT ?3))))"
             ),
             params![
                 SentState::Queued.as_str(),

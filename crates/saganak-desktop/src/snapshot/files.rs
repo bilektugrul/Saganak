@@ -44,6 +44,7 @@ const OFFER: SentOffer = SentOffer {
     done: 0,
     paused: false,
     failed: false,
+    on_hold: false,
 };
 
 fn sent(id: i64, state: SentState, offer: Option<SentOffer>, going: Going, error: Option<&str>) -> SentRow {

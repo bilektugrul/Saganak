@@ -16,7 +16,7 @@ use super::outbox::{MAX_QUEUED, WriteError, told_state};
 use super::{HELLO, client, to_hex};
 use crate::network_rules::Hold;
 use crate::requests::{OfferedFile, clean_text};
-use crate::service::{DownloadService, Inner};
+use crate::service::{DownloadService, Inner, lock};
 
 /// The most files one offer has.
 const MAX_FILES: usize = 100;
@@ -195,10 +195,14 @@ impl DownloadService {
         files.collect()
     }
 
-    /// The files of something sent, in the order they were chosen.
+    /// The files of something sent, in the order they were chosen, as far as they are now.
     pub fn sent_files(&self, id: i64) -> Vec<SentFile> {
         let sent = self.sent().into_iter().find(|s| s.id == id);
-        sent.map_or_default(|s| self.files_of(&s.uid))
+        sent.map_or_default(|s| {
+            let mut files = self.files_of(&s.uid);
+            self.add_flow(&s.uid, &mut files);
+            files
+        })
     }
 
     pub(super) fn files_of(&self, uid: &str) -> Vec<SentFile> {
@@ -216,6 +220,65 @@ impl DownloadService {
     pub fn stop_sent(&self, id: i64) -> bool {
         let sent = self.sent().into_iter().find(|s| s.id == id && s.offer.is_some());
         sent.is_some_and(|s| self.end_offer(&s.uid, SentState::Stopped, None))
+    }
+
+    /// Holds the files of an accepted offer back until [`Self::resume_sent`]; the device waits meanwhile.
+    pub fn pause_sent(&self, id: i64) -> bool {
+        let paused = self.hold_sent(id, true);
+        if paused {
+            self.recheck_files();
+        }
+        paused
+    }
+
+    /// Lets the files go again and greets the device, which then asks for them at once.
+    pub fn resume_sent(&self, id: i64) -> bool {
+        let resumed = self.hold_sent(id, false);
+        let device = self.sent().into_iter().find(|s| s.id == id).map(|s| s.device_id);
+        if resumed && let Some(device) = device {
+            lock(&self.inner.devices.greet).insert(device, true);
+            self.inner.devices.wake.notify_one();
+        }
+        resumed
+    }
+
+    fn hold_sent(&self, id: i64, on: bool) -> bool {
+        let changed = self.inner.db.sent().set_on_hold(id, on, now_ms());
+        let changed = changed.unwrap_or_else(|e| {
+            self.sent_failed(&e);
+            false
+        });
+        if changed {
+            self.devices_changed();
+        }
+        changed
+    }
+
+    pub(crate) fn pause_all_sent(&self) {
+        for sent in self.sent().iter().filter(|s| s.state == SentState::Accepted) {
+            self.pause_sent(sent.id);
+        }
+    }
+
+    pub(crate) fn resume_all_sent(&self) {
+        for sent in self.sent().iter().filter(|s| s.offer.is_some_and(|o| o.on_hold)) {
+            self.resume_sent(sent.id);
+        }
+    }
+
+    /// Takes sent files out of the list, ending what isn't over. The files themselves are never touched.
+    pub fn remove_sent(&self, ids: &[i64]) {
+        let sent = self.sent();
+        for sent in sent.iter().filter(|s| s.offer.is_some() && ids.contains(&s.id)) {
+            let places = self.places(&sent.uid);
+            self.cancel_sent(sent.id);
+            if let Err(e) = self.inner.db.sent().hide(sent.id, now_ms()) {
+                self.sent_failed(&e);
+            }
+            self.release_files(places.iter().map(String::as_str));
+        }
+        self.inner.devices.wake.notify_one();
+        self.devices_changed();
     }
 
     /// Ends an offer that isn't over and has its device told.

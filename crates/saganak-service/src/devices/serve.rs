@@ -202,6 +202,14 @@ impl DownloadService {
             (FileState::Done | FileState::Cancelled, _) => return Err((410, "ended")),
             _ => {}
         }
+        match sent.on_hold(&asked.uid) {
+            Ok(false) => {}
+            Ok(true) => return Err((503, "paused")),
+            Err(e) => {
+                self.sent_failed(&e);
+                return Err((503, "busy"));
+            }
+        }
         if self.inner.closing.load(std::sync::atomic::Ordering::SeqCst) {
             return Err((503, "busy"));
         }

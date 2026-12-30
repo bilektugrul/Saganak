@@ -627,6 +627,7 @@ impl DownloadService {
     pub fn pause_all(&self, skip_not_resumable: bool) {
         #[cfg(feature = "torrent")]
         self.inner.pause_all_seeding();
+        self.pause_all_sent();
         let ids: Vec<DownloadId> = self
             .inner
             .repo
@@ -686,6 +687,7 @@ impl DownloadService {
     pub fn resume_all(&self) {
         #[cfg(feature = "torrent")]
         self.inner.resume_all_seeding();
+        self.resume_all_sent();
         let ids: Vec<DownloadId> = self
             .inner
             .repo

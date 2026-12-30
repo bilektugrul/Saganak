@@ -101,6 +101,8 @@ pub struct SentOffer {
     pub paused: bool,
     /// A file couldn't be saved at the receiver, and none is under way.
     pub failed: bool,
+    /// Paused on this device.
+    pub on_hold: bool,
 }
 
 /// A file a device offered, and the download it became here.
