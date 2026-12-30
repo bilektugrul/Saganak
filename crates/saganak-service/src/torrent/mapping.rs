@@ -13,6 +13,7 @@ use crate::ports::Router;
 use crate::service::{DownloadService, Inner, lock};
 
 const LOOK_EVERY: Duration = Duration::from_secs(5);
+const LOOK_EVERY_IN_TESTS: Duration = Duration::from_secs(1);
 const LIFETIME: Duration = Duration::from_hours(2);
 const SHORTEST: Duration = Duration::from_secs(60);
 const RETRY: Duration = Duration::from_mins(10);
@@ -122,8 +123,13 @@ pub(super) fn watch_mapping(inner: Weak<Inner>) {
                 last = wanted;
                 again = Instant::now() + service.open_port(wanted, router).await;
             }
+            let every = if service.platform.loopback_torrents() {
+                LOOK_EVERY_IN_TESTS
+            } else {
+                LOOK_EVERY
+            };
             drop(service);
-            tokio::time::sleep(LOOK_EVERY).await;
+            tokio::time::sleep(every).await;
         }
     });
 }
