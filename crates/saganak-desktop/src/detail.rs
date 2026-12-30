@@ -736,6 +736,23 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "torrent")]
+    #[test]
+    fn a_running_download_goes_by_its_live_figures() {
+        let mut d = Download::new("magnet:?", "Film", 0);
+        d.downloaded_bytes = 100;
+        d.active_ms = 5_000;
+        let live = LiveStats {
+            downloaded: 180,
+            active_ms: 9_000,
+            ..LiveStats::default()
+        };
+        let now = up_to_date(&d, Some(&live));
+        assert_eq!((now.downloaded_bytes, now.active_ms), (180, 9_000));
+        let resting = up_to_date(&d, None);
+        assert_eq!((resting.downloaded_bytes, resting.active_ms), (100, 5_000));
+    }
+
     #[test]
     fn reads_status_codes_from_replies() {
         assert_eq!(http_code_of("HTTP 403 Forbidden"), Some(403));

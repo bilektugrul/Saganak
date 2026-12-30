@@ -119,6 +119,19 @@ mod tests {
     }
 
     #[test]
+    fn unfinished_pieces_count_as_downloaded_while_they_come() {
+        let mut s = Session::default();
+        s.moved(100, 0);
+        s.arriving(30);
+        assert_eq!((s.since_opened().down, s.since_started().down), (130, 130));
+        s.arriving(0);
+        s.rest();
+        s.start();
+        s.arriving(20);
+        assert_eq!((s.since_opened().down, s.since_started().down), (120, 20));
+    }
+
+    #[test]
     fn only_a_start_after_a_rest_counts_anew() {
         let mut s = Session::default();
         s.moved(100, 10);
