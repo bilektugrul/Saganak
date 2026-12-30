@@ -45,7 +45,8 @@ const WAIT_MS: u32 = 30_000;
 
 type Taken = Rc<RefCell<Option<Vec<PathBuf>>>>;
 
-#[implement(IDropTarget)]
+// Otherwise Windows calls it on a thread of its own, and the one that waits for the files never wakes up.
+#[implement(IDropTarget, Agile = false)]
 struct Target {
     taken: Taken,
 }
@@ -90,7 +91,7 @@ impl IDropTarget_Impl for Target_Impl {
     }
 }
 
-#[implement(IClassFactory)]
+#[implement(IClassFactory, Agile = false)]
 struct Factory {
     taken: Taken,
 }
@@ -222,6 +223,7 @@ pub fn forget() {
 
 #[cfg(test)]
 mod tests {
+    use windows::Win32::System::Com::IAgileObject;
     use windows::Win32::System::Ole::DROPEFFECT_COPY;
 
     use super::*;
@@ -260,6 +262,18 @@ mod tests {
         got.sort();
         names.sort();
         assert_eq!(got, names);
+    }
+
+    #[test]
+    fn the_files_come_to_the_thread_that_waits() {
+        let factory: IClassFactory = Factory {
+            taken: Taken::default(),
+        }
+        .into();
+        // SAFETY: the factory is live during the call.
+        let target: IDropTarget = unsafe { factory.CreateInstance(None) }.unwrap();
+        assert!(factory.cast::<IAgileObject>().is_err());
+        assert!(target.cast::<IAgileObject>().is_err());
     }
 
     #[test]
