@@ -70,6 +70,7 @@ impl Presenter {
                 if let Some(w) = p.window() {
                     note_first(&w);
                 }
+                own_window::note_first_places();
             });
         });
     }

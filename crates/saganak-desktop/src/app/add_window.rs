@@ -180,16 +180,15 @@ impl Presenter {
         if w.window().is_visible() {
             FRAME.with_borrow_mut(|f| f.grown = false);
             self.fit_add_window(shape);
+            self.raise_add_window(w);
         } else {
             self.place_add_window(w, shape);
             let _ = w.show();
             when_ready(w, Self::add_window_ready);
-            self.paint_title_bars();
-            #[cfg(windows)]
-            if let Some(hwnd) = crate::os::hwnd(w.window()) {
-                super::desktop::install_add_drop(w, hwnd);
-            }
         }
+    }
+
+    fn raise_add_window(&self, w: &AddWindow) {
         self.own_add_window();
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
             crate::os::raise(hwnd);
@@ -225,7 +224,8 @@ impl Presenter {
         note_given(shape, size);
     }
 
-    /// Gives the window its scale; one that was opened before the scale of its screen was known gets its size again.
+    /// Does what needs the system's own window: gives it its scale, and its size again when it was opened before the
+    /// scale of its screen was known.
     fn add_window_ready(self: &Rc<Self>, w: &AddWindow) {
         let factor = self.factor_of(w.window());
         rescale(w.window(), factor, false);
@@ -234,6 +234,12 @@ impl Presenter {
             w.window()
                 .set_size(LogicalSize::new(given.0, given.1).to_physical(factor));
         }
+        self.paint_title_bars();
+        #[cfg(windows)]
+        if let Some(hwnd) = crate::os::hwnd(w.window()) {
+            super::desktop::install_add_drop(w, hwnd);
+        }
+        self.raise_add_window(w);
     }
 
     /// The form knows now what it shows: the window grows to it once, unless somebody gave it a size.

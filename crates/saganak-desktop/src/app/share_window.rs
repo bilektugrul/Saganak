@@ -40,10 +40,6 @@ impl Presenter {
         keep(&w);
         self.start_sending_anew();
         self.put_on_screen(&w);
-        when_ready(&w, |p, w| {
-            p.paint_title_bars();
-            raise(w.window());
-        });
     }
 
     /// Opens the window and asks which files to send.

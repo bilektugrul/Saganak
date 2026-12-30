@@ -191,6 +191,23 @@ pub(super) fn forget_places() {
     });
 }
 
+/// Notes the window's size and place while none are kept.
+fn note_first<W: Kept>(w: &W) {
+    if let Some(p) = with_slot::<W, _>(|s| s.placement.clone()) {
+        p.note_first(w.surface());
+    }
+}
+
+/// Notes the first size and place of the open windows again, once they are forgotten.
+pub(super) fn note_first_places() {
+    fn one<W: Kept>() {
+        if let Some(w) = own::<W>() {
+            note_first(&w);
+        }
+    }
+    one::<SettingsWindow>();
+}
+
 impl Presenter {
     /// Shows a window where it was the last time, or over the main one.
     pub(super) fn put_on_screen<W: Kept>(&self, w: &W) {
@@ -206,10 +223,16 @@ impl Presenter {
         if let Some(p) = &placement {
             p.maximize(w.surface());
         }
-        when_ready(w, |p, w| {
-            rescale(w.surface(), p.factor_of(w.surface()), false);
-            w.ready();
-        });
+        when_ready(w, |p, w| p.own_ready(w));
+    }
+
+    /// Does what needs the system's own window, which `show` only asks for.
+    fn own_ready<W: Kept>(&self, w: &W) {
+        rescale(w.surface(), self.factor_of(w.surface()), false);
+        note_first(w);
+        w.ready();
+        self.paint_title_bars();
+        raise(w.surface());
     }
 
     /// The open ones follow the settings and the language.

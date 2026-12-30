@@ -103,8 +103,6 @@ impl Presenter {
         }
         w.set_ready(true);
         self.put_on_screen(&w);
-        self.paint_title_bars();
-        raise(w.window());
         if SettingsState::get(&w).get_category() == cat::REMOTE {
             self.devices_page(true);
         }

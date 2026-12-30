@@ -133,8 +133,6 @@ impl Presenter {
         self.paint_update();
         self.paint_notes(true);
         self.put_on_screen(&w);
-        self.paint_title_bars();
-        raise(w.window());
     }
 
     fn connect_update_window(self: &Rc<Self>, w: &UpdateWindow) {
