@@ -70,10 +70,21 @@ export component StatusBar inherits Rectangle {
     callback set-limit(/* KB/s */ int);
     callback open-speed();
     property <bool> narrow: root.width < 1000px;
-    property <string> external: root.width >= 1400px ? root.external-ips : root.narrow && root.engine-warns ? "" : root.external-ip;
+    property <bool> engine-shown: root.engine-line != "" && (!root.narrow || root.engine-warns);
+    property <length> engine-most: root.width * (root.width < 1100px && !root.narrow ? 0.3 : 0.45);
+    /// What the texts at the start, the engine, the limit and the speeds leave; the last two are taken at their widest,
+    /// so that a changing speed doesn't move the rest.
+    property <length> external-room: root.width - 370px - count-size.preferred-width - (root.narrow ? 0px : busy-size.preferred-width + 46px)
+        - (root.sending > 0 ? 260px : 0px) - (root.engine-shown ? min(root.engine-most, engine-size.preferred-width + 31px) + 11px : 0px);
+    property <string> external: external-size.preferred-width <= root.external-room ? root.external-ips
+        : root.narrow && root.engine-warns ? "" : root.external-ip;
     property <bool> limit-keys;
     height: 26px;
     background: Theme.surface-container-low;
+    count-size := BarText { visible: false; text: root.count; }
+    busy-size := BarText { visible: false; text: root.running + root.sharing; }
+    engine-size := BarText { visible: false; text: root.engine-line; }
+    external-size := BarText { visible: false; text: root.external-ips; }
     Rectangle {
         y: 0;
         height: 1px;
@@ -113,14 +124,14 @@ export component StatusBar inherits Rectangle {
         }
         if root.external != "": Rectangle { width: 2px; }
         if root.external != "": BarLine { }
-        if root.engine-line != "" && (!root.narrow || root.engine-warns): BarButton {
+        if root.engine-shown: BarButton {
             text: root.engine-line;
             icon: root.engine-warns ? Icons.error-outline-o : Icons.lan-o;
             tint: root.engine-warns ? Theme.error : Theme.on-surface-variant;
-            most: root.width * (root.width < 1100px && !root.narrow ? 0.3 : 0.45);
+            most: root.engine-most;
             clicked => { root.open-engine(); }
         }
-        if root.engine-line != "" && (!root.narrow || root.engine-warns): BarLine { }
+        if root.engine-shown: BarLine { }
         limit := BarButton {
             text: root.limit-text;
             icon: Icons.speed-o;

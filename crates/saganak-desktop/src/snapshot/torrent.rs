@@ -857,8 +857,8 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_status_sharing("1 paylaşılıyor".into());
     app.set_status_up("120 KB/s".into());
     app.set_engine_line("Port 51413 · gelen bağlantı yok · DHT 212 · 80,0 GB boş".into());
-    app.set_external_ip("Dış IP: 203.0.113.7".into());
-    app.set_external_ips("Dış IP: 203.0.113.7, 2001:db8::7".into());
+    app.set_external_ip("Dış IP: 203.0.113.107".into());
+    app.set_external_ips("Dış IP: 203.0.113.107, 2001:db8:85a3:1234:8a2e:9abc:370f:7334".into());
     save(window, "sidebar-torrent-filters.png", 2400, 900);
     save(window, "sidebar-torrent-filters-low.png", 2400, 560);
     let normal = super::desktop(ThemeMode::Dark);
@@ -882,6 +882,7 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_torrent_filter("".into());
     app.set_engine_line("".into());
     app.set_engine_warns(false);
+    save(window, "status-bar-addresses.png", 2360, 600);
     app.set_external_ip("".into());
     app.set_external_ips("".into());
 }
