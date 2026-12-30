@@ -130,6 +130,7 @@ async function main() {
   git("merge-base", "--is-ancestor", sha, `origin/${BRANCH}`);
   const version = versionIn(git("show", `${sha}:Cargo.toml`));
   const where = { sha, repo, branch: BRANCH };
+  say(`The countries of IP addresses are of ${git("show", `${sha}:crates/saganak-net/data/countries.bin`).slice(0, 7)}`);
   await (mode === "--macos" ? macos(version, where) : packages(version, where));
 }
 
