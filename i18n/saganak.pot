@@ -18966,7 +18966,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:requests_sent"
-msgid "Sent to your devices"
+msgid "Links sent to your devices"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -19373,33 +19373,8 @@ msgid "Send files"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_away"
-msgid "The device went away; continues when it is back"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_paused"
-msgid "Paused there"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_not_here"
-msgid "Sending files isn't allowed on this network; continues on one where it is"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_done"
-msgid "Sent"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_stopped"
-msgid "Stopped"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:sent_stop"
-msgid "Stop"
+msgid "Cancel sending"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -19413,28 +19388,163 @@ msgid "Pick again"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_not_saved"
-msgid "Couldn't send: it couldn't be saved there, there may be no room"
+msgctxt "android:filter_sent"
+msgid "Sent"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_changed"
-msgid "Couldn't send: the file changed while it was sent"
+msgctxt "android:filter_received"
+msgid "Received"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_gone"
-msgid "Couldn't send: the file can no longer be read"
+msgctxt "android:receive_running"
+msgid "Receiving"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_cancelled"
+msgctxt "android:receive_done"
+msgid "Received"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_asking"
+msgid "Waiting for approval"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_paused_there"
+msgid "Paused there"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_failed"
+msgid "Couldn't be sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_expired"
+msgid "Not answered"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_stopped"
+msgid "Cancelled"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_done"
+msgid "Sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_later"
+msgid "It is offered as soon as the device can be reached."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_away"
+msgid "The device went away; it continues when it is back."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_held"
+msgid "Sending files isn't allowed on this network; it continues on one where it is."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_not_saved"
+msgid "It couldn't be saved there; there may be no room."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_changed"
+msgid "The file changed while it was sent."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_gone"
+msgid "The file can no longer be read."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_cancelled"
+msgid "It was cancelled there."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_old"
+msgid "Sağanak there can't receive files; update it."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_unpaired"
+msgid "The devices are no longer paired."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_timeout"
+msgid "The device couldn't be reached for a week."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_version"
+msgid "The device has another version of Sağanak."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_failed"
+msgid "The device didn't take it."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_file_not_saved"
+msgid "Couldn't be saved there"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_file_cancelled"
 msgid "Cancelled there"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_old"
-msgid "Not sent: Sağanak there can't receive files; update it"
+msgctxt "android:send_file_lost"
+msgid "Couldn't be read"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_left"
+msgid "%1$s left"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_device"
+msgid "Device"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_device_local"
+msgid "%1$s · over the local network, encrypted"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_stay_on_wifi"
+msgid "This phone has to stay on Wi-Fi until everything is sent."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_remove_title"
+msgid "Remove from the list?"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_remove_desc"
+msgid "What isn't sent yet is cancelled. The files on this phone are never deleted."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:delete_sent_note"
+msgid "What you sent to your devices is only removed from the list; those files are never deleted."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

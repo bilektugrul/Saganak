@@ -10,6 +10,7 @@ import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.core.ffi.FfiRefusedFiles
 import dev.saganak.core.ffi.FfiSending
 import dev.saganak.core.ffi.FfiSent
+import dev.saganak.core.ffi.FfiSentFile
 import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRequest
@@ -455,6 +456,23 @@ class DownloadController private constructor() : Listener, SettingsSource {
     fun stopSent(id: Long) {
         scope.launch { core.stopSent(id) }
     }
+
+    /** Holds the files of an accepted offer back until they are resumed. */
+    fun pauseSent(id: Long) {
+        scope.launch { core.pauseSent(id) }
+    }
+
+    fun resumeSent(id: Long) {
+        scope.launch { core.resumeSent(id) }
+    }
+
+    /** Takes sent files out of the list, ending what isn't over. The files themselves are never touched. */
+    fun removeSent(ids: List<Long>) {
+        scope.launch { core.removeSent(ids) }
+    }
+
+    /** The files of something sent, in the order they were chosen. */
+    suspend fun sentFiles(id: Long): List<FfiSentFile> = withContext(Dispatchers.IO) { core.sentFiles(id) }
 
     /** Takes back the files being sent now, or all that wait when none are. */
     fun stopSending() {

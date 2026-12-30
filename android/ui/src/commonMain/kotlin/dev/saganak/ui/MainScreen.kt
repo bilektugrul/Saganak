@@ -125,12 +125,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.InstallMobile
+import androidx.compose.material.icons.automirrored.outlined.SendToMobile
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import org.jetbrains.compose.resources.StringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
+import dev.saganak.core.notReached
+import dev.saganak.core.sentIdOf
 import dev.saganak.core.UpdateOffer
 import dev.saganak.core.UpdateStage
 import dev.saganak.data.DownloadItem
@@ -162,6 +166,9 @@ fun MainScreen(
 ) {
     val items by vm.visible.collectAsStateWithLifecycle()
     val all by vm.all.collectAsStateWithLifecycle()
+    val listed by vm.listed.collectAsStateWithLifecycle()
+    val sent by vm.controller.sent.collectAsStateWithLifecycle()
+    val sending by vm.controller.sending.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val torrentLive by vm.torrentLive.collectAsStateWithLifecycle()
@@ -175,7 +182,12 @@ fun MainScreen(
     var putOff by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(waiting) { putOff = minOf(putOff, waiting) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.checkMissing() } }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            vm.checkMissing()
+            vm.controller.refreshSent()
+        }
+    }
     val settings = LocalSettings.current
     val platform = LocalPlatformUi.current
     val onTop = LocalPageOnTop.current
@@ -183,6 +195,7 @@ fun MainScreen(
     val pickFile = platform.rememberFilePicker { ref, saf -> locating?.let { vm.relocate(it, ref, saf) }; locating = null }
     val locate = { id: Long -> locating = id; pickFile() }
     val selecting = selection.isNotEmpty()
+    val withSent = selection.any { sentIdOf(it) != null }
     val inDeleted = filter.status == StatusFilter.DELETED
     val uri = LocalUriHandler.current
 
@@ -350,9 +363,9 @@ fun MainScreen(
                                     if (all.any { it.id in selection && !it.givenOnce }) DropdownMenuItem(
                                         text = { Text(stringResource(Res.string.action_restart)) },
                                         leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                                        onClick = { confirmRestart = selection; more = false },
+                                        onClick = { confirmRestart = selection.filterTo(HashSet()) { sentIdOf(it) == null }; more = false },
                                     )
-                                    if (sendLabel != null && all.filter { it.id in selection }.all { it.isOneFile && it.id !in missing }) DropdownMenuItem(
+                                    if (sendLabel != null && !withSent && all.filter { it.id in selection }.all { it.isOneFile && it.id !in missing }) DropdownMenuItem(
                                         text = { Text(stringResource(Res.string.device_send_file)) },
                                         leadingIcon = { Icon(Icons.Outlined.Devices, null) },
                                         onClick = {
@@ -361,7 +374,7 @@ fun MainScreen(
                                             vm.askWhereTo(all.filter { it.id in ids }, vm::clearSelection)
                                         },
                                     )
-                                    if (sendLabel != null && all.none { it.id in selection && it.fromDevice != null }) DropdownMenuItem(
+                                    if (sendLabel != null && !withSent && all.none { it.id in selection && it.fromDevice != null }) DropdownMenuItem(
                                         text = { Text(sendLabel) },
                                         leadingIcon = { Icon(Icons.Outlined.Link, null) },
                                         onClick = {
@@ -451,7 +464,7 @@ fun MainScreen(
                                     text = { Text(stringResource(Res.string.action_clear_completed)) },
                                     leadingIcon = { Icon(Icons.Default.Delete, null) },
                                     onClick = {
-                                        vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, DeleteMode.RECORD)
+                                        vm.delete(listed.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, DeleteMode.RECORD)
                                         menu = false
                                     },
                                 )
@@ -507,14 +520,23 @@ fun MainScreen(
                     onDismiss = { vm.prefs.lastClipboardUrl = clipUrl; clipUrl = null },
                 )
             }
+            sent.firstOrNull { it.notReached }?.let {
+                NotReached(it.device, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            }
             FilterRows(
                 filter = filter,
-                counts = if (inDeleted) deleted else all,
+                counts = if (inDeleted) deleted else listed,
                 showDeleted = settings.keepDeleted || deleted.isNotEmpty() || inDeleted,
-                onCategory = { vm.filter.value = filter.copy(category = it) },
+                onCategory = { vm.filter.value = filter.copy(category = it, between = null) },
+                onBetween = {
+                    val leave = it == Between.SENT && inDeleted
+                    if (leave) vm.clearSelection()
+                    vm.filter.value = filter.copy(category = null, between = it, status = if (leave) StatusFilter.ALL else filter.status)
+                },
                 onStatus = {
                     if ((it == StatusFilter.DELETED) != inDeleted) vm.clearSelection()
-                    vm.filter.value = filter.copy(status = it)
+                    val between = filter.between.takeUnless { b -> it == StatusFilter.DELETED && b == Between.SENT }
+                    vm.filter.value = filter.copy(status = it, between = between)
                 },
             )
             if (inDeleted && deleted.isNotEmpty()) {
@@ -535,7 +557,21 @@ fun MainScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     items(items, key = { it.id }) { item ->
-                        if (inDeleted) DownloadRow(
+                        val sentId = sentIdOf(item.id)
+                        if (sentId != null) sent.firstOrNull { it.id == sentId }?.let {
+                            SendRow(
+                                vm = vm,
+                                item = item,
+                                sent = it,
+                                now = sending[sentId],
+                                selected = item.id in selection,
+                                onOpenDetail = { onOpenDetail(item.id) },
+                                onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
+                                onSelect = { vm.toggleSelection(item.id) },
+                                onRemove = { confirmDelete = setOf(item.id) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        } else if (inDeleted) DownloadRow(
                             item = item,
                             live = null,
                             selected = item.id in selection,
@@ -594,8 +630,16 @@ fun MainScreen(
     }
 
     confirmDelete?.let { ids ->
-        DeleteDialog(
+        if (ids.all { sentIdOf(it) != null }) RemoveSentDialog(
+            onConfirm = {
+                vm.delete(ids, DeleteMode.RECORD)
+                vm.clearSelection()
+                confirmDelete = null
+            },
+            onDismiss = { confirmDelete = null },
+        ) else DeleteDialog(
             count = ids.size,
+            withSent = ids.any { sentIdOf(it) != null },
             onConfirm = { mode ->
                 vm.delete(ids, mode)
                 vm.clearSelection()
@@ -762,15 +806,30 @@ private fun FilterRows(
     counts: List<DownloadItem>,
     showDeleted: Boolean,
     onCategory: (FileCategory?) -> Unit,
+    onBetween: (Between?) -> Unit,
     onStatus: (StatusFilter) -> Unit,
 ) {
-    val present = remember(counts) { counts.map { it.category }.toSet() }
+    val present = remember(counts) { counts.filter { sentIdOf(it.id) == null }.map { it.category }.toSet() }
+    val between = remember(counts) {
+        buildSet {
+            if (counts.any { sentIdOf(it.id) != null }) add(Between.SENT)
+            if (counts.any { it.fromDevice != null }) add(Between.RECEIVED)
+        }
+    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            FilterChip(selected = filter.category == null, onClick = { onCategory(null) }, label = { Text(categoryLabel(null)) })
+            FilterChip(selected = filter.category == null && filter.between == null, onClick = { onCategory(null) }, label = { Text(categoryLabel(null)) })
+        }
+        items(Between.entries.filter { it in between || it == filter.between }) { b ->
+            FilterChip(
+                selected = filter.between == b,
+                onClick = { onBetween(if (filter.between == b) null else b) },
+                label = { Text(stringResource(if (b == Between.SENT) Res.string.filter_sent else Res.string.filter_received)) },
+                leadingIcon = { Icon(if (b == Between.SENT) Icons.AutoMirrored.Outlined.SendToMobile else Icons.Outlined.InstallMobile, null, Modifier.size(18.dp)) },
+            )
         }
         items(FileCategory.entries.filter { it in present || it == filter.category }) { cat ->
             FilterChip(
@@ -835,6 +894,18 @@ private fun EmptyState(modifier: Modifier, deleted: Boolean, keepDeleted: Boolea
     }
 }
 
+/** What a row shows of something that goes between devices. */
+class RowLook(
+    val icon: ImageVector,
+    /** How it stands, and the device. */
+    val state: String,
+    val about: String,
+    /** The button; null for one that opens the menu. */
+    val action: ImageVector?,
+    val progress: Boolean,
+    val failed: Boolean,
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DownloadRow(
@@ -849,6 +920,7 @@ fun DownloadRow(
     torrent: FfiTorrentLive? = null,
     hold: List<String>? = null,
     sender: String? = null,
+    look: RowLook? = null,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
@@ -860,6 +932,10 @@ fun DownloadRow(
     val held = heldText(hold)
     // On desktop a right click opens a context menu next to the pointer, as in Windows; on the phone a long press selects.
     val contextMenu = menu != null && LocalPlatformUi.current.desktop
+    var menuOpen by remember { mutableStateOf(false) }
+    val between = look != null || item.fromDevice != null
+    val opensMenu = menu != null && !gone && !missing &&
+        if (look != null) look.action == null else item.fromDevice != null && item.status == DownloadStatus.COMPLETED
     var menuAt by remember { mutableStateOf<Offset?>(null) }
     val secondary = if (contextMenu) Modifier.onSecondaryClickAt { menuAt = it } else Modifier.onSecondaryClick(onLongClick)
     Box(modifier) {
@@ -877,12 +953,13 @@ fun DownloadRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = CircleShape,
-                    color = if (selected) colors.primary else colors.primaryContainer,
-                    contentColor = if (selected) colors.onPrimary else colors.onPrimaryContainer,
+                    color = if (selected || between) colors.primary else colors.primaryContainer,
+                    contentColor = if (selected || between) colors.onPrimary else colors.onPrimaryContainer,
                     modifier = Modifier.size(if (compact) 34.dp else 42.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(if (selected) Icons.Default.Check else categoryIcon(item.category), null, Modifier.size(if (compact) 18.dp else 22.dp))
+                        val icon = look?.icon ?: if (item.fromDevice != null) Icons.Outlined.InstallMobile else categoryIcon(item.category)
+                        Icon(if (selected) Icons.Default.Check else icon, null, Modifier.size(if (compact) 18.dp else 22.dp))
                     }
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -894,22 +971,29 @@ fun DownloadRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
+                    val state = look?.state ?: sender?.takeUnless { gone || missing }?.let { receivedLabel(item, it) }
+                    if (state != null) Text(state, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         when {
+                            look != null -> look.about
                             gone -> deletedSubtitle(item)
                             missing -> Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing)
                             held != null -> heldSubtitle(item, held, downloaded, total)
-                            else -> torrentSubtitle(item, torrent, downloaded, total) ?: subtitle(item, live, downloaded, total, sender)
+                            else -> torrentSubtitle(item, torrent, downloaded, total) ?: subtitle(item, live, downloaded, total, sender != null)
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (!gone && (item.status == DownloadStatus.FAILED || missing)) colors.error else colors.onSurfaceVariant,
+                        color = if (look?.failed ?: (!gone && (item.status == DownloadStatus.FAILED || missing))) colors.error else colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = onPrimaryAction) {
+                Box {
+                if (opensMenu) DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) { menu!!.invoke(this) { menuOpen = false } }
+                IconButton(onClick = { if (opensMenu) menuOpen = true else onPrimaryAction() }) {
                     Icon(
                         when {
+                            opensMenu -> Icons.Default.MoreVert
+                            look?.action != null -> look.action
                             gone -> Icons.Outlined.RestoreFromTrash
                             missing -> Icons.Default.Search
                             item.status == DownloadStatus.COMPLETED -> Icons.Outlined.FolderOpen
@@ -918,11 +1002,12 @@ fun DownloadRow(
                             item.status == DownloadStatus.FAILED -> Icons.Default.Refresh
                             else -> Icons.Default.PlayArrow
                         },
-                        contentDescription = null,
+                        contentDescription = if (opensMenu) stringResource(Res.string.action_more) else null,
                     )
                 }
+                }
             }
-            if (item.status != DownloadStatus.COMPLETED && !gone) {
+            if (look?.progress ?: (item.status != DownloadStatus.COMPLETED && !gone)) {
                 Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
                 val segments = live?.segments ?: item.segmentStates
                 if (settings.showSegmentMap && !compact && segments.size > 1 && total > 0) {
@@ -1094,7 +1179,7 @@ private fun torrentSubtitle(item: DownloadItem, t: FfiTorrentLive?, downloaded: 
 }
 
 @Composable
-private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long, sender: String?): String {
+private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long, fromDevice: Boolean): String {
     val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
     return when (item.status) {
         DownloadStatus.DOWNLOADING -> if (live?.recording == true) {
@@ -1103,20 +1188,19 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
             append(size)
             if (live != null) {
                 append(" · ").append(speedText(live.speed))
-                if (live.eta >= 0 && sender == null) append(" · ").append(durationText(live.eta))
-                if (live.connections > 0 && sender == null) append(" · ").append(pluralStringResource(Res.plurals.connections, live.connections, live.connections))
+                if (live.eta >= 0 && !fromDevice) append(" · ").append(durationText(live.eta))
+                if (live.connections > 0 && !fromDevice) append(" · ").append(pluralStringResource(Res.plurals.connections, live.connections, live.connections))
             }
-            if (sender != null) append(" · ").append(sender)
         }
-        DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + " · " + (sender ?: statusLabel(item.status))
+        DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + if (fromDevice) "" else " · " + statusLabel(item.status)
         DownloadStatus.FAILED -> failureLabel(item)
-        DownloadStatus.PAUSED -> if (item.errorKind != null) failureLabel(item) else "$size · ${statusLabel(item.status)}"
-        else -> "$size · ${statusLabel(item)}"
+        DownloadStatus.PAUSED -> if (item.errorKind != null) failureLabel(item) else if (fromDevice) size else "$size · ${statusLabel(item.status)}"
+        else -> if (fromDevice) size else "$size · ${statusLabel(item)}"
     }
 }
 
 @Composable
-fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> Unit) {
+fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> Unit, withSent: Boolean = false) {
     val default = LocalSettings.current.deleteMode
     val keeps = LocalSettings.current.keepDeleted
     var mode by remember { mutableStateOf(default) }
@@ -1139,6 +1223,10 @@ fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> U
                             Text(stringResource(deleteModeDesc(m)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+                if (withSent) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(Res.string.delete_sent_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (keeps && mode != DeleteMode.FILES) {
                     Spacer(Modifier.height(8.dp))

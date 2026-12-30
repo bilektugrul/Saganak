@@ -77,6 +77,18 @@ fun categoryLabel(category: FileCategory?): String = stringResource(
 fun statusLabel(item: DownloadItem): String =
     if (item.waitsForDevice) stringResource(Res.string.status_waiting_device) else statusLabel(item.status)
 
+/** The state of a download, with the device a file from one comes from. */
+@Composable
+fun receivedLabel(item: DownloadItem, sender: String?): String {
+    if (sender == null) return statusLabel(item)
+    val state = when (item.status) {
+        DownloadStatus.DOWNLOADING -> stringResource(Res.string.receive_running)
+        DownloadStatus.COMPLETED -> stringResource(Res.string.receive_done)
+        else -> statusLabel(item)
+    }
+    return "$state · $sender"
+}
+
 @Composable
 fun failureLabel(item: DownloadItem): String = item.offerEnded ?: stringResource(errorText(item.errorKind))
 

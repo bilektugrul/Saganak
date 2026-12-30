@@ -3,6 +3,7 @@ package dev.saganak.ui
 import dev.saganak.core.ffi.FfiDevice
 import dev.saganak.core.ffi.FfiRefusedFiles
 import dev.saganak.core.ffi.FfiRequest
+import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.lifecycle.ViewModel
@@ -10,6 +11,10 @@ import androidx.lifecycle.viewModelScope
 import dev.saganak.core.DownloadController
 import dev.saganak.core.addRequestOf
 import dev.saganak.core.Logger
+import dev.saganak.core.SendState
+import dev.saganak.core.entry
+import dev.saganak.core.sendState
+import dev.saganak.core.sentIdOf
 import dev.saganak.data.Prefs
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
@@ -75,10 +80,14 @@ data class AddRequest(
 
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED, TORRENTS, DELETED }
 
+/** What goes between this device and another. */
+enum class Between { SENT, RECEIVED }
+
 data class ListFilter(
     val query: String = "",
     val category: FileCategory? = null,
     val status: StatusFilter = StatusFilter.ALL,
+    val between: Between? = null,
 )
 
 class MainViewModel(
@@ -93,6 +102,10 @@ class MainViewModel(
     val all: StateFlow<List<DownloadItem>> = controller.items
     val deleted: StateFlow<List<DownloadItem>> = controller.deleted
     val requests: StateFlow<List<FfiRequest>> = controller.requests
+    /** The downloads and the files sent to devices, which have ids below zero. */
+    val listed: StateFlow<List<DownloadItem>> = combine(all, controller.sent, controller.sending) { items, sent, sending ->
+        items + sent.filter { it.offer != null }.map { it.entry(sending[it.id]) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, all.value)
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
@@ -104,7 +117,7 @@ class MainViewModel(
 
     init {
         viewModelScope.launch {
-            combine(all, deleted, filter) { items, gone, f -> if (f.status == StatusFilter.DELETED) gone else items }.collect { items ->
+            combine(listed, deleted, filter) { items, gone, f -> if (f.status == StatusFilter.DELETED) gone else items }.collect { items ->
                 val ids = items.mapTo(HashSet()) { it.id }
                 selection.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
             }
@@ -164,18 +177,26 @@ class MainViewModel(
         _filesToSend.value?.let(::closeSend)
     }
 
-    val visible: StateFlow<List<DownloadItem>> = combine(all, deleted, filter, settings) { live, gone, f, s ->
+    val visible: StateFlow<List<DownloadItem>> = combine(listed, deleted, filter, settings) { live, gone, f, s ->
         val q = f.query.trim()
         val items = if (f.status == StatusFilter.DELETED) gone else live
         items.asSequence()
-            .filter { f.category == null || it.category == f.category }
+            .filter { f.category == null || sentIdOf(it.id) == null && it.category == f.category }
+            .filter {
+                when (f.between) {
+                    null -> true
+                    Between.SENT -> sentIdOf(it.id) != null
+                    Between.RECEIVED -> it.fromDevice != null
+                }
+            }
             .filter {
                 when (f.status) {
                     StatusFilter.ALL, StatusFilter.DELETED -> true
                     StatusFilter.ACTIVE -> it.status.isRunning || it.status.isPending || it.status.isSeeding
                     StatusFilter.COMPLETED -> it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.SEEDING
                     StatusFilter.PAUSED -> it.status == DownloadStatus.PAUSED
-                    StatusFilter.FAILED -> it.status == DownloadStatus.FAILED
+                    // What was cancelled here didn't fail.
+                    StatusFilter.FAILED -> it.status == DownloadStatus.FAILED && (sentIdOf(it.id) == null || it.errorKind == null)
                     StatusFilter.TORRENTS -> it.isTorrent
                 }
             }
@@ -207,8 +228,10 @@ class MainViewModel(
 
     /** Asks for confirmation first for downloads that can't resume and would lose data; pauses the others right away. */
     fun pause(ids: Collection<Long>) {
-        val lossy = all.value.filter { it.id in ids && losesProgressOnPause(it) }.map { it.id }
-        controller.pause(ids - lossy.toSet())
+        ids.mapNotNull(::sentIdOf).forEach(controller::pauseSent)
+        val own = ids.filter { sentIdOf(it) == null }
+        val lossy = all.value.filter { it.id in own && losesProgressOnPause(it) }.map { it.id }
+        controller.pause(own - lossy.toSet())
         if (lossy.isNotEmpty()) pauseConfirm.value = lossy
     }
 
@@ -228,7 +251,33 @@ class MainViewModel(
     private fun losesProgressOnPause(item: DownloadItem): Boolean =
         item.status.isRunning && item.resumeSupport == ResumeSupport.NOT_SUPPORTED &&
             (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0
-    fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
+    fun resume(ids: Collection<Long>) {
+        controller.start()
+        ids.mapNotNull(::sentIdOf).forEach(::resumeSent)
+        controller.resume(ids.filter { sentIdOf(it) == null })
+    }
+
+    /** Goes on with files that were paused, and sends those again that couldn't be sent. */
+    private fun resumeSent(id: Long) {
+        val sent = controller.sent.value.firstOrNull { it.id == id } ?: return
+        when (sent.sendState(controller.sending.value[id])) {
+            SendState.PAUSED -> controller.resumeSent(id)
+            SendState.FAILED, SendState.NOT_SAVED -> if (sent.offer?.pick == false) sendAgain(sent)
+            else -> {}
+        }
+    }
+
+    /** The device files weren't sent to again, and why. */
+    val sendRefusals = MutableSharedFlow<Pair<String, FfiRefusedFiles>>(extraBufferCapacity = 8)
+
+    /** Offers what didn't arrive once more. */
+    fun sendAgain(sent: FfiSent) {
+        viewModelScope.launch { controller.sendAgain(sent.id)?.let { sendRefusals.emit(sent.device to it) } }
+    }
+
+    /** Shows only what is sent to devices. */
+    fun showSent() { filter.value = ListFilter(between = Between.SENT) }
+
     /** Downloads whose check was passed in this session. */
     val verified = MutableStateFlow<Set<Long>>(emptySet())
 
@@ -254,7 +303,13 @@ class MainViewModel(
     suspend fun streamSegments(id: Long) = controller.streamSegments(id)
     fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) { controller.start(); controller.retryStreamSegments(id, track, indices) }
     fun mergeStream(id: Long) { controller.start(); controller.mergeStream(id) }
-    fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
+    /** Files sent to devices only leave the list; they are never deleted. */
+    fun delete(ids: Collection<Long>, mode: DeleteMode) {
+        val sent = ids.mapNotNull(::sentIdOf)
+        if (sent.isNotEmpty() && mode != DeleteMode.FILES) controller.removeSent(sent)
+        val own = ids.filter { sentIdOf(it) == null }
+        if (own.isNotEmpty()) controller.delete(own, mode)
+    }
     fun restore(ids: Collection<Long>) = controller.restore(ids)
     fun downloadAgain(ids: Collection<Long>) = controller.downloadAgain(ids)
     fun purge(ids: Collection<Long>) = controller.purge(ids)
@@ -288,7 +343,7 @@ class MainViewModel(
     fun putOffUpdate() = controller.putOffUpdate()
     fun ignoreUpdate() = controller.ignoreUpdate()
     fun importBackup(text: String) = controller.importBackup(text)
-    fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
+    fun pauseAll() = pause(listed.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }
 
     suspend fun probe(url: String, options: RequestOptions): ProbeResult =

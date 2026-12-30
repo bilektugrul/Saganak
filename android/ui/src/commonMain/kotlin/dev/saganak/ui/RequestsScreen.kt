@@ -61,7 +61,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.core.ffi.FfiAcceptHow
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
-import dev.saganak.core.notReached
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.FileNames
@@ -105,19 +104,18 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
     var folderFor by remember { mutableStateOf<Long?>(null) }
 
     val sent by vm.controller.sent.collectAsStateWithLifecycle()
-    val sending by vm.controller.sending.collectAsStateWithLifecycle()
+    val links = sent.filter { it.offer == null }
     val devices by vm.controller.devices.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.controller.refreshSent() }
 
-    var pickFor by rememberSaveable { mutableStateOf<String?>(null) }
-    val pick = platform.rememberSendPicker { vm.askWhereTo(it, pickFor) }
+    val pick = platform.rememberSendPicker { vm.askWhereTo(it, null) }
 
     var shown by rememberSaveable(focus) { mutableStateOf(false) }
     LaunchedEffect(focus, waiting.isEmpty()) {
         val index = waiting.indexOfFirst { it.id == focus }
         if (!shown && index >= 0) {
             shown = true
-            list.scrollToItem(index + listOf(notifications != null, sent.any { it.notReached }).count { it })
+            list.scrollToItem(if (notifications != null) index + 1 else index)
         }
     }
 
@@ -181,7 +179,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
             if (devices.isNotEmpty()) ExtendedFloatingActionButton(
                 text = { Text(stringResource(Res.string.send_files)) },
                 icon = { Icon(Icons.Outlined.Devices, null) },
-                onClick = { pickFor = null; pick() },
+                onClick = pick,
             )
         },
     ) { padding ->
@@ -192,9 +190,6 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             if (notifications != null) item(key = "notifications") { PermissionRow(notifications) }
-            sent.firstOrNull { it.notReached }?.let { blocked ->
-                item(key = "blocked") { NotReached(blocked.device) }
-            }
             items(waiting, key = { it.id }) { r ->
                 RequestCard(
                     vm = vm,
@@ -210,10 +205,8 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
                 )
             }
             if (waiting.isEmpty()) item(key = "empty") { NoRequests() }
-            if (sent.isNotEmpty()) item(key = "sent") { Heading(Res.string.requests_sent) }
-            items(sent, key = { "sent ${it.id}" }) {
-                SentRow(vm.controller, it, sending[it.id], onPick = { pickFor = it.deviceId; pick() }, modifier = Modifier.animateItem())
-            }
+            if (links.isNotEmpty()) item(key = "sent") { Heading(Res.string.requests_sent) }
+            items(links, key = { "sent ${it.id}" }) { SentLink(vm.controller, it, Modifier.animateItem()) }
             if (answered.isNotEmpty()) item(key = "history") { Heading(Res.string.requests_history) }
             items(answered, key = { it.id }) { r ->
                 AnsweredRow(r, onUndo = { scope.launch { vm.controller.restoreRequest(r.id) } }, modifier = Modifier.animateItem())

@@ -106,6 +106,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
 import dev.saganak.core.RefreshResult
+import dev.saganak.core.sentIdOf
+import androidx.compose.material.icons.outlined.InstallMobile
 import dev.saganak.core.ThreadState
 import dev.saganak.core.StreamConnection
 import dev.saganak.core.FileSource
@@ -131,6 +133,10 @@ fun DetailScreen(
     vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onOpenSources: () -> Unit,
     onOpenRules: (String) -> Unit, onBack: () -> Unit,
 ) {
+    sentIdOf(id)?.let {
+        SendDetailScreen(vm, it, onBack)
+        return
+    }
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
@@ -187,14 +193,14 @@ fun DetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(categoryIcon(item.category), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(if (item.fromDevice != null) Icons.Outlined.InstallMobile else categoryIcon(item.category), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleMedium) }
                     Text(
                         if (missing) stringResource(Res.string.file_missing)
                         else if (item.status == DownloadStatus.FAILED || item.errorKind != null && !item.waitsForDevice) failureLabel(item)
-                        else statusLabel(item),
+                        else receivedLabel(item, senderName(vm.controller, item)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (item.errorKind != null && !item.waitsForDevice || missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )

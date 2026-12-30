@@ -19060,8 +19060,8 @@ msgstr "%1$s cihazına gönderilemedi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:requests_sent"
-msgid "Sent to your devices"
-msgstr "Cihazlarınıza gönderilenler"
+msgid "Links sent to your devices"
+msgstr "Cihazlarınıza gönderilen bağlantılar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:sent_sending"
@@ -19470,34 +19470,9 @@ msgid "Send files"
 msgstr "Dosya gönder"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_away"
-msgid "The device went away; continues when it is back"
-msgstr "Cihaz uzaklaştı, geri gelince sürer"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_paused"
-msgid "Paused there"
-msgstr "Orada duraklatıldı"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_not_here"
-msgid "Sending files isn't allowed on this network; continues on one where it is"
-msgstr "Bu ağda dosya göndermeye izin yok, izin verilen ağda sürer"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_done"
-msgid "Sent"
-msgstr "Gönderildi"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_stopped"
-msgid "Stopped"
-msgstr "Durduruldu"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:sent_stop"
-msgid "Stop"
-msgstr "Durdur"
+msgid "Cancel sending"
+msgstr "Göndermeyi iptal et"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:sent_again"
@@ -19510,29 +19485,164 @@ msgid "Pick again"
 msgstr "Yeniden seç"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_not_saved"
-msgid "Couldn't send: it couldn't be saved there, there may be no room"
-msgstr "Gönderilemedi: orada kaydedilemedi, yer kalmamış olabilir"
+msgctxt "android:filter_sent"
+msgid "Sent"
+msgstr "Gönderilenler"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_changed"
-msgid "Couldn't send: the file changed while it was sent"
-msgstr "Gönderilemedi: dosya gönderilirken değişti"
+msgctxt "android:filter_received"
+msgid "Received"
+msgstr "Alınanlar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_gone"
-msgid "Couldn't send: the file can no longer be read"
-msgstr "Gönderilemedi: dosya artık okunamıyor"
+msgctxt "android:receive_running"
+msgid "Receiving"
+msgstr "Alınıyor"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_cancelled"
+msgctxt "android:receive_done"
+msgid "Received"
+msgstr "Alındı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_asking"
+msgid "Waiting for approval"
+msgstr "Onay bekliyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_paused_there"
+msgid "Paused there"
+msgstr "Orada duraklatıldı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_failed"
+msgid "Couldn't be sent"
+msgstr "Gönderilemedi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_expired"
+msgid "Not answered"
+msgstr "Yanıtlanmadı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_stopped"
+msgid "Cancelled"
+msgstr "İptal edildi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_state_done"
+msgid "Sent"
+msgstr "Gönderildi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_later"
+msgid "It is offered as soon as the device can be reached."
+msgstr "Cihaza ulaşılır ulaşılmaz sunulur."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_away"
+msgid "The device went away; it continues when it is back."
+msgstr "Cihazın bağlantısı kesildi; geri gelince sürer."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_held"
+msgid "Sending files isn't allowed on this network; it continues on one where it is."
+msgstr "Bu ağda dosya göndermeye izin verilmiyor; izin verilen bir ağda sürer."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_not_saved"
+msgid "It couldn't be saved there; there may be no room."
+msgstr "Orada kaydedilemedi; yer kalmamış olabilir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_changed"
+msgid "The file changed while it was sent."
+msgstr "Dosya gönderilirken değişti."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_gone"
+msgid "The file can no longer be read."
+msgstr "Dosya artık okunamıyor."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_cancelled"
+msgid "It was cancelled there."
+msgstr "Orada iptal edildi."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_old"
+msgid "Sağanak there can't receive files; update it."
+msgstr "Oradaki Sağanak dosya alamıyor; güncelleyin."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_unpaired"
+msgid "The devices are no longer paired."
+msgstr "Cihazlar artık eşleştirilmiş değil."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_timeout"
+msgid "The device couldn't be reached for a week."
+msgstr "Cihaza bir hafta boyunca ulaşılamadı."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_version"
+msgid "The device has another version of Sağanak."
+msgstr "Cihazda Sağanak'ın başka bir sürümü var."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_why_failed"
+msgid "The device didn't take it."
+msgstr "Cihaz kabul etmedi."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_file_not_saved"
+msgid "Couldn't be saved there"
+msgstr "Orada kaydedilemedi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_file_cancelled"
 msgid "Cancelled there"
 msgstr "Orada iptal edildi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:sent_old"
-msgid "Not sent: Sağanak there can't receive files; update it"
-msgstr "Gönderilmedi: oradaki Sağanak dosya alamıyor, güncelleyin"
+msgctxt "android:send_file_lost"
+msgid "Couldn't be read"
+msgstr "Okunamadı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_left"
+msgid "%1$s left"
+msgstr "%1$s kaldı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_device"
+msgid "Device"
+msgstr "Cihaz"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_device_local"
+msgid "%1$s · over the local network, encrypted"
+msgstr "%1$s · yerel ağdan, şifreli"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_stay_on_wifi"
+msgid "This phone has to stay on Wi-Fi until everything is sent."
+msgstr "Aktarım bitene kadar bu telefon Wi-Fi'da kalmalı."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_remove_title"
+msgid "Remove from the list?"
+msgstr "Listeden kaldırılsın mı?"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:send_remove_desc"
+msgid "What isn't sent yet is cancelled. The files on this phone are never deleted."
+msgstr "Henüz gönderilmeyenler iptal edilir. Bu telefondaki dosyalar hiçbir zaman silinmez."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:delete_sent_note"
+msgid "What you sent to your devices is only removed from the list; those files are never deleted."
+msgstr "Cihazlarınıza gönderdikleriniz yalnızca listeden kaldırılır; o dosyalar hiçbir zaman silinmez."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:device_not_reached"
@@ -20617,6 +20727,46 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:sent_away"
+#~ msgid "The device went away; continues when it is back"
+#~ msgstr "Cihaz uzaklaştı, geri gelince sürer"
+
+#~ msgctxt "android:sent_paused"
+#~ msgid "Paused there"
+#~ msgstr "Orada duraklatıldı"
+
+#~ msgctxt "android:sent_not_here"
+#~ msgid "Sending files isn't allowed on this network; continues on one where it is"
+#~ msgstr "Bu ağda dosya göndermeye izin yok, izin verilen ağda sürer"
+
+#~ msgctxt "android:sent_done"
+#~ msgid "Sent"
+#~ msgstr "Gönderildi"
+
+#~ msgctxt "android:sent_stopped"
+#~ msgid "Stopped"
+#~ msgstr "Durduruldu"
+
+#~ msgctxt "android:sent_not_saved"
+#~ msgid "Couldn't send: it couldn't be saved there, there may be no room"
+#~ msgstr "Gönderilemedi: orada kaydedilemedi, yer kalmamış olabilir"
+
+#~ msgctxt "android:sent_changed"
+#~ msgid "Couldn't send: the file changed while it was sent"
+#~ msgstr "Gönderilemedi: dosya gönderilirken değişti"
+
+#~ msgctxt "android:sent_gone"
+#~ msgid "Couldn't send: the file can no longer be read"
+#~ msgstr "Gönderilemedi: dosya artık okunamıyor"
+
+#~ msgctxt "android:sent_cancelled"
+#~ msgid "Cancelled there"
+#~ msgstr "Orada iptal edildi"
+
+#~ msgctxt "android:sent_old"
+#~ msgid "Not sent: Sağanak there can't receive files; update it"
+#~ msgstr "Gönderilmedi: oradaki Sağanak dosya alamıyor, güncelleyin"
 
 #~ msgctxt "desktop:SentItem"
 #~ msgid "The device went away; continues when it is back"
