@@ -75,6 +75,15 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("jna.library.path", rootDir.parentFile.resolve("target/debug").path)
+            it.maxHeapSize = "2g"
+            it.jvmArgs("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1")
+        }
+    }
+
     sourceSets["main"].jniLibs.directories.add(rootProject.layout.buildDirectory.dir("rust/jniLibs").get().asFile.path)
     val python = rootProject.layout.projectDirectory.dir("python/out")
     sourceSets["main"].jniLibs.directories.add(python.dir("jniLibs").asFile.path)
@@ -108,6 +117,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation("${libs.jna.get()}@jar")
 }
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
