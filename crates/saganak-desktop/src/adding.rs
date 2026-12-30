@@ -429,6 +429,11 @@ impl AddView {
         self.state.borrow().incoming == Some(id) || self.waiting.borrow().iter().any(|(r, _)| r.incoming == Some(id))
     }
 
+    /// Whether the form shows what a request carries.
+    pub(crate) fn for_request(&self) -> bool {
+        self.state.borrow().incoming.is_some()
+    }
+
     /// The form's incoming request was taken care of.
     fn answered(&self) {
         let request = self.state.borrow_mut().incoming.take();

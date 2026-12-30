@@ -378,10 +378,10 @@ impl Presenter {
         }
     }
 
-    #[allow(clippy::unused_self)]
     fn close_requests(&self) {
         let Some(w) = own::<RequestsWindow>() else { return };
         take_notice();
+        self.leave_requests();
         let_go(w);
         PAGE.with_borrow_mut(|p| {
             p.links.clear();
@@ -409,6 +409,7 @@ impl Presenter {
         if leave == Leave::Close {
             self.close_requests();
         } else {
+            self.leave_requests();
             take_away::<RequestsWindow>();
         }
         if !notice.text.is_empty() {
@@ -800,6 +801,7 @@ impl Presenter {
         request.page = payload.page;
         request.focus_clip = payload.clip;
         request.incoming = Some(id);
+        super::add_window::set_over_requests(true);
         self.adding.open(request, self.decimal());
     }
 

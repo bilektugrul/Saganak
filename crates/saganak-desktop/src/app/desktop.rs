@@ -242,6 +242,7 @@ impl Presenter {
     pub fn hide_window(&self) {
         self.close_settings();
         self.close_update();
+        super::add_window::set_over_requests(false);
         self.set_add_owner(None);
         Self::take_windows_away();
         if let Some(w) = self.window() {
