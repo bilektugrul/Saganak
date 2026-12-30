@@ -491,9 +491,10 @@ export global SettingsJump {
 component Glow inherits Rectangle {
     in property <string> anchor;
     property <bool> lit;
+    property <color> light: Theme.primary.with-alpha(root.lit ? 0.14 : 0);
+    animate light { duration: Theme.reduce-motion ? 0ms : 300ms; easing: ease-in-out; }
     border-radius: Theme.radius-control;
-    background: Theme.primary.with-alpha(root.lit ? 0.14 : 0);
-    animate background { duration: Theme.reduce-motion ? 0ms : 300ms; easing: ease-in-out; }
+    background: root.light;
     property <bool> wanted: root.anchor != "" && SettingsJump.anchor == root.anchor;
     changed wanted => {
         if (root.wanted) {
