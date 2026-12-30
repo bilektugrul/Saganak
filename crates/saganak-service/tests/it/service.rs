@@ -601,6 +601,7 @@ async fn waiting_for_the_network_is_not_download_time() {
     app.network.send_replace(OFFLINE);
     wait_status(&app, id, Status::WaitingNetwork).await;
     tokio::time::sleep(Duration::from_secs(3)).await;
+    server.set(|c| c.chunk_delay = Duration::ZERO);
     app.network.send_replace(ONLINE);
     let done = wait_status(&app, id, Status::Completed).await;
     let took = u64::try_from(started.elapsed().as_millis()).unwrap();

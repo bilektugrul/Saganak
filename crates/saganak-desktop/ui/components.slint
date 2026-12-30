@@ -16,8 +16,9 @@ export component StateLayer inherits Rectangle {
     in property <bool> hovered;
     in property <bool> pressed;
     in property <color> tint: Theme.on-surface;
-    background: root.pressed ? root.tint.with-alpha(0.12) : root.hovered ? root.tint.with-alpha(0.08) : transparent;
-    animate background { duration: Theme.reduce-motion ? 0ms : 120ms; }
+    property <color> layer: root.pressed ? root.tint.with-alpha(0.12) : root.hovered ? root.tint.with-alpha(0.08) : transparent;
+    animate layer { duration: Theme.reduce-motion ? 0ms : 120ms; }
+    background: root.layer;
 }
 
 /// Makes a control reachable with Tab and pressed with Space or Enter. The ring shows only when Tab brought the
@@ -93,7 +94,6 @@ export component IconButton inherits Rectangle {
     out property <bool> keyed;
     width: Metrics.control;
     height: Metrics.control;
-    opacity: root.enabled ? 1 : 0.42;
     accessible-role: button;
     accessible-label: root.tooltip;
     accessible-enabled: root.enabled;
@@ -103,24 +103,27 @@ export component IconButton inherits Rectangle {
             root.clicked();
         }
     }
-    KeyFocus {
-        enabled: root.enabled;
-        tab-stop: root.tab-stop;
-        radius: Theme.radius-control;
-        pressed => {
-            root.keyed = true;
-            root.clicked();
+    Rectangle {
+        opacity: root.enabled ? 1 : 0.42;
+        KeyFocus {
+            enabled: root.enabled;
+            tab-stop: root.tab-stop;
+            radius: Theme.radius-control;
+            pressed => {
+                root.keyed = true;
+                root.clicked();
+            }
         }
-    }
-    StateLayer {
-        border-radius: Theme.radius-control;
-        hovered: touch.has-hover && root.enabled;
-        pressed: touch.pressed && root.enabled;
-        tint: root.tint;
-    }
-    Icon {
-        source: root.icon;
-        colorize: root.tint;
+        StateLayer {
+            border-radius: Theme.radius-control;
+            hovered: touch.has-hover && root.enabled;
+            pressed: touch.pressed && root.enabled;
+            tint: root.tint;
+        }
+        Icon {
+            source: root.icon;
+            colorize: root.tint;
+        }
     }
     touch := TouchArea {
         enabled: root.enabled;
@@ -203,12 +206,6 @@ export component Button inherits Rectangle {
         : root.kind == ButtonKind.danger ? Theme.on-error : Theme.on-surface;
     property <length> side: root.slim && root.has-icon ? (Metrics.control - Metrics.icon) / 2 : 10px;
     height: Metrics.control;
-    border-radius: Theme.radius-control;
-    background: root.kind == ButtonKind.filled ? Theme.primary
-        : root.kind == ButtonKind.danger ? Theme.error : transparent;
-    border-width: root.kind == ButtonKind.tonal || root.kind == ButtonKind.outlined ? 1px : 0;
-    border-color: Theme.outline-variant;
-    opacity: root.enabled ? 1 : 0.42;
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.enabled;
@@ -218,53 +215,61 @@ export component Button inherits Rectangle {
             root.clicked();
         }
     }
-    StateLayer {
-        border-radius: root.border-radius;
-        hovered: touch.has-hover && root.enabled;
-        pressed: touch.pressed && root.enabled;
-        tint: root.content;
-    }
-    HorizontalLayout {
-        padding-left: root.side;
-        padding-right: root.side;
-        spacing: 7px;
-        alignment: center;
-        if !Locale.rtl && root.has-icon: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: root.content;
+    Rectangle {
+        border-radius: Theme.radius-control;
+        background: root.kind == ButtonKind.filled ? Theme.primary
+            : root.kind == ButtonKind.danger ? Theme.error : transparent;
+        border-width: root.kind == ButtonKind.tonal || root.kind == ButtonKind.outlined ? 1px : 0;
+        border-color: Theme.outline-variant;
+        opacity: root.enabled ? 1 : 0.42;
+        StateLayer {
+            border-radius: Theme.radius-control;
+            hovered: touch.has-hover && root.enabled;
+            pressed: touch.pressed && root.enabled;
+            tint: root.content;
         }
-        if Locale.rtl && root.has-trailing: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.trailing-icon;
-            colorize: root.content;
+        HorizontalLayout {
+            padding-left: root.side;
+            padding-right: root.side;
+            spacing: 7px;
+            alignment: center;
+            if !Locale.rtl && root.has-icon: Icon {
+                y: (parent.height - self.height) / 2;
+                source: root.icon;
+                colorize: root.content;
+            }
+            if Locale.rtl && root.has-trailing: Icon {
+                y: (parent.height - self.height) / 2;
+                source: root.trailing-icon;
+                colorize: root.content;
+            }
+            if !(root.slim && root.has-icon): Text {
+                text: root.text;
+                color: root.content;
+                font-size: Type.body;
+                font-weight: root.strong ? Type.semibold : 400;
+                vertical-alignment: center;
+            }
+            if !Locale.rtl && root.has-trailing: Icon {
+                y: (parent.height - self.height) / 2;
+                source: root.trailing-icon;
+                colorize: root.content;
+            }
+            if Locale.rtl && root.has-icon: Icon {
+                y: (parent.height - self.height) / 2;
+                source: root.icon;
+                colorize: root.content;
+            }
         }
-        if !(root.slim && root.has-icon): Text {
-            text: root.text;
-            color: root.content;
-            font-size: Type.body;
-            font-weight: root.strong ? Type.semibold : 400;
-            vertical-alignment: center;
-        }
-        if !Locale.rtl && root.has-trailing: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.trailing-icon;
-            colorize: root.content;
-        }
-        if Locale.rtl && root.has-icon: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: root.content;
-        }
-    }
-    keys := KeyFocus {
-        enabled: root.enabled;
-        tab-stop: root.tab-stop;
-        radius: root.border-radius;
-        gap: root.strong ? 4px : 0px;
-        pressed => {
-            root.keyed = true;
-            root.clicked();
+        keys := KeyFocus {
+            enabled: root.enabled;
+            tab-stop: root.tab-stop;
+            radius: Theme.radius-control;
+            gap: root.strong ? 4px : 0px;
+            pressed => {
+                root.keyed = true;
+                root.clicked();
+            }
         }
     }
     touch := TouchArea {
@@ -633,13 +638,15 @@ component MenuPanel inherits Rectangle {
         }
     }
     height: min(MenuKeys.top(root.entries, root.entries.length, Metrics.line) + 8px, MenuKeys.window-height - 8px);
-    background: Theme.surface-container;
-    border-radius: Theme.radius-window;
-    border-width: 1px;
-    border-color: Theme.outline-variant;
-    drop-shadow-blur: 24px;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-color: #00000060;
+    Rectangle {
+        background: Theme.surface-container;
+        border-radius: Theme.radius-window;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #00000060;
+    }
     flick := Flickable {
         x: 4px;
         y: 4px;
@@ -1317,20 +1324,22 @@ export component CheckMark inherits Rectangle {
     property <bool> full: root.checked || root.partial;
     width: 16px;
     height: 16px;
-    border-radius: 3px;
-    border-width: root.full ? 0 : 1px;
-    border-color: root.hovered && root.enabled ? root.content : root.content.with-alpha(0.6);
-    background: root.full ? Theme.primary : transparent;
-    opacity: root.enabled ? 1 : 0.42;
-    if root.checked: Icon {
-        size: 14px;
-        source: Icons.check;
-        colorize: Theme.on-primary;
-    }
-    if !root.checked && root.partial: Rectangle {
-        width: 8px;
-        height: 2px;
-        background: Theme.on-primary;
+    Rectangle {
+        border-radius: 3px;
+        border-width: root.full ? 0 : 1px;
+        border-color: root.hovered && root.enabled ? root.content : root.content.with-alpha(0.6);
+        background: root.full ? Theme.primary : transparent;
+        opacity: root.enabled ? 1 : 0.42;
+        if root.checked: Icon {
+            size: 14px;
+            source: Icons.check;
+            colorize: Theme.on-primary;
+        }
+        if !root.checked && root.partial: Rectangle {
+            width: 8px;
+            height: 2px;
+            background: Theme.on-primary;
+        }
     }
 }
 

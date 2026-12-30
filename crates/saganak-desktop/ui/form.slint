@@ -160,12 +160,6 @@ export component NumberField inherits Rectangle {
     changed value => { if (!root.typing) { input.text = root.shown(root.value); } }
     width: 110px;
     height: Metrics.control;
-    border-radius: Theme.radius-control;
-    border-width: input.has-focus ? 2px : 1px;
-    border-color: root.error || !root.right ? Theme.error
-        : input.has-focus ? Theme.primary : area.has-hover && root.enabled ? Theme.on-surface : Theme.outline;
-    background: Theme.surface-container-lowest;
-    opacity: root.enabled ? 1 : 0.42;
     accessible-role: spinbox;
     accessible-label: root.name;
     accessible-value: root.value;
@@ -179,113 +173,121 @@ export component NumberField inherits Rectangle {
         input.text = v;
         root.commit();
     }
-    area := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: MouseCursor.text;
-        clicked => { input.focus(); }
-        scroll-event(e) => {
-            if (!input.has-focus) { return reject; }
-            root.go(e.delta-y > 0px ? root.step : -root.step);
-            accept
-        }
-    }
-    FocusScope {
-        focus-on-click: false;
-        focus-on-tab-navigation: false;
-        capture-key-pressed(e) => {
-            if (e.text == Key.UpArrow) { root.go(root.step); return accept; }
-            if (e.text == Key.DownArrow) { root.go(-root.step); return accept; }
-            if (e.text == Key.PageUp) { root.go(10 * root.step); return accept; }
-            if (e.text == Key.PageDown) { root.go(-10 * root.step); return accept; }
-            if (e.text == Key.Return) {
-                root.commit();
-                root.accepted();
-            }
-            reject
-        }
-        ContextMenuArea {
-            enabled: root.enabled;
-            Menu {
-                MenuItem {
-                    title: @tr("Undo");
-                    activated => { input.undo(); }
-                }
-                MenuItem {
-                    title: @tr("Redo");
-                    activated => { input.redo(); }
-                }
-                MenuSeparator { }
-                MenuItem {
-                    title: @tr("Cut");
-                    enabled: input.has-selection;
-                    activated => { input.cut(); }
-                }
-                MenuItem {
-                    title: @tr("Copy");
-                    enabled: input.has-selection;
-                    activated => { input.copy(); }
-                }
-                MenuItem {
-                    title: @tr("Paste");
-                    activated => { input.paste(); }
-                }
-                MenuSeparator { }
-                MenuItem {
-                    title: @tr("Select all");
-                    enabled: input.text != "";
-                    activated => { input.select-all(); }
-                }
-            }
-            input := TextInput {
-                x: Locale.at(10px, self.width, parent.width);
-                width: parent.width - 36px;
-                height: self.preferred-height;
-                accessible-role: none;
-                enabled: root.enabled;
-                single-line: true;
-                selection-background-color: Theme.primary.with-alpha(0.3);
-                selection-foreground-color: Theme.on-surface;
-                color: Theme.on-surface;
-                font-size: Type.body;
-                edited => {
-                    root.typing = true;
-                    if (root.right) { root.edited(self.text == "" ? -1 : root.typed); }
-                }
-                changed has-focus => {
-                    if (self.has-focus) { self.select-all(); } else { root.commit(); }
-                }
-            }
-        }
-    }
-    if input.text == "" && root.placeholder != "": Text {
-        x: input.x;
-        width: input.width;
-        text: root.placeholder;
-        color: Theme.on-surface-variant.with-alpha(0.7);
-        font-size: Type.body;
-        overflow: elide;
-    }
     Rectangle {
-        x: Locale.at(parent.width - 24px, self.width, parent.width);
-        width: 1px;
-        height: parent.height - 2px;
-        background: Theme.outline.with-alpha(0.6);
-    }
-    SpinButton {
-        x: Locale.at(parent.width - self.width - 1px, self.width, parent.width);
-        y: 1px;
-        height: parent.height / 2 - 1px;
-        icon: Icons.expand-less;
-        enabled: root.enabled;
-        clicked => { root.go(root.step); }
-    }
-    SpinButton {
-        x: Locale.at(parent.width - self.width - 1px, self.width, parent.width);
-        y: parent.height / 2;
-        height: parent.height / 2 - 1px;
-        icon: Icons.expand-more;
-        enabled: root.enabled;
-        clicked => { root.go(-root.step); }
+        border-radius: Theme.radius-control;
+        border-width: input.has-focus ? 2px : 1px;
+        border-color: root.error || !root.right ? Theme.error
+            : input.has-focus ? Theme.primary : area.has-hover && root.enabled ? Theme.on-surface : Theme.outline;
+        background: Theme.surface-container-lowest;
+        opacity: root.enabled ? 1 : 0.42;
+        area := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: MouseCursor.text;
+            clicked => { input.focus(); }
+            scroll-event(e) => {
+                if (!input.has-focus) { return reject; }
+                root.go(e.delta-y > 0px ? root.step : -root.step);
+                accept
+            }
+        }
+        FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            capture-key-pressed(e) => {
+                if (e.text == Key.UpArrow) { root.go(root.step); return accept; }
+                if (e.text == Key.DownArrow) { root.go(-root.step); return accept; }
+                if (e.text == Key.PageUp) { root.go(10 * root.step); return accept; }
+                if (e.text == Key.PageDown) { root.go(-10 * root.step); return accept; }
+                if (e.text == Key.Return) {
+                    root.commit();
+                    root.accepted();
+                }
+                reject
+            }
+            ContextMenuArea {
+                enabled: root.enabled;
+                Menu {
+                    MenuItem {
+                        title: @tr("Undo");
+                        activated => { input.undo(); }
+                    }
+                    MenuItem {
+                        title: @tr("Redo");
+                        activated => { input.redo(); }
+                    }
+                    MenuSeparator { }
+                    MenuItem {
+                        title: @tr("Cut");
+                        enabled: input.has-selection;
+                        activated => { input.cut(); }
+                    }
+                    MenuItem {
+                        title: @tr("Copy");
+                        enabled: input.has-selection;
+                        activated => { input.copy(); }
+                    }
+                    MenuItem {
+                        title: @tr("Paste");
+                        activated => { input.paste(); }
+                    }
+                    MenuSeparator { }
+                    MenuItem {
+                        title: @tr("Select all");
+                        enabled: input.text != "";
+                        activated => { input.select-all(); }
+                    }
+                }
+                input := TextInput {
+                    x: Locale.at(10px, self.width, parent.width);
+                    width: parent.width - 36px;
+                    height: self.preferred-height;
+                    accessible-role: none;
+                    enabled: root.enabled;
+                    single-line: true;
+                    selection-background-color: Theme.primary.with-alpha(0.3);
+                    selection-foreground-color: Theme.on-surface;
+                    color: Theme.on-surface;
+                    font-size: Type.body;
+                    edited => {
+                        root.typing = true;
+                        if (root.right) { root.edited(self.text == "" ? -1 : root.typed); }
+                    }
+                    changed has-focus => {
+                        if (self.has-focus) { self.select-all(); } else { root.commit(); }
+                    }
+                }
+            }
+        }
+        if input.text == "" && root.placeholder != "": Text {
+            x: input.x;
+            width: input.width;
+            text: root.placeholder;
+            color: Theme.on-surface-variant.with-alpha(0.7);
+            font-size: Type.body;
+            overflow: elide;
+        }
+        Rectangle {
+            x: Locale.at(parent.width - 24px, self.width, parent.width);
+            width: 1px;
+            height: parent.height - 2px;
+            background: Theme.outline.with-alpha(0.6);
+        }
+        SpinButton {
+            x: Locale.at(parent.width - self.width - 1px, self.width, parent.width);
+            y: 1px;
+            height: parent.height / 2 - 1px;
+            icon: Icons.expand-less;
+            enabled: root.enabled;
+            clicked => { root.go(root.step); }
+        }
+        SpinButton {
+            x: Locale.at(parent.width - self.width - 1px, self.width, parent.width);
+            y: parent.height / 2;
+            height: parent.height / 2 - 1px;
+            icon: Icons.expand-more;
+            enabled: root.enabled;
+            clicked => { root.go(-root.step); }
+        }
     }
 }
 

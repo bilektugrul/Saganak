@@ -7,7 +7,7 @@ use saganak_domain::download::Status;
 use saganak_domain::settings::{ProxyMode, Settings};
 use saganak_domain::torrent::{TorrentProxy, WaitReason};
 use saganak_service::torrent::TorrentSource;
-use saganak_testkit::swarm::{Swarm, http_connect, socks4, socks5};
+use saganak_testkit::swarm::{Swarm, TestProxy, http_connect, socks4, socks5};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
 fn through(proxy: String) -> Settings {
@@ -50,7 +50,7 @@ async fn peers_and_trackers_go_through_a_socks5_proxy() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn http_and_socks4_proxies_carry_torrents() {
-    for proxy in [http_connect().await, socks4().await] {
+    let carried = async |proxy: TestProxy| {
         let dir = saganak_tempdir::tempdir().unwrap();
         let app = open(dir.path(), Some(&through(proxy.url())), true);
         let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
@@ -61,7 +61,8 @@ async fn http_and_socks4_proxies_carry_torrents() {
         assert!(seen.contains(&peer) && seen.contains(&tracker), "{seen:?}");
         app.service.shutdown().await;
         swarm.stop();
-    }
+    };
+    tokio::join!(carried(http_connect().await), carried(socks4().await));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

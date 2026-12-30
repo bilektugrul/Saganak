@@ -467,12 +467,13 @@ async fn slow_torrent(dir: &Path) -> (App, Swarm, DownloadId) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_rule_holds_a_running_torrent_and_lets_it_go_on() {
     let dir = saganak_tempdir::tempdir().unwrap();
-    let (app, _swarm, id) = slow_torrent(dir.path()).await;
+    let (app, swarm, id) = slow_torrent(dir.path()).await;
     app.network.send_modify(|n| n.unmetered = false);
     let held = wait_for(&app, id, "held", |d| d.status == Status::WaitingNetwork).await;
     assert_eq!(held.finished_at, None);
     assert_eq!(app.service.network_hold(id), Hold::Rule(vec![NetColumn::Metered]));
     assert!(app.service.active_ids().borrow().contains(&id), "it isn't over");
+    swarm.limit(None);
     app.network.send_modify(|n| n.unmetered = true);
     wait_for(&app, id, "finished", |d| d.finished_at.is_some()).await;
 }
@@ -517,11 +518,19 @@ async fn a_held_magnet_asks_again() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn losing_the_connection_does_not_hold_a_running_torrent() {
     let dir = saganak_tempdir::tempdir().unwrap();
-    let (app, _swarm, id) = slow_torrent(dir.path()).await;
+    let (app, swarm, id) = slow_torrent(dir.path()).await;
     app.network.send_modify(|n| {
         n.connected = false;
         n.unmetered = false;
     });
+    let mut live = app.service.live();
+    let had = live.borrow().get(&id).map_or(0, |l| l.downloaded);
+    let more = live.wait_for(|l| l.get(&id).is_some_and(|l| l.downloaded > had + 600_000));
+    tokio::time::timeout(Duration::from_secs(30), more)
+        .await
+        .unwrap()
+        .unwrap();
+    swarm.limit(None);
     wait_for(&app, id, "finished", |d| d.finished_at.is_some()).await;
 }
 
