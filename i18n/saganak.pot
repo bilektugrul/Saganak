@@ -4313,27 +4313,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
-msgid "Check for updates at start"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Looks for a newer Sağanak on GitHub"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
 msgid "Keep statistics"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
 msgid "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Release channel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -4434,6 +4419,21 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Notifications"
 msgid "Show a notification when each download finishes or fails"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Check for updates at start"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Looks for a newer Sağanak on GitHub"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Release channel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5409,31 +5409,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
 msgid "Open-source libraries"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Release"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Finished versions with release notes. Recommended."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Latest Build"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Check now"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6752,6 +6727,31 @@ msgid "Delete"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Release"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Finished versions with release notes. Recommended."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Latest Build"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Check now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Browser"
 msgid "The Sağanak extension sends downloads, videos and links from the browser to the app."
 msgstr ""
@@ -6819,6 +6819,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
 msgid "Notifications"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsPane"
+msgid "Updates"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -16118,6 +16123,11 @@ msgid "Regional"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_updates"
+msgid "Updates"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_speed"
 msgid "Speed and Connections"
 msgstr ""
@@ -16159,12 +16169,17 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_general"
-msgid "Language, clipboard, updates, backup"
+msgid "Language, clipboard, statistics, backup"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_regional"
 msgid "Speed units"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_summary_updates"
+msgid "Checking at start, release channel"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

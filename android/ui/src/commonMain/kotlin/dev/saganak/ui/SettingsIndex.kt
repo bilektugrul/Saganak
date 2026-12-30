@@ -17,8 +17,6 @@ data class SettingsEntry(
 val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_language, "language dil türkçe english"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_clipboard, "clipboard pano copy kopyala link"),
-    SettingsEntry(SettingsCategory.GENERAL, Res.string.update_check_at_start, "update güncelleme version sürüm"),
-    SettingsEntry(SettingsCategory.GENERAL, Res.string.update_channel, "release channel update latest build beta kanal sürüm derleme güncelleme"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_stats_record, "statistics record privacy history istatistik kayıt gizlilik geçmiş"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.backup_title, "backup yedek export import dışa içe aktar"),
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_theme, "theme tema dark light koyu açık amoled"),
@@ -29,6 +27,8 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_corner, "corner radius köşe yuvarlak"),
     SettingsEntry(SettingsCategory.REGIONAL, Res.string.settings_bits, "bits bit mbps units birim hız"),
     SettingsEntry(SettingsCategory.NOTIFICATIONS, Res.string.settings_notify_each, "notification bildirim"),
+    SettingsEntry(SettingsCategory.UPDATES, Res.string.update_check_at_start, "update güncelleme version sürüm"),
+    SettingsEntry(SettingsCategory.UPDATES, Res.string.update_channel, "release channel update latest build beta kanal sürüm derleme güncelleme"),
     SettingsEntry(SettingsCategory.DOWNLOADS, Res.string.settings_max_concurrent, "simultaneous concurrent eşzamanlı aynı anda"),
     SettingsEntry(SettingsCategory.QUEUES, Res.string.queue_add, "queue queues kuyruk kuyruklar new yeni ekle add"),
     SettingsEntry(SettingsCategory.QUEUES, Res.string.add_queue_main, "main queue ana kuyruk at a time aynı anda"),

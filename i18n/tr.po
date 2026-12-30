@@ -4347,16 +4347,6 @@ msgstr "Panodaki bağlantıyı indirmeyi öner"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
-msgid "Check for updates at start"
-msgstr "Açılışta güncellemeleri denetle"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Looks for a newer Sağanak on GitHub"
-msgstr "GitHub'da daha yeni bir Sağanak arar"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
 msgid "Keep statistics"
 msgstr "İstatistik tut"
 
@@ -4364,11 +4354,6 @@ msgstr "İstatistik tut"
 msgctxt "desktop:General"
 msgid "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."
 msgstr "Ne kadar, hangi sitelerden indirildiğini ve biten dosyaların adlarını kaydeder. Kayıtlar bu cihazda kalır."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Release channel"
-msgstr "Sürüm kanalı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
@@ -4469,6 +4454,21 @@ msgstr "Her indirme için bildirim"
 msgctxt "desktop:Notifications"
 msgid "Show a notification when each download finishes or fails"
 msgstr "Her indirme bittiğinde ya da başarısız olduğunda bildirim göster"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Check for updates at start"
+msgstr "Açılışta güncellemeleri denetle"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Looks for a newer Sağanak on GitHub"
+msgstr "GitHub'da daha yeni bir Sağanak arar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Release channel"
+msgstr "Sürüm kanalı"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Downloads"
@@ -5444,31 +5444,6 @@ msgstr "GitHub'da kayıt açın"
 msgctxt "desktop:About"
 msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Release"
-msgstr "Yayınlanan sürüm"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Finished versions with release notes. Recommended."
-msgstr "Sürüm notlarıyla yayınlanan, tamamlanmış sürümler. Önerilir."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Latest Build"
-msgstr "Son derleme"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
-msgstr "Testlerden geçen en yeni derleme. Yarım özellikler ve yeni hatalar içerebilir; önce yedek alın."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Check now"
-msgstr "Şimdi denetle"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
@@ -6791,6 +6766,31 @@ msgid "Delete"
 msgstr "Sil"
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Release"
+msgstr "Yayınlanan sürüm"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Finished versions with release notes. Recommended."
+msgstr "Sürüm notlarıyla yayınlanan, tamamlanmış sürümler. Önerilir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Latest Build"
+msgstr "Son derleme"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
+msgstr "Testlerden geçen en yeni derleme. Yarım özellikler ve yeni hatalar içerebilir; önce yedek alın."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Updates"
+msgid "Check now"
+msgstr "Şimdi denetle"
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Browser"
 msgid "The Sağanak extension sends downloads, videos and links from the browser to the app."
 msgstr "Sağanak eklentisi indirmeleri, videoları ve bağlantıları tarayıcıdan uygulamaya gönderir."
@@ -6859,6 +6859,11 @@ msgstr "Bölgesel"
 msgctxt "desktop:SettingsPane"
 msgid "Notifications"
 msgstr "Bildirimler"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsPane"
+msgid "Updates"
+msgstr "Güncellemeler"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
@@ -16195,6 +16200,11 @@ msgid "Regional"
 msgstr "Bölgesel"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_updates"
+msgid "Updates"
+msgstr "Güncellemeler"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_speed"
 msgid "Speed and Connections"
 msgstr "Hız ve Bağlantılar"
@@ -16236,13 +16246,18 @@ msgstr "Tarayıcı Eklentisi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_general"
-msgid "Language, clipboard, updates, backup"
-msgstr "Dil, pano, güncellemeler, yedek"
+msgid "Language, clipboard, statistics, backup"
+msgstr "Dil, pano, istatistikler, yedek"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_regional"
 msgid "Speed units"
 msgstr "Hız birimleri"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_summary_updates"
+msgid "Checking at start, release channel"
+msgstr "Açılışta denetleme, sürüm kanalı"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_speed"
@@ -20727,6 +20742,38 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Check for updates at start"
+#~ msgstr "Açılışta güncellemeleri denetle"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Looks for a newer Sağanak on GitHub"
+#~ msgstr "GitHub'da daha yeni bir Sağanak arar"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Release channel"
+#~ msgstr "Sürüm kanalı"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Release"
+#~ msgstr "Yayınlanan sürüm"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Finished versions with release notes. Recommended."
+#~ msgstr "Sürüm notlarıyla yayınlanan, tamamlanmış sürümler. Önerilir."
+
+#~ msgctxt "desktop:General"
+#~ msgid "Latest Build"
+#~ msgstr "Son derleme"
+
+#~ msgctxt "desktop:General"
+#~ msgid "The newest build that passed its tests. It can have unfinished features and new faults; make a backup first."
+#~ msgstr "Testlerden geçen en yeni derleme. Yarım özellikler ve yeni hatalar içerebilir; önce yedek alın."
+
+#~ msgctxt "desktop:General"
+#~ msgid "Check now"
+#~ msgstr "Şimdi denetle"
 
 #~ msgctxt "android:sent_away"
 #~ msgid "The device went away; continues when it is back"

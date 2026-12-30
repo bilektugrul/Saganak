@@ -906,6 +906,7 @@
     <string name="settings_section_devices">Browser and Devices</string>
     <string name="settings_general">General</string>
     <string name="settings_regional">Regional</string>
+    <string name="settings_updates">Updates</string>
     <string name="settings_speed">Speed and Connections</string>
     <string name="settings_files">Files and Folders</string>
     <string name="settings_deleting">Deleting</string>
@@ -914,8 +915,9 @@
     <string name="settings_dns_title">DNS</string>
     <string name="settings_remote">Remote Control</string>
     <string name="settings_browser">Browser Extension</string>
-    <string name="settings_summary_general">Language, clipboard, updates, backup</string>
+    <string name="settings_summary_general">Language, clipboard, statistics, backup</string>
     <string name="settings_summary_regional">Speed units</string>
+    <string name="settings_summary_updates">Checking at start, release channel</string>
     <string name="settings_summary_speed">Speed limit, metered and allowed connections</string>
     <string name="settings_summary_files">Location, subfolders, name conflicts</string>
     <string name="settings_summary_deleting">Default choice and the Deleted list</string>
