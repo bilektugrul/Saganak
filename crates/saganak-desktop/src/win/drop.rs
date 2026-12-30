@@ -322,7 +322,7 @@ pub fn install(hwnd: isize, handlers: Handlers) {
 pub(super) fn selection(paths: &[PathBuf]) -> IDataObject {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-    use windows::Win32::UI::Shell::{SHCreateDataObject, SHParseDisplayName};
+    use windows::Win32::UI::Shell::{BHID_DataObject, SHCreateShellItemArrayFromIDLists, SHParseDisplayName};
     use windows::core::HSTRING;
 
     // SAFETY: every list is written by the call before it and freed once, after the last use.
@@ -336,7 +336,10 @@ pub(super) fn selection(paths: &[PathBuf]) -> IDataObject {
                 item.cast_const()
             })
             .collect();
-        let data = SHCreateDataObject(None, Some(&items), None).unwrap();
+        let data = SHCreateShellItemArrayFromIDLists(&items)
+            .unwrap()
+            .BindToHandler(None, &BHID_DataObject)
+            .unwrap();
         for item in items {
             CoTaskMemFree(Some(item.cast()));
         }
