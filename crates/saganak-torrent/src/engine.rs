@@ -14,7 +14,7 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::time::Instant;
 
 use crate::TorrentError;
-use crate::arriving::{add_to_file, arriving};
+use crate::arriving::{add_to_files, arriving};
 use crate::budget::{PausedBudget, to_release};
 use crate::command::{AddSpec, Command, Reconfigured};
 use crate::config::{ConfigChange, EngineConfig, classify};
@@ -635,9 +635,14 @@ impl Actor {
             }
             if known.detail == Detail::Files && (now || tick.is_multiple_of(2)) {
                 let mut progress = handle.stats().file_progress;
+                let coming = if snap.arriving > 0 {
+                    self.registry.arriving_files(key)
+                } else {
+                    Vec::new()
+                };
                 if let Some(p) = self.registry.placement(key) {
                     let wanted = p.wanted.read().unwrap_or_else(PoisonError::into_inner);
-                    add_to_file(&mut progress, &known.sizes, &wanted, snap.arriving);
+                    add_to_files(&mut progress, &known.sizes, &wanted, &coming);
                 }
                 snap.file_progress = Some(progress.into());
             } else if known.detail == Detail::Files {

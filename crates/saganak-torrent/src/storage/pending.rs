@@ -36,6 +36,19 @@ impl Geometry {
     fn blocks(&self, piece: u32) -> usize {
         usize::try_from(self.piece_len(piece).div_ceil(BLOCK)).unwrap_or(0)
     }
+
+    /// Adds the bytes from `at` to `end` to the files they are in.
+    fn spread(&self, mut at: u64, end: u64, files: &mut [u64]) {
+        let first = self.offsets.partition_point(|start| *start <= at).saturating_sub(1);
+        for (i, bytes) in files.iter_mut().enumerate().skip(first) {
+            if at >= end {
+                break;
+            }
+            let stop = self.offsets.get(i + 1).copied().unwrap_or(self.total).min(end);
+            *bytes += stop.saturating_sub(at);
+            at = at.max(stop);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -91,6 +104,19 @@ impl Pending {
         arriving.sort_unstable();
         (arriving, bytes)
     }
+
+    /// The bytes the unfinished pieces hold of each file.
+    pub(crate) fn by_file(&self, g: &Geometry) -> Vec<u64> {
+        let mut files = vec![0; g.offsets.len()];
+        for (piece, bits) in self.lock().iter() {
+            let start = u64::from(*piece) * g.piece;
+            for block in bits.iter_ones() {
+                let at = start + block as u64 * BLOCK;
+                g.spread(at, (at + BLOCK).min(start + g.piece_len(*piece)), &mut files);
+            }
+        }
+        files
+    }
 }
 
 #[cfg(test)]
@@ -132,6 +158,19 @@ mod tests {
         let (g, p) = (geometry(), Pending::default());
         p.wrote(&g, 2 * PIECE + BLOCK);
         assert_eq!(p.look(&g), (vec![2], 2_000));
+    }
+
+    #[test]
+    fn a_block_belongs_to_every_file_it_reaches() {
+        let (g, p) = (geometry(), Pending::default());
+        assert_eq!(p.by_file(&g), [0, 0, 0]);
+        p.wrote(&g, 0);
+        p.wrote(&g, 2 * PIECE + BLOCK);
+        assert_eq!(p.by_file(&g), [BLOCK, 0, 2_000]);
+        // From 98,304 to 114,688, over the end of the first file.
+        p.wrote(&g, PIECE + 2 * BLOCK);
+        assert_eq!(p.by_file(&g), [BLOCK + 1_696, 0, 2_000 + 14_688]);
+        assert_eq!(p.by_file(&g).iter().sum::<u64>(), p.look(&g).1);
     }
 
     #[test]

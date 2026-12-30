@@ -9,16 +9,12 @@ pub(crate) fn arriving(unfinished: u64, missing: u64) -> u64 {
     unfinished.min(missing.saturating_sub(CHUNK))
 }
 
-/// Adds what is arriving to the file it belongs to, which is only known when a single wanted file isn't complete.
-pub(crate) fn add_to_file(progress: &mut [u64], sizes: &[u64], wanted: &BTreeSet<u32>, arriving: u64) {
-    let mut open = wanted.iter().map(|i| *i as usize).filter(|&i| {
-        progress
-            .get(i)
-            .zip(sizes.get(i))
-            .is_some_and(|(have, size)| have < size)
-    });
-    if let (Some(i), None) = (open.next(), open.next()) {
-        progress[i] = (progress[i] + arriving).min(sizes[i] - 1);
+/// Adds what is arriving to the wanted files it belongs to; none looks complete before it is.
+pub(crate) fn add_to_files(progress: &mut [u64], sizes: &[u64], wanted: &BTreeSet<u32>, arriving: &[u64]) {
+    for (i, (have, (size, more))) in progress.iter_mut().zip(sizes.iter().zip(arriving)).enumerate() {
+        if *have < *size && u32::try_from(i).is_ok_and(|i| wanted.contains(&i)) {
+            *have = (*have + more).min(size - 1);
+        }
     }
 }
 
@@ -36,15 +32,14 @@ mod tests {
     }
 
     #[test]
-    fn a_single_unfinished_file_gets_it() {
-        let sizes = [10, 20, 30];
-        let mut one = [10, 5, 0];
-        add_to_file(&mut one, &sizes, &[0, 1].into(), 8);
-        assert_eq!(one, [10, 13, 0]);
-        add_to_file(&mut one, &sizes, &[0, 1].into(), 50);
-        assert_eq!(one, [10, 19, 0]);
-        let mut two = [10, 5, 0];
-        add_to_file(&mut two, &sizes, &[0, 1, 2].into(), 8);
-        assert_eq!(two, [10, 5, 0]);
+    fn every_wanted_file_gets_its_own_part_and_never_looks_complete() {
+        let sizes = [10, 20, 30, 0];
+        let mut have = [10, 5, 0, 0];
+        add_to_files(&mut have, &sizes, &[0, 1, 2, 3].into(), &[3, 8, 4, 0]);
+        assert_eq!(have, [10, 13, 4, 0]);
+        add_to_files(&mut have, &sizes, &[0, 1].into(), &[0, 50, 6, 0]);
+        assert_eq!(have, [10, 19, 4, 0], "the third one isn't wanted");
+        add_to_files(&mut have, &sizes, &[0, 1, 2, 3].into(), &[]);
+        assert_eq!(have, [10, 19, 4, 0]);
     }
 }

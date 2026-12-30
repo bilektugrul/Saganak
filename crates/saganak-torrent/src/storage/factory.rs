@@ -61,13 +61,22 @@ impl StorageRegistry {
 
     /// The pieces that began to come but aren't checked yet, and the bytes they hold.
     pub(crate) fn arriving(&self, key: &HashKey) -> (Vec<u32>, u64) {
-        let pending = self
-            .pending
+        self.unchecked(key)
+            .map_or_default(|(geometry, pending)| pending.look(&geometry))
+    }
+
+    /// The bytes of each file that came but aren't checked yet.
+    pub(crate) fn arriving_files(&self, key: &HashKey) -> Vec<u64> {
+        self.unchecked(key)
+            .map_or_default(|(geometry, pending)| pending.by_file(&geometry))
+    }
+
+    fn unchecked(&self, key: &HashKey) -> Option<Unchecked> {
+        self.pending
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(key)
-            .cloned();
-        pending.map_or_default(|(geometry, pending)| pending.look(&geometry))
+            .cloned()
     }
 
     /// Moves what the parts folder kept for a file the user now wants to its place.
