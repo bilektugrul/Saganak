@@ -6,6 +6,7 @@ mod devices;
 mod files;
 mod language;
 mod network_rules;
+mod own_windows;
 mod requests;
 mod showcase;
 mod spoken;
@@ -2267,6 +2268,8 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
             "zoom-in" => "zoom-in",
             "open-torrent" => "open-torrent",
             "show-stats" => "show-stats",
+            "show-logs" => "show-logs",
+            "show-requests" => "show-requests",
             _ => "window",
         });
     });
@@ -2289,8 +2292,10 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_delete_count(0);
     settle(window, 50);
     app.invoke_restore_focus();
-    chord(window, &[Key::Control], "2");
-    assert_eq!(*calls.borrow(), ["show-stats"], "Ctrl+2 opens Statistics");
+    for key in ["2", "3", "5"] {
+        chord(window, &[Key::Control], key);
+    }
+    assert_eq!(*calls.borrow(), ["show-stats", "show-logs", "show-requests"]);
     calls.borrow_mut().clear();
     chord(window, &[Key::Control], ",");
     chord(window, &[Key::Control], "4");
