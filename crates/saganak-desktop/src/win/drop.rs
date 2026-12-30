@@ -44,6 +44,8 @@ pub struct Handlers {
     pub dropped: Box<dyn Fn(Dropped)>,
     /// Whether files without links can be sent somewhere.
     pub sends: Box<dyn Fn() -> bool>,
+    /// Files aren't looked into for links, and nothing but files is taken.
+    pub files_only: bool,
 }
 
 /// The address in an Internet Shortcut (`.url`) file.
@@ -198,6 +200,9 @@ fn read(data: &IDataObject, cf: u16) -> Option<Read> {
 impl Target {
     /// The links' text, or the files that may hold links or can be sent.
     fn content(&self, data: &IDataObject) -> Option<Read> {
+        if self.handlers.files_only {
+            return read(data, CF_HDROP.0).filter(|r| matches!(r, Read::Files(f) if !f.is_empty()));
+        }
         [self.link_format, CF_UNICODETEXT.0, CF_HDROP.0]
             .into_iter()
             .filter_map(|cf| read(data, cf))
@@ -230,6 +235,7 @@ impl IDropTarget_Impl for Target_Impl {
     ) -> windows::core::Result<()> {
         let hover = match data.as_ref().and_then(|d| self.content(d)) {
             Some(Read::Text(_)) => Hover::Links,
+            Some(Read::Files(f)) if self.handlers.files_only => Hover::Files(f.len()),
             Some(Read::Files(f)) => hovering(&f, (self.handlers.sends)()),
             None => Hover::None,
         };
@@ -272,6 +278,7 @@ impl IDropTarget_Impl for Target_Impl {
         (self.handlers.hover)(Hover::None);
         let dropped = match data.as_ref().and_then(|d| self.content(d)) {
             Some(Read::Text(t)) => Some(Dropped::Links(t)),
+            Some(Read::Files(f)) if self.handlers.files_only => Some(Dropped::Files(f)),
             Some(Read::Files(f)) => taken(f, (self.handlers.sends)()),
             None => None,
         };

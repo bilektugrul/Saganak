@@ -50,6 +50,7 @@ pub mod sent;
 pub mod settings_page;
 pub mod settings_search;
 pub mod settings_window;
+pub mod share_window;
 mod shortcuts;
 pub mod sidebar;
 pub mod status_bar;
@@ -924,6 +925,7 @@ impl Presenter {
         self.paint_mini();
         self.repaint_add_window();
         self.repaint_settings_window();
+        self.repaint_share_window();
         self.repaint_update_window();
         self.paint_title_bars();
         self.apply_ui_scale();
@@ -1415,7 +1417,7 @@ impl Presenter {
         crate::menu_keys::install(&w.global());
         Self::connect_list(w, &on);
         Self::connect_requests(w, &on);
-        Self::connect_send_files(w, &on);
+        bind!(w, &on, on_open_sending, |p| p.open_sending());
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
             .row_menu(id_of(id), &action));
@@ -1517,6 +1519,7 @@ impl Presenter {
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
         bind!(st, on, on_stop_sent, |p, id: i32| p.stop_sent(id));
         bind!(st, on, on_send_again, |p, id: i32| p.send_again(id));
+        bind!(st, on, on_send_files, |p| p.choose_files_to_send());
         bind!(st, on, on_blocked_later, |p| p.put_off_blocked());
         bind!(st, on, on_blocked_allow, |p| p.allow_blocked());
         bind!(st, on, on_restore, |p, id: i32| p
@@ -1531,18 +1534,19 @@ impl Presenter {
         bind!(st, on, on_options_accept, |p| p.accept_offer());
     }
 
-    fn connect_send_files(w: &AppWindow, on: &On) {
-        bind!(w, on, on_open_sending, |p| p.open_sending());
-        let st = w.global::<crate::SendFilesState>();
-        bind!(st, on, on_choose, |p| {
-            p.send_paths(Vec::new());
-            p.add_files_to_send();
-        });
+    fn connect_send_files(st: &crate::SendFilesState<'_>, on: &On) {
         bind!(st, on, on_add_files, |p| p.add_files_to_send());
         bind!(st, on, on_remove, |p, index: i32| p.remove_file_to_send(index));
         bind!(st, on, on_toggle, |p, id: SharedString| p.toggle_send_device(&id));
         bind!(st, on, on_send, |p| p.send_box_files());
-        bind!(st, on, on_cancel, |p| p.close_send_box());
+        bind!(st, on, on_add_device, |p| p.add_device_to_share());
+        bind!(st, on, on_show_sent, |p| p.show_shared());
+        bind!(st, on, on_all_settings, |p| p
+            .open_settings(Some(settings_page::cat::REMOTE)));
+        bind!(st, on, on_set_bool, |p, key: SharedString, v: bool| p
+            .setting_bool(&key, v));
+        bind!(st, on, on_set_text, |p, key: SharedString, v: SharedString| p
+            .setting_text(&key, &v));
     }
 
     fn connect_dialogs(w: &AppWindow, on: &On) {
@@ -1900,6 +1904,7 @@ impl Presenter {
         });
         bind!(w, on, on_settings_asked, |p, category: i32| p
             .open_settings(Some(category).filter(|c| *c >= 0)));
+        bind!(w, on, on_share_asked, |p| p.show_share());
         Self::connect_questions(w, on);
         let ls = w.global::<crate::LogState>();
         bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));

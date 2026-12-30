@@ -134,6 +134,7 @@ impl Presenter {
         self.paint_mini();
         self.repaint_add_window();
         self.repaint_settings_window();
+        self.repaint_share_window();
         self.repaint_update_window();
         self.requests_changed();
         self.devices_changed();

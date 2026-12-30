@@ -4064,62 +4064,6 @@ msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr ""
 
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:FileItem"
-msgid "Remove"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:DeviceChoice"
-msgid "Sağanak there can't receive files; update it"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:DeviceChoice"
-msgid "Last seen: {}"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:DeviceChoice"
-msgid "Seen {}; sent once it can be reached"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Send files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Send"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Add files…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "{n} file"
-msgid_plural "{n} files"
-msgstr[0] ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "At most 100 files can be sent at once"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Devices"
-msgstr ""
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
-msgstr ""
-
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsState"
 msgid "Any adapter (automatic)"
@@ -7017,6 +6961,147 @@ msgctxt "desktop:SettingsWindow"
 msgid "Settings"
 msgstr ""
 
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:FileItem"
+msgid "Remove"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Sağanak there can't receive files; update it"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Last seen: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Seen {}; sent once it can be reached"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Add files…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Show what was sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Drop the files you want to send here, or add them."
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Add the files you want to send."
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "At most 100 files can be sent at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "Devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "Add device…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "No paired device yet"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network."
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Sharing settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "All settings…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Receive requests"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "While this is off, your devices can't send anything to this computer."
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Accept files from your devices right away"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "While this is off, files wait in Requests for your approval."
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Sending limit (KB/s)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Empty or 0 = unlimited"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Receiving limit (KB/s)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Share between devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Send"
+msgstr ""
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Close"
+msgstr ""
+
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideItem"
 msgid "{0}, {1} waiting"
@@ -7090,6 +7175,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideBar"
 msgid "Requests"
+msgstr ""
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Share between devices"
 msgstr ""
 
 #: crates/saganak-desktop/ui/sidebar.slint
@@ -9924,6 +10014,18 @@ msgstr ""
 msgctxt "core:send_unreadable"
 msgid "{ $a1 } can't be read"
 msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_no_folders"
+msgid "Folders can't be sent; they were left out"
+msgstr ""
+
+#. The number is { $a2 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_on_way"
+msgid "Sending { $a2 } file to { $a1 }"
+msgid_plural "Sending { $a2 } files to { $a1 }"
+msgstr[0] ""
 
 #. The number is { $a1 }.
 #: crates/saganak-i18n/ftl/en.ftl

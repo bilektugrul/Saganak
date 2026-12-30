@@ -291,6 +291,12 @@ req_offer = { $a2 ->
 req_no_room = Not enough room: { $a1 } more is needed
 send_several = Several devices…
 send_unreadable = { $a1 } can't be read
+send_no_folders = Folders can't be sent; they were left out
+# Devices and the number of files.
+send_on_way = { $a2 ->
+    [one] Sending { $a2 } file to { $a1 }
+   *[other] Sending { $a2 } files to { $a1 }
+}
 req_accepted = { $a1 ->
     [one] Request accepted
    *[other] { $a1 } requests accepted

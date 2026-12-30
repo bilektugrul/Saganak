@@ -229,7 +229,7 @@ fn typed_kb(typed: &str) -> u64 {
 }
 
 /// Empty without a limit.
-fn kb_text(limit: u64) -> String {
+pub fn kb_text(limit: u64) -> String {
     if limit > 0 {
         (limit / 1024).to_string()
     } else {

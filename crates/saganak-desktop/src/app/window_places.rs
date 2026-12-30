@@ -81,6 +81,7 @@ impl Presenter {
             add_window::put_back_add_window(&w, over, self.factor_over(over));
         }
         self.put_back_settings_window(over);
+        self.put_back_share_window(over);
         self.put_back_update_window(over);
     }
 

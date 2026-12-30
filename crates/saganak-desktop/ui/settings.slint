@@ -520,7 +520,7 @@ component RowLine inherits Rectangle {
 }
 
 /// A setting: its name and explanation, and what changes it at the end of the row.
-component SettingRow inherits Rectangle {
+export component SettingRow inherits Rectangle {
     in property <string> anchor;
     in property <string> title;
     in property <string> description;
@@ -612,7 +612,7 @@ component Anchored inherits Rectangle {
     }
 }
 
-component ToggleRow inherits SettingRow {
+export component ToggleRow inherits SettingRow {
     in property <bool> checked;
     callback toggled(bool);
     clickable: true;
@@ -668,7 +668,7 @@ component RadioRow inherits SettingRow {
     @children
 }
 
-component Group inherits Rectangle {
+export component Group inherits Rectangle {
     in property <string> anchor;
     in property <string> title;
     in property <string> description;

@@ -4097,63 +4097,6 @@ msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr "Tümünü reddet"
 
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:FileItem"
-msgid "Remove"
-msgstr "Kaldır"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:DeviceChoice"
-msgid "Sağanak there can't receive files; update it"
-msgstr "Oradaki Sağanak dosya alamıyor; güncelleyin"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:DeviceChoice"
-msgid "Last seen: {}"
-msgstr "Son görülme: {}"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:DeviceChoice"
-msgid "Seen {}; sent once it can be reached"
-msgstr "{} görüldü; ulaşılınca gönderilir"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Send files"
-msgstr "Dosya gönder"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Send"
-msgstr "Gönder"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Add files…"
-msgstr "Dosya ekle…"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "{n} file"
-msgid_plural "{n} files"
-msgstr[0] "{n} dosya"
-msgstr[1] "{n} dosya"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "At most 100 files can be sent at once"
-msgstr "Bir kerede en çok 100 dosya gönderilebilir"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Devices"
-msgstr "Cihazlar"
-
-#: crates/saganak-desktop/ui/send_files.slint
-msgctxt "desktop:SendFilesBox"
-msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
-msgstr "Dosyalar yerel ağınızdan şifreli gider. Aktarım bitene kadar bu bilgisayar açık kalmalı."
-
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsState"
 msgid "Any adapter (automatic)"
@@ -7058,6 +7001,148 @@ msgctxt "desktop:SettingsWindow"
 msgid "Settings"
 msgstr "Ayarlar"
 
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:FileItem"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Sağanak there can't receive files; update it"
+msgstr "Oradaki Sağanak dosya alamıyor; güncelleyin"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Last seen: {}"
+msgstr "Son görülme: {}"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:DeviceChoice"
+msgid "Seen {}; sent once it can be reached"
+msgstr "{} görüldü; ulaşılınca gönderilir"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Add files…"
+msgstr "Dosya ekle…"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Show what was sent"
+msgstr "Gönderilenleri göster"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Drop the files you want to send here, or add them."
+msgstr "Göndermek istediğiniz dosyaları buraya bırakın ya da ekleyin."
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "Add the files you want to send."
+msgstr "Göndermek istediğiniz dosyaları ekleyin."
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Files"
+msgid "At most 100 files can be sent at once"
+msgstr "Bir seferde en çok 100 dosya gönderilebilir"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "Devices"
+msgstr "Cihazlar"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "Add device…"
+msgstr "Cihaz ekle…"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "No paired device yet"
+msgstr "Henüz eşleştirilmiş cihaz yok"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:Devices"
+msgid "Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network."
+msgstr "Diğer cihazda Sağanak'ı açıp Ayarlar › Uzaktan Kontrol sayfasına gidin. İkisi de aynı ağda olmalı."
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Sharing settings"
+msgstr "Paylaşım ayarları"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "All settings…"
+msgstr "Bütün ayarlar…"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Receive requests"
+msgstr "İstek al"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "While this is off, your devices can't send anything to this computer."
+msgstr "Kapalıyken cihazlarınız bu bilgisayara hiçbir şey gönderemez."
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Accept files from your devices right away"
+msgstr "Cihazlardan gelen dosyaları doğrudan al"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "While this is off, files wait in Requests for your approval."
+msgstr "Kapalıyken dosyalar İstekler'de onayınızı bekler."
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Sending limit (KB/s)"
+msgstr "Gönderme sınırı (KB/s)"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Empty or 0 = unlimited"
+msgstr "Boş ya da 0 = sınırsız"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareSettings"
+msgid "Receiving limit (KB/s)"
+msgstr "Alma sınırı (KB/s)"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Share between devices"
+msgstr "Cihazlar Arasında Paylaş"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
+msgstr "Dosyalar yerel ağınızdan şifreli gider. Aktarım bitene kadar bu bilgisayar açık kalmalı."
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Send"
+msgstr "Gönder"
+
+#: crates/saganak-desktop/ui/share_window.slint
+msgctxt "desktop:ShareWindow"
+msgid "Close"
+msgstr "Kapat"
+
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideItem"
 msgid "{0}, {1} waiting"
@@ -7132,6 +7217,11 @@ msgstr "İzleyiciler"
 msgctxt "desktop:SideBar"
 msgid "Requests"
 msgstr "İstekler"
+
+#: crates/saganak-desktop/ui/sidebar.slint
+msgctxt "desktop:SideBar"
+msgid "Share between devices"
+msgstr "Cihazlar Arasında Paylaş"
 
 #: crates/saganak-desktop/ui/sidebar.slint
 msgctxt "desktop:SideBar"
@@ -9973,6 +10063,19 @@ msgstr "Birden çok cihaz…"
 msgctxt "core:send_unreadable"
 msgid "{ $a1 } can't be read"
 msgstr "{ $a1 } okunamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_no_folders"
+msgid "Folders can't be sent; they were left out"
+msgstr "Klasörler gönderilemez, listeye alınmadı"
+
+#. The number is { $a2 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_on_way"
+msgid "Sending { $a2 } file to { $a1 }"
+msgid_plural "Sending { $a2 } files to { $a1 }"
+msgstr[0] "{ $a2 } dosya gönderiliyor: { $a1 }"
+msgstr[1] "{ $a2 } dosya gönderiliyor: { $a1 }"
 
 #. The number is { $a1 }.
 #: crates/saganak-i18n/ftl/en.ftl
@@ -20260,6 +20363,36 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "Send files"
+#~ msgstr "Dosya gönder"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "Send"
+#~ msgstr "Gönder"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "Add files…"
+#~ msgstr "Dosya ekle…"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "{n} file"
+#~ msgid_plural "{n} files"
+#~ msgstr[0] "{n} dosya"
+#~ msgstr[1] "{n} dosya"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "At most 100 files can be sent at once"
+#~ msgstr "Bir kerede en çok 100 dosya gönderilebilir"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "Devices"
+#~ msgstr "Cihazlar"
+
+#~ msgctxt "desktop:SendFilesBox"
+#~ msgid "Files go encrypted over your local network. Keep this computer on until the transfer ends."
+#~ msgstr "Dosyalar yerel ağınızdan şifreli gider. Aktarım bitene kadar bu bilgisayar açık kalmalı."
 
 #~ msgctxt "android:device_waits"
 #~ msgid "What it sends waits in Requests until you accept it."

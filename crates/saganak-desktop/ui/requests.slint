@@ -8,7 +8,6 @@ import { LabelColumn, FormRow } from "form.slint";
 import { Labels } from "download_row.slint";
 import { OfferBar } from "downloads.slint";
 import { DevicesState } from "devices.slint";
-import { SendFilesState } from "send_files.slint";
 
 export struct RequestRow {
     id: int,
@@ -109,6 +108,8 @@ export global RequestsState {
     callback cancel-sent(int);
     callback stop-sent(int);
     callback send-again(int);
+    /// Opens the window that sends files and asks which.
+    callback send-files();
     /// A device that can't connect to this computer to fetch files; empty when there is none.
     in property <string> blocked-name;
     in property <string> blocked-id;
@@ -513,7 +514,7 @@ component RequestBar inherits Rectangle {
             icon: Icons.devices-o;
             slim: root.slim;
             text: @tr("Send files…");
-            clicked => { SendFilesState.choose(); }
+            clicked => { RequestsState.send-files(); }
         }
         Button {
             text: root.waiting ? @tr("Sent and answered") : @tr("Waiting requests");
