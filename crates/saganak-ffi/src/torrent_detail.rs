@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use saganak_domain::download::{DownloadId, StorageKind, StorageTarget};
 use saganak_domain::torrent::{FileDone, FilePriority, LimitAction, SeedStop, ShareChoice, ShareLimits, TorrentSpec};
+use saganak_net::countries::Country;
 use saganak_service::torrent::{
     DetailTab, TorrentCallError, TorrentGeneral, TorrentSubscription, TrackerRow, TrackerState,
 };
@@ -68,10 +69,16 @@ pub struct FfiPeer {
     pub downloaded: u64,
     pub uploaded: u64,
     pub pieces: u32,
+    /// Its two letters, such as "TR".
+    pub country: Option<String>,
+    pub country_name: Option<String>,
 }
 
 impl From<PeerRow> for FfiPeer {
     fn from(p: PeerRow) -> Self {
+        let texts = saganak_i18n::texts();
+        let code = p.country.map(Country::code);
+        let country = code.and_then(|c| texts.country(c));
         Self {
             addr: p.addr,
             client: p.client,
@@ -81,6 +88,8 @@ impl From<PeerRow> for FfiPeer {
             downloaded: p.downloaded,
             uploaded: p.uploaded,
             pieces: p.pieces,
+            country: code.map(str::to_owned),
+            country_name: country.map(|(_, name)| name.to_owned()),
         }
     }
 }

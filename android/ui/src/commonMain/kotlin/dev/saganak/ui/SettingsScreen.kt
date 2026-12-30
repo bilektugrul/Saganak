@@ -265,7 +265,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 torrentSeedInBackground = d.torrentSeedInBackground, torrentNotifyAdded = d.torrentNotifyAdded,
                 torrentNotifySeedDone = d.torrentNotifySeedDone, torrentNotifyErrors = d.torrentNotifyErrors,
                 torrentLinksAsFiles = d.torrentLinksAsFiles, torrentRecheckOnFinish = d.torrentRecheckOnFinish,
-                torrentSessionFrom = d.torrentSessionFrom,
+                torrentSessionFrom = d.torrentSessionFrom, torrentPeerCountries = d.torrentPeerCountries,
             )
             BITTORRENT -> settings.copy(
                 torrentDht = d.torrentDht, torrentLsd = d.torrentLsd, torrentLanPeers = d.torrentLanPeers,
@@ -1341,6 +1341,9 @@ private fun TorrentsSection(s: Settings, update: Update) {
             stringResource(Res.string.settings_torrent_session_started), stringResource(Res.string.settings_torrent_session_started_desc),
             s.torrentSessionFrom == SessionFrom.STARTED,
         ) { update { it.copy(torrentSessionFrom = SessionFrom.STARTED) } }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_countries), s.torrentPeerCountries, stringResource(Res.string.settings_torrent_countries_desc)) { v ->
+        update { it.copy(torrentPeerCountries = v) }
     }
 }
 

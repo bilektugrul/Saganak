@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -61,7 +62,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -88,6 +92,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -438,6 +443,9 @@ internal fun PeersPage(torrents: CoreInterface, id: Long, details: TorrentDetail
     ) { adding = false; details.changes++ }
 }
 
+/** The emoji of the flag: the two letters as regional indicators. */
+private fun flagOf(country: String) = buildString { country.forEach { appendCodePoint(0x1F1E6 + (it - 'A')) } }
+
 @Composable
 private fun PeerRow(peer: FfiPeer, onBan: () -> Unit) {
     val platform = LocalPlatformUi.current
@@ -448,7 +456,15 @@ private fun PeerRow(peer: FfiPeer, onBan: () -> Unit) {
                 .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(listOfNotNull(peer.addr, peer.client).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row {
+                if (LocalSettings.current.torrentPeerCountries) Text(
+                    peer.country?.let(::flagOf).orEmpty(),
+                    Modifier.widthIn(min = with(LocalDensity.current) { 24.sp.toDp() })
+                        .clearAndSetSemantics { peer.countryName?.let { contentDescription = it } },
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                )
+                Text(listOfNotNull(peer.addr, peer.client).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(
                 "↓ ${speedText(peer.downBps.toLong())} · ↑ ${speedText(peer.upBps.toLong())} · " +
                     "${Format.bytes(peer.downloaded.toLong())} / ${Format.bytes(peer.uploaded.toLong())}",
@@ -456,6 +472,12 @@ private fun PeerRow(peer: FfiPeer, onBan: () -> Unit) {
             )
         }
         DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            peer.countryName?.let {
+                Text(
+                    it, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.torrent_copy_address)) },
                 onClick = { platform.copy(peer.addr); menu = false },

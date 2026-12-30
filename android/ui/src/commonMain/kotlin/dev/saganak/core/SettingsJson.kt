@@ -215,6 +215,7 @@ object SettingsJson {
             torrentMaxHttpAnnounces = o.int("torrent_max_http_announces", d.torrentMaxHttpAnnounces),
             torrentStopTrackerTimeoutSecs = o.int("torrent_stop_tracker_timeout_secs", d.torrentStopTrackerTimeoutSecs),
             torrentSessionFrom = o.enum("torrent_session_from", d.torrentSessionFrom),
+            torrentPeerCountries = o.bool("torrent_peer_countries", d.torrentPeerCountries),
         )
     }
 
@@ -389,6 +390,7 @@ object SettingsJson {
         o["torrent_max_http_announces"] = JsonPrimitive(s.torrentMaxHttpAnnounces)
         o["torrent_stop_tracker_timeout_secs"] = JsonPrimitive(s.torrentStopTrackerTimeoutSecs)
         o["torrent_session_from"] = JsonPrimitive(s.torrentSessionFrom.name)
+        o["torrent_peer_countries"] = JsonPrimitive(s.torrentPeerCountries)
         o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()
     }

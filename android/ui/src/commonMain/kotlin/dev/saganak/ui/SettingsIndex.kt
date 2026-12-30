@@ -78,6 +78,7 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_notify_seed_done, "notification bildirim seed share paylaşım"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_notify_errors, "notification bildirim error hata disk"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_session, "session oturum downloaded indirilen uploaded yüklenen wasted boşa giden"),
+    SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_countries, "country ülke flag bayrak peers eşler ip"),
     SettingsEntry(SettingsCategory.BITTORRENT, Res.string.settings_torrent_max_seeds, "seed share queue kuyruk limit sınır paylaş"),
     SettingsEntry(SettingsCategory.BITTORRENT, Res.string.settings_torrent_max_active, "active etkin queue kuyruk limit sınır"),
     SettingsEntry(SettingsCategory.BITTORRENT, Res.string.settings_torrent_ignore_slow, "slow yavaş queue kuyruk stalled"),

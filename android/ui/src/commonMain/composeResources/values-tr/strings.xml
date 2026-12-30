@@ -1578,6 +1578,8 @@
     <string name="settings_torrent_session_opened">Sağanak açıldığından beri</string>
     <string name="settings_torrent_session_started">Torrent son başlatıldığından beri</string>
     <string name="settings_torrent_session_started_desc">Duraklatıp sürdürünce sıfırlanır</string>
+    <string name="settings_torrent_countries">Eşlerin ülkesini göster</string>
+    <string name="settings_torrent_countries_desc">Eşler sekmesinde adresin önünde bir bayrak. Ülke bu cihazda bulunur, hiçbir şey gönderilmez.</string>
     <string name="torrent_piece_here">Var</string>
     <string name="torrent_piece_arriving">İniyor</string>
     <string name="torrent_piece_missing">Eksik</string>

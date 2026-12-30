@@ -279,6 +279,7 @@ data class Settings(
     val torrentMaxHttpAnnounces: Int = 64,
     val torrentStopTrackerTimeoutSecs: Int = 2,
     val torrentSessionFrom: SessionFrom = SessionFrom.OPENED,
+    val torrentPeerCountries: Boolean = true,
 ) {
     fun networkRule(kind: TransferKind): NetworkRule = networkRules.getValue(kind)
 

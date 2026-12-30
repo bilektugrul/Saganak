@@ -1589,6 +1589,8 @@
     <string name="settings_torrent_session_opened">When Sağanak was opened</string>
     <string name="settings_torrent_session_started">When the torrent was last started</string>
     <string name="settings_torrent_session_started_desc">Pausing and resuming starts it over</string>
+    <string name="settings_torrent_countries">Show the countries of peers</string>
+    <string name="settings_torrent_countries_desc">A flag before the address in the Peers tab. The country is found on this device; nothing is sent.</string>
     <string name="torrent_piece_here">Here</string>
     <string name="torrent_piece_arriving">Arriving</string>
     <string name="torrent_piece_missing">Missing</string>

@@ -19422,6 +19422,16 @@ msgid "Pausing and resuming starts it over"
 msgstr "Duraklatıp sürdürünce sıfırlanır"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_countries"
+msgid "Show the countries of peers"
+msgstr "Eşlerin ülkesini göster"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_countries_desc"
+msgid "A flag before the address in the Peers tab. The country is found on this device; nothing is sent."
+msgstr "Eşler sekmesinde adresin önünde bir bayrak. Ülke bu cihazda bulunur, hiçbir şey gönderilmez."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_piece_here"
 msgid "Here"
 msgstr "Var"
