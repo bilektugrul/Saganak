@@ -225,6 +225,7 @@ select.variant { margin-top: 4px; padding: 3px 6px; font-size: 12px; max-width: 
 .status:not(:empty) { padding: 4px 16px; }
 
 footer { display: flex; align-items: center; gap: 6px; padding: 10px 12px 12px 16px; border-top: 1px solid var(--outline-soft); }
+footer button > span:empty { display: none; }
 #phone { min-width: 0; max-width: 200px; }
 #phone span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #phoneTo { width: auto; max-width: 120px; padding: 6px 8px; }
