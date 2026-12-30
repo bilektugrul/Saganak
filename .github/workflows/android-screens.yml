@@ -2,8 +2,6 @@ name: Android screens
 
 on:
   workflow_dispatch:
-  push:
-    branches: [android-screens]
 
 permissions:
   contents: read
