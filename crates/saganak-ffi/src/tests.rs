@@ -687,3 +687,63 @@ fn files_of_a_device_need_room_and_name_their_device() {
     );
     core.rt.block_on(core.service.shutdown());
 }
+
+#[test]
+fn what_is_sent_can_be_paused_and_removed() {
+    use saganak_domain::requests::{FileState, SentFile, SentRequest, SentState};
+
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let config = config(dir.path());
+    let request = SentRequest {
+        id: 0,
+        uid: "cd".into(),
+        device_id: "ab".into(),
+        device_name: "Desk".into(),
+        created_at: saganak_engine::now_ms(),
+        title: "a.mp4".into(),
+        items: 1,
+        state: SentState::Accepted,
+        tries: 0,
+        next_try: None,
+        error: None,
+        offer: None,
+    };
+    let file = SentFile {
+        no: 0,
+        name: "a.mp4".into(),
+        size: 60,
+        tag: "\"1-1\"".into(),
+        place: "/a.mp4".into(),
+        state: FileState::Failed,
+        done: 20,
+        error: Some("storage".into()),
+    };
+    let id = {
+        std::fs::create_dir_all(&config.data_dir).unwrap_or_else(|e| panic!("{e}"));
+        let db =
+            Database::open(std::path::Path::new(&config.data_dir).join("saganak.db")).unwrap_or_else(|e| panic!("{e}"));
+        db.sent()
+            .insert_offer(&request, &[file])
+            .unwrap_or_else(|e| panic!("{e}"))
+    };
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config, quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let shown = crate::devices::FfiSentFile {
+        name: "a.mp4".into(),
+        size: 60,
+        done: 20,
+        state: "FAILED".into(),
+        error: Some("storage".into()),
+        place: "/a.mp4".into(),
+    };
+    assert_eq!(core.sent_files(id), [shown]);
+    assert_eq!(core.sent_files(id + 1).len(), 0);
+    let on_hold = || core.sent()[0].offer.as_ref().map(|o| o.on_hold);
+    assert!(core.pause_sent(id) && !core.pause_sent(id));
+    assert_eq!(on_hold(), Some(true));
+    assert!(core.resume_sent(id));
+    assert_eq!(on_hold(), Some(false));
+    core.remove_sent(vec![id]);
+    assert_eq!(core.sent().len(), 0);
+    core.rt.block_on(core.service.shutdown());
+}
