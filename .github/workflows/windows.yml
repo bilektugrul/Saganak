@@ -56,8 +56,19 @@ jobs:
         with:
           name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
           path: target/Saganak-*.msi
+
+  update:
+    needs: windows
+    if: inputs.update
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: target
       - name: Update from the latest release, then again
-        if: inputs.update && matrix.arch == 'x86_64'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
