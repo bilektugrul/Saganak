@@ -1,4 +1,4 @@
-//! Files that go from one device to another: the box that sends them, their offers and how far they are, drawn without
+//! Files that go from one device to another: the window that sends them, their offers and how far they are, drawn without
 //! a screen.
 
 use std::cell::RefCell;
@@ -7,19 +7,24 @@ use std::rc::Rc;
 use saganak_domain::requests::{
     IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind, SentOffer, SentRequest, SentState,
 };
-use saganak_domain::settings::ThemeMode;
+use saganak_domain::settings::{Settings, ThemeMode};
 use saganak_service::{Device, DeviceKind, SendingStats};
 use slint::platform::Key;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::private_unstable_api::re_exports::{AccessibilityAction, AccessibleRole, AccessibleStringProperty};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::{comma, forced_language, open_dark, pick, press, save, settle, spoken, tr_units};
+use super::{
+    SECOND, chord, comma, desktop, forced_language, language, open, open_dark, pick, press, save, settle, spoken,
+    tr_units,
+};
 use crate::app::requests::{Links, RowTexts, request_row};
 use crate::app::send_files::device_choice;
 use crate::app::sent::{Going, sent_row};
+use crate::app::share_window::fill;
 use crate::calendar::Names;
 use crate::list::Formats;
-use crate::{AppWindow, RequestRow, RequestsState, SendDeviceRow, SendFileRow, SendFilesState, SentRow};
+use crate::{AppWindow, RequestRow, RequestsState, SendDeviceRow, SendFileRow, SendFilesState, SentRow, ShareWindow};
 
 const NOW: i64 = 1_798_300_000_000;
 
@@ -294,30 +299,64 @@ fn devices() -> Vec<SendDeviceRow> {
     .collect()
 }
 
-#[test]
-fn the_box_sends_files_to_the_chosen_devices() {
-    let rows = devices();
-    let told: Vec<_> = rows.iter().map(|d| (d.near, d.old, d.chosen)).collect();
-    assert_eq!(
-        told,
-        [(true, false, true), (false, false, false), (true, true, false)],
-        "one with an older version can't be chosen"
-    );
-    let (window, app) = open_dark();
-    let st = app.global::<SendFilesState>();
-    let calls = Rc::new(RefCell::new(Vec::<String>::new()));
+/// The window that shares files without a presenter behind it.
+fn open_share(
+    theme_mode: ThemeMode,
+    prepare: impl FnOnce(&SendFilesState<'_>),
+) -> (Rc<MinimalSoftwareWindow>, ShareWindow) {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    SECOND.set(Some(Rc::clone(&window)));
+    let w = ShareWindow::new().unwrap();
+    crate::menu_keys::install(&w.global());
+    crate::locale::dress(&w.global());
+    let s = desktop(theme_mode);
+    let scheme = crate::theme::scheme(s.theme_mode, s.accent, false);
+    crate::app::paint_theme(&w.global(), &scheme, &s);
+    w.invoke_paint_widgets(if theme_mode == ThemeMode::Light { 1 } else { 2 });
+    let st = w.global::<SendFilesState>();
+    st.set_drops(true);
+    prepare(&st);
+    w.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(600, 700));
+    settle(&window, 50);
+    (window, w)
+}
+
+type Calls = Rc<RefCell<Vec<String>>>;
+
+/// Writes down everything the window asks for.
+fn listen(w: &ShareWindow) -> Calls {
+    let calls = Calls::default();
+    let note = |text: &str| {
+        let (log, text) = (Rc::clone(&calls), text.to_owned());
+        move || log.borrow_mut().push(text.clone())
+    };
+    let st = w.global::<SendFilesState>();
+    st.on_add_files(note("add files"));
+    st.on_send(note("send"));
+    st.on_add_device(note("add device"));
+    st.on_show_sent(note("show sent"));
+    st.on_all_settings(note("settings"));
+    w.on_cancelled(note("close"));
+    let log = Rc::clone(&calls);
+    st.on_remove(move |i| log.borrow_mut().push(format!("remove {i}")));
     let log = Rc::clone(&calls);
     st.on_toggle(move |id| log.borrow_mut().push(format!("toggle {id}")));
     let log = Rc::clone(&calls);
-    st.on_send(move || log.borrow_mut().push("send".into()));
+    st.on_set_bool(move |key, v| log.borrow_mut().push(format!("{key} {v}")));
     let log = Rc::clone(&calls);
-    st.on_cancel(move || log.borrow_mut().push("cancel".into()));
-    st.set_devices(ModelRc::new(VecModel::from(rows)));
-    st.set_open(true);
-    save(&window, "send-files-empty.png", 1180, 760);
-    press(&window, Key::Return);
-    assert_eq!(calls.borrow().len(), 0, "there is nothing to send yet");
+    w.on_window_key(move |key| log.borrow_mut().push(key.into()));
+    calls
+}
 
+/// Presses everything with this role the way a screen reader does.
+fn press_each(w: &ShareWindow, role: AccessibleRole) {
+    for item in spoken::all(w.window(), role) {
+        item.accessible_action(&AccessibilityAction::Default);
+    }
+}
+
+fn two_files(st: &SendFilesState<'_>) {
     let file = |name: &str, category| SendFileRow {
         name: name.into(),
         size: "1 GB".into(),
@@ -328,26 +367,98 @@ fn the_box_sends_files_to_the_chosen_devices() {
         file(&format!("{}.pdf", "a-very-long-name-".repeat(8)), 4),
     ])));
     st.set_size("2 GB".into());
-    st.set_any_chosen(true);
-    save(&window, "send-files.png", 1180, 760);
-    save(&window, "send-files-narrow.png", 720, 560);
-    let names = ["Pixel 9", "Tablet", "Galaxy"];
-    let boxes: Vec<_> = spoken::all(app.window(), AccessibleRole::Checkbox)
-        .into_iter()
-        .filter(|b| {
-            let label = spoken::text(b, AccessibleStringProperty::Label);
-            names.iter().any(|n| label.starts_with(n))
-        })
-        .collect();
-    assert_eq!(boxes.len(), 3);
-    for b in &boxes {
-        b.accessible_action(&AccessibilityAction::Default);
-    }
+}
+
+#[test]
+fn the_window_sends_files_to_the_chosen_devices() {
+    let rows = devices();
+    let told: Vec<_> = rows.iter().map(|d| (d.near, d.old, d.chosen)).collect();
+    assert_eq!(
+        told,
+        [(true, false, true), (false, false, false), (true, true, false)],
+        "one with an older version can't be chosen"
+    );
+    let _main = open();
+    language("tr");
+    let (window, w) = open_share(ThemeMode::Dark, |st| {
+        st.set_devices(ModelRc::new(VecModel::from(rows)));
+        st.set_any_chosen(true);
+    });
+    let calls = listen(&w);
+    let taken = || std::mem::take(&mut *calls.borrow_mut());
+    let st = w.global::<SendFilesState>();
+    press(&window, Key::Return);
+    assert_eq!(taken().len(), 0, "there is nothing to send yet");
+
+    two_files(&st);
+    save(&window, "share-files.png", 600, 700);
     press(&window, Key::Return);
     st.set_too_many(true);
     settle(&window, 50);
     press(&window, Key::Return);
+    save(&window, "share-too-many.png", 600, 700);
+    st.set_too_many(false);
+    st.set_busy(true);
+    settle(&window, 50);
+    press(&window, Key::Return);
+    st.set_busy(false);
+    settle(&window, 50);
+    for key in ["o", "=", "w"] {
+        chord(&window, &[Key::Control], key);
+    }
     press(&window, Key::Escape);
-    assert_eq!(*calls.borrow(), ["toggle a", "toggle b", "send", "cancel"]);
-    save(&window, "send-files-too-many.png", 1180, 760);
+    assert_eq!(taken(), ["send", "add files", "zoom-in", "close", "close"]);
+
+    press_each(&w, AccessibleRole::Checkbox);
+    assert_eq!(taken(), ["toggle a", "toggle b"]);
+    press_each(&w, AccessibleRole::Button);
+    assert_eq!(
+        taken(),
+        [
+            "add files",
+            "remove 0",
+            "remove 1",
+            "add device",
+            "settings",
+            "send",
+            "close"
+        ]
+    );
+    save(&window, "share-files-small.png", 460, 360);
+}
+
+#[test]
+fn the_window_offers_to_pair_a_device() {
+    let _main = open();
+    language("tr");
+    let settings = Settings {
+        receive_links: true,
+        local_send_limit: 500 * 1024,
+        ..Settings::default()
+    };
+    let (window, w) = open_share(ThemeMode::Light, |st| fill(st, &settings));
+    let calls = listen(&w);
+    let taken = || std::mem::take(&mut *calls.borrow_mut());
+    let st = w.global::<SendFilesState>();
+    assert_eq!(
+        (
+            st.get_local_send_limit().as_str(),
+            st.get_local_receive_limit().as_str()
+        ),
+        ("500", "")
+    );
+    let nobody = save(&window, "share-no-device.png", 600, 700);
+    press_each(&w, AccessibleRole::Button);
+    assert_eq!(taken(), ["add files", "add device", "settings", "close"]);
+    press_each(&w, AccessibleRole::Switch);
+    assert_eq!(taken(), ["receive-links false", "accept-files true"]);
+
+    st.set_sent("Sent".into());
+    assert_ne!(nobody, save(&window, "share-sent.png", 600, 700));
+    press_each(&w, AccessibleRole::Button);
+    assert_eq!(taken(), ["add files", "show sent", "add device", "settings", "close"]);
+    st.set_sent(SharedString::new());
+    w.set_drop_files(3);
+    w.set_drop_hover(true);
+    assert_ne!(nobody, save(&window, "share-drop.png", 600, 700));
 }

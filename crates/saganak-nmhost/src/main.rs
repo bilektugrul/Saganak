@@ -210,7 +210,8 @@ mod tests {
     fn an_extension_cannot_open_links_as_the_person_does() {
         let open: Message = serde_json::from_str(r#"{"type":"open","links":["https://example.com/a"]}"#).unwrap();
         let add: Message = serde_json::from_str(r#"{"type":"add","items":[]}"#).unwrap();
-        assert!(refused(&open) && !refused(&add));
+        let share: Message = serde_json::from_str(r#"{"type":"share","files":["C:/a.txt"]}"#).unwrap();
+        assert!(refused(&open) && refused(&share) && !refused(&add));
     }
 
     #[test]

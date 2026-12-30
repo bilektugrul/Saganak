@@ -219,3 +219,71 @@ pub fn forget() {
         delete_tree(&class_key());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::System::Ole::DROPEFFECT_COPY;
+
+    use super::*;
+
+    #[test]
+    fn a_whole_selection_comes_in_one_call() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let mut names: Vec<String> = (0..120).map(|i| format!("Tatil {i:03} şğ.txt")).collect();
+        for name in &names {
+            std::fs::write(dir.path().join(name), "text").unwrap();
+        }
+        names.push("Klasör".into());
+        std::fs::create_dir(dir.path().join("Klasör")).unwrap();
+        let paths: Vec<PathBuf> = names.iter().map(|n| dir.path().join(n)).collect();
+        let data = super::super::drop::selection(&paths);
+        let taken = Taken::default();
+        let factory: IClassFactory = Factory {
+            taken: Rc::clone(&taken),
+        }
+        .into();
+        let mut effect = DROPEFFECT_COPY;
+        // SAFETY: the effect is live during the calls.
+        unsafe {
+            let target: IDropTarget = factory.CreateInstance(None).unwrap();
+            let (keys, at) = (MODIFIERKEYS_FLAGS(0), POINTL::default());
+            target.DragEnter(&data, keys, at, &raw mut effect).unwrap();
+            assert_eq!(effect, DROPEFFECT_COPY);
+            target.Drop(&data, keys, at, &raw mut effect).unwrap();
+        }
+        assert_eq!(effect, DROPEFFECT_NONE, "Explorer must not take the files as moved");
+        let files = taken.take().unwrap();
+        let mut got: Vec<_> = files
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        got.sort();
+        names.sort();
+        assert_eq!(got, names);
+    }
+
+    #[test]
+    fn the_installer_writes_the_same_entry() {
+        let installer = include_str!("../../wix/main.wxs");
+        let text = saganak_i18n::Texts::new("en").get("send_with", &[]);
+        for v in entry_values(Path::new("[INSTALLDIR]Saganak.exe"), &text) {
+            let name = if v.name.is_empty() {
+                String::new()
+            } else {
+                format!(" Name=\"{}\"", v.name)
+            };
+            let data = v.data.replace('"', "&quot;");
+            let line = format!("Key=\"{}\"{name} Type=\"string\" Value=\"{data}\"", v.key);
+            assert!(installer.contains(&line), "{line}");
+        }
+    }
+
+    #[test]
+    fn the_entry_starts_the_class_it_names() {
+        assert_eq!(format!("{{{CLASS:?}}}"), CLASS_NAME);
+        assert_eq!(
+            command(Path::new(r"C:\Sağanak 1\Saganak.exe")),
+            r#""C:\Sağanak 1\Saganak.exe" --share-files"#
+        );
+    }
+}

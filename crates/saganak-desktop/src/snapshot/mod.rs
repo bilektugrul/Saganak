@@ -805,7 +805,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            14, 34, 3, 3, 6, 10, 5, 8, 8, 4, 26, 10, 22, 38, 36, 8, 8, 8, 1, 10, 11, 5
+            14, 34, 3, 3, 6, 10, 5, 8, 8, 4, 26, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -1040,6 +1040,8 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_list_key(move |k| log.borrow_mut().push(k.into()));
     let log = Rc::clone(&calls);
     app.on_window_key(move |k| log.borrow_mut().push(k.into()));
+    let log = Rc::clone(&calls);
+    app.on_share_asked(move || log.borrow_mut().push("share".into()));
     let steps = Rc::new(std::cell::RefCell::new(Vec::new()));
     follow_list_focus(app, &steps);
     app.on_list_type(|_| false);
@@ -1067,8 +1069,12 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         press(window, Key::Space);
         expected.push(format!("category {c}"));
     }
-    // The four pages, then the bar: Add, its arrow, the search and More.
-    for _ in 0..5 {
+    // The requests, sharing and the three other pages, then the bar: Add, its arrow, the search and More.
+    press(window, Key::Tab);
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    expected.push("share".to_owned());
+    for _ in 0..4 {
         press(window, Key::Tab);
     }
     press(window, Key::Space);
