@@ -99,6 +99,10 @@ function details(i) {
   return parts.join("\n");
 }
 
+function isCut(el) {
+  return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+}
+
 function badge(cls, text, iconName) {
   const b = document.createElement("span");
   b.className = `badge ${cls}`;
@@ -275,7 +279,7 @@ function buildRow(entry) {
   if (i.playing) sub.append(badge("playing", i18n("badgePlaying"), "play"));
   sub.append(Object.assign(document.createElement("span"), { textContent: describe(i) }));
   meta.append(name, sub);
-  meta.title = details(i);
+  meta.onpointerenter = () => { meta.title = isCut(name) ? `${name.textContent}\n${details(i)}` : details(i); };
   if (entry.members.length > 1) meta.append(memberPicker(entry));
   if (i.kind === "stream" && i.variants && i.variants.length > 1) meta.append(variantPicker(i));
   if (i.kind === "stream" && i.tracks) meta.append(...trackPickers(i));
@@ -395,6 +399,7 @@ function renderSelection() {
   $("downloadText").textContent = picked.length ? i18n("downloadCount", picked.length) : i18n("downloadSelected");
   $("copy").disabled = entries().length === 0;
   $("copyText").textContent = picked.length ? i18n("copyCount", picked.length) : i18n("copyAll");
+  $("copy").title = $("copyText").textContent;
   $("phone").disabled = picked.length === 0;
 }
 
@@ -432,7 +437,7 @@ async function load() {
   state.title = res.title;
   state.items = res.items.sort((a, b) => Kinds.indexOf(a.kind) - Kinds.indexOf(b.kind) || (b.size || 0) - (a.size || 0));
   $("page").textContent = state.title || host(state.page);
-  $("page").title = state.page || "";
+  $("page").title = [state.title, state.page].filter(Boolean).join("\n");
   render();
 }
 
@@ -670,6 +675,8 @@ async function init() {
     await copyLinks(picked.length ? picked : entries().map(chosen));
   };
   // On Android the app is already on this phone; "Download with Sağanak" sends to it.
+  const nameDevice = () => { $("phoneTo").title = $("phoneTo").selectedOptions[0]?.text || ""; };
+  $("phoneTo").onchange = nameDevice;
   const showTargets = (devices) => {
     const targets = android ? [] : sendTargets(devices, phoneTarget(settings));
     state.targets = targets;
@@ -679,6 +686,7 @@ async function init() {
     $("phone").title = $("phoneText").textContent;
     $("phoneTo").hidden = targets.length < 2;
     $("phoneTo").replaceChildren(...targets.map((t) => new Option(t.name || "", t.id || "")));
+    nameDevice();
   };
   showTargets((await browser.storage.local.get("devices")).devices);
   browser.storage.onChanged.addListener((changes, area) => {
