@@ -257,6 +257,8 @@ export component PlainHeader inherits Rectangle {
     in property <string> table;
     /// The column that takes the room the others leave, and the least it needs.
     in property <int> fill;
+    /// The column at the start of the rows.
+    in property <int> first;
     in property <length> fill-min: 80px;
     /// A table that scrolls sideways grows instead.
     in property <bool> scrolls;
@@ -302,7 +304,7 @@ export component PlainHeader inherits Rectangle {
             if label.preferred-width > label.width: Tooltip {
                 text: @markdown("\{c.title}");
             }
-            if i > 0 && c.width > 0px: Rectangle {
+            if i != root.first && c.width > 0px: Rectangle {
                 x: Locale.at(0px, 1px, parent.width);
                 width: 1px;
                 height: parent.height - 12px;
@@ -359,13 +361,15 @@ export component Cell inherits Rectangle {
     in property <color> tint: Theme.on-surface;
     /// More than fits, told when the mouse rests on it.
     in property <string> tip;
+    /// Kept free before the text for a picture.
+    in property <length> lead;
     property <string> full: root.tip != "" ? root.tip : root.text;
     Rectangle {
         x: Locale.at(root.column.x, self.width, root.width);
         width: root.column.width;
         label := Text {
-            x: Table.pad;
-            width: max(0px, parent.width - 2 * Table.pad);
+            x: Locale.rtl ? Table.pad : Table.pad + root.lead;
+            width: max(0px, parent.width - 2 * Table.pad - root.lead);
             height: 100%;
             text: root.text;
             color: root.tint;

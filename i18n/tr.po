@@ -8672,6 +8672,11 @@ msgstr "Yüklenen"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
+msgid "Country"
+msgstr "Ülke"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
 msgid "No peer is connected."
 msgstr "Bağlı eş yok."
 

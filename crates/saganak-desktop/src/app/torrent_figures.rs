@@ -26,12 +26,14 @@ use crate::adding::now_ms;
 use crate::detail::up_to_date;
 use crate::list::Formats;
 use crate::list::columns::popularity;
-use crate::order::{Order, compare};
+use crate::order::{OWN, Order, compare};
 use crate::{AppWindow, PeerItem, SourceState, Theme, TorrentDialogState, TorrentTabsState, TrackerItem};
 
 /// How often the open tab asks for new figures.
 const EVERY: Duration = Duration::from_secs(2);
 const SAMPLES: usize = 120;
+/// The column of the peers' countries.
+const COUNTRY: i32 = 9;
 const ACTIONS: [LimitAction; 3] = [
     LimitAction::StopSeeding,
     LimitAction::Remove,
@@ -128,8 +130,10 @@ fn shown<T: ToString>(value: Option<T>) -> SharedString {
 }
 
 fn peers_order(st: &TorrentTabsState<'_>) -> Order {
+    let column = st.get_peers_sort();
+    let hidden = column == COUNTRY && !st.get_peer_countries();
     Order {
-        column: st.get_peers_sort(),
+        column: if hidden { OWN } else { column },
         descending: st.get_peers_descending(),
     }
 }
@@ -149,6 +153,8 @@ fn sorted_peers(rows: &[PeerRow], order: Order) -> Vec<&PeerRow> {
     fn name(text: Option<&String>) -> Option<String> {
         text.filter(|t| !t.is_empty()).map(|t| t.to_lowercase())
     }
+    let t = texts();
+    let country = |r: &PeerRow| r.country.and_then(|c| t.country(c.code())).map(|(place, _)| place);
     let mut list: Vec<&PeerRow> = rows.iter().collect();
     let down = order.descending;
     let figure = |a: u64, b: u64| compare(Some(a), Some(b), down);
@@ -165,6 +171,7 @@ fn sorted_peers(rows: &[PeerRow], order: Order) -> Vec<&PeerRow> {
         5 => figure(a.down_bps, b.down_bps),
         6 => figure(a.up_bps, b.up_bps),
         7 => figure(a.downloaded, b.downloaded),
+        COUNTRY => compare(country(a), country(b), down),
         _ => figure(a.uploaded, b.uploaded),
     };
     if order.column >= 0 {
@@ -395,7 +402,7 @@ impl Presenter {
     pub(super) fn sort_torrent_peers(&self, column: i32) {
         let Some(w) = self.window() else { return };
         let st = w.global::<TorrentTabsState>();
-        let order = peers_order(&st).clicked(column, column >= 4);
+        let order = peers_order(&st).clicked(column, (4..COUNTRY).contains(&column));
         st.set_peers_sort(order.column);
         st.set_peers_descending(order.descending);
         self.show_figures_again();
@@ -487,6 +494,7 @@ impl Presenter {
     }
 
     fn show_peers(&self, st: &TorrentTabsState<'_>, rows: &[PeerRow]) {
+        let t = &texts();
         let rows = sorted_peers(rows, peers_order(st));
         let chosen = self.tabs.borrow().asking.chosen.clone();
         st.set_peer_row(place(rows.iter().map(|r| r.addr.as_str()), &chosen));
@@ -504,10 +512,15 @@ impl Presenter {
                     up: speed(r.up_bps),
                     downloaded: format::bytes(r.downloaded, f.decimal).into(),
                     uploaded: format::bytes(r.uploaded, f.decimal).into(),
+                    country: r
+                        .country
+                        .and_then(|c| t.country(c.code()))
+                        .map_or_default(|(_, name)| name.into()),
+                    flag: r.country.map_or(0, |c| c.index().into()),
                 })
                 .collect()
         });
-        st.set_peers_line(texts().get("torrent_peers_line", &[&rows.len()]).into());
+        st.set_peers_line(t.get("torrent_peers_line", &[&rows.len()]).into());
         keep_rows(&st.get_peers(), items, |m| st.set_peers(m));
         self.tabs.borrow_mut().asking.peers = rows.iter().map(|r| r.addr.clone()).collect();
     }

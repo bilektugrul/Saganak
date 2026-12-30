@@ -387,6 +387,8 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     paint_theme(&t, &scheme, s);
     t.set_reduce_motion(crate::os::motion::reduced());
     w.set_show_map(s.show_segment_map);
+    w.global::<crate::TorrentTabsState>()
+        .set_peer_countries(s.torrent_peer_countries);
 }
 
 /// Shows the new rows, taking out and putting in only those between the ones that stay when their number changes.

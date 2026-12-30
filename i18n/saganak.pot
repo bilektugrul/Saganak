@@ -8628,6 +8628,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeersTab"
+msgid "Country"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:PeersTab"
 msgid "No peer is connected."
 msgstr ""
 
