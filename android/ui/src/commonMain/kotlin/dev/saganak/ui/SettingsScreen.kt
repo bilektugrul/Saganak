@@ -702,6 +702,7 @@ fun SettingsCategoryScreen(
 
 internal typealias Update = ((Settings) -> Settings) -> Unit
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearanceSection(s: Settings, update: Update) {
     Label(stringResource(Res.string.settings_theme))
@@ -728,12 +729,11 @@ private fun AppearanceSection(s: Settings, update: Update) {
         onSelect = { d -> update { it.copy(density = d) } },
     )
     Label(stringResource(Res.string.settings_ui_scale))
-    Segmented(
-        options = listOf(80, 90, 100, 110, 125, 150),
-        selected = s.uiScale,
-        label = { stringResource(Res.string.percent, it) },
-        onSelect = { v -> update { it.copy(uiScale = v) } },
-    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(80, 90, 100, 110, 125, 150).forEach { v ->
+            FilterChip(s.uiScale == v, { update { it.copy(uiScale = v) } }, { Text(stringResource(Res.string.percent, v), maxLines = 1) })
+        }
+    }
     ToggleRow(stringResource(Res.string.settings_segment_map), s.showSegmentMap, stringResource(Res.string.settings_segment_map_desc)) { v ->
         update { it.copy(showSegmentMap = v) }
     }
