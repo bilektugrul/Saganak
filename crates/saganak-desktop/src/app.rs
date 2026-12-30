@@ -1946,7 +1946,7 @@ impl Presenter {
         let sending = w.global::<crate::SendState>();
         bind!(sending, on, on_tab_picked, |p| p.show_detail());
         bind!(sending, on, on_copy, |_p, value: SharedString| {
-            crate::clipboard::set_text(&value)
+            crate::clipboard::set_text(&value);
         });
         bind!(d, on, on_act, |p, action: SharedString| p.detail_action(&action));
         bind!(d, on, on_tab_picked, |p| p.show_detail());
