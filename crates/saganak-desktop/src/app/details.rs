@@ -670,8 +670,8 @@ mod tests {
     #[test]
     fn only_big_pictures_are_shown_smaller() {
         let color = Rgba8Pixel::new(200, 100, 50, 255);
-        let small = shrunk(picture(6400, 3200, [color; 2]));
-        assert_eq!((small.size().width, small.size().height), (1600, 800));
+        let small = shrunk(picture(6400, 16, [color; 2]));
+        assert_eq!((small.size().width, small.size().height), (1600, 4));
         let pixels = small.to_rgba8().unwrap();
         assert!(pixels.as_slice().iter().all(|p| *p == color));
         assert_eq!(shrunk(picture(1920, 1080, [color; 2])).size().width, 1920);
