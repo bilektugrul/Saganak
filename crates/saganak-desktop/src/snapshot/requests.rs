@@ -1,15 +1,16 @@
 //! The incoming requests window, drawn without a screen, and its keys.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind};
 use saganak_domain::settings::ThemeMode;
 use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::private_unstable_api::re_exports::{AccessibilityAction, AccessibleRole, AccessibleStringProperty};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::{chord, forced_language, open_dark, open_requests, press, right_click, row_at, save, settle};
+use super::{chord, forced_language, open_dark, open_requests, pick, press, right_click, row_at, save, settle, spoken};
 use crate::app::requests::{Links, RowTexts, answered_row, request_row};
 use crate::calendar::Names;
 use crate::{RequestRow, RequestsState, RequestsWindow};
@@ -125,6 +126,37 @@ fn renders_the_requests() {
 }
 
 #[test]
+fn what_became_of_an_answer_lies_above_the_facts() {
+    let _main = open_dark();
+    let (window, w) = open_requests(ThemeMode::Dark);
+    fill(&w);
+    let st = w.global::<RequestsState>();
+    let undone = Rc::new(Cell::new(0));
+    let count = Rc::clone(&undone);
+    st.on_notice_clicked(move || count.set(count.get() + 1));
+    let before = save(&window, "requests-no-notice.png", 900, 560);
+    st.set_notice(pick("1 istek reddedildi", "1 request rejected").into());
+    st.set_notice_action("Undo it".into());
+    st.set_notice_shown(true);
+    let after = save(&window, "requests-notice.png", 900, 560);
+    let changed: Vec<usize> = (0..before.len())
+        .filter(|i| before[*i] != after[*i])
+        .map(|i| i / 900)
+        .collect();
+    let facts = 560 - 136;
+    assert_ne!(changed.len(), 0);
+    assert!(changed.iter().all(|y| (44..facts).contains(y)));
+    let buttons = spoken::all(w.window(), AccessibleRole::Button);
+    let undo: Vec<_> = buttons
+        .iter()
+        .filter(|b| spoken::text(b, AccessibleStringProperty::Label) == "Undo it")
+        .collect();
+    assert_eq!(undo.len(), 1);
+    undo[0].accessible_action(&AccessibilityAction::Default);
+    assert_eq!(undone.get(), 1);
+}
+
+#[test]
 fn the_requests_answer_keys() {
     let _main = open_dark();
     let (window, w) = open_requests(ThemeMode::Dark);
@@ -132,7 +164,7 @@ fn the_requests_answer_keys() {
     check_menu(&w, &window);
 }
 
-fn render(w: &RequestsWindow, window: &MinimalSoftwareWindow) {
+pub(super) fn render(w: &RequestsWindow, window: &MinimalSoftwareWindow) {
     let empty = save(window, "requests-empty.png", 900, 560);
     fill(w);
     let full = save(window, "requests.png", 900, 560);
