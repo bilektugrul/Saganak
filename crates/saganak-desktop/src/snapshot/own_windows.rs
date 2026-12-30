@@ -8,8 +8,10 @@ use slint::ComponentHandle;
 use slint::platform::Key;
 use slint::private_unstable_api::re_exports::{AccessibilityAction, AccessibleRole, AccessibleStringProperty};
 
-use super::{chord, open_dark, open_logs, open_requests, open_stats, pick, press, settle, spoken};
-use crate::{LogRow, LogState, RequestsState, StatsState};
+use super::{
+    chord, fill_settings, open_dark, open_logs, open_requests, open_settings, open_stats, pick, press, settle, spoken,
+};
+use crate::{ExtensionState, LanguageState, LogRow, LogState, RequestsState, SettingsState, StatsState};
 
 /// The keys of the frame around a page, first while its question is open.
 macro_rules! check_frame {
@@ -121,6 +123,37 @@ fn a_window_that_goes_to_the_tray_answers_no_question() {
     settle(&window, 50);
     assert!(!w.get_boxed());
     assert_eq!(answered.get(), 0);
+}
+
+#[test]
+fn settings_that_go_to_the_tray_answer_no_question() {
+    let _main = open_dark();
+    let (window, w) = open_settings(ThemeMode::Dark, fill_settings);
+    let st = w.global::<SettingsState>();
+    let category = st.get_category();
+    assert!(!w.get_boxed());
+    for ask in [
+        SettingsState::set_editing_queue,
+        SettingsState::set_deleting_queue,
+        SettingsState::set_confirm_reset,
+        SettingsState::set_confirm_stats,
+        SettingsState::set_confirm_places,
+        SettingsState::set_showing_libraries,
+        SettingsState::set_editing_agent,
+        SettingsState::set_editing_rule,
+    ] {
+        ask(&st, true);
+        assert!(w.get_boxed());
+        w.invoke_leave_questions();
+        assert!(!w.get_boxed());
+    }
+    w.global::<LanguageState>().set_open(true);
+    w.global::<ExtensionState>().set_open(true);
+    w.set_firewall_ask(true);
+    w.invoke_leave_questions();
+    settle(&window, 50);
+    assert!(!w.get_boxed());
+    assert_eq!(st.get_category(), category);
 }
 
 #[test]
