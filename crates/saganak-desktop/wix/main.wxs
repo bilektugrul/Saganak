@@ -50,6 +50,16 @@
         <RegistryValue Root="HKCU" Key="Software\Saganak\Capabilities\URLAssociations" Name="magnet" Type="string" Value="Saganak.Magnet" />
         <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Sağanak" Type="string" Value="Software\Saganak\Capabilities" />
       </Component>
+      <!-- Sends files to a paired device from their right-click menu; the app writes the text in its own language. -->
+      <Component Id="ShareEntry" Guid="BFB49BD2-1DDD-493B-9FC3-EDEE26FE04E7">
+        <RegistryValue Root="HKCU" Key="Software\Classes\*\shell\Saganak.Share" Name="MUIVerb" Type="string" Value="Send to a device with Sağanak" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\*\shell\Saganak.Share" Name="Icon" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot;,0" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\*\shell\Saganak.Share" Name="MultiSelectModel" Type="string" Value="Player" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\*\shell\Saganak.Share" Name="NeverDefault" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\*\shell\Saganak.Share\DropTarget" Name="Clsid" Type="string" Value="{4F131E27-CA75-464B-A8CD-D09CA2E26532}" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\CLSID\{4F131E27-CA75-464B-A8CD-D09CA2E26532}" Type="string" Value="Sağanak" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\CLSID\{4F131E27-CA75-464B-A8CD-D09CA2E26532}\LocalServer32" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot; --share-files" />
+      </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="ProgramMenuFolder">
@@ -75,6 +85,7 @@
     <Feature Id="Main" Level="1">
       <ComponentRef Id="App" />
       <ComponentRef Id="TorrentTypes" />
+      <ComponentRef Id="ShareEntry" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />
     </Feature>

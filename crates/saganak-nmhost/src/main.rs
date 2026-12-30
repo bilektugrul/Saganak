@@ -77,7 +77,7 @@ async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path)
 
 /// Messages only the app's own copies send; from an extension they would get around the person's answer.
 fn refused(message: &Message) -> bool {
-    matches!(message, Message::Open { .. })
+    matches!(message, Message::Open { .. } | Message::Share { .. })
 }
 
 /// The browser and extension version a message came with: from the process above, else the name the extension

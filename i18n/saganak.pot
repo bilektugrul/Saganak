@@ -10006,6 +10006,16 @@ msgid "Not enough room: { $a1 } more is needed"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_with"
+msgid "Send to a device with Sağanak"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:send_restart"
+msgid "An older Sağanak that is still running can't take these files. Quit it from the tray, open Sağanak again and then try once more."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:send_several"
 msgid "Several devices…"
 msgstr ""

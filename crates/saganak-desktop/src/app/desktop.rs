@@ -260,7 +260,7 @@ impl Presenter {
         Self::tray_hint_once();
     }
 
-    pub fn handle_message(&self, message: Message) {
+    pub fn handle_message(self: &std::rc::Rc<Self>, message: Message) {
         match message {
             Message::Ping
             | Message::List
@@ -274,6 +274,10 @@ impl Presenter {
                 if let Some(request) = saganak_ipc::AddMessage::of_urls(links).request() {
                     self.adding.open(request.into(), self.decimal());
                 }
+            }
+            Message::Share { files } => {
+                let files: Vec<_> = files.into_iter().map(std::path::PathBuf::from).collect();
+                self.send_paths(files);
             }
             Message::OpenPage(page) => self.open_collector(Some(page.page)),
             Message::Verified {

@@ -197,6 +197,14 @@ fn read(data: &IDataObject, cf: u16) -> Option<Read> {
     }
 }
 
+/// The files of a selection another program hands over.
+pub(super) fn files(data: &IDataObject) -> Vec<PathBuf> {
+    match read(data, CF_HDROP.0) {
+        Some(Read::Files(files)) => files,
+        _ => Vec::new(),
+    }
+}
+
 impl Target {
     /// The links' text, or the files that may hold links or can be sent.
     fn content(&self, data: &IDataObject) -> Option<Read> {

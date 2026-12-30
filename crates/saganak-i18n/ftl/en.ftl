@@ -289,6 +289,9 @@ req_offer = { $a2 ->
    *[other] { $a1 } wants to send you { $a2 } files ({ $a3 })
 }
 req_no_room = Not enough room: { $a1 } more is needed
+# In Explorer's right-click menu of files.
+send_with = Send to a device with Sağanak
+send_restart = An older Sağanak that is still running can't take these files. Quit it from the tray, open Sağanak again and then try once more.
 send_several = Several devices…
 send_unreadable = { $a1 } can't be read
 send_no_folders = Folders can't be sent; they were left out

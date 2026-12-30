@@ -24,6 +24,10 @@ pub enum Message {
     Open {
         links: Vec<String>,
     },
+    /// Files the person picked in Explorer to send to a paired device.
+    Share {
+        files: Vec<String>,
+    },
     /// The person passed a bot check in the browser; its cookies and identity go back with the check's token.
     Verified {
         token: String,
