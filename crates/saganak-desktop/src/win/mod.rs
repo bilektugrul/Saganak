@@ -18,6 +18,7 @@ pub mod motion;
 pub mod network;
 pub mod power;
 pub mod proxy;
+mod registry;
 pub mod taskbar;
 pub mod trash;
 pub mod tray;
