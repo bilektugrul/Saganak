@@ -4,7 +4,8 @@ use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, UdpSocket};
 use std::ops::RangeInclusive;
 
-const RANGE: RangeInclusive<u16> = 20_000..=60_000;
+/// Below the ports Windows (49152 and up) and Linux (32768 and up) hand out to programs' own connections.
+const RANGE: RangeInclusive<u16> = 20_000..=32_767;
 /// Well-known `BitTorrent` ports that networks throttle or block.
 const CLASSIC: RangeInclusive<u16> = 6_881..=6_889;
 
@@ -20,7 +21,13 @@ pub fn port_free(port: u16, ipv4_only: bool) -> bool {
         || TcpListener::bind(v6).is_err_and(|e| e.kind() == io::ErrorKind::AddrNotAvailable)
 }
 
-/// A random free port in 20000–60000, never a classic `BitTorrent` one nor one in `avoid`.
+/// Nothing on this machine alone holds the port, which binding every address doesn't tell on Windows.
+fn loopback_free(port: u16) -> bool {
+    let local = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    TcpListener::bind(local).is_ok() && UdpSocket::bind(local).is_ok()
+}
+
+/// A random free port in `RANGE`, never a classic `BitTorrent` one nor one in `avoid`.
 pub fn pick_port(avoid: &[RangeInclusive<u16>]) -> io::Result<u16> {
     let span = u32::from(RANGE.end() - RANGE.start()) + 1;
     let mut seed = std::time::SystemTime::now()
@@ -35,7 +42,7 @@ pub fn pick_port(avoid: &[RangeInclusive<u16>]) -> io::Result<u16> {
         if CLASSIC.contains(&port) || avoid.iter().any(|r| r.contains(&port)) {
             continue;
         }
-        if port_free(port, false) {
+        if port_free(port, false) && loopback_free(port) {
             return Ok(port);
         }
     }
@@ -49,8 +56,8 @@ mod tests {
     #[test]
     fn picked_ports_are_in_range_and_free() {
         for _ in 0..20 {
-            let port = pick_port(&[30_000..=40_000, 50_000..=50_010]).unwrap();
-            assert!(RANGE.contains(&port) && !CLASSIC.contains(&port) && !(30_000..=40_000).contains(&port));
+            let port = pick_port(&[22_000..=30_000, 31_000..=31_010]).unwrap();
+            assert!(RANGE.contains(&port) && !CLASSIC.contains(&port) && !(22_000..=30_000).contains(&port));
         }
     }
 
@@ -59,5 +66,11 @@ mod tests {
         let held = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
         let port = held.local_addr().unwrap().port();
         assert!(!port_free(port, true));
+    }
+
+    #[test]
+    fn a_port_held_on_this_machine_alone_is_noticed() {
+        let held = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        assert!(!loopback_free(held.local_addr().unwrap().port()));
     }
 }

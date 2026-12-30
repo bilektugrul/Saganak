@@ -236,7 +236,7 @@ pub fn random_port() -> u16 {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos());
-    u16::try_from(20_000 + nanos % 40_000).unwrap_or(51_413)
+    u16::try_from(20_000 + nanos % 12_768).unwrap_or(51_413)
 }
 
 pub fn reset_torrents(s: &mut Settings, d: &Settings) {
@@ -419,7 +419,7 @@ mod tests {
         assert_eq!(s.torrent_port, 51_413);
         set_port(&mut s, "80");
         assert_eq!(s.torrent_port, 0);
-        assert!((20_000..60_000).contains(&random_port()));
+        assert!((20_000..32_768).contains(&random_port()));
         assert!(!set_bool(&mut s, "nothing", true));
     }
 
