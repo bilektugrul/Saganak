@@ -15,6 +15,8 @@ import dev.saganak.engine.UrlPatterns
 import kotlinx.coroutines.Job
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,7 +134,7 @@ private fun addErrorText(e: FfiTorrentAddException): String = when (e) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Unit) {
     val settings = LocalSettings.current
@@ -349,7 +351,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     style = MaterialTheme.typography.bodySmall,
                     color = if (chosen.isEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((l, title) in listOf(
                         ContentLayout.ORIGINAL to Res.string.torrent_layout_original,
                         ContentLayout.SUBFOLDER to Res.string.torrent_layout_subfolder,

@@ -776,8 +776,9 @@ private fun RequestsBanner(waiting: Int, onReview: () -> Unit, onLater: () -> Un
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
-            TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
-            TextButton(onClick = onReview) { Text(stringResource(Res.string.requests_review)) }
+            val colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+            TextButton(onClick = onLater, colors = colors) { Text(stringResource(Res.string.update_later)) }
+            TextButton(onClick = onReview, colors = colors) { Text(stringResource(Res.string.requests_review)) }
         }
     }
 }
@@ -794,8 +795,9 @@ private fun ClipboardBanner(url: String, onDownload: () -> Unit, onDismiss: () -
                 Text(stringResource(Res.string.clipboard_found), style = MaterialTheme.typography.labelLarge)
                 Text(url, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_ignore)) }
-            TextButton(onClick = onDownload) { Text(stringResource(Res.string.action_download)) }
+            val colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+            TextButton(onClick = onDismiss, colors = colors) { Text(stringResource(Res.string.action_ignore)) }
+            TextButton(onClick = onDownload, colors = colors) { Text(stringResource(Res.string.action_download)) }
         }
     }
 }
