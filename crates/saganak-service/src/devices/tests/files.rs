@@ -781,8 +781,17 @@ async fn pausing_all_holds_what_is_sent_too() {
     let held = || [accepted, waits].map(|id| sent_of(&a, id).offer.unwrap().on_hold);
     a.pause_all(false);
     assert_eq!(held(), [true, false], "the other one isn't accepted yet");
+    let id = b.downloads()[0].id;
+    b.inner.repo.update(id, |d| {
+        d.status = Status::WaitingNetwork;
+        d.failure = Some(Failure {
+            kind: ErrorKind::Network,
+            message: None,
+        });
+    });
     a.resume_all();
     assert_eq!(held(), [false, false]);
+    becomes(&b, id, Status::Completed).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
