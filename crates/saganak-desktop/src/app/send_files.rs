@@ -44,6 +44,8 @@ struct Open {
     devices: BTreeSet<String>,
     /// How many devices were paired when it was last painted.
     paired: usize,
+    /// How many times files are being read or offered now.
+    work: usize,
 }
 
 thread_local! {
@@ -127,7 +129,7 @@ impl Presenter {
         let st = w.global::<SendFilesState>();
         st.set_error(SharedString::new());
         st.set_sent(SharedString::new());
-        st.set_busy(true);
+        begin_work(&st);
         let times = OPEN.with_borrow(|o| o.times);
         self.rt.spawn_blocking(move || {
             let read: Vec<_> = files.into_iter().map(read).collect();
@@ -150,7 +152,7 @@ impl Presenter {
             }
         }
         OPEN.with_borrow_mut(|o| add_new(&mut o.files, more));
-        st.set_busy(false);
+        end_work(&st);
         if let Some(name) = unread {
             st.set_error(texts().get("send_unreadable", &[&name]).into());
         } else if folders {
@@ -222,7 +224,7 @@ impl Presenter {
         if st.get_busy() {
             return;
         }
-        st.set_busy(true);
+        begin_work(&st);
         st.set_error(SharedString::new());
         st.set_sent(SharedString::new());
         let service = self.service.clone();
@@ -254,7 +256,7 @@ impl Presenter {
             return;
         };
         let st = w.global::<SendFilesState>();
-        st.set_busy(false);
+        end_work(&st);
         if let Some(text) = refused {
             OPEN.with_borrow_mut(|o| o.devices.retain(|id| !taken.contains(&id)));
             st.set_error(text.into());
@@ -279,6 +281,20 @@ impl Presenter {
 /// Whether the window is still the one that was opened the given time.
 fn still_open(times: u64) -> bool {
     OPEN.with_borrow(|o| o.times == times)
+}
+
+/// Nothing can be sent until everything that began has ended.
+fn begin_work(st: &SendFilesState<'_>) {
+    OPEN.with_borrow_mut(|o| o.work += 1);
+    st.set_busy(true);
+}
+
+fn end_work(st: &SendFilesState<'_>) {
+    let left = OPEN.with_borrow_mut(|o| {
+        o.work = o.work.saturating_sub(1);
+        o.work
+    });
+    st.set_busy(left > 0);
 }
 
 #[cfg(test)]
