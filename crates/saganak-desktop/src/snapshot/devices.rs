@@ -113,6 +113,7 @@ fn render_sending() {
         sent(3, "photo.zip", SentState::Accepted, 0, None),
         sent(4, "notes.pdf", SentState::Failed, 0, Some("unpaired")),
     ])));
+    requests.set_history(true);
     save(&window, "requests-sent.png", 900, 560);
 }
 
