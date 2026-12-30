@@ -844,13 +844,6 @@ msgstr "Yeni indirme"
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
-msgid "{n} request is waiting"
-msgid_plural "{n} requests are waiting"
-msgstr[0] "{n} istek bekliyor"
-msgstr[1] "{n} istek bekliyor"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
 msgid "{} selected"
 msgstr "{} seçili"
 
@@ -986,23 +979,6 @@ msgid "All {n} record is deleted for good. Files are not touched."
 msgid_plural "All {n} records are deleted for good. Files are not touched."
 msgstr[0] "{n} kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz."
 msgstr[1] "{n} kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz."
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Reject all requests?"
-msgstr "Tüm istekler reddedilsin mi?"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Reject all"
-msgstr "Tümünü reddet"
-
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "{n} request will be rejected. Nothing is downloaded."
-msgid_plural "{n} requests will be rejected. Nothing is downloaded."
-msgstr[0] "{n} istek reddedilecek. Hiçbir şey indirilmez."
-msgstr[1] "{n} istek reddedilecek. Hiçbir şey indirilmez."
 
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
@@ -3615,11 +3591,6 @@ msgstr "Son 7 günün en çok 5.000 kaydı tutulur. Bağlantılardaki imza ve to
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogBar"
-msgid "Log"
-msgstr "Günlük"
-
-#: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogBar"
 msgid "All"
 msgstr "Tümü"
 
@@ -3737,6 +3708,11 @@ msgstr "Günlüğü temizle"
 msgctxt "desktop:LogDialogs"
 msgid "These entries will be deleted permanently."
 msgstr "Bu kayıtlar kalıcı olarak silinecek."
+
+#: crates/saganak-desktop/ui/logs_window.slint
+msgctxt "desktop:LogsWindow"
+msgid "Logs"
+msgstr "Günlükler"
 
 #: crates/saganak-desktop/ui/mini.slint
 msgctxt "desktop:MiniWindow"
@@ -4170,6 +4146,28 @@ msgstr "Tümünü bir klasöre kabul et…"
 msgctxt "desktop:RequestsPane"
 msgid "Reject all"
 msgstr "Tümünü reddet"
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "Requests"
+msgstr "İstekler"
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "Reject all requests?"
+msgstr "Tüm istekler reddedilsin mi?"
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "Reject all"
+msgstr "Tümünü reddet"
+
+#: crates/saganak-desktop/ui/requests_window.slint
+msgctxt "desktop:RequestsWindow"
+msgid "{n} request will be rejected. Nothing is downloaded."
+msgid_plural "{n} requests will be rejected. Nothing is downloaded."
+msgstr[0] "{n} istek reddedilecek. Hiçbir şey indirilmez."
+msgstr[1] "{n} istek reddedilecek. Hiçbir şey indirilmez."
 
 #: crates/saganak-desktop/ui/send_detail.slint
 msgctxt "desktop:SendGeneralTab"
@@ -7557,11 +7555,6 @@ msgstr "Tümü"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsBar"
-msgid "Statistics"
-msgstr "İstatistikler"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsBar"
 msgid "Pick dates"
 msgstr "Tarih seç"
 
@@ -7729,6 +7722,11 @@ msgstr "İstatistikleri sıfırla"
 msgctxt "desktop:StatsDialogs"
 msgid "Delete all statistics? Your downloads are not affected."
 msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
+
+#: crates/saganak-desktop/ui/stats_window.slint
+msgctxt "desktop:StatsWindow"
+msgid "Statistics"
+msgstr "İstatistikler"
 
 #: crates/saganak-desktop/ui/status_bar.slint
 msgctxt "desktop:StatusBar"
@@ -20742,6 +20740,34 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "{n} request is waiting"
+#~ msgid_plural "{n} requests are waiting"
+#~ msgstr[0] "{n} istek bekliyor"
+#~ msgstr[1] "{n} istek bekliyor"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Reject all requests?"
+#~ msgstr "Tüm istekler reddedilsin mi?"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Reject all"
+#~ msgstr "Tümünü reddet"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "{n} request will be rejected. Nothing is downloaded."
+#~ msgid_plural "{n} requests will be rejected. Nothing is downloaded."
+#~ msgstr[0] "{n} istek reddedilecek. Hiçbir şey indirilmez."
+#~ msgstr[1] "{n} istek reddedilecek. Hiçbir şey indirilmez."
+
+#~ msgctxt "desktop:LogBar"
+#~ msgid "Log"
+#~ msgstr "Günlük"
+
+#~ msgctxt "desktop:StatsBar"
+#~ msgid "Statistics"
+#~ msgstr "İstatistikler"
 
 #~ msgctxt "desktop:General"
 #~ msgid "Check for updates at start"

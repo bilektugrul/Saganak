@@ -25,8 +25,6 @@ pub fn hwnd(_window: &slint::Window) -> Option<isize> {
     None
 }
 
-pub fn raise(_hwnd: isize) {}
-
 pub fn set_owner(_hwnd: isize, _owner: Option<isize>) {}
 
 pub fn work_area(_at: Option<(i32, i32)>) -> Option<crate::add_window::Rect> {
@@ -37,6 +35,12 @@ pub fn work_area(_at: Option<(i32, i32)>) -> Option<crate::add_window::Rect> {
 pub fn is_active(window: &slint::Window) -> bool {
     window.with_winit_window(Window::has_focus).unwrap_or(false)
 }
+
+pub fn front() -> Option<isize> {
+    None
+}
+
+pub fn give_front(_hwnd: isize) {}
 
 pub fn busy_full_screen() -> bool {
     false

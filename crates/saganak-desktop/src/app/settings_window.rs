@@ -1,37 +1,17 @@
 //! The window of the settings: made when they are opened, let go when they are closed.
 
-use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::Duration;
 
-use saganak_store::Database;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::{ComponentHandle, Global};
 
-use super::desktop::{rescale, when_ready};
+use super::own_window::{Landing, keep, let_go, own};
 use super::settings_page::cat;
 use super::window_places::raise;
 use super::{Presenter, later};
-use crate::add_window::Rect;
-use crate::window_state::{self, Placement, SETTINGS, put_back};
+use crate::window_state;
 use crate::{DeviceStage, DevicesState, ExtensionState, LanguageState, SettingsJump, SettingsState, SettingsWindow};
-
-#[derive(Default)]
-struct Open {
-    window: Option<SettingsWindow>,
-    placement: Option<Placement>,
-    db: Option<Arc<Database>>,
-}
-
-thread_local! {
-    static OPEN: RefCell<Open> = RefCell::default();
-}
-
-/// Where the window's place is kept between runs.
-pub fn use_database(db: Arc<Database>) {
-    OPEN.with_borrow_mut(|o| o.db = Some(db));
-}
 
 macro_rules! copy_all {
     ($from:ident, $to:ident, $($get:ident $set:ident),* $(,)?) => {
@@ -86,7 +66,7 @@ impl Presenter {
     /// The settings window while it is open.
     #[allow(clippy::unused_self)]
     pub(super) fn settings_window(&self) -> Option<SettingsWindow> {
-        OPEN.with_borrow(|o| o.window.as_ref().map(ComponentHandle::clone_strong))
+        own()
     }
 
     /// Changes the state of the open settings, or the copy they start from the next time.
@@ -112,7 +92,7 @@ impl Presenter {
         self.connect_settings_window(&w);
         self.dress_settings_window(&w);
         carry(&SettingsState::get(&main), &SettingsState::get(&w));
-        OPEN.with_borrow_mut(|o| o.window = Some(w.clone_strong()));
+        keep(&w);
         self.show_settings();
         self.devices_changed();
         self.refresh_extension_rows();
@@ -122,70 +102,14 @@ impl Presenter {
             self.settings_category_opened(SettingsState::get(&w).get_category());
         }
         w.set_ready(true);
-        self.show_settings_window(&w);
+        self.put_on_screen(&w, Landing::Front);
         if SettingsState::get(&w).get_category() == cat::REMOTE {
             self.devices_page(true);
         }
     }
 
-    fn show_settings_window(&self, w: &SettingsWindow) {
-        let placement = OPEN
-            .with_borrow(|o| o.db.clone())
-            .map(|db| Placement::load(db, SETTINGS));
-        let restored = placement.as_ref().is_some_and(|p| p.restore(w.window()));
-        if !restored {
-            let (size, place) = self.first_place(Self::settings_first(w), Self::settings_least(w), self.main_rect());
-            w.window().set_size(size);
-            if let Some(place) = place {
-                w.window().set_position(place);
-            }
-        }
-        let _ = w.show();
-        if let Some(p) = &placement {
-            p.maximize(w.window());
-        }
-        OPEN.with_borrow_mut(|o| o.placement = placement);
-        when_ready(w, |p, w| rescale(w.window(), p.factor_of(w.window()), false));
-        self.paint_title_bars();
-        raise(w.window());
-    }
-
-    /// Forgets where the window was, open or not.
-    pub(super) fn forget_settings_place() {
-        OPEN.with_borrow(|o| {
-            if let Some(p) = &o.placement {
-                p.forget();
-            } else if let Some(db) = &o.db {
-                Placement::load(Arc::clone(db), SETTINGS).forget();
-            }
-        });
-    }
-
-    /// Gives the open window its first size and place, in front of the others.
-    pub(super) fn put_back_settings_window(&self, over: Option<Rect>) {
-        let Some(w) = self.settings_window() else { return };
-        let (size, place) = self.first_place(Self::settings_first(&w), Self::settings_least(&w), over);
-        put_back(w.window(), size, place);
-        raise(w.window());
-    }
-
-    pub(super) fn settings_first(w: &SettingsWindow) -> (f32, f32) {
-        (w.get_first_width(), w.get_first_height())
-    }
-
-    pub(super) fn settings_least(w: &SettingsWindow) -> (f32, f32) {
-        (w.get_least_width(), w.get_least_height())
-    }
-
-    fn dress_settings_window(&self, w: &SettingsWindow) {
+    pub(super) fn dress_settings_window(&self, w: &SettingsWindow) {
         w.invoke_paint_widgets(self.dress_window(&w.global(), &w.global()));
-    }
-
-    /// Follows the settings and the language while it is open.
-    pub(super) fn repaint_settings_window(&self) {
-        if let Some(w) = self.settings_window() {
-            self.dress_settings_window(&w);
-        }
     }
 
     /// Closes the window once a field that was being typed in has given what it holds.
@@ -200,7 +124,6 @@ impl Presenter {
     /// Closes the window at once; what is under way goes on.
     pub(super) fn close_settings(&self) {
         let Some(w) = self.settings_window() else { return };
-        self.remember_settings_window();
         if DevicesState::get(&w).get_stage() != DeviceStage::None {
             self.close_device_dialog();
         }
@@ -210,29 +133,7 @@ impl Presenter {
         if let Some(main) = self.window() {
             carry(&SettingsState::get(&w), &SettingsState::get(&main));
         }
-        OPEN.with_borrow_mut(|o| {
-            o.window = None;
-            o.placement = None;
-        });
-        let _ = w.hide();
-        // This may run in one of its own callbacks.
-        slint::Timer::single_shot(Duration::ZERO, move || drop(w));
-    }
-
-    /// Keeps the window's place for the next time.
-    pub fn remember_settings_window(&self) {
-        let Some(w) = self.settings_window() else { return };
-        OPEN.with_borrow(|o| {
-            if let Some(p) = &o.placement {
-                p.remember(w.window());
-            }
-        });
-    }
-
-    /// Whether somebody is answering a question of the settings now.
-    pub(super) fn settings_asking(&self) -> bool {
-        self.settings_window()
-            .is_some_and(|w| w.get_boxed() && crate::os::is_active(w.window()))
+        let_go(w);
     }
 
     fn connect_settings_window(self: &Rc<Self>, w: &SettingsWindow) {

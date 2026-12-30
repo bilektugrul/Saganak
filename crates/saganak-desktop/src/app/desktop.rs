@@ -15,7 +15,8 @@ use slint::winit_030::winit::window::Window;
 
 #[cfg(feature = "torrent")]
 use super::pick::{Ask, pick_all};
-use super::{Presenter, window_places};
+use super::window_places::raise;
+use super::{Presenter, own_window, window_places};
 use crate::add_window::Rect;
 use crate::adding::Request;
 use crate::os::clipboard_seq;
@@ -67,15 +68,16 @@ pub fn visible() -> bool {
     if !VISIBLE.get() {
         return false;
     }
-    let mut minimized = false;
-    super::with_presenter(|p| {
-        minimized = p
-            .window()
-            .and_then(|w| w.window().with_winit_window(Window::is_minimized))
-            .flatten()
-            .unwrap_or(false);
-    });
-    !minimized
+    let mut small = false;
+    super::with_presenter(|p| small = p.window().is_some_and(|w| minimized(w.window())));
+    !small
+}
+
+pub(super) fn minimized(window: &slint::Window) -> bool {
+    window
+        .with_winit_window(Window::is_minimized)
+        .flatten()
+        .unwrap_or(false)
 }
 
 /// Whether painting can wait because nobody sees the window; `come_back` makes up for it.
@@ -115,6 +117,9 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
     timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
         let tick = ticks.get().wrapping_add(1);
         ticks.set(tick);
+        if tick.is_multiple_of(15) {
+            super::later(|p| p.requests_tick());
+        }
         if !visible() {
             return;
         }
@@ -123,7 +128,6 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
             p.check_clipboard();
             if tick.is_multiple_of(15) {
                 p.check_missing();
-                p.requests_tick();
             }
         });
     });
@@ -186,14 +190,15 @@ impl Presenter {
             placement.maximize(w.window());
         }
         VISIBLE.set(true);
+        if opens {
+            self.bring_windows_back();
+        }
         tray::look_for_host(1, || super::later(|p| p.show_without_tray()));
         renew_motion();
         when_ready(&w, |p, w| p.window_ready(w));
         self.extension_window_shown();
         self.check_clipboard();
         self.check_missing();
-        self.refresh_stats();
-        self.refresh_logs();
         self.refresh_detail_logs(true);
         self.show_detail();
     }
@@ -203,8 +208,6 @@ impl Presenter {
         if MISSED.get() && visible() {
             MISSED.set(false);
             self.rebuild();
-            self.refresh_stats();
-            self.refresh_logs();
             self.refresh_detail_logs(true);
         }
     }
@@ -213,8 +216,8 @@ impl Presenter {
     fn window_ready(&self, w: &crate::AppWindow) {
         self.apply_ui_scale();
         window_places::note_first(w);
+        raise(w.window());
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
-            crate::os::raise(hwnd);
             let first = DESKTOP.with_borrow_mut(|d| {
                 if d.taskbar.is_none() {
                     d.taskbar = Taskbar::new(hwnd);
@@ -229,9 +232,8 @@ impl Presenter {
             let _ = first;
         }
         self.own_add_window();
-        let add = self.adding.window().filter(|a| a.window().is_visible());
-        if let Some(hwnd) = add.and_then(|a| crate::os::hwnd(a.window())) {
-            crate::os::raise(hwnd);
+        if let Some(add) = self.adding.window().filter(|a| a.window().is_visible()) {
+            raise(add.window());
         }
         self.paint_title_bars();
         self.update_taskbar();
@@ -240,7 +242,9 @@ impl Presenter {
     pub fn hide_window(&self) {
         self.close_settings();
         self.close_update();
+        super::add_window::set_over_requests(false);
         self.set_add_owner(None);
+        Self::take_windows_away();
         if let Some(w) = self.window() {
             if let Some(placement) = window_places::placement() {
                 placement.remember(w.window());
@@ -429,14 +433,8 @@ impl Presenter {
         if let Some(w) = self.adding.window() {
             scale(w.window(), grow && !w.window().is_maximized());
         }
-        if let Some(w) = self.settings_window() {
-            scale(w.window(), false);
-        }
-        if let Some(w) = self.share_window() {
-            scale(w.window(), false);
-        }
-        if let Some(w) = self.update_window() {
-            scale(w.window(), false);
+        for w in own_window::open_ones() {
+            scale(w.surface(), false);
         }
         DESKTOP.with_borrow(|d| {
             if let Some(mini) = &d.mini {
@@ -456,10 +454,9 @@ impl Presenter {
         };
         let main = self.window().and_then(|w| crate::os::hwnd(w.window()));
         let add = self.adding.window().and_then(|w| crate::os::hwnd(w.window()));
-        let settings = self.settings_window().and_then(|w| crate::os::hwnd(w.window()));
-        let share = self.share_window().and_then(|w| crate::os::hwnd(w.window()));
-        let update = self.update_window().and_then(|w| crate::os::hwnd(w.window()));
-        for hwnd in [main, add, settings, share, update].into_iter().flatten() {
+        let own = own_window::open_ones();
+        let own = own.iter().filter_map(|w| crate::os::hwnd(w.surface()));
+        for hwnd in [main, add].into_iter().flatten().chain(own) {
             crate::os::set_dark_title_bar(hwnd, dark, Some(caption));
         }
     }

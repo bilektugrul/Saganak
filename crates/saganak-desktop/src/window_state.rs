@@ -1,12 +1,12 @@
-//! The size, place and maximized state of the main window and of the settings, kept in the database between runs. Only
-//! this machine's; it isn't part of the settings or a backup.
+//! The size, place and maximized state of the windows, kept in the database between runs. Only this machine's; it isn't
+//! part of the settings or a backup.
 
 use std::rc::Rc;
 
 use saganak_domain::settings::{ListColumn, ListDensity, Settings};
 use saganak_store::Database;
 use serde::{Deserialize, Serialize};
-use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
+use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Global};
 
@@ -15,6 +15,9 @@ use crate::MenuKeys;
 /// The keys of the windows whose places are kept.
 pub const MAIN: &str = "desktop.window";
 pub const SETTINGS: &str = "desktop.settings";
+pub const STATS: &str = "desktop.stats";
+pub const LOGS: &str = "desktop.logs";
+pub const REQUESTS: &str = "desktop.requests";
 pub const MINI: &str = "desktop.mini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -197,8 +200,7 @@ pub struct Layout {
     pub details_height: f32,
     pub details_width: f32,
     pub details_right: bool,
-    /// The section, status filter and category filter shown when the app was closed.
-    pub section: i32,
+    /// The status filter and category filter shown when the app was closed.
     pub status_filter: i32,
     pub category_filter: i32,
     /// The folded groups of the sidebar, one bit each from the top.
@@ -212,7 +214,6 @@ impl Default for Layout {
             details_height: 236.0,
             details_width: 420.0,
             details_right: false,
-            section: 0,
             status_filter: 0,
             category_filter: -1,
             closed_groups: 0,
@@ -264,15 +265,6 @@ fn closed_groups(w: &crate::AppWindow) -> u32 {
     .fold(0, |mask, (folded, bit)| mask | u32::from(*folded) << bit)
 }
 
-/// The page the app opens on; the settings were one of them before they got a window of their own.
-const fn section_at_start(kept: i32, requests: i32) -> i32 {
-    match kept {
-        1 | 2 => kept,
-        4 if requests > 0 => kept,
-        _ => 0,
-    }
-}
-
 /// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
 pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     let layout = db
@@ -286,8 +278,6 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     window.set_details_height(layout.details_height.max(160.0));
     window.set_details_width(layout.details_width.max(320.0));
     window.set_details_right(layout.details_right);
-    let requests = window.global::<crate::RequestsState>().get_count();
-    window.set_section(section_at_start(layout.section, requests));
     if layout.status_filter != 0 {
         window.invoke_set_status(layout.status_filter);
     }
@@ -316,7 +306,6 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
             details_height: w.get_details_height(),
             details_width: w.get_details_width(),
             details_right: w.get_details_right(),
-            section: w.get_section(),
             status_filter: w.get_status_filter(),
             category_filter: w.get_category_filter(),
             closed_groups: closed_groups(&w),
@@ -354,26 +343,19 @@ where
     });
 }
 
-/// Follows the main window, and sends the mouse's back button to it, which Slint's own pointer events don't reach past
-/// a button.
+/// Whether a window may be seen again after this event.
+pub const fn shows_again(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::Resized(_) | WindowEvent::Focused(true) | WindowEvent::Occluded(false)
+    )
+}
+
+/// Follows the main window.
 pub fn watch_main(window: &crate::AppWindow) {
-    let weak = window.as_weak();
-    watch(window, move |event| {
-        if matches!(
-            event,
-            WindowEvent::Resized(_) | WindowEvent::Focused(true) | WindowEvent::Occluded(false)
-        ) {
+    watch(window, |event| {
+        if shows_again(event) {
             crate::app::later(|p| p.come_back());
-        }
-        if let WindowEvent::MouseInput {
-            state: ElementState::Pressed,
-            button: MouseButton::Back,
-            ..
-        } = event
-            && let Some(w) = weak.upgrade()
-        {
-            w.invoke_go_back();
-            return true;
         }
         false
     });
@@ -384,8 +366,12 @@ mod tests {
     use saganak_domain::settings::{ListColumn, ListDensity, Settings};
     use saganak_store::Database;
 
+    use slint::winit_030::winit::dpi::PhysicalSize;
+    use slint::winit_030::winit::event::WindowEvent;
+
     use super::{
-        Layout, MAIN, MINI, NORMAL_KEY, SETTINGS, WindowState, load, normal_density_once, save, section_at_start,
+        LOGS, Layout, MAIN, MINI, NORMAL_KEY, REQUESTS, SETTINGS, STATS, WindowState, load, normal_density_once, save,
+        shows_again,
     };
 
     #[test]
@@ -430,15 +416,8 @@ mod tests {
         assert_eq!(l, Layout::default());
         assert!(l.details_open);
         let old: Layout = serde_json::from_str(r#"{"list_width":512.0,"details_open":false,"section":3}"#).unwrap();
-        assert_eq!((old.details_open, old.section, old.closed_groups), (false, 3, 0));
+        assert_eq!((old.details_open, old.closed_groups), (false, 0));
         assert_eq!(old.details_height.to_bits(), 236_f32.to_bits());
-    }
-
-    #[test]
-    fn a_kept_page_opens_again_unless_it_is_gone() {
-        let opened: Vec<i32> = (-1..6).map(|kept| section_at_start(kept, 2)).collect();
-        assert_eq!(opened, [0, 0, 1, 2, 0, 4, 0], "the settings are no page any more");
-        assert_eq!(section_at_start(4, 0), 0, "no requests are left");
     }
 
     #[test]
@@ -456,6 +435,22 @@ mod tests {
             (load(&db, MAIN), load(&db, SETTINGS)),
             (Some(place(1180)), Some(place(1000)))
         );
+        let widths = [(STATS, 980), (LOGS, 990), (REQUESTS, 900)];
+        for (key, width) in widths {
+            save(&db, key, place(width));
+        }
+        for (key, width) in widths.into_iter().chain([(MAIN, 1180), (SETTINGS, 1000)]) {
+            assert_eq!(load(&db, key), Some(place(width)), "{key}");
+        }
+    }
+
+    #[test]
+    fn an_event_that_may_show_a_window_is_noticed() {
+        assert!(shows_again(&WindowEvent::Resized(PhysicalSize::new(900, 560))));
+        assert!(shows_again(&WindowEvent::Focused(true)));
+        assert!(shows_again(&WindowEvent::Occluded(false)));
+        assert!(!shows_again(&WindowEvent::Focused(false)));
+        assert!(!shows_again(&WindowEvent::Occluded(true)));
     }
 
     #[test]

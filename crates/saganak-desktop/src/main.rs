@@ -226,7 +226,7 @@ fn run(
     window_state::install_layout(&window, Arc::clone(&db));
     window_state::install_table(&window, &presenter, Arc::clone(&db));
     window_state::install_add_sizes(Arc::clone(&db));
-    app::settings_window::use_database(Arc::clone(&db));
+    app::own_window::use_database(Arc::clone(&db));
     window_state::watch_main(&window);
     rt.spawn(async {
         capabilities::detect().await;
@@ -250,7 +250,7 @@ fn run(
     }
     slint::run_event_loop_until_quit()?;
     placement.remember(window.window());
-    presenter.remember_settings_window();
+    app::own_window::remember_all();
     presenter.finish_deletes_before_exit();
     os::power::stay_awake(false);
     os::tray::remove();

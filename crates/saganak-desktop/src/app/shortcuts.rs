@@ -1,5 +1,7 @@
 //! Keyboard shortcuts for the download list and the window.
 
+use std::rc::Rc;
+
 use saganak_domain::download::DownloadId;
 use saganak_domain::settings::DeleteMode;
 use saganak_service::Move;
@@ -110,7 +112,7 @@ impl Presenter {
         }
     }
 
-    pub(super) fn window_key(&self, action: &str) {
+    pub(super) fn window_key(self: &Rc<Self>, action: &str) {
         match action {
             "pause-all" => self.service.pause_all(false),
             "resume-all" => self.service.resume_all(),
@@ -122,6 +124,11 @@ impl Presenter {
                 };
                 self.service.update_settings(|s| s.ui_scale = zoom(s.ui_scale, step));
             }
+            "show-main" => self.show_window(),
+            "show-stats" => self.open_stats(),
+            "show-settings" => self.open_settings(None),
+            "show-logs" => self.open_logs(),
+            "show-requests" => self.open_requests(),
             "hide" if tray::installed() => later(|p| p.hide_window()),
             "hide" => later(|p| p.quit_from_close()),
             #[cfg(feature = "torrent")]

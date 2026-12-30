@@ -403,7 +403,6 @@ impl Presenter {
     /// Shows what is sent in the list.
     pub(super) fn open_sending(&self) {
         let Some(w) = self.window() else { return };
-        w.set_section(0);
         if !w.get_query().is_empty() {
             w.set_query(SharedString::new());
             self.state.borrow_mut().filter.query.clear();

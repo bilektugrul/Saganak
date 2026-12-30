@@ -486,7 +486,6 @@ component StatsBar inherits Rectangle {
         alignment: LayoutAlignment.stretch;
         cross-axis-alignment: CrossAxisAlignment.center;
         spacing: 8px;
-        Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; }
         if !root.slim: Choices {
             options: root.names;
             selected: StatsState.period;

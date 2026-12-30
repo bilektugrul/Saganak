@@ -15,7 +15,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::{AddState, AddWindow, AppWindow, Theme};
 
-fn private_megabytes() -> u64 {
+pub(super) type Steps = Vec<Box<dyn Fn()>>;
+
+pub(super) fn private_megabytes() -> u64 {
     let ask = format!("(Get-Process -Id {}).PrivateMemorySize64", std::process::id());
     let out = std::process::Command::new("powershell")
         .args(["-NoProfile", "-Command", &ask])
@@ -77,11 +79,11 @@ fn above(front: isize, back: isize) -> bool {
 }
 
 /// The steps, each run a moment after the one before it.
-fn steps(main: Rc<AppWindow>) -> Vec<Box<dyn Fn()>> {
+fn steps(main: Rc<AppWindow>) -> Steps {
     let add: Rc<RefCell<Option<AddWindow>>> = Rc::default();
     let started = Rc::new(Cell::new(Instant::now()));
     let memory = Rc::new(Cell::new(0));
-    let mut list: Vec<Box<dyn Fn()>> = Vec::new();
+    let mut list: Steps = Vec::new();
     let (a, s) = (Rc::clone(&add), Rc::clone(&started));
     list.push(Box::new(move || {
         s.set(Instant::now());
@@ -156,9 +158,8 @@ fn steps(main: Rc<AppWindow>) -> Vec<Box<dyn Fn()>> {
     list
 }
 
-#[test]
-#[ignore = "opens windows on the screen"]
-fn the_add_window_opens_beside_a_hidden_main_window() {
+/// Runs the steps in the system's own event loop.
+pub(super) fn play(steps: impl FnOnce() -> Steps) {
     let mut events = EventLoop::with_user_event();
     events.with_any_thread(true);
     slint::BackendSelector::new()
@@ -167,9 +168,7 @@ fn the_add_window_opens_beside_a_hidden_main_window() {
         .with_winit_event_loop_builder(events)
         .select()
         .unwrap();
-    let main = Rc::new(AppWindow::new().unwrap());
-    crate::locale::select("en");
-    let steps = steps(main);
+    let steps = steps();
     let at = Rc::new(Cell::new(0));
     let done = Rc::clone(&at);
     let count = steps.len();
@@ -187,4 +186,14 @@ fn the_add_window_opens_beside_a_hidden_main_window() {
     );
     slint::run_event_loop_until_quit().unwrap();
     assert_eq!(done.get(), count, "every step ran");
+}
+
+#[test]
+#[ignore = "opens windows on the screen"]
+fn the_add_window_opens_beside_a_hidden_main_window() {
+    play(|| {
+        let main = Rc::new(AppWindow::new().unwrap());
+        crate::locale::select("en");
+        steps(main)
+    });
 }

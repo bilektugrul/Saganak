@@ -26,7 +26,6 @@ impl Presenter {
 
     pub(super) fn filter_picked(&self, id: &str) {
         let Some(w) = self.window() else { return };
-        w.set_section(0);
         let Some((kind, key)) = id.split_once(':') else {
             return;
         };

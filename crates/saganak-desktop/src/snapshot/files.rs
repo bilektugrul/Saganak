@@ -17,8 +17,8 @@ use slint::private_unstable_api::re_exports::{AccessibilityAction, AccessibleRol
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::{
-    SECOND, chord, comma, desktop, forced_language, language, open, open_dark, pick, press, save, settle, spoken,
-    tr_units,
+    SECOND, chord, comma, desktop, forced_language, language, open, open_dark, open_requests, pick, press, save,
+    settle, spoken, tr_units,
 };
 use crate::app::requests::{Links, RowTexts, request_row};
 use crate::app::send_files::device_choice;
@@ -152,7 +152,6 @@ fn show_sent(app: &AppWindow, sends: &[Sending]) {
     let counts = crate::list::counts(sends.iter().map(|x| &x.entry), &BTreeSet::new());
     app.set_rows(ModelRc::new(VecModel::from(rows)));
     crate::app::sidebar::paint_counts(app, &counts, &counts, 0, &[], None);
-    app.set_section(0);
 }
 
 #[test]
@@ -343,11 +342,12 @@ fn offered(id: i64, count: usize) -> RequestRow {
 
 #[test]
 fn renders_offered_files() {
-    let (window, app) = open_dark();
+    let _main = open_dark();
+    let (window, w) = open_requests(ThemeMode::Dark);
     let row = offered(1, 40);
     assert_eq!((row.files, row.size.as_str(), row.browser), (40, "40 GB", false));
     assert_ne!(row.offer, "");
-    let st = app.global::<RequestsState>();
+    let st = w.global::<RequestsState>();
     let show = |row: &RequestRow| {
         st.set_shown(row.clone());
         st.set_waiting(ModelRc::new(VecModel::from(vec![
@@ -363,20 +363,19 @@ fn renders_offered_files() {
     st.set_focused(1);
     st.set_place(r"D:\Downloads".into());
     st.set_free("212 GB".into());
-    app.set_section(4);
     show(&row);
-    let room = save(&window, "files-offered.png", 1180, 760);
+    let room = save(&window, "files-offered.png", 900, 560);
     let full = RequestRow {
         no_room: pick("12 GB daha yer gerekiyor", "12 GB more room is needed").into(),
         ..row
     };
     show(&full);
-    assert_ne!(room, save(&window, "files-no-room.png", 1180, 760));
-    save(&window, "files-offered-narrow.png", 720, 760);
-    super::dress(&app, &super::desktop(ThemeMode::Light));
-    let closed = save(&window, "files-offered-light.png", 1180, 760);
+    assert_ne!(room, save(&window, "files-no-room.png", 900, 560));
+    save(&window, "files-offered-narrow.png", 560, 400);
+    w.invoke_paint_widgets(super::dress_own(&w.global(), &w.global(), ThemeMode::Light));
+    let closed = save(&window, "files-offered-light.png", 900, 560);
     st.set_options_open(true);
-    assert_ne!(closed, save(&window, "files-options.png", 1180, 760));
+    assert_ne!(closed, save(&window, "files-options.png", 900, 560));
 }
 
 fn devices() -> Vec<SendDeviceRow> {

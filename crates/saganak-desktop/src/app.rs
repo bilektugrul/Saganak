@@ -38,6 +38,7 @@ mod extension_offer;
 pub mod facts;
 mod language;
 pub mod network_rules;
+pub mod own_window;
 pub mod pick;
 pub use language::{load_translations, log_unread};
 pub mod logs;
@@ -377,8 +378,6 @@ const fn widget_scheme(theme: ThemeMode) -> i32 {
 
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
     crate::os::trash::set_enabled(s.recycle_deleted);
-    w.global::<crate::LogState>().set_verbose(s.verbose_log);
-    w.global::<crate::StatsState>().set_recording(s.stats_record);
     w.invoke_paint_widgets(widget_scheme(s.theme_mode));
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
@@ -925,6 +924,7 @@ impl Presenter {
         self.apply_settings();
         self.show_settings();
         self.refresh();
+        self.refresh_stats();
         if moved {
             self.channel_changed();
         }
@@ -941,9 +941,7 @@ impl Presenter {
         self.apply_mini();
         self.paint_mini();
         self.repaint_add_window();
-        self.repaint_settings_window();
-        self.repaint_share_window();
-        self.repaint_update_window();
+        self.dress_windows();
         self.paint_title_bars();
         self.apply_ui_scale();
         self.apply_remote();
@@ -1077,13 +1075,24 @@ impl Presenter {
         s.selection.targets(&s.order)
     }
 
-    /// Shows the downloads list with only `id` selected.
-    #[cfg_attr(not(feature = "torrent"), allow(dead_code))]
+    /// Shows the downloads list with only `id` selected and in view, without the filters that hide it.
     pub(crate) fn show_download(&self, id: DownloadId) {
-        if let Some(w) = self.window() {
-            w.set_section(0);
+        let Some(w) = self.window() else { return };
+        let hidden = !self.state.borrow().shown.contains_key(&id);
+        if hidden && self.download(id).is_some() {
+            if self.state.borrow().filter.status == StatusFilter::Deleted {
+                w.invoke_set_status(0);
+            }
+            w.invoke_clear_filters();
+            if desktop::unseen() {
+                self.rebuild();
+            }
         }
         self.select(|s, order| s.pick(order, id, Pick::Only));
+        let row = self.state.borrow().shown.get(&id).copied();
+        if let Some(row) = row {
+            w.invoke_ensure_row_visible(i32::try_from(row).unwrap_or(0));
+        }
     }
 
     fn clear_selection(&self) {
@@ -1468,7 +1477,9 @@ impl Presenter {
         let on = self.on();
         crate::menu_keys::install(&w.global());
         Self::connect_list(w, &on);
-        Self::connect_requests(w, &on);
+        let ds = w.global::<crate::DevicesState>();
+        bind!(ds, &on, on_blocked_later, |p| p.put_off_blocked());
+        bind!(ds, &on, on_blocked_allow, |p| p.allow_blocked());
         bind!(w, &on, on_open_sending, |p| p.open_sending());
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
@@ -1561,8 +1572,7 @@ impl Presenter {
         bind!(w, &on, on_ending_now, |p| p.end_action(true));
     }
 
-    fn connect_requests(w: &AppWindow, on: &On) {
-        let st = w.global::<crate::RequestsState>();
+    fn connect_requests(st: &crate::RequestsState<'_>, on: &On) {
         bind!(st, on, on_clicked, |p, id: i32, c: bool, s: bool| p.request_clicked(
             requests::id_of(id),
             c,
@@ -1572,9 +1582,6 @@ impl Presenter {
         bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
         bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
         bind!(st, on, on_send_files, |p| p.choose_files_to_send());
-        let ds = w.global::<crate::DevicesState>();
-        bind!(ds, on, on_blocked_later, |p| p.put_off_blocked());
-        bind!(ds, on, on_blocked_allow, |p| p.allow_blocked());
         bind!(st, on, on_restore, |p, id: i32| p
             .service
             .restore_request(requests::id_of(id)));
@@ -1585,6 +1592,7 @@ impl Presenter {
         bind!(st, on, on_key, |p, key: SharedString| p.request_key(&key));
         bind!(st, on, on_options_pick_folder, |p| p.pick_offer_folder());
         bind!(st, on, on_options_accept, |p| p.accept_offer());
+        bind!(st, on, on_notice_clicked, |p| p.undo_notice());
     }
 
     fn connect_send_files(st: &crate::SendFilesState<'_>, on: &On) {
@@ -1942,6 +1950,36 @@ impl Presenter {
         });
     }
 
+    fn connect_stats(ss: &crate::StatsState<'_>, on: &On) {
+        bind!(ss, on, on_period_picked, |p, i: i32| p.stats_period_picked(i));
+        bind!(ss, on, on_pick_dates, |p| p.stats_pick_dates());
+        bind!(ss, on, on_month_shift, |p, by: i32| p.stats_month_shift(by));
+        bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
+        bind!(ss, on, on_move_cursor, |p, days: i32| p.stats_move_cursor(days));
+        bind!(ss, on, on_show_days, |p| p.stats_show_days());
+        bind!(ss, on, on_ask_remove, |p, i: i32| p.stats_ask_remove(i));
+        bind!(ss, on, on_remove, |p| p.stats_remove());
+        bind!(ss, on, on_clear, |p| p.stats_clear());
+    }
+
+    fn connect_logs(ls: &crate::LogState<'_>, on: &On) {
+        bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
+        bind!(ls, on, on_search_edited, |p, t: SharedString| p
+            .log_search_edited(t.to_string()));
+        bind!(ls, on, on_toggle, |p, id: i32| p.log_toggled(id));
+        bind!(ls, on, on_copy, |p, id: i32, detailed: bool| p.log_copy(id, detailed));
+        bind!(ls, on, on_show_download, |p, id: i32| p.log_show_download(id));
+        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_download(id));
+        bind!(ls, on, on_key, |p, key: SharedString| p.log_key(&key));
+        bind!(ls, on, on_export, |p| p.log_export());
+        bind!(ls, on, on_clear, |p| p.log_clear());
+        bind!(ls, on, on_clear_download, |p| p.log_clear_download());
+        bind!(ls, on, on_clear_filters, |p| p.log_clear_filters());
+        bind!(ls, on, on_verbose_toggled, |p| {
+            p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
+        });
+    }
+
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
         let sending = w.global::<crate::SendState>();
         bind!(sending, on, on_tab_picked, |p| p.show_detail());
@@ -1956,44 +1994,16 @@ impl Presenter {
             &value
         ));
         bind!(w, on, on_selected_changed, |p| p.selected_changed());
-        bind!(w, on, on_section_changed, |p| {
-            p.refresh_stats();
-            p.refresh_logs();
-            p.requests_tick();
-            p.ask_for_answers();
-        });
         bind!(w, on, on_settings_asked, |p, category: i32| p
             .open_settings(Some(category).filter(|c| *c >= 0)));
         bind!(w, on, on_share_asked, |p| p.show_share());
         Self::connect_questions(w, on);
         let ls = w.global::<crate::LogState>();
-        bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
-        bind!(ls, on, on_search_edited, |p, t: SharedString| p
-            .log_search_edited(t.to_string()));
         bind!(ls, on, on_toggle, |p, id: i32| p.log_toggled(id));
         bind!(ls, on, on_copy, |p, id: i32, detailed: bool| p.log_copy(id, detailed));
-        bind!(ls, on, on_show_download, |p, id: i32| p.log_show_download(id));
-        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_download(id));
-        bind!(ls, on, on_key, |p, key: SharedString| p.log_key(&key));
-        bind!(ls, on, on_export, |p| p.log_export());
-        bind!(ls, on, on_clear, |p| p.log_clear());
-        bind!(ls, on, on_clear_download, |p| p.log_clear_download());
-        bind!(ls, on, on_clear_filters, |p| p.log_clear_filters());
+        bind!(ls, on, on_only_download, |p, id: i32| p.log_only_of_panel(id));
         bind!(w.global::<crate::DetailState>(), on, on_show_all_logs, |p| p
             .show_all_logs());
-        bind!(ls, on, on_verbose_toggled, |p| {
-            p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
-        });
-        let ss = w.global::<crate::StatsState>();
-        bind!(ss, on, on_period_picked, |p, i: i32| p.stats_period_picked(i));
-        bind!(ss, on, on_pick_dates, |p| p.stats_pick_dates());
-        bind!(ss, on, on_month_shift, |p, by: i32| p.stats_month_shift(by));
-        bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
-        bind!(ss, on, on_move_cursor, |p, days: i32| p.stats_move_cursor(days));
-        bind!(ss, on, on_show_days, |p| p.stats_show_days());
-        bind!(ss, on, on_ask_remove, |p, i: i32| p.stats_ask_remove(i));
-        bind!(ss, on, on_remove, |p| p.stats_remove());
-        bind!(ss, on, on_clear, |p| p.stats_clear());
         let st = w.global::<crate::StreamState>();
         bind!(st, on, on_track_picked, |p, i: i32| p.stream_track_picked(i));
         bind!(st, on, on_filter_picked, |p, i: i32| p.stream_filter_picked(i));

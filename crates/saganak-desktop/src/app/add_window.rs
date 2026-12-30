@@ -1,15 +1,17 @@
 //! The window the add form and the link collector open in: made when there is something to add, let go with it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use slint::{ComponentHandle, Global, LogicalSize, Model, ModelRc, PhysicalPosition, PhysicalSize, VecModel};
 
 use super::desktop::{rescale, when_ready};
+use super::own_window::own;
+use super::window_places::raise;
 use super::{Presenter, later, paint_theme};
 use crate::add_window::{Rect, Shape, Sizes, fit, grown};
 use crate::window_state::{self, put_back};
-use crate::{AddWindow, CollectorState, DevicesState, Locale, Theme};
+use crate::{AddWindow, CollectorState, DevicesState, Locale, RequestsWindow, Theme};
 
 #[derive(Default)]
 struct Frame {
@@ -29,6 +31,26 @@ struct Kept {
 thread_local! {
     static FRAME: RefCell<Frame> = RefCell::default();
     static KEPT: RefCell<Kept> = RefCell::default();
+    /// The form of a request belongs to the requests window, not to the main one.
+    static OVER_REQUESTS: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn set_over_requests(over: bool) {
+    OVER_REQUESTS.set(over);
+}
+
+/// Where the window is while it can be seen.
+fn rect_of(window: &slint::Window) -> Option<Rect> {
+    if !window.is_visible() || window.is_minimized() {
+        return None;
+    }
+    let (at, size) = (window.position(), window.size());
+    Some(Rect {
+        x: at.x,
+        y: at.y,
+        width: i32::try_from(size.width).ok()?,
+        height: i32::try_from(size.height).ok()?,
+    })
 }
 
 /// Takes the sizes of the last run, and what keeps new ones for the next.
@@ -161,39 +183,30 @@ impl Presenter {
 
     /// Where the main window is while it can be seen.
     pub(super) fn main_rect(&self) -> Option<Rect> {
-        let main = self.window()?;
-        let window = main.window();
-        if !window.is_visible() || window.is_minimized() {
-            return None;
-        }
-        let (at, size) = (window.position(), window.size());
-        Some(Rect {
-            x: at.x,
-            y: at.y,
-            width: i32::try_from(size.width).ok()?,
-            height: i32::try_from(size.height).ok()?,
-        })
+        rect_of(self.window()?.window())
     }
 
-    /// Opens the window over the main one, or brings it to the front when it is open.
+    /// The requests while the form shows one that was opened from them.
+    fn requests_below(&self) -> Option<RequestsWindow> {
+        own::<RequestsWindow>().filter(|w| OVER_REQUESTS.get() && self.adding.for_request() && w.window().is_visible())
+    }
+
+    /// Opens the window over the one it belongs to, or brings it to the front when it is open.
     pub(crate) fn show_add_window(&self, w: &AddWindow, shape: Shape) {
         if w.window().is_visible() {
             FRAME.with_borrow_mut(|f| f.grown = false);
             self.fit_add_window(shape);
+            self.raise_add_window(w);
         } else {
             self.place_add_window(w, shape);
             let _ = w.show();
             when_ready(w, Self::add_window_ready);
-            self.paint_title_bars();
-            #[cfg(windows)]
-            if let Some(hwnd) = crate::os::hwnd(w.window()) {
-                super::desktop::install_add_drop(w, hwnd);
-            }
         }
+    }
+
+    fn raise_add_window(&self, w: &AddWindow) {
         self.own_add_window();
-        if let Some(hwnd) = crate::os::hwnd(w.window()) {
-            crate::os::raise(hwnd);
-        }
+        raise(w.window());
     }
 
     /// The size and place, in the screen's own pixels, of a window that opens for the first time.
@@ -214,7 +227,8 @@ impl Presenter {
     }
 
     fn place_add_window(&self, w: &AddWindow, shape: Shape) {
-        let over = self.main_rect();
+        let below = self.requests_below();
+        let over = below.map_or_else(|| self.main_rect(), |w| rect_of(w.window()));
         let scale = self.factor_over(over);
         let (size, place) = kept_place(shape, over, scale);
         w.window().set_size(LogicalSize::new(size.0, size.1));
@@ -225,7 +239,8 @@ impl Presenter {
         note_given(shape, size);
     }
 
-    /// Gives the window its scale; one that was opened before the scale of its screen was known gets its size again.
+    /// Does what needs the system's own window: gives it its scale, and its size again when it was opened before the
+    /// scale of its screen was known.
     fn add_window_ready(self: &Rc<Self>, w: &AddWindow) {
         let factor = self.factor_of(w.window());
         rescale(w.window(), factor, false);
@@ -234,6 +249,12 @@ impl Presenter {
             w.window()
                 .set_size(LogicalSize::new(given.0, given.1).to_physical(factor));
         }
+        self.paint_title_bars();
+        #[cfg(windows)]
+        if let Some(hwnd) = crate::os::hwnd(w.window()) {
+            super::desktop::install_add_drop(w, hwnd);
+        }
+        self.raise_add_window(w);
     }
 
     /// The form knows now what it shows: the window grows to it once, unless somebody gave it a size.
@@ -289,16 +310,28 @@ impl Presenter {
         });
     }
 
-    /// The add window stays above the main one while that shows; without it, it stands on its own.
+    /// The add window stays above the requests it was opened from, or the main window, while that shows; without them,
+    /// it stands on its own.
     pub(super) fn own_add_window(&self) {
-        let shown = self.window().filter(|m| m.window().is_visible());
-        let main = shown.and_then(|m| crate::os::hwnd(m.window()));
-        self.set_add_owner(main);
+        let owner = if let Some(requests) = self.requests_below() {
+            crate::os::hwnd(requests.window())
+        } else {
+            let shown = self.window().filter(|m| m.window().is_visible());
+            shown.and_then(|m| crate::os::hwnd(m.window()))
+        };
+        self.set_add_owner(owner);
     }
 
-    pub(super) fn set_add_owner(&self, main: Option<isize>) {
+    pub(super) fn set_add_owner(&self, owner: Option<isize>) {
         if let Some(add) = self.adding.window().and_then(|w| crate::os::hwnd(w.window())) {
-            crate::os::set_owner(add, main);
+            crate::os::set_owner(add, owner);
+        }
+    }
+
+    /// Takes the form from the requests before their window goes, which would take it along.
+    pub(super) fn leave_requests(&self) {
+        if OVER_REQUESTS.replace(false) {
+            self.own_add_window();
         }
     }
 }

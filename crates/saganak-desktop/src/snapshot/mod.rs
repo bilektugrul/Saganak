@@ -6,6 +6,7 @@ mod devices;
 mod files;
 mod language;
 mod network_rules;
+mod own_windows;
 mod requests;
 mod showcase;
 mod spoken;
@@ -37,8 +38,8 @@ use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
 use crate::window_state::{self, Placement, WindowState};
 use crate::{
-    AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, SettingsState, SettingsWindow,
-    StreamState, TickRow,
+    AddState, AddWindow, AppWindow, DayCell, DetailState, LogsWindow, Pick, RequestsWindow, SelectionSummary,
+    SettingsState, SettingsWindow, StatsWindow, StreamState, TickRow,
 };
 
 struct Headless(Rc<MinimalSoftwareWindow>);
@@ -298,6 +299,49 @@ fn open_settings_sized(
     (window, w)
 }
 
+/// Gives a window beside the main one its language and look, and returns how its widgets are painted.
+fn dress_own(locale: &crate::Locale<'_>, theme: &crate::Theme<'_>, theme_mode: ThemeMode) -> i32 {
+    crate::locale::dress(locale);
+    if MIRRORED.get() {
+        locale.set_rtl(true);
+    }
+    let s = desktop(theme_mode);
+    let scheme = crate::theme::scheme(s.theme_mode, s.accent, false);
+    crate::app::paint_theme(theme, &scheme, &s);
+    if theme_mode == ThemeMode::Light { 1 } else { 2 }
+}
+
+fn dress_stats(w: &StatsWindow, theme_mode: ThemeMode) {
+    w.invoke_paint_widgets(dress_own(&w.global(), &w.global(), theme_mode));
+}
+
+/// A window beside the main one at its first size, without a presenter behind it.
+macro_rules! open_own {
+    ($window:ident, $theme_mode:expr, $width:expr, $height:expr) => {{
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        SECOND.set(Some(Rc::clone(&window)));
+        let w = $window::new().unwrap();
+        w.show().unwrap();
+        crate::menu_keys::install(&w.global());
+        w.invoke_paint_widgets(dress_own(&w.global(), &w.global(), $theme_mode));
+        window.set_size(slint::PhysicalSize::new($width, $height));
+        settle(&window, 50);
+        (window, w)
+    }};
+}
+
+fn open_stats(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, StatsWindow) {
+    open_own!(StatsWindow, theme_mode, 980, 740)
+}
+
+fn open_requests(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, RequestsWindow) {
+    open_own!(RequestsWindow, theme_mode, 900, 560)
+}
+
+fn open_logs(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, LogsWindow) {
+    open_own!(LogsWindow, theme_mode, 1000, 640)
+}
+
 /// The window with these settings, as the presenter paints it.
 pub(super) fn dress(app: &AppWindow, s: &Settings) {
     crate::app::apply_settings(app, s);
@@ -334,20 +378,23 @@ fn renders_the_details() {
 
 #[test]
 fn renders_the_statistics() {
-    let (window, app) = open_dark();
-    render_stats(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_stats(ThemeMode::Dark);
+    render_stats(&w, &window);
 }
 
 #[test]
 fn renders_the_log() {
-    let (window, app) = open_dark();
-    render_logs(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_logs(ThemeMode::Dark);
+    render_logs(&w, &window);
 }
 
 #[test]
 fn the_menu_of_a_record_opens_by_keys() {
-    let (window, app) = open_dark();
-    check_log_menu(&app, &window);
+    let _main = open_dark();
+    let (window, w) = open_logs(ThemeMode::Dark);
+    check_log_menu(&w, &window);
 }
 
 #[test]
@@ -475,7 +522,7 @@ fn the_add_window_answers_keys() {
 }
 
 #[test]
-fn shortcuts_reach_their_section() {
+fn shortcuts_do_what_they_should() {
     let (window, app) = open_dark();
     check_root_keys(&app, &window);
 }
@@ -1046,7 +1093,6 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         tr,
     );
     let present: Vec<i32> = app.get_categories_present().iter().collect();
-    app.set_section(0);
     app.set_selected_count(0);
     app.set_selected_id(-1);
     app.set_summary(SelectionSummary::default());
@@ -1397,7 +1443,6 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_scheduling(false);
     add.set_drop_hover(true);
     save(&add_surface, "add-drop.png", 640, 500);
-    app.set_section(0);
     app.set_drop_hover(true);
     save(window, "drop-overlay.png", 1180, 760);
     app.set_drop_hover(false);
@@ -1424,7 +1469,6 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "layout-no-details.png", 1180, 760);
     app.invoke_open_details(-1);
     assert!(app.get_details_open());
-    check_back_button(app, window);
     check_detail_tabs(app, window);
     let mut compact = Settings {
         density: ListDensity::Compact,
@@ -1576,18 +1620,6 @@ fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_layout_changed(|| {});
 }
 
-/// The mouse's back button leaves the other sections and does nothing in the downloads.
-fn check_back_button(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(2);
-    settle(window, 50);
-    app.invoke_go_back();
-    assert_eq!(app.get_section(), 0);
-    app.invoke_go_back();
-    settle(window, 50);
-    assert_eq!(app.get_section(), 0);
-    assert!(app.get_details_open());
-}
-
 /// The offers are thin bars over the whole list, above its titles.
 fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url("https://example.com/files/archive.zip".into());
@@ -1595,9 +1627,15 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url(SharedString::new());
     app.global::<crate::RequestsState>().set_count(3);
     let requests = save(window, "list-requests.png", 1500, 760);
+    let opened = Rc::new(std::cell::RefCell::new(String::new()));
+    let log = Rc::clone(&opened);
+    app.on_window_key(move |k| *log.borrow_mut() = k.into());
     click(window, 900.0, BAR + 18.0, 1);
-    assert_eq!(app.get_section(), 4, "a click on the bar opens the requests");
-    app.set_section(0);
+    assert_eq!(
+        *opened.borrow(),
+        "show-requests",
+        "a click on the bar opens the requests"
+    );
     app.global::<crate::RequestsState>().set_count(0);
     leave(window);
     let update = app.global::<crate::UpdateState>();
@@ -1908,7 +1946,6 @@ fn hover(window: &MinimalSoftwareWindow, x: f32, y: f32) {
 
 /// Resting the mouse on an icon button names what it does.
 fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(0);
     app.set_selected_id(-1);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 100);
@@ -2213,7 +2250,7 @@ pub(super) fn chord(window: &MinimalSoftwareWindow, mods: &[slint::platform::Key
     settle(window, 50);
 }
 
-/// The window's shortcuts reach only the section they act on, and none while a dialog is open.
+/// The window's shortcuts do what they should, and none does while a dialog is open.
 fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let calls = Rc::new(std::cell::RefCell::new(Vec::<&str>::new()));
@@ -2230,6 +2267,9 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
         log.borrow_mut().push(match a.as_str() {
             "zoom-in" => "zoom-in",
             "open-torrent" => "open-torrent",
+            "show-stats" => "show-stats",
+            "show-logs" => "show-logs",
+            "show-requests" => "show-requests",
             _ => "window",
         });
     });
@@ -2237,13 +2277,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&asked);
     app.on_settings_asked(move |c| log.borrow_mut().push(c));
     app.set_selected_count(1);
-    app.set_section(1);
-    settle(window, 50);
-    app.invoke_restore_focus();
-    chord(window, &[Key::Control], "a");
-    press(window, Key::Delete);
-    assert!(calls.borrow().is_empty(), "statistics: {:?}", calls.borrow());
-    app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "a");
@@ -2259,15 +2292,18 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_delete_count(0);
     settle(window, 50);
     app.invoke_restore_focus();
-    chord(window, &[Key::Control], "2");
-    assert_eq!(app.get_section(), 1, "Ctrl+2 opens Statistics");
+    for key in ["2", "3", "5"] {
+        chord(window, &[Key::Control], key);
+    }
+    assert_eq!(*calls.borrow(), ["show-stats", "show-logs", "show-requests"]);
+    calls.borrow_mut().clear();
     chord(window, &[Key::Control], ",");
     chord(window, &[Key::Control], "4");
     // The last entry of the sidebar, over the status bar.
     click(window, 100.0, 714.0, 1);
     assert_eq!(
-        (asked.borrow().as_slice(), app.get_section()),
-        ([-1, -1, -1].as_slice(), 1),
+        *asked.borrow(),
+        [-1, -1, -1],
         "the settings open in their own window, where they were left"
     );
     app.invoke_restore_focus();
@@ -2275,7 +2311,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "o");
     assert_eq!(*calls.borrow(), ["zoom-in", "open-torrent"]);
     calls.borrow_mut().clear();
-    app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
     let moves = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
@@ -3161,9 +3196,8 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// The arrows walk along the days of the chart, and Escape lets go of them.
-fn check_chart_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let chosen = || app.global::<crate::StatsState>().get_selected_bar();
-    app.invoke_restore_focus();
+fn check_chart_keys(w: &StatsWindow, window: &MinimalSoftwareWindow) {
+    let chosen = || w.global::<crate::StatsState>().get_selected_bar();
     tab_until(window, slint::platform::Key::RightArrow, || chosen() == 0);
     press(window, slint::platform::Key::End);
     assert_eq!(chosen(), 6, "the last day of the chart");
@@ -3171,7 +3205,7 @@ fn check_chart_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(chosen(), -1);
 }
 
-fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn render_stats(w: &StatsWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::stats::{BucketUnit, CategoryStat, DomainStat, FileRow, StatsBucket, StatsPeriod, StatsReport};
     let f = Formats {
         decimal: comma(),
@@ -3254,54 +3288,49 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
         all_time_files: 81,
         first_record: Some(start - 40 * day),
     };
-    app.set_section(1);
-    let st = app.global::<crate::StatsState>();
+    let st = w.global::<crate::StatsState>();
     crate::app::stats::fill(&st, &report, &f, &names, None);
-    let downloads = save(window, "stats.png", 1180, 1500);
-    check_chart_keys(app, window);
-    save(window, "stats-1180.png", 1180, 760);
+    let downloads = save(window, "stats.png", 980, 1500);
+    check_chart_keys(w, window);
+    save(window, "stats-first.png", 980, 740);
     st.set_show_uploads(true);
-    assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
+    assert_ne!(downloads, save(window, "stats-uploads.png", 980, 1500));
     st.set_show_uploads(false);
     st.set_recording(false);
-    assert_ne!(downloads, save(window, "stats-off.png", 1180, 1500));
+    assert_ne!(downloads, save(window, "stats-off.png", 980, 1500));
     st.set_recording(true);
     st.set_remove_name("ubuntu-26.04-desktop-amd64-with-a-rather-long-name.iso".into());
     st.set_confirm_remove(true);
-    save(window, "stats-remove.png", 1180, 760);
+    save(window, "stats-remove.png", 980, 740);
     st.set_confirm_remove(false);
-    render_stats_days(app, window, report, &f, &names);
-    app.set_section(0);
+    render_stats_days(w, window, report, &f, &names);
 }
 
 /// In light and English, with the longest range at the narrowest width that still shows it on the button.
 fn render_stats_light(
-    app: &AppWindow,
+    w: &StatsWindow,
     window: &MinimalSoftwareWindow,
     report: &saganak_domain::stats::StatsReport,
     f: &Formats<'_>,
 ) {
-    let theme = |theme_mode| {
-        dress(app, &desktop(theme_mode));
-    };
-    theme(ThemeMode::Light);
+    dress_stats(w, ThemeMode::Light);
     language("en");
     let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("en"));
     let (from, to) = (jiff::civil::date(2025, 11, 28), jiff::civil::date(2026, 12, 12));
-    let st = app.global::<crate::StatsState>();
+    let st = w.global::<crate::StatsState>();
     crate::app::stats::fill(&st, report, f, &names, Some(names.span(from, to)));
-    save(window, "stats-days-light.png", 878, 760);
+    save(window, "stats-days-light.png", 940, 740);
     let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
     crate::app::stats::fill_calendar(&st, &names, &grid, Some((from, Some(to))), to);
     st.set_picking(true);
-    save(window, "stats-calendar-light.png", 878, 760);
+    save(window, "stats-calendar-light.png", 940, 740);
     st.set_picking(false);
     language("tr");
-    theme(ThemeMode::Dark);
+    dress_stats(w, ThemeMode::Dark);
 }
 
 fn render_stats_days(
-    app: &AppWindow,
+    w: &StatsWindow,
     window: &MinimalSoftwareWindow,
     report: saganak_domain::stats::StatsReport,
     f: &Formats<'_>,
@@ -3324,17 +3353,17 @@ fn render_stats_days(
         buckets,
         ..report
     };
-    let st = app.global::<crate::StatsState>();
+    let st = w.global::<crate::StatsState>();
     crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
-    save(window, "stats-days.png", 1180, 900);
-    save(window, "stats-days-narrow.png", 720, 560);
-    render_stats_light(app, window, &report, f);
+    save(window, "stats-days.png", 980, 900);
+    save(window, "stats-days-narrow.png", 560, 560);
+    render_stats_light(w, window, &report, f);
     crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
 
     let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
     crate::app::stats::fill_calendar(&st, names, &grid, None, to);
     st.set_picking(true);
-    save(window, "stats-calendar-empty.png", 1180, 760);
+    save(window, "stats-calendar-empty.png", 980, 740);
     let calls = Rc::new(RefCell::new(Vec::new()));
     let log = Rc::clone(&calls);
     st.on_move_cursor(move |days| log.borrow_mut().push(format!("move {days}")));
@@ -3347,7 +3376,7 @@ fn render_stats_days(
     press(window, Key::Return);
     assert_eq!(calls.borrow().len(), 0, "nothing is picked yet");
     crate::app::stats::fill_calendar(&st, names, &grid, Some((from, Some(to))), to);
-    save(window, "stats-calendar.png", 1180, 760);
+    save(window, "stats-calendar.png", 980, 740);
     for key in [Key::RightArrow, Key::UpArrow, Key::PageDown, Key::Space, Key::Return] {
         press(window, key);
     }
@@ -3356,10 +3385,9 @@ fn render_stats_days(
     assert!(!st.get_picking());
 }
 
-fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn check_log_menu(w: &LogsWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
-    app.set_section(2);
-    let s = app.global::<crate::LogState>();
+    let s = w.global::<crate::LogState>();
     let record = |id, message: &str| crate::LogRow {
         id,
         time: "14:02:11".into(),
@@ -3379,7 +3407,7 @@ fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         record(2, "Connection 3 failed"),
     ])));
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
-    let (weak, log) = (app.as_weak(), Rc::clone(&calls));
+    let (weak, log) = (w.as_weak(), Rc::clone(&calls));
     s.on_key(move |k| {
         log.borrow_mut().push(k.to_string());
         weak.unwrap().global::<crate::LogState>().set_menu_for(2);
@@ -3389,9 +3417,8 @@ fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     s.on_show_download(move |id| log.borrow_mut().push(format!("show {id}")));
     settle(window, 50);
-    app.invoke_restore_focus();
     press(window, Key::Menu);
-    save(window, "logs-menu-keys.png", 1180, 760);
+    save(window, "logs-menu-keys.png", 1000, 640);
     let waiting = s.get_menu_for();
     press(window, Key::Return);
     chord(window, &[Key::Shift], &SharedString::from(Key::F10));
@@ -3405,7 +3432,7 @@ fn check_log_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
 }
 
-fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn render_logs(w: &LogsWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::log::{LogCategory, LogEntry, LogLevel};
     let names = crate::calendar::Names::new(&saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr")));
     let now = jiff::Timestamp::now().as_millisecond();
@@ -3455,20 +3482,18 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ),
     ];
     let expanded = BTreeSet::from([2]);
-    app.set_section(2);
-    let s = app.global::<crate::LogState>();
+    let s = w.global::<crate::LogState>();
     s.set_loaded(true);
     s.set_rows(ModelRc::new(VecModel::from(crate::app::logs::rows(
         &entries, &expanded, &names,
     ))));
-    save(window, "logs.png", 1180, 700);
+    save(window, "logs.png", 1000, 640);
     let keys = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&keys);
     s.on_key(move |k| log.borrow_mut().push(k.into()));
     let copied = Rc::new(std::cell::Cell::new(0));
     let count = Rc::clone(&copied);
     s.on_copy(move |_, _| count.set(count.get() + 1));
-    app.invoke_restore_focus();
     press(window, slint::platform::Key::DownArrow);
     press(window, slint::platform::Key::Return);
     chord(window, &[slint::platform::Key::Control], "c");
@@ -3476,7 +3501,7 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, slint::platform::Key::DownArrow);
     assert_eq!(*keys.borrow(), ["down", "toggle", "copy", "down"]);
     s.set_selected(3);
-    save(window, "logs-selected.png", 1180, 700);
+    save(window, "logs-selected.png", 1000, 640);
     let mut row = s.get_rows().row_data(2).unwrap();
     row.of_download = true;
     row.can_show = true;
@@ -3485,13 +3510,11 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     s.set_menu_y(170.0);
     s.set_menu_asked(1);
     settle(window, 50);
-    save(window, "logs-menu.png", 1180, 700);
+    save(window, "logs-menu.png", 1000, 640);
     assert_eq!(copied.get(), 0, "nothing is copied before it is asked for");
     press(window, slint::platform::Key::Escape);
     settle(window, 50);
-    save(window, "logs-narrow.png", 720, 480);
-    s.set_selected(-1);
-    app.set_section(0);
+    save(window, "logs-narrow.png", 620, 400);
 }
 
 fn set_offer_rows(w: &SettingsWindow) {

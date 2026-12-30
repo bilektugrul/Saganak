@@ -1,4 +1,4 @@
-//! The statistics screen: loads the report for the chosen period and the day picker.
+//! The statistics window: loads the report for the chosen period and the day picker.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -10,11 +10,12 @@ use saganak_domain::stats::{DEVICES, StatsPeriod, StatsReport};
 use saganak_i18n::texts;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
+use super::own_window::{self, Follows, follow, let_go, own};
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
 use crate::list::Formats;
 use crate::stats_view::{self, PERIODS};
-use crate::{ChartBar, DayCell, RankRow, StatsState};
+use crate::{ChartBar, DayCell, RankRow, StatsState, StatsWindow};
 
 struct Page {
     period: StatsPeriod,
@@ -87,11 +88,68 @@ fn picked(period: StatsPeriod) -> Option<(Date, Date)> {
     }
 }
 
+impl Follows for StatsWindow {
+    fn make(p: &Rc<Presenter>) -> Option<Self> {
+        let w = Self::new().ok()?;
+        p.connect_stats_window(&w);
+        let period = PAGE.with_borrow(|p| p.period);
+        let s = w.global::<StatsState>();
+        s.set_period(stats_view::period_index(period));
+        if let Some((from, to)) = picked(period) {
+            s.set_day_label(Names::new(&texts()).span(from, to).into());
+        }
+        Some(w)
+    }
+
+    fn renew(&self, p: &Presenter) {
+        p.refresh_stats();
+    }
+
+    fn leave_questions(&self) {
+        self.invoke_leave_questions();
+    }
+}
+
 impl Presenter {
-    /// Reloads the report when the statistics screen is open and the window isn't hidden.
+    pub(super) fn open_stats(self: &Rc<Self>) {
+        self.show_own::<StatsWindow>(true);
+    }
+
+    #[allow(clippy::unused_self)]
+    fn close_stats(&self) {
+        let Some(w) = own::<StatsWindow>() else { return };
+        let_go(w);
+        PAGE.with_borrow_mut(|p| {
+            p.chosen = None;
+            p.grid.clear();
+            p.records = [None, None];
+        });
+    }
+
+    pub(super) fn dress_stats_window(&self, w: &StatsWindow) {
+        w.invoke_paint_widgets(self.dress_window(&w.global(), &w.global()));
+        let s = w.global::<StatsState>();
+        s.set_recording(self.settings.borrow().stats_record);
+        if s.get_picking() {
+            self.show_calendar();
+        }
+    }
+
+    fn connect_stats_window(self: &Rc<Self>, w: &StatsWindow) {
+        crate::menu_keys::install(&w.global());
+        follow(w);
+        Self::connect_stats(&w.global(), &self.on());
+        w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));
+        w.on_cancelled(|| super::with_presenter(|p| p.close_stats()));
+        w.window().on_close_requested(|| {
+            later(|p| p.close_stats());
+            slint::CloseRequestResponse::KeepWindowShown
+        });
+    }
+
+    /// Reloads the report while somebody can see the window.
     pub(super) fn refresh_stats(&self) {
-        let Some(w) = self.window() else { return };
-        if w.get_section() != 1 || super::desktop::unseen() {
+        if own_window::unseen::<StatsWindow>() {
             return;
         }
         let period = PAGE.with_borrow(|p| p.period);
@@ -103,7 +161,7 @@ impl Presenter {
     }
 
     fn stats_loaded(&self, report: &StatsReport) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<StatsWindow>() else { return };
         if report.period != PAGE.with_borrow(|p| p.period) {
             return;
         }
@@ -136,7 +194,7 @@ impl Presenter {
             return;
         };
         PAGE.with_borrow_mut(|p| p.period = period);
-        if let Some(w) = self.window() {
+        if let Some(w) = own::<StatsWindow>() {
             let s = w.global::<StatsState>();
             s.set_period(index);
             s.set_selected_bar(-1);
@@ -152,7 +210,7 @@ impl Presenter {
             p.cursor = shown.map_or_else(calendar::today, |(_, to)| to);
         });
         self.show_calendar();
-        if let Some(w) = self.window() {
+        if let Some(w) = own::<StatsWindow>() {
             w.global::<StatsState>().set_picking(true);
         }
     }
@@ -168,8 +226,9 @@ impl Presenter {
         self.show_calendar();
     }
 
+    #[allow(clippy::unused_self)]
     fn show_calendar(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<StatsWindow>() else { return };
         let names = Names::new(&texts());
         PAGE.with_borrow_mut(|p| {
             p.grid = calendar::grid(p.cursor, Some(calendar::today()));
@@ -195,7 +254,7 @@ impl Presenter {
         let to = to.unwrap_or(from);
         let period = StatsPeriod::Days { from, to };
         PAGE.with_borrow_mut(|p| p.period = period);
-        if let Some(w) = self.window() {
+        if let Some(w) = own::<StatsWindow>() {
             let s = w.global::<StatsState>();
             s.set_picking(false);
             s.set_period(stats_view::period_index(period));
@@ -207,8 +266,9 @@ impl Presenter {
     }
 
     /// Asks about taking out the largest (0) or the fastest (1) file.
+    #[allow(clippy::unused_self)]
     pub(super) fn stats_ask_remove(&self, record: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = own::<StatsWindow>() else { return };
         PAGE.with_borrow_mut(|p| {
             let shown = usize::try_from(record).ok().and_then(|i| p.records.get(i)?.clone());
             if let Some((id, name)) = shown {
@@ -282,7 +342,7 @@ pub fn fill_calendar(
     });
 }
 
-/// Puts a report into the statistics screen's properties.
+/// Puts a report into the properties of the statistics.
 pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names, day: Option<String>) {
     let v = stats_view::build(r, f, names);
     s.set_loaded(true);
@@ -331,7 +391,7 @@ pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names,
     s.set_since(v.since.into());
 }
 
-/// Reloads the open statistics screen whenever new traffic is written.
+/// Reloads the open statistics whenever new traffic is written.
 pub fn watch(presenter: &Rc<Presenter>) {
     let mut version = presenter.service.stats().version();
     presenter.rt.spawn(async move {

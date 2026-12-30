@@ -8,12 +8,13 @@ use saganak_i18n::texts;
 use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedRequest};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
+use super::own_window::own;
 use super::requests::when;
 use super::undo::SnackAction;
 use super::{Presenter, later};
 use crate::adding::now_ms;
 use crate::calendar::Names;
-use crate::{DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, MenuEntry};
+use crate::{DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, MenuEntry, RequestsWindow};
 
 /// Whether the person has the page open, for the change under way below.
 static FINDABLE: AtomicBool = AtomicBool::new(false);
@@ -168,7 +169,11 @@ impl Presenter {
         }
         let st = main.global::<DevicesState>();
         st.set_targets(ModelRc::new(VecModel::from(targets(&devices, "send:"))));
-        st.set_file_targets(ModelRc::new(VecModel::from(file_targets(&devices))));
+        let files = ModelRc::new(VecModel::from(file_targets(&devices)));
+        if let Some(w) = own::<RequestsWindow>() {
+            w.global::<DevicesState>().set_file_targets(files.clone());
+        }
+        st.set_file_targets(files);
         self.paint_send_box();
         self.repaint_add_window();
         self.paint_sent(&main, &names, now);
@@ -188,14 +193,6 @@ impl Presenter {
         st.set_findable(self.service.findable());
         st.set_receiving(self.service.settings().receive_links);
         show_pairing(&st, self.service.pair_view());
-    }
-
-    /// Devices that were off while this one asked may have answered meanwhile.
-    pub(super) fn ask_for_answers(&self) {
-        if self.window().is_some_and(|w| w.get_section() == 4) {
-            self.devices_changed();
-            self.service.refresh_sent();
-        }
     }
 
     pub(super) fn send_downloads(&self, ids: &[DownloadId], target: &str) {
