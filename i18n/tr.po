@@ -8527,6 +8527,16 @@ msgstr "Öncelik"
 
 #: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileTree"
+msgid "Downloaded"
+msgstr "İndirilen"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileTree"
+msgid "Remaining"
+msgstr "Kalan"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileTree"
 msgid "Files"
 msgstr "Dosyalar"
 
@@ -11299,6 +11309,11 @@ msgid "Seen from outside as { $a1 }"
 msgstr "Dışarıdan görünen adres: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_external_ip"
+msgid "External IP: { $a1 }"
+msgstr "Dış IP: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_added"
 msgid "Torrent added: { $a1 }"
 msgstr "Torrent eklendi: { $a1 }"
@@ -11307,11 +11322,6 @@ msgstr "Torrent eklendi: { $a1 }"
 msgctxt "core:notify_seeding_done"
 msgid "Done sharing: { $a1 }"
 msgstr "Paylaşımı bitti: { $a1 }"
-
-#: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:status_external_ip"
-msgid "External IP: { $a1 }"
-msgstr "Dış IP: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_no_space"

@@ -156,6 +156,11 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
     let t = crate::TorrentDetailState::get(app);
     let with = |r: TorrentFileRow, progress: f32| TorrentFileRow { progress, ..r };
+    let amounts = |r: TorrentFileRow, downloaded: &str, remaining: &str| TorrentFileRow {
+        downloaded: downloaded.into(),
+        remaining: remaining.into(),
+        ..r
+    };
     t.set_tab(1);
     t.set_files_known(true);
     t.set_file_summary(
@@ -166,16 +171,32 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
         .into(),
     );
     t.set_file_rows(ModelRc::new(VecModel::from(vec![
-        with(row(0, 0, "Open Movie Pack", "18.4 GB", true, 2, -1), 0.62),
-        with(row(1, 1, "Extras", "1.2 GB", true, 2, 1), 0.4),
-        with(row(2, 2, "Behind the scenes.mkv", "900 MB", false, 1, 1), 0.53),
+        amounts(
+            with(row(0, 0, "Open Movie Pack", "18.4 GB", true, 2, -1), 0.62),
+            "11.4 GB",
+            "6.9 GB",
+        ),
+        amounts(with(row(1, 1, "Extras", "1.2 GB", true, 2, 1), 0.4), "480 MB", "420 MB"),
+        amounts(
+            with(row(2, 2, "Behind the scenes.mkv", "900 MB", false, 1, 1), 0.53),
+            "480 MB",
+            "420 MB",
+        ),
         with(row(3, 2, "Trailer.mp4", "300 MB", false, 0, 0), 0.0),
         TorrentFileRow {
             selected: true,
             focused: true,
-            ..with(row(4, 1, "Big Buck Bunny 2160p.mkv", "9.1 GB", false, 1, 3), 1.0)
+            ..amounts(
+                with(row(4, 1, "Big Buck Bunny 2160p.mkv", "9.1 GB", false, 1, 3), 1.0),
+                "9.1 GB",
+                "0 B",
+            )
         },
-        with(row(5, 1, "Sintel 2160p.mkv", "8.1 GB", false, 1, 1), 0.21),
+        amounts(
+            with(row(5, 1, "Sintel 2160p.mkv", "8.1 GB", false, 1, 1), 0.21),
+            "1.8 GB",
+            "6.3 GB",
+        ),
     ])));
     save(window, "detail-torrent-files.png", 1180, 760);
     app.set_details_right(true);
@@ -229,27 +250,6 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "detail-torrent-files-sorted.png", 1180, 760);
     t.set_file_sort(0);
     t.set_file_descending(false);
-}
-
-/// Clicks up the end of the table until its last title answers.
-#[cfg(feature = "torrent")]
-fn last_title(window: &MinimalSoftwareWindow, asked: &std::cell::Cell<i32>) -> i32 {
-    let mut y = 720.0;
-    while asked.get() < 0 && y > 400.0 {
-        super::click(window, 1127.0, y, 2);
-        y -= 10.0;
-    }
-    asked.replace(-1)
-}
-
-#[cfg(feature = "torrent")]
-fn render_trackers(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    use crate::{SourceState, TorrentTabsState, TrackerItem};
-
-    let t = crate::TorrentDetailState::get(app);
-    let st = TorrentTabsState::get(app);
-    let tracker = |url: &str, state: &str, tone, message: &str| TrackerItem {
-        url: url.into(),
     window.set_size(slint::PhysicalSize::new(1900, 1100));
     super::settle(window, 50);
     check_file_widths(app, window, y - 28.0);
@@ -303,6 +303,27 @@ fn check_file_widths(app: &AppWindow, window: &MinimalSoftwareWindow, y: f32) {
     st.set_files(ModelRc::new(VecModel::from(vec![0.0, 160.0, 90.0, 0.0, 0.0, 140.0])));
     save(window, "detail-torrent-files-widths.png", 1900, 1100);
     st.set_files(ModelRc::default());
+}
+
+/// Clicks up the end of the table until its last title answers.
+#[cfg(feature = "torrent")]
+fn last_title(window: &MinimalSoftwareWindow, asked: &std::cell::Cell<i32>) -> i32 {
+    let mut y = 720.0;
+    while asked.get() < 0 && y > 400.0 {
+        super::click(window, 1127.0, y, 2);
+        y -= 10.0;
+    }
+    asked.replace(-1)
+}
+
+#[cfg(feature = "torrent")]
+fn render_trackers(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use crate::{SourceState, TorrentTabsState, TrackerItem};
+
+    let t = crate::TorrentDetailState::get(app);
+    let st = TorrentTabsState::get(app);
+    let tracker = |url: &str, state: &str, tone, message: &str| TrackerItem {
+        url: url.into(),
         tier: "Katman 1".into(),
         state: state.into(),
         tone,
@@ -827,6 +848,8 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_status_sharing("1 paylaşılıyor".into());
     app.set_status_up("120 KB/s".into());
     app.set_engine_line("Port 51413 · gelen bağlantı yok · DHT 212 · 80,0 GB boş".into());
+    app.set_external_ip("Dış IP: 203.0.113.7".into());
+    app.set_external_ips("Dış IP: 203.0.113.7, 2001:db8::7".into());
     save(window, "sidebar-torrent-filters.png", 2400, 900);
     save(window, "sidebar-torrent-filters-low.png", 2400, 560);
     let normal = super::desktop(ThemeMode::Dark);
@@ -850,6 +873,8 @@ fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_torrent_filter("".into());
     app.set_engine_line("".into());
     app.set_engine_warns(false);
+    app.set_external_ip("".into());
+    app.set_external_ips("".into());
 }
 
 fn row(node: i32, depth: i32, name: &str, size: &str, folder: bool, check: i32, priority: i32) -> TorrentFileRow {
@@ -901,8 +926,6 @@ fn render_add() {
     ])));
     t.set_selection("6 of 7 files selected · 18.1 GB · 212 GB free".into());
     t.set_root_name("Open Movie Pack".into());
-    app.set_external_ip("Dış IP: 203.0.113.7".into());
-    app.set_external_ips("Dış IP: 203.0.113.7, 2001:db8::7".into());
     t.set_goes_to(r"C:\Users\User\Downloads\Sağanak\Open Movie Pack".into());
     t.set_recent(ModelRc::new(VecModel::from(vec![slint::SharedString::from(
         r"D:\Movies",
@@ -926,8 +949,6 @@ fn render_add() {
     t.set_error("Not enough free space: 18.1 GB needed, 2.0 GB free".into());
     t.set_no_room(true);
     save(window, "torrent-add-errors.png", 960, 620);
-    app.set_external_ip("".into());
-    app.set_external_ips("".into());
     t.set_no_room(false);
     t.set_error("This torrent is already in the list".into());
     t.set_duplicate(1);

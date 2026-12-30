@@ -19,6 +19,9 @@ export struct TorrentFileRow {
     priority: int,
     // 0 to 1, below 0 when it isn't known.
     progress: float,
+    // Empty for what isn't chosen, and where they don't show.
+    downloaded: string,
+    remaining: string,
     selected: bool,
     focused: bool,
 }
@@ -184,6 +187,8 @@ export component FileRow inherits TableRow {
     }
     Cell { column: root.columns[1]; text: root.item.size; tint: root.tint; }
     if root.item.check != 0 && root.columns[2].width > 0px: ProgressCell { column: root.columns[2]; progress: root.item.progress; }
+    if root.columns[4].width > 0px: Cell { column: root.columns[4]; text: root.item.downloaded; tint: root.tint; }
+    if root.columns[5].width > 0px: Cell { column: root.columns[5]; text: root.item.remaining; tint: root.tint; }
     Cell {
         column: root.columns[3];
         text: root.priority-text;
@@ -232,12 +237,18 @@ export component FileTree inherits VerticalLayout {
     property <length> own-size: ColumnWidths.pick(ColumnWidths.files[1], root.small ? 72px : 84px);
     property <length> own-bar: !root.with-progress ? 0px : ColumnWidths.pick(ColumnWidths.files[2], root.small ? 60px : 170px);
     property <length> own-priority: ColumnWidths.pick(ColumnWidths.files[3], root.small ? 100px : 120px);
+    property <bool> amounts: root.with-progress && root.width >= 800px;
+    property <length> own-downloaded: root.amounts ? ColumnWidths.pick(ColumnWidths.files[4], 92px) : 0px;
+    property <length> own-remaining: root.amounts ? ColumnWidths.pick(ColumnWidths.files[5], 92px) : 0px;
     property <float> shrink: ColumnWidths.shrink(list.visible-width - 96px,
-        root.own-size + root.own-bar + root.own-priority);
+        root.own-size + root.own-bar + root.own-downloaded + root.own-remaining + root.own-priority);
     property <length> size: root.own-size * root.shrink;
     property <length> bar: root.own-bar * root.shrink;
     property <length> priority: root.own-priority * root.shrink;
-    property <length> rest: max(80px, list.visible-width - 16px - root.size - root.bar - root.priority);
+    property <length> downloaded: root.own-downloaded * root.shrink;
+    property <length> remaining: root.own-remaining * root.shrink;
+    property <length> rest: max(80px, list.visible-width - 16px - root.size - root.bar - root.downloaded - root.remaining - root.priority);
+    property <length> after-bar: 8px + root.rest + root.size + root.bar;
     pure function sorted(column: int) -> int {
         root.sorted-by != column ? 0 : root.descending ? 2 : 1
     }
@@ -245,7 +256,9 @@ export component FileTree inherits VerticalLayout {
         { title: @tr("Name"), x: 8px, width: root.rest, sortable: true, sorted: root.sorted(0) },
         { title: @tr("Size"), x: 8px + root.rest, width: root.size, at-end: true, sortable: true, sorted: root.sorted(1) },
         { title: root.with-progress ? @tr("Progress") : "", x: 8px + root.rest + root.size, width: root.bar, sortable: root.with-progress, sorted: root.sorted(2) },
-        { title: @tr("Priority"), x: 8px + root.rest + root.size + root.bar, width: root.priority, sortable: true, sorted: root.sorted(3) },
+        { title: @tr("Priority"), x: root.after-bar + root.downloaded + root.remaining, width: root.priority, sortable: true, sorted: root.sorted(3) },
+        { title: root.amounts ? @tr("Downloaded") : "", x: root.after-bar, width: root.downloaded, at-end: true, sortable: root.amounts, sorted: root.amounts ? root.sorted(4) : 0 },
+        { title: root.amounts ? @tr("Remaining") : "", x: root.after-bar + root.downloaded, width: root.remaining, at-end: true, sortable: root.amounts, sorted: root.amounts ? root.sorted(5) : 0 },
     ];
     property <length> menu-x;
     property <length> menu-y;

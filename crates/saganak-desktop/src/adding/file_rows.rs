@@ -52,6 +52,17 @@ impl Files {
     fn ui(&self, r: Row) -> TorrentFileRow {
         let have = self.have.borrow();
         let selection = self.selection.borrow();
+        let (mut downloaded, mut remaining, mut progress) = (String::new(), String::new(), -1.0);
+        if !have.is_empty() {
+            let (tree, filter) = (self.tree.borrow(), self.filter.borrow());
+            let here = tree.sum_under(r.node, &filter, &have);
+            progress = fraction(here, r.size);
+            if r.check != Check::Off {
+                downloaded = format::bytes(here, self.decimal);
+                let left = tree.left_under(r.node, &filter, &self.prio.borrow(), &have);
+                remaining = format::bytes(left, self.decimal);
+            }
+        }
         TorrentFileRow {
             node: i32::try_from(r.node).unwrap_or(-1),
             depth: i32::from(r.depth),
@@ -68,14 +79,9 @@ impl Files {
                 .priority
                 .and_then(|p| PRIORITIES.iter().position(|x| *x == p))
                 .map_or(-1, |i| i32::try_from(i).unwrap_or(-1)),
-            progress: if have.is_empty() {
-                -1.0
-            } else {
-                fraction(
-                    self.tree.borrow().sum_under(r.node, &self.filter.borrow(), &have),
-                    r.size,
-                )
-            },
+            progress,
+            downloaded: downloaded.into(),
+            remaining: remaining.into(),
             selected: selection.selected.contains(&r.node),
             focused: selection.focus == Some(r.node),
         }
@@ -109,7 +115,7 @@ impl Files {
     }
 
     pub fn is_sorted_by_progress(&self) -> bool {
-        self.sorted.get().column == 2
+        matches!(self.sorted.get().column, 2 | 4 | 5)
     }
 
     /// The row of the focused file.

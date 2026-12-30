@@ -76,6 +76,7 @@ pub struct Tree {
 struct Sum {
     size: u64,
     have: u64,
+    left: u64,
     ticked: bool,
     priority: Option<FilePriority>,
     mixed: bool,
@@ -412,7 +413,7 @@ impl Tree {
     }
 
     /// Sorts the files inside their folders, and folders among themselves before them, by a column:
-    /// 0 name, 1 size, 2 progress, 3 priority.
+    /// 0 name, 1 size, 2 progress, 3 priority, 4 downloaded, 5 remaining.
     pub fn arrange(&self, order: Order, filter: &Query, prio: &[FilePriority], have: &[u64]) {
         self.arranged.replace(None);
         let mut places = Vec::new();
@@ -465,10 +466,13 @@ impl Tree {
             let n = &self.nodes[i];
             if let Some(f) = n.file {
                 let priority = prio.get(f as usize).copied();
+                let have = have.get(f as usize).copied().unwrap_or(0);
+                let ticked = priority.is_some_and(|p| p != FilePriority::Skip);
                 sums[i] = Sum {
                     size: n.size,
-                    have: have.get(f as usize).copied().unwrap_or(0),
-                    ticked: priority.is_some_and(|p| p != FilePriority::Skip),
+                    have,
+                    left: if ticked { n.size.saturating_sub(have) } else { 0 },
+                    ticked,
                     priority,
                     mixed: false,
                 };
@@ -478,6 +482,7 @@ impl Tree {
                 let folder = &mut sums[p as usize];
                 folder.size += child.size;
                 folder.have += child.have;
+                folder.left += child.left;
                 if child.ticked {
                     folder.mixed |= child.mixed || (folder.ticked && folder.priority != child.priority);
                     folder.priority = child.priority;
@@ -489,6 +494,8 @@ impl Tree {
             .map(|s| match column {
                 1 => Some(s.size),
                 2 => s.ticked.then(|| millionths(s.have, s.size)),
+                4 => s.ticked.then_some(s.have),
+                5 => s.ticked.then_some(s.left),
                 _ => s
                     .priority
                     .filter(|_| !s.mixed)
@@ -519,6 +526,15 @@ impl Tree {
     pub fn sum_under(&self, node: u32, filter: &Query, per_file: &[u64]) -> u64 {
         let files = self.files_shown(node, filter);
         files.into_iter().filter_map(|f| per_file.get(f)).sum()
+    }
+
+    /// What the chosen files under a node still lack.
+    pub fn left_under(&self, node: u32, filter: &Query, prio: &[FilePriority], have: &[u64]) -> u64 {
+        let files = self.files_shown(node, filter).into_iter();
+        files
+            .filter(|f| prio.get(*f).is_some_and(|p| *p != FilePriority::Skip))
+            .filter_map(|f| Some(self.sizes.get(f)?.saturating_sub(*have.get(f)?)))
+            .sum()
     }
 
     pub fn size_of_file(&self, file: usize) -> Option<u64> {
@@ -769,6 +785,19 @@ mod tests {
             order(&tree, &prio, by(2, false), &all),
             "album|cd1|a.flac|c.flac|cd2|b.flac|cover.jpg",
             "a file left out has no progress and comes last"
+        );
+        assert_eq!(
+            order(&tree, &prio, by(4, true), &all),
+            "album|cd1|a.flac|c.flac|cd2|b.flac|cover.jpg"
+        );
+        assert_eq!(
+            order(&tree, &prio, by(5, false), &all),
+            "album|cd2|b.flac|cd1|a.flac|c.flac|cover.jpg"
+        );
+        assert_eq!(
+            tree.left_under(0, &all, &prio, &have),
+            10,
+            "9 of a.flac and the cover, nothing of the file left out"
         );
         prio[0] = FilePriority::High;
         prio[1] = FilePriority::Maximum;
