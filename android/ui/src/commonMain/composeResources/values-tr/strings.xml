@@ -895,6 +895,7 @@
     <string name="settings_section_devices">Tarayıcı ve Cihazlar</string>
     <string name="settings_general">Genel</string>
     <string name="settings_regional">Bölgesel</string>
+    <string name="settings_updates">Güncellemeler</string>
     <string name="settings_speed">Hız ve Bağlantılar</string>
     <string name="settings_files">Dosyalar ve Klasörler</string>
     <string name="settings_deleting">Silme</string>
@@ -903,8 +904,9 @@
     <string name="settings_dns_title">DNS</string>
     <string name="settings_remote">Uzaktan Kontrol</string>
     <string name="settings_browser">Tarayıcı Eklentisi</string>
-    <string name="settings_summary_general">Dil, pano, güncellemeler, yedek</string>
+    <string name="settings_summary_general">Dil, pano, istatistikler, yedek</string>
     <string name="settings_summary_regional">Hız birimleri</string>
+    <string name="settings_summary_updates">Açılışta denetleme, sürüm kanalı</string>
     <string name="settings_summary_speed">Hız sınırı, tarifeli ve izin verilen bağlantılar</string>
     <string name="settings_summary_files">Konum, alt klasörler, ad çakışmaları</string>
     <string name="settings_summary_deleting">Varsayılan seçenek ve Silinenler listesi</string>

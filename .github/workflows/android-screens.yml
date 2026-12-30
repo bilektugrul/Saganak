@@ -25,14 +25,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: robolectric
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
@@ -44,6 +44,11 @@ jobs:
       - name: Draw the screens
         working-directory: android
         run: bash ./gradlew :app:testDebugUnitTest --console=plain
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/master' && steps.robolectric.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

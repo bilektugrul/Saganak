@@ -71,6 +71,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Movie
@@ -193,6 +194,7 @@ enum class SettingsCategory(val section: SettingsSection) {
     REGIONAL(SettingsSection.APP),
     NOTIFICATIONS(SettingsSection.APP),
     PERMISSIONS(SettingsSection.APP),
+    UPDATES(SettingsSection.APP),
     DOWNLOADS(SettingsSection.DOWNLOADING),
     QUEUES(SettingsSection.DOWNLOADING),
     SPEED(SettingsSection.DOWNLOADING),
@@ -218,13 +220,14 @@ enum class SettingsCategory(val section: SettingsSection) {
     fun reset(settings: Settings): Settings? {
         val d = DEFAULTS
         return when (this) {
-            GENERAL -> settings.copy(clipboardDetection = d.clipboardDetection, checkUpdates = d.checkUpdates, updateChannel = d.updateChannel, statsRecord = d.statsRecord)
+            GENERAL -> settings.copy(clipboardDetection = d.clipboardDetection, statsRecord = d.statsRecord)
             APPEARANCE -> settings.copy(
                 themeMode = d.themeMode, density = d.density, cornerRadius = d.cornerRadius, uiScale = d.uiScale,
                 showSegmentMap = d.showSegmentMap, dynamicColor = d.dynamicColor, accent = d.accent,
             )
             REGIONAL -> settings.copy(speedInBits = d.speedInBits)
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
+            UPDATES -> settings.copy(checkUpdates = d.checkUpdates, updateChannel = d.updateChannel)
             DOWNLOADS -> settings.copy(
                 maxConcurrent = d.maxConcurrent, autoRetries = d.autoRetries,
                 restartNonResumable = d.restartNonResumable, autoResume = d.autoResume,
@@ -317,6 +320,7 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.REGIONAL -> Res.string.settings_regional
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
     SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
+    SettingsCategory.UPDATES -> Res.string.settings_updates
     SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
     SettingsCategory.QUEUES -> Res.string.settings_queues
     SettingsCategory.SPEED -> Res.string.settings_speed
@@ -344,6 +348,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.REGIONAL -> Res.string.settings_summary_regional
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
     SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
+    SettingsCategory.UPDATES -> Res.string.settings_summary_updates
     SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
     SettingsCategory.QUEUES -> Res.string.settings_summary_queues
     SettingsCategory.SPEED -> Res.string.settings_summary_speed
@@ -371,6 +376,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.REGIONAL -> Icons.Outlined.Translate
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.Notifications
     SettingsCategory.PERMISSIONS -> Icons.Outlined.Shield
+    SettingsCategory.UPDATES -> Icons.Outlined.Update
     SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
     SettingsCategory.QUEUES -> Icons.Outlined.FormatListNumbered
     SettingsCategory.SPEED -> Icons.Outlined.Speed
@@ -637,6 +643,7 @@ fun SettingsCategoryScreen(
                 SettingsCategory.REGIONAL -> RegionalSection(s, vm::updateSettings)
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
+                SettingsCategory.UPDATES -> UpdatesSection(vm, s)
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
                 SettingsCategory.QUEUES -> QueuesSection(vm, s) { onOpen(SettingsCategory.DOWNLOADS) }
                 SettingsCategory.SPEED -> SpeedSection(vm, s, vm::updateSettings)
@@ -806,15 +813,19 @@ private fun UpdateChannelRows(vm: MainViewModel, s: Settings) {
 }
 
 @Composable
+private fun UpdatesSection(vm: MainViewModel, s: Settings) {
+    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, stringResource(Res.string.update_check_desc)) { v ->
+        vm.updateSettings { it.copy(checkUpdates = v) }
+    }
+    UpdateChannelRows(vm, s)
+}
+
+@Composable
 private fun GeneralSection(vm: MainViewModel, s: Settings) {
     LanguagePicker()
     ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         vm.updateSettings { it.copy(clipboardDetection = v) }
     }
-    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, stringResource(Res.string.update_check_desc)) { v ->
-        vm.updateSettings { it.copy(checkUpdates = v) }
-    }
-    UpdateChannelRows(vm, s)
     var confirmStats by remember { mutableStateOf(false) }
     ToggleRow(stringResource(Res.string.settings_stats_record), s.statsRecord, stringResource(Res.string.settings_stats_record_desc)) { v ->
         vm.updateSettings { it.copy(statsRecord = v) }
