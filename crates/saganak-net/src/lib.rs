@@ -2,6 +2,7 @@
 
 pub mod addr;
 mod client;
+pub mod countries;
 mod decode;
 pub mod diagnose;
 mod dns;
