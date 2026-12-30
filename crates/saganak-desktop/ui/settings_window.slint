@@ -1,7 +1,7 @@
 import { Palette } from "std-widgets.slint";
 import { Locale } from "locale.slint";
 import { Theme, Type } from "theme.slint";
-import { MenuKeys } from "components.slint";
+import { KeyFrame, MenuKeys } from "components.slint";
 import { SettingsPane, SettingsDialogs, SettingsState, Cat } from "settings.slint";
 import { DeviceDialog, DevicesState, DeviceStage } from "devices.slint";
 import { LanguageDialog, LanguageState } from "language_picker.slint";
@@ -46,36 +46,18 @@ export component SettingsWindow inherits Window {
     }
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
-    // The closed box had the focus and is removed after this runs, so the focus comes back a frame later.
-    changed boxed => { if (!root.boxed) { focus-later.running = true; } }
-    focus-later := Timer {
-        interval: 16ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            frame.focus();
-        }
-    }
     forward-focus: frame;
-    frame := FocusScope {
-        focus-on-click: false;
-        focus-on-tab-navigation: false;
-        key-pressed(e) => {
-            if (root.boxed) { return reject; }
-            if (e.text == Key.Escape) {
-                if (self.has-focus) { root.cancelled(); } else { self.focus(); }
-                return accept;
+    frame := KeyFrame {
+        boxed: root.boxed;
+        cancelled => { root.cancelled(); }
+        window-key(action) => { root.window-key(action); }
+        own-key(e) => {
+            let k = e.text.to-lowercase();
+            if (e.modifiers.control && (k == "f" || k == "e")) {
+                SettingsState.search-focus += 1;
+                return EventResult.accept;
             }
-            if (e.modifiers.control) {
-                let k = e.text.to-lowercase();
-                if (k == "f" || k == "e") { SettingsState.search-focus += 1; return accept; }
-                if (k == "w") { root.cancelled(); return accept; }
-                if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
-                if (k == "-") { root.window-key("zoom-out"); return accept; }
-                if (k == "0") { root.window-key("zoom-reset"); return accept; }
-                if (k == "q") { root.window-key("quit"); return accept; }
-            }
-            reject
+            EventResult.reject
         }
         if root.ready: SettingsPane { leave-search => { frame.focus(); } }
     }

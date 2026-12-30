@@ -1,23 +1,16 @@
 //! The window with the notes of an offered update: made when it is opened, let go when it is closed.
 
-use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 
 use i_slint_core::styled_text::get_raw_text;
 use saganak_service::{NoteBlock, NoteKind, NoteRun, VersionNotes};
 use slint::{ComponentHandle, ModelRc, StyledText, VecModel};
 
-use super::desktop::{rescale, when_ready};
+use super::own_window::{keep, let_go, own};
 use super::window_places::raise;
 use super::{Presenter, later};
-use crate::add_window::Rect;
-use crate::window_state::{self, put_back};
+use crate::window_state;
 use crate::{NoteLine, UpdateWindow, version};
-
-thread_local! {
-    static OPEN: RefCell<Option<UpdateWindow>> = const { RefCell::new(None) };
-}
 
 fn plain(runs: &[NoteRun]) -> String {
     runs.iter().map(|r| r.text.as_str()).collect()
@@ -121,7 +114,7 @@ impl Presenter {
     /// The update window while it is open.
     #[allow(clippy::unused_self)]
     pub(super) fn update_window(&self) -> Option<UpdateWindow> {
-        OPEN.with_borrow(|w| w.as_ref().map(ComponentHandle::clone_strong))
+        own()
     }
 
     /// Opens the window over the main one, or brings it to the front when it is open.
@@ -136,16 +129,10 @@ impl Presenter {
         let Ok(w) = UpdateWindow::new() else { return };
         self.connect_update_window(&w);
         self.dress_update_window(&w);
-        OPEN.set(Some(w.clone_strong()));
+        keep(&w);
         self.paint_update();
         self.paint_notes(true);
-        let (size, place) = self.first_place(first(&w), least(&w), self.main_rect());
-        w.window().set_size(size);
-        if let Some(place) = place {
-            w.window().set_position(place);
-        }
-        let _ = w.show();
-        when_ready(&w, |p, w| rescale(w.window(), p.factor_of(w.window()), false));
+        self.put_on_screen(&w);
         self.paint_title_bars();
         raise(w.window());
     }
@@ -176,38 +163,12 @@ impl Presenter {
     /// Closes the window; a download under way goes on.
     pub(super) fn close_update(&self) {
         let Some(w) = self.update_window() else { return };
-        OPEN.set(None);
-        let _ = w.hide();
-        // This may run in one of its own callbacks.
-        slint::Timer::single_shot(Duration::ZERO, move || drop(w));
+        let_go(w);
     }
 
-    fn dress_update_window(&self, w: &UpdateWindow) {
+    pub(super) fn dress_update_window(&self, w: &UpdateWindow) {
         w.invoke_paint_widgets(self.dress_window(&w.global(), &w.global()));
     }
-
-    /// Follows the settings and the language while it is open.
-    pub(super) fn repaint_update_window(&self) {
-        if let Some(w) = self.update_window() {
-            self.dress_update_window(&w);
-        }
-    }
-
-    /// Gives the open window its first size and place, in front of the others.
-    pub(super) fn put_back_update_window(&self, over: Option<Rect>) {
-        let Some(w) = self.update_window() else { return };
-        let (size, place) = self.first_place(first(&w), least(&w), over);
-        put_back(w.window(), size, place);
-        raise(w.window());
-    }
-}
-
-fn first(w: &UpdateWindow) -> (f32, f32) {
-    (w.get_first_width(), w.get_first_height())
-}
-
-fn least(w: &UpdateWindow) -> (f32, f32) {
-    (w.get_least_width(), w.get_least_height())
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use slint::winit_030::winit::window::Window;
 
 #[cfg(feature = "torrent")]
 use super::pick::{Ask, pick_all};
-use super::{Presenter, window_places};
+use super::{Presenter, own_window, window_places};
 use crate::add_window::Rect;
 use crate::adding::Request;
 use crate::os::clipboard_seq;
@@ -429,14 +429,8 @@ impl Presenter {
         if let Some(w) = self.adding.window() {
             scale(w.window(), grow && !w.window().is_maximized());
         }
-        if let Some(w) = self.settings_window() {
-            scale(w.window(), false);
-        }
-        if let Some(w) = self.share_window() {
-            scale(w.window(), false);
-        }
-        if let Some(w) = self.update_window() {
-            scale(w.window(), false);
+        for w in own_window::open_ones() {
+            scale(w.surface(), false);
         }
         DESKTOP.with_borrow(|d| {
             if let Some(mini) = &d.mini {
@@ -456,10 +450,9 @@ impl Presenter {
         };
         let main = self.window().and_then(|w| crate::os::hwnd(w.window()));
         let add = self.adding.window().and_then(|w| crate::os::hwnd(w.window()));
-        let settings = self.settings_window().and_then(|w| crate::os::hwnd(w.window()));
-        let share = self.share_window().and_then(|w| crate::os::hwnd(w.window()));
-        let update = self.update_window().and_then(|w| crate::os::hwnd(w.window()));
-        for hwnd in [main, add, settings, share, update].into_iter().flatten() {
+        let own = own_window::open_ones();
+        let own = own.iter().filter_map(|w| crate::os::hwnd(w.surface()));
+        for hwnd in [main, add].into_iter().flatten().chain(own) {
             crate::os::set_dark_title_bar(hwnd, dark, Some(caption));
         }
     }

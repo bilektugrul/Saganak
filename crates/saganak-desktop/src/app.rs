@@ -38,6 +38,7 @@ mod extension_offer;
 pub mod facts;
 mod language;
 pub mod network_rules;
+pub mod own_window;
 pub mod pick;
 pub use language::{load_translations, log_unread};
 pub mod logs;
@@ -941,9 +942,7 @@ impl Presenter {
         self.apply_mini();
         self.paint_mini();
         self.repaint_add_window();
-        self.repaint_settings_window();
-        self.repaint_share_window();
-        self.repaint_update_window();
+        self.dress_windows();
         self.paint_title_bars();
         self.apply_ui_scale();
         self.apply_remote();

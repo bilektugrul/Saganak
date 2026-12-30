@@ -6,7 +6,7 @@ use std::time::Duration;
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
 
-use super::{Presenter, add_window};
+use super::{Presenter, add_window, own_window};
 use crate::add_window::Rect;
 use crate::window_state::{Placement, put_back};
 
@@ -59,7 +59,7 @@ impl Presenter {
         if let Some(p) = placement() {
             p.forget();
         }
-        Self::forget_settings_place();
+        own_window::forget_places();
         add_window::forget_sizes();
         self.reopen_mini();
         self.put_back_windows();
@@ -80,9 +80,7 @@ impl Presenter {
         if let Some(w) = self.adding.window().filter(|w| w.window().is_visible()) {
             add_window::put_back_add_window(&w, over, self.factor_over(over));
         }
-        self.put_back_settings_window(over);
-        self.put_back_share_window(over);
-        self.put_back_update_window(over);
+        self.put_own_windows_back(over);
     }
 
     /// Returns where the main window is now, unless it is hidden; the window itself still tells its old place.

@@ -82,6 +82,46 @@ export component KeyFocus inherits FocusScope {
     }
 }
 
+/// Holds the keyboard of a window of its own: closes it, changes the interface size and takes the focus back from a box.
+export component KeyFrame inherits FocusScope {
+    /// A question is open over the page, which has the keys then.
+    in property <bool> boxed;
+    callback cancelled();
+    callback window-key(string);
+    /// The keys of the page itself.
+    callback own-key(KeyEvent) -> EventResult;
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    // The closed box had the focus and is removed after this runs, so the focus comes back a frame later.
+    changed boxed => { if (!root.boxed) { later.running = true; } }
+    later := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (!root.boxed) { root.focus(); }
+        }
+    }
+    key-pressed(e) => {
+        if (root.boxed) { return EventResult.reject; }
+        if (e.text == Key.Escape) {
+            if (root.has-focus) { root.cancelled(); } else { root.focus(); }
+            return EventResult.accept;
+        }
+        if (root.own-key(e) == EventResult.accept) { return EventResult.accept; }
+        if (e.modifiers.control) {
+            let k = e.text.to-lowercase();
+            if (k == "w") { root.cancelled(); return EventResult.accept; }
+            if (k == "=" || k == "+") { root.window-key("zoom-in"); return EventResult.accept; }
+            if (k == "-") { root.window-key("zoom-out"); return EventResult.accept; }
+            if (k == "0") { root.window-key("zoom-reset"); return EventResult.accept; }
+            if (k == "q") { root.window-key("quit"); return EventResult.accept; }
+        }
+        EventResult.reject
+    }
+    @children
+}
+
 export component IconButton inherits Rectangle {
     in property <image> icon;
     in property <color> tint: Theme.on-surface-variant;
