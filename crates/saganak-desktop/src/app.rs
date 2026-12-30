@@ -1075,13 +1075,25 @@ impl Presenter {
         s.selection.targets(&s.order)
     }
 
-    /// Shows the downloads list with only `id` selected.
-    #[cfg_attr(not(feature = "torrent"), allow(dead_code))]
+    /// Shows the downloads list with only `id` selected and in view, without the filters that hide it.
     pub(crate) fn show_download(&self, id: DownloadId) {
-        if let Some(w) = self.window() {
-            w.set_section(0);
+        let Some(w) = self.window() else { return };
+        w.set_section(0);
+        let hidden = !self.state.borrow().shown.contains_key(&id);
+        if hidden && self.download(id).is_some() {
+            if self.state.borrow().filter.status == StatusFilter::Deleted {
+                w.invoke_set_status(0);
+            }
+            w.invoke_clear_filters();
+            if desktop::unseen() {
+                self.rebuild();
+            }
         }
         self.select(|s, order| s.pick(order, id, Pick::Only));
+        let row = self.state.borrow().shown.get(&id).copied();
+        if let Some(row) = row {
+            w.invoke_ensure_row_visible(i32::try_from(row).unwrap_or(0));
+        }
     }
 
     fn clear_selection(&self) {

@@ -121,19 +121,10 @@ impl Presenter {
     /// requests.
     pub(super) fn open_notified(&self) {
         self.show_window();
-        let id = match crate::notifier::last_notified() {
-            Some(Subject::Download(id)) => id,
-            Some(Subject::Requests) => {
-                self.open_requests(None);
-                return;
-            }
-            None => return,
-        };
-        let row = self.state.borrow().shown.get(&id).copied();
-        let Some(row) = row else { return };
-        self.select(|s, order| s.pick(order, id, super::Pick::Only));
-        if let Some(w) = self.window() {
-            w.invoke_ensure_row_visible(i32::try_from(row).unwrap_or(0));
+        match crate::notifier::last_notified() {
+            Some(Subject::Download(id)) if self.download(id).is_some() => self.show_download(id),
+            Some(Subject::Requests) => self.open_requests(None),
+            _ => {}
         }
     }
 

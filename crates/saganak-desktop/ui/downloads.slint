@@ -195,7 +195,7 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-several;
     callback row-right-clicked(int);
     /// Everything that may hide a download, but not the Deleted list itself.
-    function clear-filters() {
+    public function clear-filters() {
         if (root.status-filter != 5) { root.set-status(0); }
         if (root.category-filter != -1) { root.set-category(-1); }
         if (root.queue-filter != -1) { root.set-queue-filter(-1); }

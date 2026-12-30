@@ -243,6 +243,11 @@ export component AppWindow inherits Window {
     callback list-key(string);
     callback window-key(string);
     public function ensure-row-visible(row: int) { pane.ensure-row-visible(row); }
+    /// Shows everything again but the Deleted list, with the focus in the list.
+    public function clear-filters() {
+        pane.clear-filters();
+        pane.focus-list();
+    }
     callback primary-action(int);
     callback row-menu(int, string);
     callback select-all();
