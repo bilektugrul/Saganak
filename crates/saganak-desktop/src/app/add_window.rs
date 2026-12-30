@@ -6,6 +6,7 @@ use std::rc::Rc;
 use slint::{ComponentHandle, Global, LogicalSize, Model, ModelRc, PhysicalPosition, PhysicalSize, VecModel};
 
 use super::desktop::{rescale, when_ready};
+use super::window_places::raise;
 use super::{Presenter, later, paint_theme};
 use crate::add_window::{Rect, Shape, Sizes, fit, grown};
 use crate::window_state::{self, put_back};
@@ -190,9 +191,7 @@ impl Presenter {
 
     fn raise_add_window(&self, w: &AddWindow) {
         self.own_add_window();
-        if let Some(hwnd) = crate::os::hwnd(w.window()) {
-            crate::os::raise(hwnd);
-        }
+        raise(w.window());
     }
 
     /// The size and place, in the screen's own pixels, of a window that opens for the first time.

@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
+#[cfg(not(windows))]
+use slint::winit_030::winit::window::Window;
 
 use super::{Presenter, add_window, own_window};
 use crate::add_window::Rect;
@@ -35,9 +37,12 @@ pub(super) fn raise(window: &slint::Window) {
     if window.is_minimized() {
         window.set_minimized(false);
     }
+    #[cfg(windows)]
     if let Some(hwnd) = crate::os::hwnd(window) {
         crate::os::raise(hwnd);
     }
+    #[cfg(not(windows))]
+    let _ = window.with_winit_window(Window::focus_window);
 }
 
 impl Presenter {

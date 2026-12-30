@@ -15,6 +15,7 @@ use slint::winit_030::winit::window::Window;
 
 #[cfg(feature = "torrent")]
 use super::pick::{Ask, pick_all};
+use super::window_places::raise;
 use super::{Presenter, own_window, window_places};
 use crate::add_window::Rect;
 use crate::adding::Request;
@@ -213,8 +214,8 @@ impl Presenter {
     fn window_ready(&self, w: &crate::AppWindow) {
         self.apply_ui_scale();
         window_places::note_first(w);
+        raise(w.window());
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
-            crate::os::raise(hwnd);
             let first = DESKTOP.with_borrow_mut(|d| {
                 if d.taskbar.is_none() {
                     d.taskbar = Taskbar::new(hwnd);
@@ -229,9 +230,8 @@ impl Presenter {
             let _ = first;
         }
         self.own_add_window();
-        let add = self.adding.window().filter(|a| a.window().is_visible());
-        if let Some(hwnd) = add.and_then(|a| crate::os::hwnd(a.window())) {
-            crate::os::raise(hwnd);
+        if let Some(add) = self.adding.window().filter(|a| a.window().is_visible()) {
+            raise(add.window());
         }
         self.paint_title_bars();
         self.update_taskbar();
