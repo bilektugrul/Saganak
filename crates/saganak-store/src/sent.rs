@@ -406,8 +406,7 @@ impl<'a> Sent<'a> {
     }
 
     /// Drops what was taken out of the list, and what was settled and is older than `before` or isn't among the newest
-    /// `most`. Offers that may still be
-    /// fetched stay, and so do ended ones their device doesn't know about yet.
+    /// `most`. Offers that may still be fetched stay, and so do ended ones their device doesn't know about yet.
     pub fn prune(&self, before: i64, most: usize) -> Result<()> {
         let conn = self.db.conn();
         conn.execute(
@@ -514,17 +513,20 @@ mod tests {
         s.offered("aa", uid).unwrap().unwrap().1
     }
 
-    #[test]
-    fn what_an_older_version_sent_is_no_offer() {
-        let update = crate::schema::MIGRATIONS
-            .iter()
-            .position(|sql| sql.contains("CREATE TABLE sent_files"))
-            .unwrap();
-        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    /// A database as it was before the update that has `sql`.
+    fn before_update(sql: &str) -> rusqlite::Connection {
+        let update = crate::schema::MIGRATIONS.iter().position(|m| m.contains(sql)).unwrap();
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
         for sql in &crate::schema::MIGRATIONS[..update] {
             conn.execute_batch(sql).unwrap();
         }
         conn.pragma_update(None, "user_version", update).unwrap();
+        conn
+    }
+
+    #[test]
+    fn what_an_older_version_sent_is_no_offer() {
+        let mut conn = before_update("CREATE TABLE sent_files");
         conn.execute_batch(
             "INSERT INTO sent_requests (uid, device_id, device_name, created_at, title, items, state) \
              VALUES ('u1', 'aa', 'Pixel', 5, 'a.iso', 1, 'ACCEPTED');",
@@ -624,5 +626,80 @@ mod tests {
         assert_eq!(error().as_deref(), Some("blocked"));
         s.touch("u1", 5).unwrap();
         assert_eq!(error(), None, "it was reached");
+    }
+
+    #[test]
+    fn an_offer_from_before_pausing_goes_on() {
+        let mut conn = before_update("COLUMN on_hold");
+        conn.execute_batch(
+            "INSERT INTO sent_requests (uid, device_id, device_name, created_at, title, items, state, offer) \
+             VALUES ('u1', 'aa', 'Pixel', 5, 'a.iso', 1, 'ACCEPTED', 1);",
+        )
+        .unwrap();
+        crate::schema::migrate(&mut conn).unwrap();
+        let row = conn
+            .query_row(&format!("SELECT {COLUMNS} WHERE hidden = 0"), [], from_row)
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.offer, Some(SentOffer::default()));
+    }
+
+    #[test]
+    fn only_an_accepted_offer_is_held_back() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        let links = s.insert_all(&[sent("links", 1)]).unwrap()[0];
+        assert!(s.settle("aa", "links", SentState::Accepted, None).unwrap());
+        assert!(!s.set_on_hold(links, true, 5).unwrap(), "nothing is fetched from here");
+        let id = s.insert_offer(&sent("u1", 1).0, &[file(0, 10)]).unwrap();
+        assert!(s.settle("aa", "u1", SentState::Delivered, None).unwrap());
+        assert!(!s.set_on_hold(id, true, 5).unwrap(), "it isn't accepted yet");
+        assert!(s.settle("aa", "u1", SentState::Accepted, None).unwrap());
+
+        let shown = || s.all().unwrap().into_iter().find_map(|r| r.offer).unwrap().on_hold;
+        assert!(s.set_on_hold(id, true, 10).unwrap());
+        assert!(!s.set_on_hold(id, true, 10).unwrap(), "it already is");
+        assert!(shown() && s.on_hold("u1").unwrap());
+        assert_eq!(s.stale(1000).unwrap(), Vec::<String>::new(), "it may wait for long");
+        assert!(s.set_on_hold(id, false, 20).unwrap());
+        assert!(!shown() && !s.on_hold("u1").unwrap());
+        assert_eq!(s.stale(20).unwrap(), Vec::<String>::new());
+        assert_eq!(s.stale(21).unwrap(), ["u1"], "its time starts anew");
+    }
+
+    #[test]
+    fn what_is_taken_out_of_the_list_goes_once_its_device_knows() {
+        let db = Database::open_in_memory().unwrap();
+        let s = db.sent();
+        let links = s.insert_all(&[sent("links", 1)]).unwrap()[0];
+        assert!(s.settle("aa", "links", SentState::Rejected, None).unwrap());
+        assert!(!s.hide(links, 5).unwrap(), "only files are taken out");
+        for (uid, at) in [("shown", 2), ("rejected", 3), ("open", 4)] {
+            delivered(&s, uid, at, &[file(0, 10)]);
+        }
+        let id = |uid: &str| s.offered("aa", uid).unwrap().unwrap().0;
+        assert!(!s.hide(id("open"), 5).unwrap(), "it isn't over");
+        assert!(s.end("shown", SentState::Done, None, 5).unwrap());
+        s.end_told("aa", &["shown".into()]).unwrap();
+        assert!(s.settle("aa", "rejected", SentState::Rejected, None).unwrap());
+        let rejected = id("rejected");
+        assert!(s.hide(rejected, 5).unwrap());
+        assert!(!s.hide(rejected, 5).unwrap(), "it already is");
+
+        let left = || -> Vec<String> { s.all().unwrap().into_iter().map(|r| r.uid).collect() };
+        assert_eq!(left(), ["open", "shown", "links"]);
+        assert_eq!(
+            state(&s, "rejected"),
+            SentState::Stopped,
+            "it can't be brought back there"
+        );
+        assert_eq!(s.ended("aa").unwrap(), ["rejected"]);
+        s.prune(0, 2).unwrap();
+        assert_eq!(state(&s, "rejected"), SentState::Stopped, "its device doesn't know yet");
+        s.end_told("aa", &["rejected".into()]).unwrap();
+        s.prune(0, 2).unwrap();
+        assert_eq!(s.offered("aa", "rejected").unwrap(), None);
+        assert_eq!(s.files("rejected").unwrap(), Vec::new());
+        assert_eq!(left(), ["open", "shown", "links"], "it took no place among the newest");
     }
 }
