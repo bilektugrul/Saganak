@@ -392,9 +392,9 @@ function renderSelection() {
     : visible.length ? `${i18n("countItems", visible.length)} · ${i18n("selectHint")}` : i18n("countItems", 0);
   $("selinfo").textContent = picked.length && total ? formatBytes(total) : "";
   $("download").disabled = picked.length === 0;
-  $("downloadText").textContent = picked.length ? i18n("downloadN", picked.length) : i18n("downloadSelected");
+  $("downloadText").textContent = picked.length ? i18n("downloadCount", picked.length) : i18n("downloadSelected");
   $("copy").disabled = entries().length === 0;
-  $("copyText").textContent = picked.length ? i18n("copyN", picked.length) : i18n("copyAll");
+  $("copyText").textContent = picked.length ? i18n("copyCount", picked.length) : i18n("copyAll");
   $("phone").disabled = picked.length === 0;
 }
 

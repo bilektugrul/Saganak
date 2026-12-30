@@ -212,8 +212,11 @@
   "downloadN": {
     "message": "$1 öğeyi indir"
   },
+  "downloadCount": {
+    "message": "İndir ($1)"
+  },
   "downloadSelected": {
-    "message": "Seçilenleri indir"
+    "message": "İndir"
   },
   "deepFound": {
     "message": " · $1 yeni öğe"
@@ -593,8 +596,11 @@
   "copyN": {
     "message": "$1 bağlantıyı kopyala"
   },
+  "copyCount": {
+    "message": "Kopyala ($1)"
+  },
   "copyAll": {
-    "message": "Tüm bağlantıları kopyala"
+    "message": "Tümünü kopyala"
   },
   "scrolling": {
     "message": "Sayfa kaydırılıyor…"

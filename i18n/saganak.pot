@@ -19954,8 +19954,13 @@ msgid "Download $1 items"
 msgstr ""
 
 #: browser/shared/_locales/en/messages.json
+msgctxt "ext:downloadCount"
+msgid "Download ($1)"
+msgstr ""
+
+#: browser/shared/_locales/en/messages.json
 msgctxt "ext:downloadSelected"
-msgid "Download selected"
+msgid "Download"
 msgstr ""
 
 #: browser/shared/_locales/en/messages.json
@@ -20589,8 +20594,13 @@ msgid "Copy $1 links"
 msgstr ""
 
 #: browser/shared/_locales/en/messages.json
+msgctxt "ext:copyCount"
+msgid "Copy ($1)"
+msgstr ""
+
+#: browser/shared/_locales/en/messages.json
 msgctxt "ext:copyAll"
-msgid "Copy all links"
+msgid "Copy all"
 msgstr ""
 
 #: browser/shared/_locales/en/messages.json

@@ -20052,9 +20052,14 @@ msgid "Download $1 items"
 msgstr "$1 öğeyi indir"
 
 #: browser/shared/_locales/en/messages.json
+msgctxt "ext:downloadCount"
+msgid "Download ($1)"
+msgstr "İndir ($1)"
+
+#: browser/shared/_locales/en/messages.json
 msgctxt "ext:downloadSelected"
-msgid "Download selected"
-msgstr "Seçilenleri indir"
+msgid "Download"
+msgstr "İndir"
 
 #: browser/shared/_locales/en/messages.json
 msgctxt "ext:deepFound"
@@ -20687,9 +20692,14 @@ msgid "Copy $1 links"
 msgstr "$1 bağlantıyı kopyala"
 
 #: browser/shared/_locales/en/messages.json
+msgctxt "ext:copyCount"
+msgid "Copy ($1)"
+msgstr "Kopyala ($1)"
+
+#: browser/shared/_locales/en/messages.json
 msgctxt "ext:copyAll"
-msgid "Copy all links"
-msgstr "Tüm bağlantıları kopyala"
+msgid "Copy all"
+msgstr "Tümünü kopyala"
 
 #: browser/shared/_locales/en/messages.json
 msgctxt "ext:scrolling"

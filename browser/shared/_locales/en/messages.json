@@ -212,8 +212,11 @@
   "downloadN": {
     "message": "Download $1 items"
   },
+  "downloadCount": {
+    "message": "Download ($1)"
+  },
   "downloadSelected": {
-    "message": "Download selected"
+    "message": "Download"
   },
   "deepFound": {
     "message": " · $1 new items"
@@ -593,8 +596,11 @@
   "copyN": {
     "message": "Copy $1 links"
   },
+  "copyCount": {
+    "message": "Copy ($1)"
+  },
   "copyAll": {
-    "message": "Copy all links"
+    "message": "Copy all"
   },
   "scrolling": {
     "message": "Scrolling the page…"
