@@ -995,6 +995,42 @@ mod tests {
     }
 
     #[test]
+    fn a_request_shows_the_window_unless_it_is_in_the_way() {
+        let places = [Place::Closed, Place::Away, Place::Behind, Place::Front];
+        for place in places {
+            assert_eq!(arrival(place, true, false), Arrival::Tell);
+            assert_eq!(arrival(place, true, true), Arrival::Tell);
+        }
+        let shown = places.map(|place| arrival(place, false, false));
+        let open = Arrival::Show { by_itself: false };
+        assert_eq!(shown, [Arrival::Show { by_itself: true }, open, open, open]);
+        assert_eq!(arrival(Place::Front, false, true), Arrival::Stay);
+        assert_eq!(
+            arrival(Place::Behind, false, true),
+            open,
+            "nobody is at the other request"
+        );
+    }
+
+    #[test]
+    fn only_a_window_that_nobody_opened_leaves() {
+        for by_itself in [false, true] {
+            assert_eq!(leave(Stay::Open, by_itself, true), Leave::No);
+            assert_eq!(leave(Stay::Visiting, by_itself, true), Leave::No);
+            assert_eq!(leave(Stay::Visiting, by_itself, false), Leave::Tray);
+        }
+        assert_eq!(leave(Stay::Open, false, false), Leave::No);
+        assert_eq!(leave(Stay::Open, true, false), Leave::Close);
+        let away = Stay::Away { small: false };
+        assert_eq!(
+            leave(away, false, false),
+            Leave::No,
+            "it comes back with the main window"
+        );
+        assert_eq!(leave(away, true, false), Leave::Close);
+    }
+
+    #[test]
     fn enter_waits_a_moment_after_the_window_opened_by_itself() {
         let now = Instant::now();
         assert!(!guarded(None, now));
