@@ -94,10 +94,10 @@ pub fn sendable_torrent(bytes: &[u8]) -> Option<String> {
     (bytes.len() <= MAX_TORRENT).then(|| base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
-/// Cuts a long list until each piece fits in a message; `None` when a single link is too large.
-fn fitting(add: AddMessage) -> Option<Vec<(AddMessage, String)>> {
+/// Cuts a long list until each piece has at most `most` bytes; `None` when a single link is too large.
+fn fitting(add: AddMessage, most: usize) -> Option<Vec<(AddMessage, String)>> {
     let text = serde_json::to_string(&add).ok()?;
-    if text.len() <= MAX_LETTER {
+    if text.len() <= most {
         return Some(vec![(add, text)]);
     }
     if add.items.len() < 2 {
@@ -109,8 +109,8 @@ fn fitting(add: AddMessage) -> Option<Vec<(AddMessage, String)>> {
         items: rest,
         ..first.clone()
     };
-    let mut all = fitting(first)?;
-    all.extend(fitting(second)?);
+    let mut all = fitting(first, most)?;
+    all.extend(fitting(second, most)?);
     Some(all)
 }
 
@@ -131,7 +131,7 @@ impl DownloadService {
             .map_err(|e| self.sent_failed(&e))?;
         let mut new = Vec::new();
         for part in sent_parts(add) {
-            for (part, text) in fitting(part).ok_or(RefusedRequest::Items)? {
+            for (part, text) in fitting(part, MAX_LETTER).ok_or(RefusedRequest::Items)? {
                 let summary = RequestPayload {
                     add: part,
                     ..RequestPayload::default()
@@ -570,19 +570,23 @@ mod tests {
 
     #[test]
     fn a_long_list_is_sent_in_pieces() {
-        let link = |n: usize| format!("https://example.com/{n}?{}", "x".repeat(15_000));
-        let all = fitting(AddMessage::of_urls((0..2500).map(link))).unwrap();
-        assert!(all.len() > 1 && all.iter().all(|(_, text)| text.len() <= MAX_LETTER));
+        let most = 15_000;
+        let link = |n: usize| format!("https://example.com/{n}?{}", "x".repeat(15));
+        let all = fitting(AddMessage::of_urls((0..2500).map(link)), most).unwrap();
+        assert!(all.len() > 1 && all.iter().all(|(_, text)| text.len() <= most));
         assert_eq!(all.iter().map(|(add, _)| add.items.len()).sum::<usize>(), 2500);
         let huge = Item {
-            torrent: Some("x".repeat(MAX_LETTER)),
+            torrent: Some("x".repeat(most)),
             ..Item::default()
         };
         assert!(
-            fitting(AddMessage {
-                items: vec![huge],
-                ..AddMessage::default()
-            })
+            fitting(
+                AddMessage {
+                    items: vec![huge],
+                    ..AddMessage::default()
+                },
+                most
+            )
             .is_none()
         );
     }
