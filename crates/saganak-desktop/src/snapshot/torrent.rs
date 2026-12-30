@@ -848,6 +848,8 @@ fn render_add() {
     ])));
     t.set_selection("6 of 7 files selected · 18.1 GB · 212 GB free".into());
     t.set_root_name("Open Movie Pack".into());
+    app.set_external_ip("Dış IP: 203.0.113.7".into());
+    app.set_external_ips("Dış IP: 203.0.113.7, 2001:db8::7".into());
     t.set_goes_to(r"C:\Users\User\Downloads\Sağanak\Open Movie Pack".into());
     t.set_recent(ModelRc::new(VecModel::from(vec![slint::SharedString::from(
         r"D:\Movies",
@@ -871,6 +873,8 @@ fn render_add() {
     t.set_error("Not enough free space: 18.1 GB needed, 2.0 GB free".into());
     t.set_no_room(true);
     save(window, "torrent-add-errors.png", 960, 620);
+    app.set_external_ip("".into());
+    app.set_external_ips("".into());
     t.set_no_room(false);
     t.set_error("This torrent is already in the list".into());
     t.set_duplicate(1);

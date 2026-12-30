@@ -448,9 +448,10 @@ impl DownloadService {
         Some(hosts)
     }
 
-    /// Our address as trackers see it.
-    pub fn torrent_external_ip(&self) -> Option<std::net::IpAddr> {
-        self.inner.torrent.relay.get()?.external_ip()
+    /// Our addresses as trackers see them, IPv4 first.
+    pub fn torrent_external_ips(&self) -> Vec<std::net::IpAddr> {
+        let relay = self.inner.torrent.relay.get();
+        relay.map_or_default(|r| r.external_ips())
     }
 
     /// The trackers as text for editing: one per line, a blank line between tiers.

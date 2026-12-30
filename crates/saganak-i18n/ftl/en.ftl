@@ -515,6 +515,7 @@ engine_no_incoming = no incoming connections
 engine_dht = DHT { $a1 }
 engine_space = { $a1 } free
 engine_external_ip = Seen from outside as { $a1 }
+status_external_ip = External IP: { $a1 }
 notify_torrent_added = Torrent added: { $a1 }
 notify_seeding_done = Done sharing: { $a1 }
 notify_torrent_no_space = Disk almost full, torrent paused: { $a1 }

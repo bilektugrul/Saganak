@@ -11309,6 +11309,11 @@ msgid "Done sharing: { $a1 }"
 msgstr "Paylaşımı bitti: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:status_external_ip"
+msgid "External IP: { $a1 }"
+msgstr "Dış IP: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_no_space"
 msgid "Disk almost full, torrent paused: { $a1 }"
 msgstr "Disk dolmak üzere, torrent duraklatıldı: { $a1 }"

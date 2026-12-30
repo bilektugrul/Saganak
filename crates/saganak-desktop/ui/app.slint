@@ -213,6 +213,8 @@ export component AppWindow inherits Window {
     in property <string> engine-line;
     in property <bool> engine-warns;
     in property <string> engine-tip;
+    in property <string> external-ip;
+    in property <string> external-ips;
     callback sort-header(int);
     in property <string> when-done-text;
     in property <[MenuEntry]> when-done-entries;
@@ -599,6 +601,8 @@ export component AppWindow inherits Window {
                 engine-line: root.engine-line;
                 engine-warns: root.engine-warns;
                 engine-tip: root.engine-tip;
+                external-ip: root.external-ip;
+                external-ips: root.external-ips;
                 limit-text: root.limit-text;
                 limit-entries: root.limit-entries;
                 set-limit(kb) => { root.set-limit(kb); }
