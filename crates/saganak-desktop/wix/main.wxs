@@ -10,7 +10,8 @@
            UpgradeCode="118c6827-548b-415d-b37f-7cf07d4f5857">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
              Description="Saganak download manager" SummaryCodepage="1252" />
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Sağanak is already installed." />
+    <!-- The old version goes last, so the shortcuts are never gone and keep their place on the desktop and taskbar. -->
+    <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Sağanak is already installed." />
     <!-- Installs the programs again even when the ones there have the same version, as two builds of one version do. -->
     <Property Id="REINSTALLMODE" Value="amus" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
@@ -63,15 +64,15 @@
     </DirectoryRef>
 
     <DirectoryRef Id="ProgramMenuFolder">
-      <Component Id="StartMenuShortcut" Guid="*">
-        <Shortcut Id="StartMenu" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" Icon="saganak.ico" />
+      <Component Id="StartMenuShortcut" Guid="*" NeverOverwrite="yes">
+        <Shortcut Id="StartMenu" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" />
         <RegistryValue Root="HKCU" Key="Software\Saganak" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="DesktopFolder">
-      <Component Id="DesktopShortcut" Guid="*">
-        <Shortcut Id="Desktop" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" Icon="saganak.ico" />
+      <Component Id="DesktopShortcut" Guid="*" NeverOverwrite="yes">
+        <Shortcut Id="Desktop" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" />
         <RegistryValue Root="HKCU" Key="Software\Saganak" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </DirectoryRef>

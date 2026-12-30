@@ -233,6 +233,8 @@ fn run(
     });
     #[cfg(windows)]
     rt.spawn_blocking(os::explorer::follow_language);
+    #[cfg(windows)]
+    std::thread::spawn(os::shortcuts::mend);
     let pipe_service = service.clone();
     let pipe_rt = rt.handle().clone();
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {

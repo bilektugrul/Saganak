@@ -20,6 +20,7 @@ pub mod network;
 pub mod power;
 pub mod proxy;
 mod registry;
+pub mod shortcuts;
 pub mod taskbar;
 pub mod trash;
 pub mod tray;
