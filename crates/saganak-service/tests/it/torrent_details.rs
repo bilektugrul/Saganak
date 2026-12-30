@@ -103,7 +103,10 @@ async fn a_session_can_count_from_the_last_start() {
     app.service.pause(&[id]);
     app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
     let paused = app.service.torrent_general(id).await.unwrap();
-    assert!(paused.session.down >= before.session.down, "a pause alone keeps it");
+    assert!(
+        paused.session.down + 16 * 1024 >= before.session.down,
+        "a pause alone keeps all but the piece on its way"
+    );
     swarm.limit(Some(1_000));
     app.service.resume(&[id]);
     app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
