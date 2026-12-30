@@ -31,6 +31,8 @@ data class LiveStats(
     val recordingMs: Long = -1,
     /** Average speed over the time spent downloading; 0 until known. */
     val average: Long = 0,
+    /** Time spent downloading over every session. */
+    val activeMs: Long = 0,
     /** A stream's connections, one per place in its pool. */
     val streamConnections: List<StreamConnection> = emptyList(),
     /** Each track's segments: done and total. */

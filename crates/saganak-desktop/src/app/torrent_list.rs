@@ -14,6 +14,7 @@ use saganak_torrent::status::{EngineStatus, StartError};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::{ListState, Presenter, later};
+use crate::detail::up_to_date;
 use crate::list::columns::{self, Facts};
 use crate::list::torrent_filters::{self, Hosts, TorrentFilter};
 use crate::list::{Figures, Formats};
@@ -115,11 +116,12 @@ pub fn fill(row: &mut DownloadRow, d: &Download, s: &ListState, f: &Formats<'_>)
             .map_or_default(|r| columns::ratio(r, f.decimal).into());
     }
     if !s.extra.columns.is_empty() {
+        let d = up_to_date(d, s.live.get(&d.id));
         let texts: Vec<SharedString> = s
             .extra
             .columns
             .iter()
-            .map(|c| columns::text(*c, d, &x, f).into())
+            .map(|c| columns::text(*c, &d, &x, f).into())
             .collect();
         row.extras = ModelRc::new(VecModel::from(texts));
     }

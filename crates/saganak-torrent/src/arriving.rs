@@ -3,23 +3,10 @@
 use std::collections::BTreeSet;
 
 const CHUNK: u64 = 16 * 1024;
-/// The most librqbit asks one peer for at a time.
-const WINDOW: u64 = 128 * CHUNK;
 
-#[derive(Debug, Default)]
-pub(crate) struct Arriving {
-    /// Came but was thrown away: another peer was faster, or the piece was damaged.
-    wasted: u64,
-}
-
-impl Arriving {
-    /// `fetched` and `checked` count from when the torrent last started; `missing` is what the wanted files lack.
-    pub(crate) fn count(&mut self, (fetched, checked): (u64, u64), piece: u64, peers: u32, missing: u64) -> u64 {
-        let unchecked = fetched.saturating_sub(checked);
-        let most = (piece + WINDOW) * u64::from(peers.max(1));
-        self.wasted = self.wasted.min(unchecked).max(unchecked.saturating_sub(most));
-        (unchecked - self.wasted).min(missing.saturating_sub(CHUNK))
-    }
+/// `unfinished` is what the pieces still coming hold on disk; `missing` is what the wanted files lack.
+pub(crate) fn arriving(unfinished: u64, missing: u64) -> u64 {
+    unfinished.min(missing.saturating_sub(CHUNK))
 }
 
 /// Adds what is arriving to the file it belongs to, which is only known when a single wanted file isn't complete.
@@ -42,25 +29,10 @@ mod tests {
     const MB: u64 = 1024 * 1024;
 
     #[test]
-    fn unfinished_pieces_count_until_they_are_checked() {
-        let mut a = Arriving::default();
-        assert_eq!(a.count((3 * MB, 0), 4 * MB, 1, 100 * MB), 3 * MB);
-        assert_eq!(a.count((5 * MB, 4 * MB), 4 * MB, 1, 96 * MB), MB);
-        assert_eq!(a.count((0, 0), 4 * MB, 1, 96 * MB), 0, "paused and resumed");
-    }
-
-    #[test]
-    fn what_was_thrown_away_stops_counting() {
-        let mut a = Arriving::default();
-        assert_eq!(a.count((20 * MB, 0), 4 * MB, 1, 100 * MB), 6 * MB);
-        assert_eq!(a.count((21 * MB, 4 * MB), 4 * MB, 1, 96 * MB), 3 * MB);
-    }
-
-    #[test]
     fn it_never_looks_complete_before_it_is() {
-        let mut a = Arriving::default();
-        assert_eq!(a.count((3 * MB, 0), 4 * MB, 9, 2 * MB), 2 * MB - CHUNK);
-        assert_eq!(a.count((3 * MB, 0), 4 * MB, 9, 0), 0);
+        assert_eq!(arriving(3 * MB, 100 * MB), 3 * MB);
+        assert_eq!(arriving(3 * MB, 2 * MB), 2 * MB - CHUNK);
+        assert_eq!(arriving(3 * MB, 0), 0);
     }
 
     #[test]

@@ -233,6 +233,7 @@ fun FfiLive.toLive() = LiveStats(
     merge = merge?.toMerge(),
     recordingMs = recordingMs,
     average = average,
+    activeMs = activeMs,
     streamConnections = streamConnections.map { it.toConnection() },
     trackParts = trackParts.map { it.done to it.segments },
     sources = sources.toSources(),
