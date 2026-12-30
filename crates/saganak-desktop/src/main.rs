@@ -215,6 +215,8 @@ fn run(
     rt.spawn(async {
         capabilities::detect().await;
     });
+    #[cfg(windows)]
+    std::thread::spawn(os::shortcuts::mend);
     let pipe_service = service.clone();
     let pipe_rt = rt.handle().clone();
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
