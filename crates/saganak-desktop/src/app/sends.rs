@@ -339,7 +339,7 @@ impl Presenter {
         } else if x.is_over() {
             self.show_send_folder(id);
         } else {
-            self.service.cancel_sent(id);
+            self.service.stop_sent(id);
         }
     }
 
@@ -351,7 +351,7 @@ impl Presenter {
             "resume" => self.resume_sends(&[id]),
             "again" => self.repeat_sends(&[id]),
             "stop" => {
-                self.service.cancel_sent(id);
+                self.service.stop_sent(id);
             }
             "delete" => self.delete_later(vec![entry_id(id)]),
             _ => {}
