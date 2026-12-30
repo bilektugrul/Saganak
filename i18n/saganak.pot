@@ -5373,11 +5373,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Adds \"Send to a device with Sağanak\" in Explorer. In Windows 11 it is under \"Show more options\"."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Remote"
 msgid "Sending limit (KB/s)"
 msgstr ""
 
@@ -6617,6 +6612,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
 msgid "Files between your devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Adds \"Send to a device with Sağanak\" in Explorer. In Windows 11 it is under \"Show more options\"."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
