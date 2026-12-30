@@ -691,7 +691,6 @@ fn render_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
             row
         })
         .collect();
-    app.set_section(0);
     app.set_rows(ModelRc::new(VecModel::from(ui)));
     save(window, "list-torrent-states.png", 1180, 1000);
     render_list_extras(app, window);

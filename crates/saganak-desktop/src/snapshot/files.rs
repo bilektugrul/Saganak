@@ -152,7 +152,6 @@ fn show_sent(app: &AppWindow, sends: &[Sending]) {
     let counts = crate::list::counts(sends.iter().map(|x| &x.entry), &BTreeSet::new());
     app.set_rows(ModelRc::new(VecModel::from(rows)));
     crate::app::sidebar::paint_counts(app, &counts, &counts, 0, &[], None);
-    app.set_section(0);
 }
 
 #[test]

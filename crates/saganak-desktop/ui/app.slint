@@ -73,15 +73,9 @@ export component AppWindow inherits Window {
     init => { MenuKeys.window-height = root.height; }
     changed height => { MenuKeys.window-height = root.height; }
     changed system-dark => { root.system-theme-changed(); }
-    // 0 downloads; the others have windows of their own now.
-    in-out property <int> section: 0;
     /// Opens the settings at this category, or where they were left for -1.
     callback settings-asked(int);
     callback share-asked();
-    changed section => {
-        root.restore-focus();
-        root.layout-changed();
-    }
     // The closed dialog had the focus and is removed after this runs, so the focus comes back a frame later.
     changed modal-open => {
         if (!root.modal-open) {
@@ -299,16 +293,9 @@ export component AppWindow inherits Window {
     callback pause-confirmed();
     callback dialog-dismissed();
 
-    /// Gives the focus back to the page: the list where there is one.
+    /// Gives the focus back to the list where there is one.
     public function restore-focus() {
-        if (root.section == 0 && root.rows.length > 0) { pane.focus-list(); } else { keys.focus(); }
-    }
-
-    /// The mouse's back button: goes back to the downloads.
-    public function go-back() {
-        if (root.section != 0) {
-            root.section = 0;
-        }
+        if (root.rows.length > 0) { pane.focus-list(); } else { keys.focus(); }
     }
 
     public function focus-search() {
@@ -321,11 +308,6 @@ export component AppWindow inherits Window {
         root.restore-focus();
     }
 
-    /// Shows a filter of the sidebar, from whichever page.
-    function show-list() {
-        if (root.section != 0) { root.section = 0; }
-    }
-
     public function open-delete(count: int, mode: int) {
         root.delete-mode = mode;
         root.delete-count = count;
@@ -335,8 +317,7 @@ export component AppWindow inherits Window {
         || root.limiting || root.checking || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm
         || DiagnoseState.open || ExtensionState.open || ShareAskState.open
-        || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.quit-sending > 0 || root.firewall-ask || root.links-ask;
-    property <bool> section-modal: StreamState.confirm-merge;
+        || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || StreamState.confirm-merge || root.quit-confirm > 0 || root.quit-sharing > 0 || root.quit-sending > 0 || root.firewall-ask || root.links-ask;
 
     forward-focus: keys;
     keys := FocusScope {
@@ -344,7 +325,7 @@ export component AppWindow inherits Window {
             if (root.modal-open) { return reject; }
             if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "e" || e.text == "E")) {
-                if (root.section == 0) { commands.focus-search(); }
+                commands.focus-search();
                 return accept;
             }
             if (e.modifiers.alt && e.modifiers.shift && e.text.to-lowercase() == "p") {
@@ -367,7 +348,6 @@ export component AppWindow inherits Window {
                 if (e.modifiers.shift && k == "p") { root.window-key("pause-all"); return accept; }
                 if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
             }
-            if (root.section != 0) { return reject; }
             if (e.modifiers.alt && !e.modifiers.control && (e.text == Key.UpArrow || e.text == Key.DownArrow)) {
                 root.list-key(e.text == Key.UpArrow ? "order-up" : "order-down");
                 return accept;
@@ -397,7 +377,6 @@ export component AppWindow inherits Window {
                 width: root.side-width;
                 height: parent.height - status.height;
                 narrow: root.narrow;
-                section: root.section;
                 requests: RequestsState.count;
                 status-filter: root.status-filter;
                 category-filter: root.category-filter;
@@ -415,13 +394,13 @@ export component AppWindow inherits Window {
                 open-window(name) => { root.window-key(name); }
                 open-settings => { root.settings-asked(-1); }
                 open-share => { root.share-asked(); }
-                set-status(s) => { root.show-list(); root.set-status(s); }
-                set-category(c) => { root.show-list(); root.set-category(c); }
-                set-queue(q) => { root.show-list(); root.set-queue-filter(q); }
-                set-torrent-filter(k) => { root.show-list(); root.set-torrent-filter(k); }
+                set-status(s) => { root.set-status(s); }
+                set-category(c) => { root.set-category(c); }
+                set-queue(q) => { root.set-queue-filter(q); }
+                set-torrent-filter(k) => { root.set-torrent-filter(k); }
                 between-filter: root.between-filter;
                 between-counts: root.between-counts;
-                set-between(i) => { root.show-list(); root.set-between(i); }
+                set-between(i) => { root.set-between(i); }
                 drop-on-queue(q) => { root.move-to-queue(q); }
                 filter-picked(id) => { root.filter-picked(id); }
             }
@@ -432,7 +411,6 @@ export component AppWindow inherits Window {
                 height: parent.height - status.height;
                 background: Theme.surface;
             area := Rectangle {
-                visible: root.section == 0;
                 width: parent.width;
                 height: parent.height;
                 property <length> room: self.height - commands.height;
@@ -608,8 +586,8 @@ export component AppWindow inherits Window {
             status := StatusBar {
                 y: parent.height - self.height;
                 width: parent.width;
-                count: root.section == 0 && root.selected-count > 0 ? @tr("{} selected", root.selected-count) + " · " + root.selected-size
-                    : root.section == 0 && root.status-filter == 5 && root.deleted-count > 0
+                count: root.selected-count > 0 ? @tr("{} selected", root.selected-count) + " · " + root.selected-size
+                    : root.status-filter == 5 && root.deleted-count > 0
                         ? @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count)
                     : root.status-count;
                 running: root.status-active;
@@ -631,7 +609,7 @@ export component AppWindow inherits Window {
     }
 
     LogMenu { }
-    if root.section == 0: StreamDialogs { }
+    StreamDialogs { }
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
     if ShareAskState.open: ShareAskDialog { }
@@ -865,10 +843,9 @@ export component AppWindow inherits Window {
         }
     }
     if root.snack-shown: Snackbar {
-        property <length> span: root.section == 0 ? pane.width : parent.width - root.side-width;
-        x: Locale.at(root.side-width + (self.span - self.width) / 2, self.width, parent.width);
-        y: (root.section == 0 ? pane.y + pane.height : parent.height - 26px) - self.height - 16px;
-        width: min(560px, self.span - 32px);
+        x: Locale.at(root.side-width + (pane.width - self.width) / 2, self.width, parent.width);
+        y: pane.y + pane.height - self.height - 16px;
+        width: min(560px, pane.width - 32px);
         text: root.snack-text;
         action: root.snack-action;
         action-clicked => { root.snack-clicked(); }

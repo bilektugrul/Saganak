@@ -521,7 +521,7 @@ fn the_add_window_answers_keys() {
 }
 
 #[test]
-fn shortcuts_reach_their_section() {
+fn shortcuts_do_what_they_should() {
     let (window, app) = open_dark();
     check_root_keys(&app, &window);
 }
@@ -1066,7 +1066,6 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         tr,
     );
     let present: Vec<i32> = app.get_categories_present().iter().collect();
-    app.set_section(0);
     app.set_selected_count(0);
     app.set_selected_id(-1);
     app.set_summary(SelectionSummary::default());
@@ -1417,7 +1416,6 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_scheduling(false);
     add.set_drop_hover(true);
     save(&add_surface, "add-drop.png", 640, 500);
-    app.set_section(0);
     app.set_drop_hover(true);
     save(window, "drop-overlay.png", 1180, 760);
     app.set_drop_hover(false);
@@ -1444,7 +1442,6 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "layout-no-details.png", 1180, 760);
     app.invoke_open_details(-1);
     assert!(app.get_details_open());
-    check_back_button(app, window);
     check_detail_tabs(app, window);
     let mut compact = Settings {
         density: ListDensity::Compact,
@@ -1594,18 +1591,6 @@ fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
         "a double click puts it back"
     );
     app.on_layout_changed(|| {});
-}
-
-/// The mouse's back button leaves the other sections and does nothing in the downloads.
-fn check_back_button(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(4);
-    settle(window, 50);
-    app.invoke_go_back();
-    assert_eq!(app.get_section(), 0);
-    app.invoke_go_back();
-    settle(window, 50);
-    assert_eq!(app.get_section(), 0);
-    assert!(app.get_details_open());
 }
 
 /// The offers are thin bars over the whole list, above its titles.
@@ -1934,7 +1919,6 @@ fn hover(window: &MinimalSoftwareWindow, x: f32, y: f32) {
 
 /// Resting the mouse on an icon button names what it does.
 fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    app.set_section(0);
     app.set_selected_id(-1);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 100);
@@ -2239,7 +2223,7 @@ pub(super) fn chord(window: &MinimalSoftwareWindow, mods: &[slint::platform::Key
     settle(window, 50);
 }
 
-/// The window's shortcuts reach only the section they act on, and none while a dialog is open.
+/// The window's shortcuts do what they should, and none does while a dialog is open.
 fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let calls = Rc::new(std::cell::RefCell::new(Vec::<&str>::new()));
@@ -2264,13 +2248,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&asked);
     app.on_settings_asked(move |c| log.borrow_mut().push(c));
     app.set_selected_count(1);
-    app.set_section(4);
-    settle(window, 50);
-    app.invoke_restore_focus();
-    chord(window, &[Key::Control], "a");
-    press(window, Key::Delete);
-    assert!(calls.borrow().is_empty(), "requests: {:?}", calls.borrow());
-    app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
     chord(window, &[Key::Control], "a");
@@ -2289,15 +2266,13 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "2");
     assert_eq!(*calls.borrow(), ["show-stats"], "Ctrl+2 opens Statistics");
     calls.borrow_mut().clear();
-    app.set_section(4);
-    settle(window, 50);
     chord(window, &[Key::Control], ",");
     chord(window, &[Key::Control], "4");
     // The last entry of the sidebar, over the status bar.
     click(window, 100.0, 714.0, 1);
     assert_eq!(
-        (asked.borrow().as_slice(), app.get_section()),
-        ([-1, -1, -1].as_slice(), 4),
+        *asked.borrow(),
+        [-1, -1, -1],
         "the settings open in their own window, where they were left"
     );
     app.invoke_restore_focus();
@@ -2305,7 +2280,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "o");
     assert_eq!(*calls.borrow(), ["zoom-in", "open-torrent"]);
     calls.borrow_mut().clear();
-    app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
     let moves = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));

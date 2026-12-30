@@ -6,7 +6,7 @@ use std::rc::Rc;
 use saganak_domain::settings::{ListColumn, ListDensity, Settings};
 use saganak_store::Database;
 use serde::{Deserialize, Serialize};
-use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
+use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Global};
 
@@ -200,8 +200,7 @@ pub struct Layout {
     pub details_height: f32,
     pub details_width: f32,
     pub details_right: bool,
-    /// The section, status filter and category filter shown when the app was closed.
-    pub section: i32,
+    /// The status filter and category filter shown when the app was closed.
     pub status_filter: i32,
     pub category_filter: i32,
     /// The folded groups of the sidebar, one bit each from the top.
@@ -215,7 +214,6 @@ impl Default for Layout {
             details_height: 236.0,
             details_width: 420.0,
             details_right: false,
-            section: 0,
             status_filter: 0,
             category_filter: -1,
             closed_groups: 0,
@@ -308,7 +306,6 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
             details_height: w.get_details_height(),
             details_width: w.get_details_width(),
             details_right: w.get_details_right(),
-            section: w.get_section(),
             status_filter: w.get_status_filter(),
             category_filter: w.get_category_filter(),
             closed_groups: closed_groups(&w),
@@ -354,23 +351,11 @@ pub const fn shows_again(event: &WindowEvent) -> bool {
     )
 }
 
-/// Follows the main window, and sends the mouse's back button to it, which Slint's own pointer events don't reach past
-/// a button.
+/// Follows the main window.
 pub fn watch_main(window: &crate::AppWindow) {
-    let weak = window.as_weak();
-    watch(window, move |event| {
+    watch(window, |event| {
         if shows_again(event) {
             crate::app::later(|p| p.come_back());
-        }
-        if let WindowEvent::MouseInput {
-            state: ElementState::Pressed,
-            button: MouseButton::Back,
-            ..
-        } = event
-            && let Some(w) = weak.upgrade()
-        {
-            w.invoke_go_back();
-            return true;
         }
         false
     });
@@ -425,7 +410,7 @@ mod tests {
         assert_eq!(l, Layout::default());
         assert!(l.details_open);
         let old: Layout = serde_json::from_str(r#"{"list_width":512.0,"details_open":false,"section":3}"#).unwrap();
-        assert_eq!((old.details_open, old.section, old.closed_groups), (false, 3, 0));
+        assert_eq!((old.details_open, old.closed_groups), (false, 0));
         assert_eq!(old.details_height.to_bits(), 236_f32.to_bits());
     }
 
