@@ -5209,6 +5209,16 @@ msgstr "Eşleştirilmiş cihazlarınızın gönderdiği dosyalar, yer varsa soru
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
+msgid "Show in the right-click menu of files"
+msgstr "Dosyaların sağ tık menüsünde göster"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Adds \"Send to a device with Sağanak\" in Explorer. In Windows 11 it is under \"Show more options\"."
+msgstr "Gezgin'e \"Sağanak ile cihaza gönder\" ekler. Windows 11'de \"Diğer seçenekleri göster\" altındadır."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
 msgid "Sending limit (KB/s)"
 msgstr "Gönderme sınırı (KB/s)"
 

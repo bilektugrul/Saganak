@@ -13,6 +13,9 @@ pub struct Facts {
     pub adapter_names: Vec<String>,
     pub autostart: bool,
     pub firefox_linked: bool,
+    /// Explorer's right-click menu sends files.
+    #[cfg(windows)]
+    pub explorer_entry: bool,
 }
 
 /// Whether torrents and magnet links open with Sağanak, and whether another app was picked in Windows.
@@ -36,6 +39,8 @@ fn read() -> Facts {
         adapter_names: crate::os::proxy::adapter_names(),
         autostart: crate::os::autostart::enabled(),
         firefox_linked: crate::os::firefox::registered(&saganak_ipc::data_dir()),
+        #[cfg(windows)]
+        explorer_entry: crate::os::explorer::shown(),
     }
 }
 
