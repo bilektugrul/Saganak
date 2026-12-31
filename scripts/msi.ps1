@@ -45,7 +45,6 @@ $row = $view.Fetch()
 $env:SAGANAK_PRODUCT = $row.StringData(1)
 $null = $view.Close()
 foreach ($object in $row, $view, $database, $installer) { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($object) }
-# On its own, or it would be built with the app's renderer too.
 cargo build --profile $profileName @cross -p saganak-setup
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Copy-Item "$output\saganak-setup.exe" "target\Saganak-Setup-$file.exe" -Force
