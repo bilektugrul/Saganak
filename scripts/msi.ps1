@@ -29,7 +29,7 @@ $wix = if ($env:WIX_BIN) { $env:WIX_BIN } else { Split-Path (Get-Command candle.
 $obj = Join-Path $root 'target\wix'
 New-Item -ItemType Directory -Force $obj | Out-Null
 & "$wix\candle.exe" -nologo -arch ($Arch -replace 'x86_64', 'x64') "-dVersion=$version" "-dBinDir=$output" $marks `
-    "-dAssets=$root\crates\saganak-desktop\assets" -out "$obj\main.wixobj" crates\saganak-desktop\wix\main.wxs
+    "-dAssets=$root\crates\saganak-desktop\assets" "-dPictures=$root\crates\saganak-desktop\wix" -out "$obj\main.wixobj" crates\saganak-desktop\wix\main.wxs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$wix\light.exe" -nologo -sval -ext WixUIExtension -cultures:en-us -loc crates\saganak-desktop\wix\en-us.wxl `
     -out "target\$file.msi" "$obj\main.wixobj"

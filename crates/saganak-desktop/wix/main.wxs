@@ -27,6 +27,8 @@
     <!-- Asks for the folder, without the page for a licence. -->
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
     <UIRef Id="WixUI_InstallDir" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Pictures)\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Pictures)\banner.bmp" />
     <UI>
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2">NOT Installed</Publish>
       <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">1</Publish>
