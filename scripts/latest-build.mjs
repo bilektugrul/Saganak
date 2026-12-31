@@ -99,7 +99,7 @@ function main() {
   if (!git("show", `${sha}:crates/saganak-domain/src/settings.rs`).includes("enum UpdateChannel")) return say("This commit doesn't have the release channel yet.");
   const finished = release(`v${version}`);
   if (!finished || finished.draft || finished.prerelease) return say(`Version ${version} isn't released yet, so its builds can't be offered.`);
-  const where = { sha, repo, branch: BRANCH };
+  const where = { sha, repo };
   if (NEEDS_CHECKS && !testsPassed(where)) return say("No full Checks run of this commit has passed.");
 
   const changes = changesUntil(build);

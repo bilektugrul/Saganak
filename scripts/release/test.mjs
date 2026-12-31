@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { MACOS, PACKAGES, compare, draftOf, isThere, isWhole, progress } from "./rules.mjs";
 
-const where = { sha: "94ae9eb4b674b177421def06219d6b7a133cda39", repo: "bilektugrul/Saganak", branch: "master" };
+const where = { sha: "94ae9eb4b674b177421def06219d6b7a133cda39", repo: "bilektugrul/Saganak" };
 const run = (changes) => ({
   id: 1,
   event: "workflow_dispatch",

@@ -5,7 +5,7 @@ import { SYSTEMS, certificates, checksPassed, decide, filesOf, finishedChecks, s
 import { publish, published, sha256 } from "./publish.mjs";
 
 const sha = "d55df5d0123456789abcdef0123456789abcdef0";
-const where = { sha, repo: "bilektugrul/Saganak", branch: "master" };
+const where = { sha, repo: "bilektugrul/Saganak" };
 const run = (changes) => ({
   id: 1,
   event: "workflow_dispatch",
@@ -36,9 +36,9 @@ assert.deepEqual(finishedChecks(checks, where).map((r) => r.id), [1, 4]);
 
 // Runs with a package
 assert.equal(usableRun(run(), where), true);
+assert.equal(usableRun(run({ head_branch: "other" }), where), true, "tested before it came to master");
 for (const changes of [
   { event: "release" },
-  { head_branch: "other" },
   { head_repository: { full_name: "someone/Saganak" } },
   { head_repository: null },
   { head_sha: "0".repeat(40) },

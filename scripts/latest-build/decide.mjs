@@ -24,9 +24,8 @@ export const SYSTEMS = {
   android: { workflow: "android.yml", files: [[/^Saganak-dev-([0-9a-f]{7,40})-arm64-v8a\.apk$/, "arm64-v8a"]] },
 };
 
-/** Whether a person started the run here, for this commit of the branch; a fork's branch can have the same name. */
-export const isOurs = (run, { sha, repo, branch }) =>
-  run.event === "workflow_dispatch" && run.head_branch === branch && run.head_sha === sha && run.head_repository?.full_name === repo;
+/** Whether a person started the run here, for this commit. On which branch doesn't matter: the same commit is the same code. */
+export const isOurs = (run, { sha, repo }) => run.event === "workflow_dispatch" && run.head_sha === sha && run.head_repository?.full_name === repo;
 
 export const usableRun = (run, where) => isOurs(run, where) && run.conclusion === "success";
 
