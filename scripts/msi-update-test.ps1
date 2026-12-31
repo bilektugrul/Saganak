@@ -1,12 +1,13 @@
 # Installs the latest release, updates it with the MSI in target, then with a copy of that under another product code,
 # and checks that the second update leaves the shortcuts alone and that the data goes into the app's folder. Then
-# installs it into another folder and uninstalls it, once keeping the data and once deleting it. Leaves pictures of the
-# windows in target\pictures. Changes the user's installed Sağanak: only for GitHub's machines.
+# installs it into another folder and uninstalls it, once keeping the data and once deleting it, and uses the setup
+# program for a new install, an update and the same version again. Leaves pictures of the windows in target\pictures. Changes the user's installed Sağanak: only for GitHub's machines.
 param([switch]$OnlyCopy)
 $ErrorActionPreference = 'Stop'
 if (-not $OnlyCopy -and -not $env:GITHUB_ACTIONS) { throw 'Only for GitHub Actions' }
 $root = Split-Path $PSScriptRoot -Parent
 $new = @(Get-Item "$root\target\Saganak-*.msi")[0].FullName
+$program = "$root\target\$(Split-Path $new -Leaf)" -replace '\\Saganak-([^\\]+)\.msi$', '\Saganak-Setup-$1.exe'
 $again = "$root\target\again.msi"
 $installer = New-Object -ComObject WindowsInstaller.Installer
 
@@ -100,29 +101,83 @@ function Show-Installer($msi, $name) {
     $setup.WaitForExit()
 }
 
-function Uninstall-App($keys, $name) {
-    $setup = Start-Process msiexec -ArgumentList '/x', $installed, '/qb!-', '/l*v', "`"$root\target\uninstall.log`"" -PassThru
-    $asking = $null
-    foreach ($try in 1..60) {
-        $asking = Get-Process Saganak -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }
-        if ($asking) { break }
-        Start-Sleep 1
+$entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Saganak'
+
+function Wait-For($what, $seconds, $test) {
+    foreach ($try in 1..($seconds * 4)) {
+        $found = & $test
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 250
     }
-    if (-not $asking) { Get-Content "$root\target\uninstall.log" -Tail 60; throw 'Nothing was asked' }
-    Start-Sleep 2
-    $null = $shell.AppActivate($asking.Id)
+    Save-Screen 'stuck'
+    Copy-Item "$env:TEMP\Saganak-*.log" "$root\target"
+    throw "Waited $seconds seconds for $what"
+}
+
+function Send-Keys($keys) {
     foreach ($key in $keys) {
         [Windows.Forms.SendKeys]::SendWait($key)
         Start-Sleep -Milliseconds 300
     }
-    Save-Screen $name
-    if ($keys) { [Windows.Forms.SendKeys]::SendWait('{TAB}{ENTER}') } else { $null = $asking.CloseMainWindow() }
-    if (-not $setup.WaitForExit(90000)) { Save-Screen "$name-stuck"; throw 'The uninstall did not end' }
-    if ($setup.ExitCode -ne 0) { throw "The uninstall ended with $($setup.ExitCode)" }
+}
+
+# As Windows does it from the list of installed apps.
+function Uninstall-App($keys, $name) {
+    $listed = Get-ItemProperty $entry
+    "$($listed.DisplayName) $($listed.DisplayVersion), $($listed.EstimatedSize) KB: $($listed.UninstallString)"
+    if ($listed.UninstallString -ne "`"$exe`" --uninstall") { throw 'The entry starts something else' }
+    Start-Process $exe -ArgumentList '--uninstall'
+    $asking = Wait-For 'the uninstall window' 60 {
+        Get-Process Saganak -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like '*Saganak-uninstall-*' }
+    }
+    $copy = Split-Path $asking.Path
+    Start-Sleep 2
+    $null = $shell.AppActivate($asking.Id)
+    Send-Keys $keys
+    Save-Screen "$name-1"
+    Send-Keys '{TAB}', '{TAB}', '{ENTER}'
+    Start-Sleep -Milliseconds 700
+    Save-Screen "$name-2"
+    $null = Wait-For 'the end of the uninstall' 90 { -not (Test-Path $entry) -and -not (Test-Path $exe) }
+    Start-Sleep 3
+    Save-Screen "$name-3"
+    $null = $shell.AppActivate($asking.Id)
+    Send-Keys '{ENTER}'
+    if (-not $asking.WaitForExit(15000)) { Save-Screen "$name-stuck"; throw 'The window did not close' }
+    $null = Wait-For 'the copy to go' 20 { -not (Test-Path $copy) }
+    if (@($installer.RelatedProducts('{118c6827-548b-415d-b37f-7cf07d4f5857}')).Count) { throw 'It is still installed' }
     foreach ($path in @($exe) + $links) { if (Test-Path $path) { throw "$path is still there" } }
     foreach ($key in 'Software\Classes\CLSID\{4F131E27-CA75-464B-A8CD-D09CA2E26532}', 'Software\Mozilla\NativeMessagingHosts\dev.saganak') {
         if (Test-Path "HKCU:\$key") { throw "$key is still there" }
     }
+}
+
+# Goes through the setup program: $keys on its first page, then Enter there and on its last one.
+function Use-Setup($name, $keys = @()) {
+    $setup = Start-Process $program -PassThru
+    $null = Wait-For 'the setup window' 60 { $setup.Refresh(); $setup.MainWindowHandle -ne 0 }
+    Start-Sleep 2
+    $null = $shell.AppActivate($setup.Id)
+    Send-Keys $keys
+    Save-Screen "$name-1"
+    $since = Get-Date
+    Send-Keys '{ENTER}'
+    foreach ($shot in 2..4) { Start-Sleep -Milliseconds 600; Save-Screen "$name-$shot" }
+    $null = Wait-For 'the end of the setup' 120 {
+        $log = Get-Item "$env:TEMP\Saganak-setup.log" -ErrorAction SilentlyContinue
+        $log -and $log.LastWriteTime -gt $since -and -not (Test-Path "$env:TEMP\Saganak-setup-$($setup.Id)")
+    }
+    Start-Sleep 3
+    Save-Screen "$name-5"
+    if (-not (Test-Path $exe)) { throw 'The setup installed nothing' }
+    $null = $shell.AppActivate($setup.Id)
+    Send-Keys '{ENTER}'
+    if (-not $setup.WaitForExit(15000)) { Save-Screen "$name-stuck"; throw 'The setup did not close' }
+    # The box to open the app was left ticked.
+    $null = Wait-For 'the app' 30 { Get-Process Saganak -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } }
+    $codes = @($installer.RelatedProducts('{118c6827-548b-415d-b37f-7cf07d4f5857}'))
+    if ($codes.Count -ne 1) { throw "$($codes.Count) versions are installed" }
+    $script:installed = $codes[0]
 }
 
 function Get-Marks {
@@ -178,7 +233,7 @@ Show-Installer $fourth 'update'
 Install-Msi $fourth
 'An update stayed in that folder'
 
-Uninstall-App @() 'uninstall-kept'
+Uninstall-App @('{TAB}', '{TAB}', '{TAB}', '{TAB}') 'uninstall-kept'
 if (-not (Test-Path "$folder\UserData\saganak.db")) { throw 'The data was deleted without a word' }
 'The data was kept'
 
@@ -194,3 +249,34 @@ foreach ($path in $folder, $earlier) {
 }
 if (Get-ItemProperty HKCU:\Software\Saganak -Name DataDir -ErrorAction SilentlyContinue) { throw 'The data folder is still named' }
 'Nothing was left'
+
+$desktop = $links[0]
+# Past the folder and its button, then on to Install: no shortcut on the desktop, but a start with Windows.
+Use-Setup 'setup-new' @('{TAB}', '{TAB}', '{TAB}', ' ', '{TAB}', ' ', '{TAB}')
+if (Test-Path $desktop) { throw 'The shortcut nobody wanted is there' }
+if (-not (Test-Path $links[1])) { throw 'The start menu has no shortcut' }
+$run = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run)."Sa$([char]0x11F)anak"
+if ($run -ne "`"$exe`" --background") { throw "Windows starts $run" }
+'The setup installed it, without a shortcut on the desktop'
+
+$first = $installed
+$open = Get-Process Saganak | Where-Object { $_.Path -eq $exe }
+Use-Setup 'setup-same'
+if ($installed -ne $first) { throw 'The same version became another product' }
+if (-not $open.HasExited) { throw 'The setup left the old copy running' }
+'The same version was installed again'
+
+Get-Process Saganak | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+Start-Sleep 2
+$other = "$root\target\other.msi"
+New-Update $new $other
+$setup = Start-Process msiexec -ArgumentList '/i', "`"$other`"", '/qn' -Wait -PassThru
+if ($setup.ExitCode -ne 0) { throw "The update ended with $($setup.ExitCode)" }
+if (Test-Path $desktop) { throw 'An update brought the shortcut back' }
+Start-Process $exe
+Start-Sleep 8
+Use-Setup 'setup-update'
+if ($installed -ne $first) { throw 'The setup did not replace the other build' }
+if (Test-Path $desktop) { throw 'The setup brought the shortcut back in an update' }
+if (-not (Test-Path "$folder\UserData\saganak.db")) { throw 'The data is gone' }
+'The setup updated a running Saganak'
