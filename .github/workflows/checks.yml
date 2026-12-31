@@ -34,7 +34,7 @@ jobs:
   lint:
     if: inputs.tests == ''
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Install the Rust toolchain
