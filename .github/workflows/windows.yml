@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
       update:
-        description: Try updating from the latest release and check that the shortcuts stay as they are
+        description: Try updating from the latest release, another folder and uninstalling
         type: boolean
         default: false
   release:
@@ -61,7 +61,7 @@ jobs:
     needs: windows
     if: inputs.update
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -73,6 +73,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/msi-update-test.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-pictures
+          path: |
+            target/pictures/*.png
+            target/*.log
 
   starts:
     needs: windows

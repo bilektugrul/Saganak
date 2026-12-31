@@ -11,6 +11,7 @@ mod requests;
 mod showcase;
 mod spoken;
 mod torrent;
+mod uninstall;
 mod update;
 
 use std::collections::BTreeSet;
