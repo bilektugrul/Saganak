@@ -59,6 +59,29 @@ async fn exchange(stream: impl AsyncRead + AsyncWrite + Unpin, message: &Message
     serde_json::from_str(reply.trim()).map_err(|e| io::Error::new(io::ErrorKind::BrokenPipe, e))
 }
 
+/// Has the copy running with `data` quit and waits until it is gone; false when it stays.
+#[cfg(windows)]
+pub fn quit_running(data: &Path) -> bool {
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+        return false;
+    };
+    let pipe = name(data);
+    let reply = rt.block_on(send(&pipe, &Message::Quit));
+    // An older copy doesn't know the message.
+    if reply.is_ok_and(|r| r.error.is_some()) {
+        return false;
+    }
+    let _guard = rt.enter();
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while std::time::Instant::now() < until {
+        if matches!(claim(&pipe), Ok(Some(_))) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    false
+}
+
 type Handler = Arc<dyn Fn(Message) -> Reply + Send + Sync>;
 
 /// Reads one message from an accepted stream and writes its reply.

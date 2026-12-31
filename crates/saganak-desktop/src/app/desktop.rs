@@ -449,8 +449,7 @@ impl Presenter {
         let (dark, caption) = {
             let s = self.settings.borrow();
             let scheme = crate::theme::scheme(s.theme_mode, s.accent, system_dark);
-            let c = scheme.surface;
-            (scheme.dark, u32::from(c.2) << 16 | u32::from(c.1) << 8 | u32::from(c.0))
+            (scheme.dark, crate::paint::caption(&scheme))
         };
         let main = self.window().and_then(|w| crate::os::hwnd(w.window()));
         let add = self.adding.window().and_then(|w| crate::os::hwnd(w.window()));

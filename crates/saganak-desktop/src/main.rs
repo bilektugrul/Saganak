@@ -27,6 +27,7 @@ mod os;
 #[cfg(unix)]
 #[path = "unix/mod.rs"]
 mod os;
+mod paint;
 mod platform;
 mod selection;
 #[cfg(test)]

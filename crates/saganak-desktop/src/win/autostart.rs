@@ -48,11 +48,14 @@ pub fn enabled() -> bool {
 }
 
 pub fn set(on: bool) -> io::Result<()> {
+    set_for(&std::env::current_exe()?, on)
+}
+
+pub fn set_for(exe: &Path, on: bool) -> io::Result<()> {
     let key = open(KEY_SET_VALUE).ok_or_else(io::Error::last_os_error)?;
     let name = wide(VALUE);
     let status = if on {
-        let exe = std::env::current_exe()?;
-        let command = wide(&command(&exe));
+        let command = wide(&command(exe));
         let bytes = u32::try_from(command.len() * 2).unwrap_or(0);
         unsafe { RegSetValueExW(key, name.as_ptr(), 0, REG_SZ, command.as_ptr().cast(), bytes) }
     } else {

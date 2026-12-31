@@ -154,6 +154,20 @@ mod installed {
         (status == ERROR_SUCCESS && len > 0).then(|| PathBuf::from(String::from_utf16_lossy(&text[..len])))
     }
 
+    /// The folder the installer last put the app into.
+    pub fn installed_in() -> Option<PathBuf> {
+        registered("InstallDir").filter(|dir| dir.join("Saganak.exe").is_file())
+    }
+
+    /// The data folder of the app installed in `dir`.
+    pub fn data_of(dir: &std::path::Path) -> PathBuf {
+        let earlier: Vec<PathBuf> = registered(DATA)
+            .into_iter()
+            .chain([crate::platform_data_dir()])
+            .collect();
+        choose(dir.join(FOLDER), &earlier)
+    }
+
     /// The folder of this copy when it is the one the installer put there.
     pub fn install_dir() -> Option<PathBuf> {
         let own = std::env::current_exe().ok()?.parent()?.to_path_buf();
@@ -172,9 +186,7 @@ mod installed {
     }
 
     pub fn in_use(usual: PathBuf) -> PathBuf {
-        let Some(home) = home() else { return usual };
-        let earlier: Vec<PathBuf> = registered(DATA).into_iter().chain([usual]).collect();
-        choose(home, &earlier)
+        install_dir().map_or(usual, |dir| data_of(&dir))
     }
 
     /// Where the browser extension is unpacked.
@@ -192,7 +204,7 @@ mod installed {
 }
 
 #[cfg(windows)]
-pub use installed::{DATA, EXTENSION_DIR, KEY, extension_dir, home, in_use, install_dir};
+pub use installed::{DATA, EXTENSION_DIR, KEY, data_of, extension_dir, home, in_use, install_dir, installed_in};
 
 #[cfg(not(windows))]
 pub fn extension_dir(data: &Path) -> PathBuf {
