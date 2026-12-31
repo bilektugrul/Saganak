@@ -31,6 +31,7 @@ New-Item -ItemType Directory -Force $obj | Out-Null
 & "$wix\candle.exe" -nologo -arch ($Arch -replace 'x86_64', 'x64') "-dVersion=$version" "-dBinDir=$output" $marks `
     "-dAssets=$root\crates\saganak-desktop\assets" -out "$obj\main.wixobj" crates\saganak-desktop\wix\main.wxs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& "$wix\light.exe" -nologo -sval -out "target\$file.msi" "$obj\main.wixobj"
+& "$wix\light.exe" -nologo -sval -ext WixUIExtension -cultures:en-us -loc crates\saganak-desktop\wix\en-us.wxl `
+    -out "target\$file.msi" "$obj\main.wixobj"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Get-Item "target\$file.msi"

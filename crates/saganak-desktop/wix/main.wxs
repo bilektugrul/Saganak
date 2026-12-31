@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Per-user install into %LOCALAPPDATA%\Saganak. The upgrade code is the one Sağanak 0.4.0 used, so this replaces it. -->
+<!-- Per-user install, into %LOCALAPPDATA%\Saganak unless another folder is chosen; an update offers the present one. The upgrade code is the one Sağanak 0.4.0 used, so this replaces it. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <?ifdef Commit ?>
     <?define ProductName = "Sağanak (development build $(var.Commit))" ?>
@@ -18,7 +18,19 @@
     <Icon Id="saganak.ico" SourceFile="$(var.Assets)\saganak.ico" />
     <Property Id="ARPPRODUCTICON" Value="saganak.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/bilektugrul/Saganak" />
-    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Property Id="PREVIOUSDIR">
+      <RegistrySearch Id="PreviousDir" Root="HKCU" Key="Software\Saganak" Name="InstallDir" Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLDIR" Value="[PREVIOUSDIR]" After="AppSearch" Sequence="first">PREVIOUSDIR AND NOT INSTALLDIR</SetProperty>
+
+    <!-- Asks for the folder, without the page for a licence. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <UIRef Id="WixUI_InstallDir" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2">NOT Installed</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">1</Publish>
+    </UI>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
@@ -34,6 +46,14 @@
         <File Id="SaganakExe" Name="Saganak.exe" Source="$(var.BinDir)\saganak.exe" />
         <File Id="HostExe" Name="saganak-nmhost.exe" Source="$(var.BinDir)\saganak-nmhost.exe" />
         <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+      </Component>
+      <!-- The programs of an install that goes into another folder now; the app brings the data along. -->
+      <Component Id="Moved" Guid="0B7F3C52-6C0D-4C0B-9B0E-6E1D3E3B8A47">
+        <Condition><![CDATA[PREVIOUSDIR AND NOT (PREVIOUSDIR ~= INSTALLDIR)]]></Condition>
+        <RegistryValue Root="HKCU" Key="Software\Saganak" Name="Moved" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFile Id="MovedExe" Property="PREVIOUSDIR" Name="Saganak.exe" On="install" />
+        <RemoveFile Id="MovedHost" Property="PREVIOUSDIR" Name="saganak-nmhost.exe" On="install" />
+        <RemoveFolder Id="MovedDir" Property="PREVIOUSDIR" On="install" />
       </Component>
       <!-- Lists the app under "Open with" and Windows' default apps without taking anything over. -->
       <Component Id="TorrentTypes" Guid="3B5D0B52-7E0B-4C38-9B7C-5F0C1E6D2A94">
@@ -79,12 +99,19 @@
 
     <!-- Uninstalling takes back the links the user let the app open. -->
     <CustomAction Id="ForgetLinks" FileKey="SaganakExe" ExeCommand="--forget-links" Return="ignore" Execute="immediate" />
+    <!-- Asks what to delete, has the running app quit and removes the firewall rule; without a window nothing is deleted. -->
+    <CustomAction Id="AskWhatToDelete" FileKey="SaganakExe" ExeCommand="--uninstall" Return="ignore" Execute="immediate" />
+    <!-- The dot keeps the backslash at the end from taking the quote. -->
+    <CustomAction Id="FollowMove" FileKey="SaganakExe" ExeCommand="--moved &quot;[PREVIOUSDIR].&quot;" Return="ignore" Execute="immediate" />
     <InstallExecuteSequence>
+      <Custom Action="AskWhatToDelete" Before="InstallValidate"><![CDATA[REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND UILevel > 2]]></Custom>
+      <Custom Action="FollowMove" After="InstallFinalize"><![CDATA[PREVIOUSDIR AND NOT (PREVIOUSDIR ~= INSTALLDIR) AND NOT REMOVE]]></Custom>
       <Custom Action="ForgetLinks" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
     </InstallExecuteSequence>
 
     <Feature Id="Main" Level="1">
       <ComponentRef Id="App" />
+      <ComponentRef Id="Moved" />
       <ComponentRef Id="TorrentTypes" />
       <ComponentRef Id="ShareEntry" />
       <ComponentRef Id="StartMenuShortcut" />
