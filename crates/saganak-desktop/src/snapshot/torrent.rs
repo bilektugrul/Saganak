@@ -305,14 +305,20 @@ fn check_file_widths(app: &AppWindow, window: &MinimalSoftwareWindow, y: f32) {
     st.set_files(ModelRc::default());
 }
 
-/// Clicks up the table at `x` until a title answers.
+/// Clicks up the table at `x` until a title answers, and tells how far down that is.
+#[cfg(feature = "torrent")]
+fn title_line(window: &MinimalSoftwareWindow, x: f32, asked: &std::cell::Cell<i32>) -> f32 {
+    let mut y = 730.0;
+    while asked.get() < 0 && y > 410.0 {
+        y -= 10.0;
+        super::click(window, x, y, 2);
+    }
+    y
+}
+
 #[cfg(feature = "torrent")]
 fn title_at(window: &MinimalSoftwareWindow, x: f32, asked: &std::cell::Cell<i32>) -> i32 {
-    let mut y = 720.0;
-    while asked.get() < 0 && y > 400.0 {
-        super::click(window, x, y, 2);
-        y -= 10.0;
-    }
+    title_line(window, x, asked);
     asked.replace(-1)
 }
 
@@ -392,6 +398,38 @@ fn check_spoken_peers(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_peer_row(-1);
 }
 
+/// A right click on a title offers the columns; without their names the countries are told by the flags.
+#[cfg(feature = "torrent")]
+fn check_peer_columns(app: &AppWindow, window: &MinimalSoftwareWindow, titles: f32) {
+    use slint::platform::Key;
+
+    let st = crate::TorrentTabsState::get(app);
+    let picked = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = std::rc::Rc::clone(&picked);
+    let weak = app.as_weak();
+    let s = super::desktop(saganak_domain::settings::ThemeMode::Dark);
+    st.on_peer_columns_asked(move |titles, asked| {
+        log.borrow_mut().push(format!("asked {asked}"));
+        crate::app::peer_columns::fill_menu(&weak.unwrap(), &s, &titles, asked);
+    });
+    let log = std::rc::Rc::clone(&picked);
+    st.on_peer_column_picked(move |id| log.borrow_mut().push(id.into()));
+    super::right_click(window, 500.0, titles);
+    save(window, "menu-peer-columns.png", 1180, 760);
+    super::press(window, Key::DownArrow);
+    super::press(window, Key::Return);
+    assert_eq!(*picked.borrow(), ["asked 1", "earlier:1"]);
+
+    let places = st.get_peer_places();
+    st.set_peer_places(ModelRc::from([1, -1, 2, 3, 4, 5, 6, 7, 8, 0]));
+    st.set_peer_country_names(false);
+    settle(window, 50);
+    super::hover(window, 232.0, titles + 28.0);
+    save(window, "detail-torrent-peers-flags.png", 1180, 760);
+    st.set_peer_places(places);
+    st.set_peer_country_names(true);
+}
+
 #[cfg(feature = "torrent")]
 fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_net::countries::Country;
@@ -436,10 +474,17 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.on_sort_peers(move |column| seen.set(column));
     assert_eq!(title_at(window, 1127.0, &asked), 8, "what the peers were sent");
     assert_eq!(title_at(window, 266.0, &asked), 9, "the countries come first");
-    st.set_peer_countries(false);
+    let places = st.get_peer_places();
+    st.set_peer_places(ModelRc::from([0, 1, 2, 3, 4, 5, 6, 7, 8, -1]));
+    st.set_peer_first(0);
     settle(window, 50);
     assert_eq!(title_at(window, 266.0, &asked), 0, "without them the addresses do");
-    st.set_peer_countries(true);
+    st.set_peer_places(places);
+    st.set_peer_first(9);
+    settle(window, 50);
+    let titles = title_line(window, 500.0, &asked);
+    asked.set(-1);
+    check_peer_columns(app, window, titles);
     check_spoken_peers(app, window);
 
     st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());
@@ -554,12 +599,12 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let y = super::row_at(0);
     super::right_click(window, 300.0, y);
     save(window, "menu-torrent.png", 1180, 800);
-    // The fifth entry opens the torrent's own menu beside it.
+    // The fourth entry opens the torrent's own menu beside it.
     let entry = |n: f32| y + 4.0 + 28.0 * n + 14.0;
-    super::click(window, 340.0, entry(4.0), 1);
+    super::click(window, 340.0, entry(3.0), 1);
     settle(window, 50);
     save(window, "menu-torrent-more.png", 1180, 800);
-    super::click(window, 600.0, entry(4.0), 1);
+    super::click(window, 600.0, entry(3.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force"]);
 
@@ -582,20 +627,20 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
     devices.set_targets(ModelRc::new(VecModel::from(targets)));
     super::right_click(window, 300.0, y);
-    super::hover(window, 340.0, entry(5.0));
+    super::hover(window, 340.0, entry(4.0));
     save(window, "menu-send.png", 1180, 800);
     // Crossing another entry on the way keeps the submenu open.
     window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
-        position: slint::LogicalPosition::new(500.0, entry(6.0)),
+        position: slint::LogicalPosition::new(500.0, entry(5.0)),
     });
     settle(window, 50);
-    super::click(window, 600.0, entry(6.0), 1);
+    super::click(window, 600.0, entry(5.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force", "send:b"]);
     super::right_click(window, 300.0, y);
-    super::hover(window, 340.0, entry(5.0));
+    super::hover(window, 340.0, entry(4.0));
     super::hover(window, 340.0, entry(1.0));
-    super::click(window, 600.0, entry(5.0), 1);
+    super::click(window, 600.0, entry(4.0), 1);
     settle(window, 50);
     assert_eq!(
         picked.borrow().len(),
@@ -604,9 +649,9 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
     // Too little room on the right.
     super::right_click(window, 614.0, y);
-    super::hover(window, 640.0, entry(5.0));
+    super::hover(window, 640.0, entry(4.0));
     save(window, "menu-send-left.png", 1180, 800);
-    super::click(window, 500.0, entry(5.0), 1);
+    super::click(window, 500.0, entry(4.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force", "send:b", "send:a"]);
     devices.set_targets(slint::ModelRc::default());

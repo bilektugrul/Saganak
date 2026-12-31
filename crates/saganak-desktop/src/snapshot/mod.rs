@@ -853,7 +853,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            10, 34, 3, 3, 6, 6, 10, 5, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
+            10, 34, 3, 3, 6, 6, 10, 5, 8, 8, 4, 28, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -1349,7 +1349,7 @@ fn check_menu_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "menu-keys.png", 1180, 760);
     press(window, Key::DownArrow);
     press(window, Key::Return);
-    assert_eq!(*picked.borrow(), ["41 restart"], "Pause is greyed out and passed over");
+    assert_eq!(*picked.borrow(), ["41 restart"], "Pause isn't there");
     press(window, Key::Menu);
     press(window, Key::End);
     press(window, Key::UpArrow);
@@ -1402,7 +1402,7 @@ fn check_multi_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.invoke_restore_focus();
     press(window, Key::Menu);
     press(window, Key::Return);
-    assert_eq!(*picked.borrow(), ["pause"], "Resume is greyed out and passed over");
+    assert_eq!(*picked.borrow(), ["pause"], "Resume isn't there");
     press(window, Key::Menu);
     press(window, Key::DownArrow);
     assert_eq!(steps.get(), 0, "the menu has the arrows");
