@@ -125,6 +125,7 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
         proxy: index_of(&PROXIES, &s.torrent_proxy),
         session_from: index_of(&SESSIONS, &s.torrent_session_from),
         peer_countries: s.torrent_peer_countries,
+        peer_country_names: s.torrent_peer_country_names,
         share_ratio: limits
             .ratio_percent
             .map_or_else(String::new, |p| ratio_shown(p, decimal))
@@ -180,6 +181,7 @@ pub fn set_bool(s: &mut Settings, key: &str, v: bool) -> bool {
         "torrent-notify-errors" => s.torrent_notify_errors = v,
         "torrent-links-as-files" => s.torrent_links_as_files = v,
         "torrent-peer-countries" => s.torrent_peer_countries = v,
+        "torrent-peer-country-names" => s.torrent_peer_country_names = v,
         "torrent-leave-magnets" => s.torrent_leave_magnets = v,
         "torrent-ignore-slow" => s.torrent_ignore_slow = v,
         "torrent-upload-auto" => s.torrent_upload_limit = if v { None } else { Some(0) },
@@ -262,6 +264,7 @@ pub fn reset_torrents(s: &mut Settings, d: &Settings) {
     s.torrent_leave_magnets = d.torrent_leave_magnets;
     s.torrent_session_from = d.torrent_session_from;
     s.torrent_peer_countries = d.torrent_peer_countries;
+    s.torrent_peer_country_names = d.torrent_peer_country_names;
 }
 
 pub fn reset_bittorrent(s: &mut Settings, d: &Settings) {
@@ -443,8 +446,10 @@ mod tests {
         assert!(more(&s, '.').peer_countries);
         assert!(set_bool(&mut s, "torrent-peer-countries", false));
         assert!(!s.torrent_peer_countries && !more(&s, '.').peer_countries);
+        assert!(set_bool(&mut s, "torrent-peer-country-names", false));
+        assert!(!s.torrent_peer_country_names && !more(&s, '.').peer_country_names);
         reset_torrents(&mut s, &Settings::default());
-        assert!(s.torrent_peer_countries);
+        assert!(s.torrent_peer_countries && s.torrent_peer_country_names);
     }
 
     #[test]

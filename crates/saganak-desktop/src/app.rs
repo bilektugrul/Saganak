@@ -40,6 +40,7 @@ pub mod facts;
 mod language;
 pub mod network_rules;
 pub mod own_window;
+pub mod peer_columns;
 pub mod pick;
 pub use language::{load_translations, log_unread};
 pub mod logs;
@@ -387,8 +388,7 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     paint_theme(&t, &scheme, s);
     t.set_reduce_motion(crate::os::motion::reduced());
     w.set_show_map(s.show_segment_map);
-    w.global::<crate::TorrentTabsState>()
-        .set_peer_countries(s.torrent_peer_countries);
+    peer_columns::paint(w, s);
 }
 
 /// Shows the new rows, taking out and putting in only those between the ones that stay when their number changes.
@@ -1726,6 +1726,14 @@ impl Presenter {
         bind!(t, on, on_sort_trackers, |p, column: i32| p
             .sort_torrent_trackers(column));
         bind!(t, on, on_sort_peers, |p, column: i32| p.sort_torrent_peers(column));
+        bind!(
+            t,
+            on,
+            on_peer_columns_asked,
+            |p, titles: ModelRc<crate::TableColumn>, asked: i32| p.peer_columns_asked(&titles, asked)
+        );
+        bind!(t, on, on_peer_column_picked, |p, id: SharedString| p
+            .peer_column_picked(&id));
         bind!(t, on, on_pieces_room_changed, |_p| later(|p| p.redraw_pieces()));
         bind!(t, on, on_announce, |p| p.torrent_announce());
         bind!(t, on, on_edit_trackers, |p| p.torrent_edit_trackers());

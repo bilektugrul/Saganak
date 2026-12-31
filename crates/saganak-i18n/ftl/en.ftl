@@ -480,6 +480,7 @@ columns_more = More columns…
 columns_reset = Reset columns
 column_move_left = Move left
 column_move_right = Move right
+peers_country_names = Country names
 sort_newest = Newest
 sort_oldest = Oldest
 sort_name = By name

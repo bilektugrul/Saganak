@@ -265,22 +265,37 @@ export component PlainHeader inherits Rectangle {
     in property <length> content-x;
     in property <length> content-width: root.width;
     callback sort(/* column */ int);
+    /// A right click on a title, or on none.
+    callback menu(/* column, or -1 */ int, length, length);
     height: Metrics.header;
     vertical-stretch: 0;
     clip: true;
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.menu(-1, self.mouse-x, self.mouse-y); }
+        }
+    }
     strip := Rectangle {
         x: root.content-x;
         width: root.content-width;
-        for c[i] in root.columns: Rectangle {
+        for c[i] in root.columns: title := Rectangle {
             x: Locale.at(c.x, c.width, strip.width);
             width: c.width;
+            visible: c.width > 0px;
             if c.sortable: Rectangle {
                 accessible-role: button;
                 accessible-label: c.title;
                 accessible-description: c.sorted == 1 ? @tr("Sorted ascending") : c.sorted == 2 ? @tr("Sorted descending") : "";
                 accessible-action-default => { root.sort(i); }
                 background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
-                touch := TouchArea { clicked => { root.sort(i); } }
+                touch := TouchArea {
+                    clicked => { root.sort(i); }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                            root.menu(i, strip.x + title.x + self.mouse-x, self.mouse-y);
+                        }
+                    }
+                }
             }
             if c.sorted != 0: Icon {
                 property <length> title-width: min(label.preferred-width, label.width);
@@ -367,6 +382,7 @@ export component Cell inherits Rectangle {
     Rectangle {
         x: Locale.at(root.column.x, self.width, root.width);
         width: root.column.width;
+        visible: root.column.width > 0px;
         label := Text {
             x: Locale.rtl ? Table.pad : Table.pad + root.lead;
             width: max(0px, parent.width - 2 * Table.pad - root.lead);

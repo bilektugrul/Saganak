@@ -4727,6 +4727,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Show the names of the countries"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Open .torrent files and magnet links with Sağanak"
 msgstr ""
 
@@ -6156,6 +6161,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "Adds a column to the Peers tab. The country is found on this computer; nothing is sent."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Without them only the flags show; hold the mouse over one to read the name."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -11096,6 +11106,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:column_move_right"
 msgid "Move right"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:peers_country_names"
+msgid "Country names"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

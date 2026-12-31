@@ -18,6 +18,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 use super::details::show_cells;
 use super::facts::{self, Flow, Moving, Peers};
+use super::peer_columns::COUNTRY;
 use super::piece_image::{self, Colors, Room};
 use super::torrent_settings::{ratio_from, ratio_shown};
 use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
@@ -32,8 +33,6 @@ use crate::{AppWindow, PeerItem, SourceState, Theme, TorrentDialogState, Torrent
 /// How often the open tab asks for new figures.
 const EVERY: Duration = Duration::from_secs(2);
 const SAMPLES: usize = 120;
-/// The column of the peers' countries.
-const COUNTRY: i32 = 9;
 const ACTIONS: [LimitAction; 3] = [
     LimitAction::StopSeeding,
     LimitAction::Remove,
@@ -131,7 +130,10 @@ fn shown<T: ToString>(value: Option<T>) -> SharedString {
 
 fn peers_order(st: &TorrentTabsState<'_>) -> Order {
     let column = st.get_peers_sort();
-    let hidden = column == COUNTRY && !st.get_peer_countries();
+    let place = usize::try_from(column)
+        .ok()
+        .and_then(|c| st.get_peer_places().row_data(c));
+    let hidden = place.is_some_and(|p| p < 0);
     Order {
         column: if hidden { OWN } else { column },
         descending: st.get_peers_descending(),

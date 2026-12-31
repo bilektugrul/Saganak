@@ -55,6 +55,13 @@ fn reset(widths: &mut Widths, table: &str, column: usize) {
     }
 }
 
+/// Gives a table the widths it comes with.
+pub(super) fn forget(table: &str) {
+    KEPT.with_borrow_mut(|k| k.widths.remove(table));
+    with_presenter(|p| p.paint_widths());
+    save();
+}
+
 fn save() {
     KEPT.with_borrow(|k| {
         if let Some(save) = &k.save {

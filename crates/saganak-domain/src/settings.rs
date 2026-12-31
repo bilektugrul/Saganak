@@ -542,6 +542,8 @@ pub struct Settings {
     pub torrent_session_from: SessionFrom,
     /// Tell the countries of peers in a torrent's details, from a table built into the app.
     pub torrent_peer_countries: bool,
+    /// The names of those countries beside the flags on the desktop; only the flags without it.
+    pub torrent_peer_country_names: bool,
 }
 
 /// Whether the torrent port is opened on the router of a network Windows calls public.
@@ -720,6 +722,7 @@ impl Default for Settings {
             torrent_ip_filter_trackers: false,
             torrent_session_from: SessionFrom::Opened,
             torrent_peer_countries: true,
+            torrent_peer_country_names: true,
         }
     }
 }

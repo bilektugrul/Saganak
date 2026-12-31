@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
-import { Button, ButtonKind, CheckRow, ContextMenu, Dropdown, Segmented, LineField } from "components.slint";
+import { Button, ButtonKind, CheckRow, ContextMenu, MenuEntry, Dropdown, Segmented, LineField } from "components.slint";
 import { Form, FormRow, NumberLine } from "form.slint";
 import { TableColumn, ColumnWidths, Table, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
 import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote } from "detail_parts.slint";
@@ -67,7 +67,14 @@ export global TorrentTabsState {
 
     in property <[PeerItem]> peers;
     in property <string> peers-line;
-    in property <bool> peer-countries;
+    /// Where each column of the peers stands, by its number; -1 for one that doesn't show.
+    in property <[int]> peer-places: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+    in property <int> peer-first: 9;
+    /// Names beside the flags of the countries.
+    in property <bool> peer-country-names: true;
+    in property <[MenuEntry]> peer-column-entries;
+    callback peer-columns-asked(/* the titles */ [TableColumn], /* column, or -1 */ int);
+    callback peer-column-picked(string);
     /// The column the peers are sorted by; -1 for the busiest first.
     in property <int> peers-sort: -1;
     in property <bool> peers-descending;
@@ -247,11 +254,14 @@ export component TrackersTab inherits VerticalLayout {
     }
 }
 
-/// The country of a peer: its flag and its name.
+/// The country of a peer: its flag and its name, which the flag alone tells when the mouse rests on it.
 component CountryCell inherits Cell {
     in property <int> flag;
+    in property <string> name;
     lead: 22px;
-    if root.text != "" && root.column.width > 0px: Rectangle {
+    text: TorrentTabsState.peer-country-names ? root.name : "";
+    tip: TorrentTabsState.peer-country-names ? "" : root.name;
+    if root.name != "": Rectangle {
         x: Locale.at(Table.pad, self.width, root.column.width);
         y: Math.round((root.height - self.height) / 2 / 1px) * 1px;
         width: 16px;
@@ -286,7 +296,7 @@ component PeerLine inherits TableRow {
     accessible-item-selectable: true;
     accessible-item-selected: root.item.selected;
     accessible-action-default => { root.clicked(false, false); }
-    CountryCell { column: root.columns[9]; text: root.item.country; flag: root.item.flag; }
+    CountryCell { column: root.columns[9]; name: root.item.country; flag: root.item.flag; }
     Cell { column: root.columns[0]; text: root.item.addr; }
     Cell { column: root.columns[1]; text: root.item.client != "" ? root.item.client : @tr("Unknown client"); tint: root.item.client != "" ? Theme.on-surface : Theme.on-surface-variant; }
     Cell { column: root.columns[2]; text: root.item.kind; tint: Theme.on-surface-variant; }
@@ -301,39 +311,50 @@ component PeerLine inherits TableRow {
 export component PeersTab inherits VerticalLayout {
     property <length> menu-x;
     property <length> menu-y;
+    pure function shown(column: int) -> bool { TorrentTabsState.peer-places[column] >= 0 }
+    pure function room(column: int, own: length) -> length {
+        root.shown(column) ? ColumnWidths.pick(ColumnWidths.peers[column], own) : 0px
+    }
     // Narrower than its columns the table scrolls sideways.
-    property <length> wide: max(list.visible-width, 16px + root.others + root.client);
+    property <length> wide: max(list.visible-width, 16px + root.others + root.address + root.client);
     // The other columns make room for the countries, so that the table still fits into a window of the usual size.
-    property <bool> countries: TorrentTabsState.peer-countries;
-    property <length> country: !root.countries ? 0px : ColumnWidths.pick(ColumnWidths.peers[9], 116px);
-    property <length> address: ColumnWidths.pick(ColumnWidths.peers[0], root.countries ? 146px : 160px);
-    property <length> kind: ColumnWidths.pick(ColumnWidths.peers[2], root.countries ? 58px : 64px);
-    property <length> direction: ColumnWidths.pick(ColumnWidths.peers[3], root.countries ? 108px : 118px);
-    property <length> pieces: ColumnWidths.pick(ColumnWidths.peers[4], 66px);
-    property <length> down: ColumnWidths.pick(ColumnWidths.peers[5], root.countries ? 88px : 92px);
-    property <length> up: ColumnWidths.pick(ColumnWidths.peers[6], root.countries ? 80px : 92px);
-    property <length> downloaded: ColumnWidths.pick(ColumnWidths.peers[7], root.countries ? 94px : 100px);
-    property <length> uploaded: ColumnWidths.pick(ColumnWidths.peers[8], root.countries ? 86px : 100px);
-    property <length> others: root.country + root.address + root.kind + root.direction + root.pieces + root.down + root.up + root.downloaded + root.uploaded;
-    property <length> client: ColumnWidths.pick(ColumnWidths.peers[1], max(root.countries ? 110px : 120px, list.visible-width - 16px - root.others));
-    property <length> start: 8px + root.country;
-    property <length> after: root.start + root.address + root.client;
-    property <length> after-pieces: root.after + root.kind + root.direction + root.pieces;
+    property <bool> countries: root.shown(9);
+    property <length> country: root.room(9, TorrentTabsState.peer-country-names ? 116px : 76px);
+    property <length> kind: root.room(2, root.countries ? 58px : 64px);
+    property <length> direction: root.room(3, root.countries ? 108px : 118px);
+    property <length> pieces: root.room(4, 66px);
+    property <length> down: root.room(5, root.countries ? 88px : 92px);
+    property <length> up: root.room(6, root.countries ? 80px : 92px);
+    property <length> downloaded: root.room(7, root.countries ? 94px : 100px);
+    property <length> uploaded: root.room(8, root.countries ? 86px : 100px);
+    property <length> others: root.country + root.kind + root.direction + root.pieces + root.down + root.up + root.downloaded + root.uploaded;
+    // The client takes the room that is left, or the address without it.
+    property <length> least-address: root.countries ? 146px : 160px;
+    property <length> address: root.room(0, root.shown(1) ? root.least-address : max(root.least-address, list.visible-width - 16px - root.others));
+    property <length> client: root.room(1, max(root.countries ? 110px : 120px, list.visible-width - 16px - root.others - root.address));
+    property <[length]> widths: [root.address, root.client, root.kind, root.direction, root.pieces, root.down, root.up, root.downloaded, root.uploaded, root.country];
+    pure function before(other: int, column: int) -> length {
+        TorrentTabsState.peer-places[other] < TorrentTabsState.peer-places[column] ? root.widths[other] : 0px
+    }
+    pure function start(column: int) -> length {
+        8px + root.before(0, column) + root.before(1, column) + root.before(2, column) + root.before(3, column) + root.before(4, column)
+            + root.before(5, column) + root.before(6, column) + root.before(7, column) + root.before(8, column) + root.before(9, column)
+    }
     pure function sorted(column: int) -> int {
         TorrentTabsState.peers-sort != column ? 0 : TorrentTabsState.peers-descending ? 2 : 1
     }
     property <[TableColumn]> columns: [
-        { title: @tr("Address"), x: root.start, width: root.address, sortable: true, sorted: root.sorted(0) },
-        { title: @tr("Client"), x: root.start + root.address, width: root.client, sortable: true, sorted: root.sorted(1) },
-        { title: @tr("Peer" => "Type"), x: root.after, width: root.kind, sortable: true, sorted: root.sorted(2) },
-        { title: @tr("Direction"), x: root.after + root.kind, width: root.direction, sortable: true, sorted: root.sorted(3) },
-        { title: @tr("Pieces"), x: root.after + root.kind + root.direction, width: root.pieces, at-end: true, sortable: true, sorted: root.sorted(4) },
-        { title: @tr("Peer" => "Download"), x: root.after-pieces, width: root.down, at-end: true, sortable: true, sorted: root.sorted(5) },
-        { title: @tr("Upload"), x: root.after-pieces + root.down, width: root.up, at-end: true, sortable: true, sorted: root.sorted(6) },
-        { title: @tr("Downloaded"), x: root.after-pieces + root.down + root.up, width: root.downloaded, at-end: true, sortable: true, sorted: root.sorted(7) },
-        { title: @tr("Uploaded"), x: root.after-pieces + root.down + root.up + root.downloaded, width: root.uploaded, at-end: true, sortable: true, sorted: root.sorted(8) },
-        // Shown first, but numbered last: widths are kept by the number.
-        { title: root.countries ? @tr("Country") : "", x: 8px, width: root.country, sortable: root.countries, sorted: root.countries ? root.sorted(9) : 0 },
+        { title: @tr("Address"), x: root.start(0), width: root.address, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Client"), x: root.start(1), width: root.client, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Peer" => "Type"), x: root.start(2), width: root.kind, sortable: true, sorted: root.sorted(2) },
+        { title: @tr("Direction"), x: root.start(3), width: root.direction, sortable: true, sorted: root.sorted(3) },
+        { title: @tr("Pieces"), x: root.start(4), width: root.pieces, at-end: true, sortable: true, sorted: root.sorted(4) },
+        { title: @tr("Peer" => "Download"), x: root.start(5), width: root.down, at-end: true, sortable: true, sorted: root.sorted(5) },
+        { title: @tr("Upload"), x: root.start(6), width: root.up, at-end: true, sortable: true, sorted: root.sorted(6) },
+        { title: @tr("Downloaded"), x: root.start(7), width: root.downloaded, at-end: true, sortable: true, sorted: root.sorted(7) },
+        { title: @tr("Uploaded"), x: root.start(8), width: root.uploaded, at-end: true, sortable: true, sorted: root.sorted(8) },
+        // Numbered last, as it came last: widths are kept by the number.
+        { title: @tr("Country"), x: root.start(9), width: root.country, sortable: true, sorted: root.sorted(9) },
     ];
     property <bool> menu-by-keys;
     function open-menu(x: length, y: length, by-keys: bool) {
@@ -342,7 +363,22 @@ export component PeersTab inherits VerticalLayout {
         root.menu-by-keys = by-keys;
         peer-menu.show();
     }
-    PlainHeader { table: "peers"; fill: 1; first: root.countries ? 9 : 0; scrolls: true; columns: root.columns; content-x: list.content-x; content-width: root.wide; sort(column) => { TorrentTabsState.sort-peers(column); } }
+    PlainHeader {
+        table: "peers";
+        fill: root.shown(1) ? 1 : 0;
+        first: TorrentTabsState.peer-first;
+        scrolls: true;
+        columns: root.columns;
+        content-x: list.content-x;
+        content-width: root.wide;
+        sort(column) => { TorrentTabsState.sort-peers(column); }
+        menu(column, x, y) => {
+            TorrentTabsState.peer-columns-asked(root.columns, column);
+            root.menu-x = x;
+            root.menu-y = y;
+            column-menu.show();
+        }
+    }
     if TorrentTabsState.peers.length == 0: EmptyNote { text: @tr("No peer is connected."); }
     keys := RowKeys {
         vertical-stretch: 1;
@@ -395,6 +431,13 @@ export component PeersTab inherits VerticalLayout {
             { id: "ban", text: @tr("Ban peer permanently"), icon: Icons.gavel-o },
         ];
         pick(id) => { TorrentTabsState.peer-action(TorrentTabsState.peer-row, id); }
+    }
+    column-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        width: 220px;
+        entries: TorrentTabsState.peer-column-entries;
+        pick(id) => { TorrentTabsState.peer-column-picked(id); }
     }
 }
 

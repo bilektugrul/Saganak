@@ -219,6 +219,7 @@ fn run(
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
     app::desktop::use_mini_placement(window_state::Placement::load(Arc::clone(&db), window_state::MINI));
     window_state::install_widths(Arc::clone(&db));
+    window_state::install_peer_columns(Arc::clone(&db));
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), default_dir);
     let placement = window_state::Placement::load(Arc::clone(&db), window_state::MAIN);
     placement.restore(window.window());

@@ -63,6 +63,7 @@ export struct TorrentMore {
     upload-limit: string,
     session-from: int,
     peer-countries: bool,
+    peer-country-names: bool,
 }
 
 /// Torrent settings about the router, lists, trackers and limits.
@@ -834,6 +835,7 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-notify-errors", reveal: "", title: @tr("Torrents" => "Notify about torrent problems"), description: "", keywords: "notification error bildirim hata disk" },
         { category: Cat.torrents, anchor: "torrents-session-from", reveal: "", title: @tr("Torrents" => "“This session” counts from"), description: "", keywords: "session downloaded uploaded wasted statistics oturum indirilen yüklenen boşa giden sayaç" },
         { category: Cat.torrents, anchor: "torrents-peer-countries", reveal: "", title: @tr("Torrents" => "Show the countries of peers"), description: "", keywords: "country flag peers ip column ülke bayrak eş sütun" },
+        { category: Cat.torrents, anchor: "torrents-peer-country-names", reveal: "", title: @tr("Torrents" => "Show the names of the countries"), description: "", keywords: "country name flag peers column ülke ad isim bayrak eş sütun" },
         { category: Cat.torrents, anchor: "torrents-notify-errors", reveal: "", title: @tr("Torrents" => "Open .torrent files and magnet links with Sağanak"), description: "", keywords: "default app association magnet varsayılan uygulama ilişkilendir aç" },
         { category: Cat.torrents, anchor: "torrents-links-as-files", reveal: "", title: @tr("Torrents" => "Download .torrent links as files"), description: "", keywords: "torrent link file bağlantı dosya" },
         { category: Cat.torrents, anchor: "torrents-leave-magnets", reveal: "", title: @tr("Torrents" => "Leave magnet links to the browser"), description: "", keywords: "magnet browser extension tarayıcı eklenti" },
@@ -2225,6 +2227,14 @@ component Torrents inherits VerticalLayout {
             description: @tr("Adds a column to the Peers tab. The country is found on this computer; nothing is sent.");
             checked: SettingsState.torrent-more.peer-countries;
             toggled(v) => { SettingsState.set-bool("torrent-peer-countries", v); }
+        }
+        ToggleRow {
+            anchor: "torrents-peer-country-names";
+            title: @tr("Show the names of the countries");
+            description: @tr("Without them only the flags show; hold the mouse over one to read the name.");
+            enabled: SettingsState.torrent-more.peer-countries;
+            checked: SettingsState.torrent-more.peer-country-names;
+            toggled(v) => { SettingsState.set-bool("torrent-peer-country-names", v); }
         }
     }
     Group {

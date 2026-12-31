@@ -250,6 +250,19 @@ pub fn install_widths(db: std::sync::Arc<Database>) {
     });
 }
 
+const PEERS_KEY: &str = "desktop.peers";
+
+/// Puts back the columns somebody chose for the peers and keeps changes.
+pub fn install_peer_columns(db: std::sync::Arc<Database>) {
+    let kept = db.values().get(PEERS_KEY).ok().flatten();
+    let columns = kept.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    crate::app::peer_columns::keep(columns, move |columns| {
+        if let Ok(text) = serde_json::to_string(columns) {
+            let _ = db.values().set(PEERS_KEY, &text);
+        }
+    });
+}
+
 const ADD_KEY: &str = "desktop.add";
 
 /// Puts back the sizes somebody gave the add window and keeps new ones.

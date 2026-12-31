@@ -4760,6 +4760,11 @@ msgstr "Eşlerin ülkesini göster"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Show the names of the countries"
+msgstr "Ülkelerin adını göster"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Open .torrent files and magnet links with Sağanak"
 msgstr ".torrent dosyalarını ve magnet bağlantılarını Sağanak ile aç"
 
@@ -6193,6 +6198,11 @@ msgstr "Torrent son başlatıldığından beri"
 msgctxt "desktop:Torrents"
 msgid "Adds a column to the Peers tab. The country is found on this computer; nothing is sent."
 msgstr "Eşler sekmesine bir sütun ekler. Ülke bu bilgisayarda bulunur, hiçbir şey gönderilmez."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Without them only the flags show; hold the mouse over one to read the name."
+msgstr "Kapalıyken yalnız bayraklar görünür; adı okumak için imleci bayrağın üstünde tutun."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
@@ -11152,6 +11162,11 @@ msgstr "Sola taşı"
 msgctxt "core:column_move_right"
 msgid "Move right"
 msgstr "Sağa taşı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:peers_country_names"
+msgid "Country names"
+msgstr "Ülke adları"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:sort_newest"
