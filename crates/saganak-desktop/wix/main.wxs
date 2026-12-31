@@ -6,6 +6,7 @@
   <?else ?>
     <?define ProductName = "Sağanak" ?>
   <?endif ?>
+  <?define Entry = "Software\Microsoft\Windows\CurrentVersion\Uninstall\Saganak" ?>
   <Product Id="*" Name="$(var.ProductName)" Language="1033" Codepage="65001" Version="$(var.Version)" Manufacturer="Saganak"
            UpgradeCode="118c6827-548b-415d-b37f-7cf07d4f5857">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
@@ -18,9 +19,16 @@
     <Icon Id="saganak.ico" SourceFile="$(var.Assets)\saganak.ico" />
     <Property Id="ARPPRODUCTICON" Value="saganak.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/bilektugrul/Saganak" />
+    <!-- The entry AppsEntry writes is listed instead, as it opens the app's own window to uninstall. -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
 
     <Property Id="PREVIOUSDIR">
       <RegistrySearch Id="PreviousDir" Root="HKCU" Key="Software\Saganak" Name="InstallDir" Type="raw" />
+    </Property>
+    <!-- The setup program leaves the shortcut on the desktop out with DESKTOPSHORTCUT=0; updates keep to what there is. -->
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="HADSHORTCUT">
+      <RegistrySearch Id="HadShortcut" Root="HKCU" Key="Software\Saganak" Name="DesktopShortcut" Type="raw" />
     </Property>
     <SetProperty Id="INSTALLDIR" Value="[PREVIOUSDIR]" After="AppSearch" Sequence="first">PREVIOUSDIR AND NOT INSTALLDIR</SetProperty>
 
@@ -73,6 +81,19 @@
         <RegistryValue Root="HKCU" Key="Software\Saganak\Capabilities\URLAssociations" Name="magnet" Type="string" Value="Saganak.Magnet" />
         <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Sağanak" Type="string" Value="Software\Saganak\Capabilities" />
       </Component>
+      <Component Id="AppsEntry" Guid="BA2D88B0-6119-4DCE-8C1E-B025256CFC39">
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="DisplayName" Type="string" Value="$(var.ProductName)" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="DisplayVersion" Type="string" Value="$(var.Version)" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="DisplayIcon" Type="string" Value="[INSTALLDIR]Saganak.exe,0" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="Publisher" Type="string" Value="Saganak" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="InstallLocation" Type="string" Value="[INSTALLDIR]" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="URLInfoAbout" Type="string" Value="https://github.com/bilektugrul/Saganak" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="EstimatedSize" Type="integer" Value="$(var.SizeKb)" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="NoModify" Type="integer" Value="1" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="NoRepair" Type="integer" Value="1" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="UninstallString" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot; --uninstall" />
+        <RegistryValue Root="HKCU" Key="$(var.Entry)" Name="QuietUninstallString" Type="string" Value="msiexec.exe /x [ProductCode] /qn" />
+      </Component>
       <!-- Sends files to a paired device from their right-click menu; the app writes the text in its own language. -->
       <Component Id="ShareEntry" Guid="BFB49BD2-1DDD-493B-9FC3-EDEE26FE04E7">
         <RegistryValue Root="HKCU" Key="Software\Classes\*\shell\Saganak.Share" Name="MUIVerb" Type="string" Value="Send to a device with Sağanak" KeyPath="yes" />
@@ -94,6 +115,7 @@
 
     <DirectoryRef Id="DesktopFolder">
       <Component Id="DesktopShortcut" Guid="*" NeverOverwrite="yes">
+        <Condition><![CDATA[HADSHORTCUT OR (NOT PREVIOUSDIR AND NOT (DESKTOPSHORTCUT = "0"))]]></Condition>
         <Shortcut Id="Desktop" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" />
         <RegistryValue Root="HKCU" Key="Software\Saganak" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -101,12 +123,9 @@
 
     <!-- Uninstalling takes back the links the user let the app open. -->
     <CustomAction Id="ForgetLinks" FileKey="SaganakExe" ExeCommand="--forget-links" Return="ignore" Execute="immediate" />
-    <!-- Asks what to delete, has the running app quit and removes the firewall rule; without a window nothing is deleted. -->
-    <CustomAction Id="AskWhatToDelete" FileKey="SaganakExe" ExeCommand="--uninstall" Return="ignore" Execute="immediate" />
     <!-- The dot keeps the backslash at the end from taking the quote. -->
     <CustomAction Id="FollowMove" FileKey="SaganakExe" ExeCommand="--moved &quot;[PREVIOUSDIR].&quot;" Return="ignore" Execute="immediate" />
     <InstallExecuteSequence>
-      <Custom Action="AskWhatToDelete" Before="InstallValidate"><![CDATA[REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND UILevel > 2]]></Custom>
       <Custom Action="FollowMove" After="InstallFinalize"><![CDATA[PREVIOUSDIR AND NOT (PREVIOUSDIR ~= INSTALLDIR) AND NOT REMOVE]]></Custom>
       <Custom Action="ForgetLinks" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
     </InstallExecuteSequence>
@@ -115,6 +134,7 @@
       <ComponentRef Id="App" />
       <ComponentRef Id="Moved" />
       <ComponentRef Id="TorrentTypes" />
+      <ComponentRef Id="AppsEntry" />
       <ComponentRef Id="ShareEntry" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />

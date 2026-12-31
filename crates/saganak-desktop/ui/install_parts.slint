@@ -1,0 +1,176 @@
+import { Locale, Text } from "locale.slint";
+import { Metrics, Theme, Type } from "theme.slint";
+import { CheckRow } from "components.slint";
+import { FormRow } from "form.slint";
+
+/// The pages of the windows that install and remove the app.
+export enum InstallPage { start, progress, done, failed }
+
+/// `saganak_msi::Step`.
+export enum InstallStep {
+    preparing, checking-space, closing, copying-app, copying-helper, shortcuts, registering, removing-old, moving,
+    finishing, browsers, unregistering, removing-shortcuts, removing-app, removing-helper, firewall, data
+}
+
+export component InstallHead inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    alignment: start;
+    padding-top: 22px;
+    padding-bottom: 20px;
+    spacing: 2px;
+    HorizontalLayout {
+        alignment: center;
+        padding-bottom: 8px;
+        Image {
+            width: 76px;
+            height: 76px;
+            source: @image-url("../assets/saganak.svg");
+        }
+    }
+    Text {
+        text: root.title;
+        color: Theme.on-surface;
+        font-size: 22px;
+        font-weight: Type.semibold;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    Text {
+        text: root.detail;
+        color: Theme.on-surface-variant;
+        font-size: Type.body;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+export component InstallProgress inherits VerticalLayout {
+    in property <InstallStep> step;
+    in property <int> percent;
+    pure function text(step: InstallStep) -> string {
+        if (step == InstallStep.checking-space) { return @tr("Checking the disk space"); }
+        if (step == InstallStep.closing) { return @tr("Closing Sağanak if it is open"); }
+        if (step == InstallStep.copying-app) { return @tr("Copying {}", "Saganak.exe"); }
+        if (step == InstallStep.copying-helper) { return @tr("Copying {}", "saganak-nmhost.exe"); }
+        if (step == InstallStep.shortcuts) { return @tr("Making the shortcuts"); }
+        if (step == InstallStep.registering) { return @tr("Registering file types and the right-click menu"); }
+        if (step == InstallStep.removing-old) { return @tr("Removing the old version"); }
+        if (step == InstallStep.moving) { return @tr("Moving to the new folder"); }
+        if (step == InstallStep.finishing) { return @tr("Finishing"); }
+        if (step == InstallStep.browsers) { return @tr("Removing the links to browsers"); }
+        if (step == InstallStep.unregistering) { return @tr("Removing file types and the right-click menu"); }
+        if (step == InstallStep.removing-shortcuts) { return @tr("Deleting the shortcuts"); }
+        if (step == InstallStep.removing-app) { return @tr("Deleting {}", "Saganak.exe"); }
+        if (step == InstallStep.removing-helper) { return @tr("Deleting {}", "saganak-nmhost.exe"); }
+        if (step == InstallStep.firewall) { return @tr("Removing the firewall rule"); }
+        if (step == InstallStep.data) { return @tr("Deleting the data you chose"); }
+        return @tr("Preparing");
+    }
+    alignment: start;
+    spacing: 8px;
+    accessible-role: progress-indicator;
+    accessible-label: root.text(root.step);
+    accessible-value: root.percent;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    Text {
+        text: root.text(root.step);
+        color: Theme.on-surface;
+        font-size: Type.body;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    Rectangle {
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.outline-variant;
+        Rectangle {
+            x: Locale.at(0px, self.width, parent.width);
+            width: parent.width * root.percent / 100;
+            border-radius: 3px;
+            background: Theme.primary;
+            animate width { duration: Theme.reduce-motion ? 0ms : 250ms; easing: ease-out; }
+        }
+    }
+    Text {
+        text: @tr("{}%", root.percent);
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        horizontal-alignment: center;
+    }
+}
+
+/// Why it failed: the app stayed open, or Windows Installer's own words.
+export component InstallFailure inherits VerticalLayout {
+    in property <bool> stayed-open;
+    in property <string> reason;
+    in property <string> log;
+    alignment: start;
+    spacing: 8px;
+    Text {
+        text: root.stayed-open ? @tr("Sağanak is still open. Quit it from its icon near the clock, then try again.") : root.reason;
+        color: Theme.on-surface;
+        font-size: Type.body;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if !root.stayed-open: Text {
+        text: @tr("Details: {}", root.log);
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+/// A line of small text at the start and buttons at the end.
+export component InstallFooter inherits Rectangle {
+    in property <string> note;
+    height: row.height;
+    row := FormRow {
+        width: 100%;
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            height: Metrics.control;
+            Text {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 100%;
+                vertical-alignment: center;
+                text: root.note;
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+/// A box to tick with what it stands for under it.
+export component InstallChoice inherits VerticalLayout {
+    in property <string> text;
+    in property <string> detail;
+    in-out property <bool> checked;
+    CheckRow { text: root.text; checked <=> root.checked; }
+    HorizontalLayout {
+        padding-left: Locale.rtl ? 4px : 30px;
+        padding-right: Locale.rtl ? 30px : 4px;
+        Text {
+            text: root.detail;
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component InstallNote inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.small;
+    wrap: word-wrap;
+}
