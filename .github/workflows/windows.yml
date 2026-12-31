@@ -55,13 +55,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
-          path: target/Saganak-*.msi
+          path: |
+            target/Saganak-*.msi
+            target/Saganak-Setup-*.exe
 
   update:
     needs: windows
     if: inputs.update
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

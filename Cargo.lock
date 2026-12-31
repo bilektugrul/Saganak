@@ -6778,6 +6778,7 @@ dependencies = [
  "saganak-i18n",
  "saganak-ipc",
  "saganak-media",
+ "saganak-msi",
  "saganak-net",
  "saganak-service",
  "saganak-store",
@@ -6905,6 +6906,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "saganak-msi"
+version = "0.9.0"
+dependencies = [
+ "windows-sys 0.60.2",
+]
+
+[[package]]
 name = "saganak-net"
 version = "0.9.0"
 dependencies = [
@@ -6976,6 +6984,26 @@ dependencies = [
  "tokio-rustls",
  "url",
  "zstd",
+]
+
+[[package]]
+name = "saganak-setup"
+version = "0.9.0"
+dependencies = [
+ "embed-resource",
+ "i-slint-core",
+ "png 0.17.16",
+ "raw-window-handle",
+ "rfd",
+ "saganak-domain",
+ "saganak-i18n",
+ "saganak-ipc",
+ "saganak-msi",
+ "slint",
+ "slint-build",
+ "sys-locale",
+ "tr",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]

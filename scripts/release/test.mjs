@@ -34,6 +34,9 @@ assert.deepEqual(names.toSorted(), [
   "Saganak-0.9.0-x86_64.apk",
   "Saganak-0.9.0-x86_64.msi",
   "Saganak-0.9.0.apk",
+  "Saganak-Setup-0.9.0-arm64.exe",
+  "Saganak-Setup-0.9.0-x86.exe",
+  "Saganak-Setup-0.9.0-x86_64.exe",
 ].toSorted());
 assert.deepEqual(MACOS.files("0.9.0"), ["Saganak-0.9.0.dmg"]);
 for (const { workflow } of [...Object.values(PACKAGES), MACOS]) readFileSync(new URL(`../../.github/workflows/${workflow}`, import.meta.url));
@@ -42,8 +45,8 @@ const wanted = PACKAGES.Windows.files("0.9.0");
 assert.equal(isWhole(wanted.toReversed(), wanted), true);
 assert.equal(isWhole(wanted.slice(1), wanted), false);
 assert.equal(isWhole([...wanted, wanted[0]], wanted), false, "a file twice");
-assert.equal(isWhole([wanted[0], wanted[1], "Saganak-dev-94ae9eb.msi"], wanted), false, "a development build");
-assert.deepEqual(compare([wanted[0], wanted[1], "x"], wanted), { missing: [wanted[2]], extra: ["x"] });
+assert.equal(isWhole([...wanted.slice(1), "Saganak-dev-94ae9eb.msi"], wanted), false, "a development build");
+assert.deepEqual(compare([wanted[0], wanted[1], "x"], wanted), { missing: wanted.slice(2), extra: ["x"] });
 
 // Runs
 assert.deepEqual(progress([], where), { done: [], open: false });

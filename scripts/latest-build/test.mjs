@@ -48,17 +48,20 @@ assert.deepEqual(usableRuns([run({ id: 1 }), run({ id: 2, run_started_at: "2026-
 
 // Files
 const linux = ["Saganak-dev-d55df5d-linux-x86_64.tar.gz", "Saganak-dev-d55df5d-x86_64.AppImage"];
-assert.deepEqual(filesOf("windows", ["Saganak-dev-d55df5d0.msi"], sha), [{ name: "Saganak-dev-d55df5d0.msi", arch: "x86_64" }]);
+const windows = ["Saganak-Setup-dev-d55df5d0.exe", "Saganak-dev-d55df5d0.msi"];
+assert.deepEqual(filesOf("windows", windows, sha), windows.toReversed().map((name) => ({ name, arch: "x86_64" })));
 assert.deepEqual(filesOf("linux", linux, sha).map((f) => f.name), linux.toReversed());
 assert.deepEqual(filesOf("macos", ["Saganak-dev-d55df5d.dmg"], sha), [{ name: "Saganak-dev-d55df5d.dmg", arch: "universal" }]);
 assert.deepEqual(filesOf("android", ["Saganak-dev-d55df5d-arm64-v8a.apk"], sha), [{ name: "Saganak-dev-d55df5d-arm64-v8a.apk", arch: "arm64-v8a" }]);
 for (const [system, names] of [
   ["windows", []],
-  ["windows", ["Saganak-0.9.0.msi"]],
-  ["windows", ["Saganak-dev-d55df5d-dirty.msi"]],
-  ["windows", ["Saganak-dev-1234567.msi"]],
-  ["windows", ["../Saganak-dev-d55df5d.msi"]],
+  ["windows", [windows[1]]],
+  ["windows", [windows[0], "Saganak-0.9.0.msi"]],
+  ["windows", [windows[0], "Saganak-dev-d55df5d-dirty.msi"]],
+  ["windows", [windows[0], "Saganak-dev-1234567.msi"]],
+  ["windows", [windows[0], "../Saganak-dev-d55df5d.msi"]],
   ["windows", ["Saganak-dev-d55df5d.msi", "Saganak-dev-d55df5d0.msi"]],
+  ["windows", ["Saganak-Setup-dev-1234567.exe", windows[1]]],
   ["linux", [linux[1]]],
   ["linux", [linux[1], linux[1]]],
   ["android", ["Saganak-dev-d55df5d-arm64.apk"]],

@@ -3463,6 +3463,96 @@ msgctxt "desktop:OwnRule"
 msgid "Follow the rule in settings"
 msgstr ""
 
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Checking the disk space"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Closing Sağanak if it is open"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Copying {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Making the shortcuts"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Registering file types and the right-click menu"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing the old version"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Moving to the new folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Finishing"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing the links to browsers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing file types and the right-click menu"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Deleting the shortcuts"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Deleting {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing the firewall rule"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Deleting the data you chose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Preparing"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "{}%"
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallFailure"
+msgid "Sağanak is still open. Quit it from its icon near the clock, then try again."
+msgstr ""
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallFailure"
+msgid "Details: {}"
+msgstr ""
+
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "System ({})"
@@ -7192,6 +7282,131 @@ msgctxt "desktop:SettingsWindow"
 msgid "Settings"
 msgstr ""
 
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Sağanak Setup"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Installing"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Sağanak is ready"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Sağanak couldn't be installed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Update Sağanak"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "{} is installed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "{0} is installed · new version {1}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Version {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Change…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Put a shortcut on the desktop"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Start with Windows"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Your settings, list and history are kept."
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Your settings, list and history are kept. If you change the folder, they move too."
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Open Sağanak when this closes"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "You can install the browser extension from Settings > Browser."
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "If Sağanak is open, it is closed first."
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Settings and history are kept in this folder too."
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Install again"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Update"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Install"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Finish"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Try again"
+msgstr ""
+
 #: crates/saganak-desktop/ui/share_window.slint
 msgctxt "desktop:FileItem"
 msgid "Remove"
@@ -8848,12 +9063,22 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Do you want to delete these as well?"
+msgid "Uninstalling"
 msgstr ""
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Sağanak is being removed. The files you downloaded are never deleted."
+msgid "Sağanak was uninstalled"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Sağanak couldn't be uninstalled"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Do you want to delete these as well?"
 msgstr ""
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
@@ -8898,17 +9123,47 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "What you keep stays in {} for the next install."
+msgid "The files you downloaded are never deleted. What you don't tick is kept for the next install."
 msgstr ""
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Windows will ask for permission to remove Sağanak's firewall rule."
+msgid "What you didn't tick was kept."
 msgstr ""
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Continue"
+msgid "Your settings and history were kept."
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Open the folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Windows will ask for permission to remove the firewall rule."
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Uninstall"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Try again"
 msgstr ""
 
 #: crates/saganak-desktop/ui/update_window.slint

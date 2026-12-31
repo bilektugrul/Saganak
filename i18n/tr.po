@@ -3489,6 +3489,96 @@ msgctxt "desktop:OwnRule"
 msgid "Follow the rule in settings"
 msgstr "Ayarlardaki kurala dön"
 
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Checking the disk space"
+msgstr "Disk alanı denetleniyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Closing Sağanak if it is open"
+msgstr "Sağanak açıksa kapatılıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Copying {}"
+msgstr "Kopyalanıyor: {}"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Making the shortcuts"
+msgstr "Kısayollar oluşturuluyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Registering file types and the right-click menu"
+msgstr "Dosya türleri ve sağ tık menüsü kaydediliyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing the old version"
+msgstr "Eski sürüm kaldırılıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Moving to the new folder"
+msgstr "Yeni klasöre taşınıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Finishing"
+msgstr "Son ayarlar yapılıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing the links to browsers"
+msgstr "Tarayıcı bağlantıları kaldırılıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing file types and the right-click menu"
+msgstr "Dosya türleri ve sağ tık menüsü kaldırılıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Deleting the shortcuts"
+msgstr "Kısayollar siliniyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Deleting {}"
+msgstr "Siliniyor: {}"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Removing the firewall rule"
+msgstr "Güvenlik duvarı kuralı siliniyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Deleting the data you chose"
+msgstr "Seçtiğiniz veriler siliniyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "Preparing"
+msgstr "Hazırlanıyor"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallProgress"
+msgid "{}%"
+msgstr "%{}"
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallFailure"
+msgid "Sağanak is still open. Quit it from its icon near the clock, then try again."
+msgstr "Sağanak hâlâ açık. Saatin yanındaki simgesinden çıkın, sonra yeniden deneyin."
+
+#: crates/saganak-desktop/ui/install_parts.slint
+msgctxt "desktop:InstallFailure"
+msgid "Details: {}"
+msgstr "Ayrıntılar: {}"
+
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
 msgid "System ({})"
@@ -7232,6 +7322,131 @@ msgctxt "desktop:SettingsWindow"
 msgid "Settings"
 msgstr "Ayarlar"
 
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Sağanak Setup"
+msgstr "Sağanak Kurulumu"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Installing"
+msgstr "Kuruluyor"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Sağanak is ready"
+msgstr "Sağanak hazır"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Sağanak couldn't be installed"
+msgstr "Sağanak kurulamadı"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Update Sağanak"
+msgstr "Sağanak'ı güncelle"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "{} is installed"
+msgstr "{} kurulu"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "{0} is installed · new version {1}"
+msgstr "{0} kurulu · yeni sürüm {1}"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Version {}"
+msgstr "Sürüm {}"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Folder"
+msgstr "Klasör"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Change…"
+msgstr "Değiştir…"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Put a shortcut on the desktop"
+msgstr "Masaüstüne kısayol koy"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Start with Windows"
+msgstr "Windows açılınca başlat"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Your settings, list and history are kept."
+msgstr "Ayarlarınız, listeniz ve geçmişiniz korunur."
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Your settings, list and history are kept. If you change the folder, they move too."
+msgstr "Ayarlarınız, listeniz ve geçmişiniz korunur. Klasörü değiştirirseniz onlar da taşınır."
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Open Sağanak when this closes"
+msgstr "Kapatınca Sağanak'ı aç"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "You can install the browser extension from Settings > Browser."
+msgstr "Tarayıcı eklentisini Ayarlar > Tarayıcı sayfasından kurabilirsiniz."
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "If Sağanak is open, it is closed first."
+msgstr "Sağanak açıksa önce kapatılır."
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Settings and history are kept in this folder too."
+msgstr "Ayarlar ve geçmiş de bu klasörde durur."
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Install again"
+msgstr "Yeniden kur"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Update"
+msgstr "Güncelle"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Install"
+msgstr "Kur"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Cancel"
+msgstr "Vazgeç"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Finish"
+msgstr "Bitir"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/setup_window.slint
+msgctxt "desktop:SetupWindow"
+msgid "Try again"
+msgstr "Yeniden dene"
+
 #: crates/saganak-desktop/ui/share_window.slint
 msgctxt "desktop:FileItem"
 msgid "Remove"
@@ -8892,13 +9107,23 @@ msgstr "Sağanak'ı kaldır"
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Do you want to delete these as well?"
-msgstr "Bunlar da silinsin mi?"
+msgid "Uninstalling"
+msgstr "Kaldırılıyor"
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Sağanak is being removed. The files you downloaded are never deleted."
-msgstr "Sağanak kaldırılıyor. İndirdiğiniz dosyalar hiçbir zaman silinmez."
+msgid "Sağanak was uninstalled"
+msgstr "Sağanak kaldırıldı"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Sağanak couldn't be uninstalled"
+msgstr "Sağanak kaldırılamadı"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Do you want to delete these as well?"
+msgstr "Bunlar da silinsin mi?"
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
@@ -8942,18 +9167,48 @@ msgstr "yt-dlp, FFmpeg ve gerekince yeniden indirilenler"
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "What you keep stays in {} for the next install."
-msgstr "Sakladıklarınız sonraki kurulum için {} klasöründe kalır."
+msgid "The files you downloaded are never deleted. What you don't tick is kept for the next install."
+msgstr "İndirdiğiniz dosyalara dokunulmaz. İşaretlemedikleriniz sonraki kurulum için saklanır."
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Windows will ask for permission to remove Sağanak's firewall rule."
-msgstr "Windows, Sağanak'ın güvenlik duvarı kuralını kaldırmak için izin isteyecek."
+msgid "What you didn't tick was kept."
+msgstr "İşaretlemedikleriniz saklandı."
 
 #: crates/saganak-desktop/ui/uninstall_window.slint
 msgctxt "desktop:UninstallWindow"
-msgid "Continue"
-msgstr "Devam et"
+msgid "Your settings and history were kept."
+msgstr "Ayarlarınız ve geçmişiniz saklandı."
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Open the folder"
+msgstr "Klasörü aç"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Windows will ask for permission to remove the firewall rule."
+msgstr "Windows, güvenlik duvarı kuralı için izin isteyecek."
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Cancel"
+msgstr "Vazgeç"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Uninstall"
+msgstr "Kaldır"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Try again"
+msgstr "Yeniden dene"
 
 #: crates/saganak-desktop/ui/update_window.slint
 msgctxt "desktop:UpdateWindow"
@@ -20895,6 +21150,18 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:UninstallWindow"
+#~ msgid "Sağanak is being removed. The files you downloaded are never deleted."
+#~ msgstr "Sağanak kaldırılıyor. İndirdiğiniz dosyalar hiçbir zaman silinmez."
+
+#~ msgctxt "desktop:UninstallWindow"
+#~ msgid "What you keep stays in {} for the next install."
+#~ msgstr "Sakladıklarınız sonraki kurulum için {} klasöründe kalır."
+
+#~ msgctxt "desktop:UninstallWindow"
+#~ msgid "Continue"
+#~ msgstr "Devam et"
 
 #~ msgctxt "core:engine_external_ip"
 #~ msgid "Seen from outside as { $a1 }"

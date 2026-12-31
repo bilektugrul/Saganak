@@ -8,7 +8,7 @@ export const PACKAGES = {
   Windows: {
     workflow: "windows.yml",
     artifacts: ["windows", "windows-arm64", "windows-x86"],
-    files: each(["x86_64", "arm64", "x86"], (v, arch) => `Saganak-${v}-${arch}.msi`),
+    files: (v) => ["x86_64", "arm64", "x86"].flatMap((arch) => [`Saganak-${v}-${arch}.msi`, `Saganak-Setup-${v}-${arch}.exe`]),
   },
   Linux: {
     workflow: "linux.yml",

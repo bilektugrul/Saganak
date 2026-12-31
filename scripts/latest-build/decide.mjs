@@ -6,7 +6,13 @@ const REQUIRED = ["lint", "test (windows-2025)", "test (ubuntu-22.04)", "android
 
 /** For each system the workflow that builds it, and the files of a development build with what they run on. */
 export const SYSTEMS = {
-  windows: { workflow: "windows.yml", files: [[/^Saganak-dev-([0-9a-f]{7,40})\.msi$/, "x86_64"]] },
+  windows: {
+    workflow: "windows.yml",
+    files: [
+      [/^Saganak-dev-([0-9a-f]{7,40})\.msi$/, "x86_64"],
+      [/^Saganak-Setup-dev-([0-9a-f]{7,40})\.exe$/, "x86_64"],
+    ],
+  },
   linux: {
     workflow: "linux.yml",
     files: [

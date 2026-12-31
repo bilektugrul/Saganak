@@ -1,0 +1,163 @@
+import { Palette } from "std-widgets.slint";
+import { Locale, Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { Button, ButtonKind, CheckRow, LineField } from "components.slint";
+import { FormRow } from "form.slint";
+import { InstallFailure, InstallFooter, InstallHead, InstallNote, InstallPage, InstallProgress, InstallStep } from "install_parts.slint";
+
+export { Locale, Theme, InstallPage, InstallStep }
+
+/// The window of the setup program, which carries the package it installs.
+export component SetupWindow inherits Window {
+    in property <InstallPage> page;
+    in property <string> version;
+    /// The version there is now; empty for a new install.
+    in property <string> installed;
+    /// It is this very version, which can only be installed again where it is.
+    in property <bool> same;
+    in-out property <string> folder;
+    /// The folder is a whole path.
+    in property <bool> folder-ready: true;
+    in-out property <bool> shortcut: true;
+    in-out property <bool> autostart;
+    in-out property <bool> open-after: true;
+    in property <InstallStep> step;
+    in property <int> percent;
+    in property <bool> stopping;
+    in property <bool> stayed-open;
+    in property <string> reason;
+    in property <string> log;
+    callback install();
+    callback browse();
+    callback folder-edited();
+    callback stop();
+    callback again();
+    /// The window goes away.
+    callback leave();
+    callback system-theme-changed();
+    out property <length> needed: max(440px, body.min-height);
+    property <bool> update: root.installed != "";
+    /// Near the end there is nothing to go back to.
+    property <bool> can-stop: !root.stopping && root.step != InstallStep.moving && root.step != InstallStep.finishing;
+    property <color> widgets-ground: Palette.background;
+    out property <bool> system-dark: Palette.color-scheme == ColorScheme.unknown ? root.widgets-ground.red < 128
+        : Palette.color-scheme == ColorScheme.dark;
+    changed system-dark => { root.system-theme-changed(); }
+    function forward() {
+        if (root.page == InstallPage.start && root.folder-ready) { root.install(); }
+        if (root.page == InstallPage.done) { root.leave(); }
+        if (root.page == InstallPage.failed) { root.again(); }
+    }
+    function back() {
+        if (root.page != InstallPage.progress) { root.leave(); }
+        else if (root.can-stop) { root.stop(); }
+    }
+    changed page => { keys.focus(); }
+    title: @tr("Sağanak Setup");
+    icon: @image-url("../assets/saganak.svg");
+    width: 560px;
+    height: root.needed;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    forward-focus: keys;
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.back(); return accept; }
+            if (e.text == Key.Return) { root.forward(); return accept; }
+            reject
+        }
+        body := VerticalLayout {
+            width: 560px;
+            height: root.height;
+            padding-left: 28px;
+            padding-right: 28px;
+            padding-bottom: 22px;
+            InstallHead {
+                title: root.page == InstallPage.progress ? @tr("Installing")
+                    : root.page == InstallPage.done ? @tr("Sağanak is ready")
+                    : root.page == InstallPage.failed ? @tr("Sağanak couldn't be installed")
+                    : root.update && !root.same ? @tr("Update Sağanak") : "Sağanak";
+                detail: root.page == InstallPage.progress || root.page == InstallPage.failed ? ""
+                    : root.page == InstallPage.done || root.same ? @tr("{} is installed", root.version)
+                    : root.update ? @tr("{0} is installed · new version {1}", root.installed, root.version)
+                    : @tr("Version {}", root.version);
+            }
+            if root.page == InstallPage.start: VerticalLayout {
+                alignment: start;
+                spacing: 6px;
+                Text {
+                    text: @tr("Folder");
+                    color: Theme.on-surface;
+                    font-weight: Type.semibold;
+                }
+                FormRow {
+                    LineField {
+                        horizontal-stretch: 1;
+                        name: @tr("Folder");
+                        text <=> root.folder;
+                        enabled: !root.same;
+                        error: !root.folder-ready;
+                        edited => { root.folder-edited(); }
+                        accepted => { root.forward(); }
+                    }
+                    Button { kind: ButtonKind.outlined; text: @tr("Change…"); enabled: !root.same; clicked => { root.browse(); } }
+                }
+                if !root.update: CheckRow { text: @tr("Put a shortcut on the desktop"); checked <=> root.shortcut; }
+                if !root.update: CheckRow { text: @tr("Start with Windows"); checked <=> root.autostart; }
+                if root.update: InstallNote {
+                    text: root.same ? @tr("Your settings, list and history are kept.")
+                        : @tr("Your settings, list and history are kept. If you change the folder, they move too.");
+                }
+            }
+            if root.page == InstallPage.progress: VerticalLayout {
+                padding-top: 14px;
+                InstallProgress { step: root.step; percent: root.percent; }
+            }
+            if root.page == InstallPage.done: VerticalLayout {
+                spacing: 14px;
+                HorizontalLayout {
+                    alignment: center;
+                    CheckRow { text: @tr("Open Sağanak when this closes"); checked <=> root.open-after; }
+                }
+                InstallNote {
+                    text: @tr("You can install the browser extension from Settings > Browser.");
+                    horizontal-alignment: center;
+                }
+            }
+            if root.page == InstallPage.failed: InstallFailure {
+                stayed-open: root.stayed-open;
+                reason: root.reason;
+                log: root.log;
+            }
+            Rectangle { vertical-stretch: 1; min-height: 16px; }
+            if root.page == InstallPage.start: InstallFooter {
+                note: root.update ? @tr("If Sağanak is open, it is closed first.")
+                    : @tr("Settings and history are kept in this folder too.");
+                Button {
+                    kind: ButtonKind.filled;
+                    text: root.same ? @tr("Install again") : root.update ? @tr("Update") : @tr("Install");
+                    enabled: root.folder-ready;
+                    clicked => { root.install(); }
+                }
+            }
+            if root.page == InstallPage.progress: InstallFooter {
+                Button {
+                    kind: ButtonKind.outlined;
+                    text: @tr("Cancel");
+                    enabled: root.can-stop;
+                    clicked => { root.stop(); }
+                }
+            }
+            if root.page == InstallPage.done: InstallFooter {
+                Button { kind: ButtonKind.filled; text: @tr("Finish"); clicked => { root.leave(); } }
+            }
+            if root.page == InstallPage.failed: InstallFooter {
+                Button { kind: ButtonKind.outlined; text: @tr("Close"); clicked => { root.leave(); } }
+                Button { kind: ButtonKind.filled; text: @tr("Try again"); clicked => { root.again(); } }
+            }
+        }
+    }
+}
