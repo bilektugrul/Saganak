@@ -1,6 +1,7 @@
 //! Starting with Windows: a value under the user's `Run` key opens the app in the tray at sign-in.
 
 use std::io;
+use std::path::Path;
 use std::ptr::null_mut;
 
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
@@ -19,6 +20,15 @@ fn open(access: u32) -> Option<HKEY> {
     let mut key: HKEY = null_mut();
     let status = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, wide(RUN_KEY).as_ptr(), 0, access, &raw mut key) };
     (status == ERROR_SUCCESS).then_some(key)
+}
+
+fn command(exe: &Path) -> String {
+    format!("\"{}\" {BACKGROUND_FLAG}", exe.display())
+}
+
+/// Whether it is `exe` that starts.
+pub fn starts(exe: &Path) -> bool {
+    super::registry::read(RUN_KEY, VALUE).is_some_and(|c| c.eq_ignore_ascii_case(&command(exe)))
 }
 
 pub fn enabled() -> bool {
@@ -42,7 +52,7 @@ pub fn set(on: bool) -> io::Result<()> {
     let name = wide(VALUE);
     let status = if on {
         let exe = std::env::current_exe()?;
-        let command = wide(&format!("\"{}\" {BACKGROUND_FLAG}", exe.display()));
+        let command = wide(&command(&exe));
         let bytes = u32::try_from(command.len() * 2).unwrap_or(0);
         unsafe { RegSetValueExW(key, name.as_ptr(), 0, REG_SZ, command.as_ptr().cast(), bytes) }
     } else {

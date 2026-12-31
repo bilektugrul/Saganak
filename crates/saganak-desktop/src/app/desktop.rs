@@ -273,6 +273,7 @@ impl Presenter {
             | Message::VideoFormats { .. }
             | Message::VideoDownload { .. } => {}
             Message::Show => self.show_window(),
+            Message::Quit => super::tray_actions::quit_now(),
             Message::Open { links } => {
                 if let Some(request) = saganak_ipc::AddMessage::of_urls(links).request() {
                     self.adding.open(request.into(), self.decimal());

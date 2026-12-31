@@ -372,7 +372,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
 
 /// Colours, shapes and list options from the settings.
 /// How `paint-widgets` calls a theme.
-const fn widget_scheme(theme: ThemeMode) -> i32 {
+pub const fn widget_scheme(theme: ThemeMode) -> i32 {
     match theme {
         ThemeMode::System => 0,
         ThemeMode::Light => 1,

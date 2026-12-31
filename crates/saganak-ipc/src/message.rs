@@ -28,6 +28,8 @@ pub enum Message {
     Share {
         files: Vec<String>,
     },
+    /// The app is being uninstalled.
+    Quit,
     /// The person passed a bot check in the browser; its cookies and identity go back with the check's token.
     Verified {
         token: String,

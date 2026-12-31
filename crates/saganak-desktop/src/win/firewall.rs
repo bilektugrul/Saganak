@@ -43,9 +43,18 @@ pub fn script(exe: &Path) -> String {
     out
 }
 
-pub fn remove_script(exe: &Path) -> String {
+fn removal(exe: &Path) -> String {
     let name = quoted(&format!("name={}", rule_name(exe)));
-    format!("netsh advfirewall firewall delete rule {name} dir=in | Out-Null\nexit $LASTEXITCODE\n")
+    format!("netsh advfirewall firewall delete rule {name} dir=in | Out-Null\n")
+}
+
+pub fn remove_script(exe: &Path) -> String {
+    format!("{}exit $LASTEXITCODE\n", removal(exe))
+}
+
+/// Has the rule of the program at `old` allow the one at `new` instead.
+pub fn move_script(old: &Path, new: &Path) -> String {
+    format!("{}{}", removal(old), script(new))
 }
 
 /// `script` for PowerShell's `-EncodedCommand`, which no quoting or code page can change.

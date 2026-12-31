@@ -1,0 +1,121 @@
+import { Palette } from "std-widgets.slint";
+import { Locale, Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { Button, ButtonKind, CheckRow } from "components.slint";
+import { FormRow } from "form.slint";
+
+component Choice inherits VerticalLayout {
+    in property <string> text;
+    in property <string> detail;
+    in-out property <bool> checked;
+    CheckRow { text: root.text; checked <=> root.checked; }
+    HorizontalLayout {
+        padding-left: Locale.rtl ? 4px : 30px;
+        padding-right: Locale.rtl ? 30px : 4px;
+        Text {
+            text: root.detail;
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+/// Asks which of its data to delete while Windows removes the app.
+export component UninstallWindow inherits Window {
+    /// Where what is kept stays.
+    in property <string> folder;
+    /// There is a firewall rule to remove.
+    in property <bool> firewall;
+    in-out property <bool> settings;
+    in-out property <bool> history;
+    in-out property <bool> logs;
+    in-out property <bool> helpers;
+    /// Continue was pressed; otherwise the window was closed and everything is kept.
+    out property <bool> answer;
+    out property <length> needed: body.min-height;
+    callback answered();
+    callback system-theme-changed();
+    property <color> widgets-ground: Palette.background;
+    out property <bool> system-dark: Palette.color-scheme == ColorScheme.unknown ? root.widgets-ground.red < 128
+        : Palette.color-scheme == ColorScheme.dark;
+    changed system-dark => { root.system-theme-changed(); }
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    title: @tr("Uninstall Sağanak");
+    icon: @image-url("../assets/saganak.svg");
+    always-on-top: true;
+    width: 480px;
+    height: root.needed;
+    background: Theme.surface;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    forward-focus: keys;
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.answered(); return accept; }
+            reject
+        }
+        body := VerticalLayout {
+            width: 480px;
+            padding: 20px;
+            spacing: 10px;
+            Text {
+                text: @tr("Do you want to delete these as well?");
+                color: Theme.on-surface;
+                font-size: 15px;
+                font-weight: Type.semibold;
+                wrap: word-wrap;
+            }
+            Text {
+                text: @tr("Sağanak is being removed. The files you downloaded are never deleted.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
+            Choice {
+                text: @tr("Settings");
+                detail: @tr("Your preferences, paired devices and translations");
+                checked <=> root.settings;
+            }
+            Choice {
+                text: @tr("Downloads list and history");
+                detail: @tr("The list, statistics, requests and the parts of unfinished downloads");
+                checked <=> root.history;
+            }
+            Choice {
+                text: @tr("Logs");
+                detail: @tr("What Sağanak wrote down about its work");
+                checked <=> root.logs;
+            }
+            Choice {
+                text: @tr("Helper programs and temporary files");
+                detail: @tr("yt-dlp, FFmpeg and what is fetched again when needed");
+                checked <=> root.helpers;
+            }
+            if !(root.settings && root.history && root.logs && root.helpers): Text {
+                text: @tr("What you keep stays in {} for the next install.", root.folder);
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+            if root.firewall: Text {
+                text: @tr("Windows will ask for permission to remove Sağanak's firewall rule.");
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+            FormRow {
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    kind: ButtonKind.filled;
+                    text: @tr("Continue");
+                    clicked => { root.answer = true; root.answered(); }
+                }
+            }
+        }
+    }
+}

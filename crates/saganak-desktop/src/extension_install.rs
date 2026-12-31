@@ -22,7 +22,7 @@ impl From<saganak_net::DownloadError> for InstallError {
 }
 
 fn folder(data: &Path) -> PathBuf {
-    data.join("extension")
+    saganak_ipc::place::extension_dir(data)
 }
 
 /// Downloads the Firefox add-on file; a browser installed as a Snap can't read the data folder, so it gets a copy in

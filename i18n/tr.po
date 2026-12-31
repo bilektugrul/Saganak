@@ -8885,6 +8885,76 @@ msgctxt "desktop:TorrentSpeedTab"
 msgid "The last two minutes"
 msgstr "Son iki dakika"
 
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Uninstall Sağanak"
+msgstr "Sağanak'ı kaldır"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Do you want to delete these as well?"
+msgstr "Bunlar da silinsin mi?"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Sağanak is being removed. The files you downloaded are never deleted."
+msgstr "Sağanak kaldırılıyor. İndirdiğiniz dosyalar hiçbir zaman silinmez."
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Your preferences, paired devices and translations"
+msgstr "Tercihleriniz, eşleşmiş cihazlar ve çeviriler"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Downloads list and history"
+msgstr "İndirme listesi ve geçmiş"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "The list, statistics, requests and the parts of unfinished downloads"
+msgstr "Liste, istatistikler, istekler ve bitmemiş indirmelerin parçaları"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Logs"
+msgstr "Günlükler"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "What Sağanak wrote down about its work"
+msgstr "Sağanak'ın yaptıklarıyla ilgili kayıtları"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Helper programs and temporary files"
+msgstr "Yardımcı programlar ve geçici dosyalar"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "yt-dlp, FFmpeg and what is fetched again when needed"
+msgstr "yt-dlp, FFmpeg ve gerekince yeniden indirilenler"
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "What you keep stays in {} for the next install."
+msgstr "Sakladıklarınız sonraki kurulum için {} klasöründe kalır."
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Windows will ask for permission to remove Sağanak's firewall rule."
+msgstr "Windows, Sağanak'ın güvenlik duvarı kuralını kaldırmak için izin isteyecek."
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Continue"
+msgstr "Devam et"
+
 #: crates/saganak-desktop/ui/update_window.slint
 msgctxt "desktop:UpdateWindow"
 msgid "Downloading… {}%"

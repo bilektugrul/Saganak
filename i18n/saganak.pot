@@ -8841,6 +8841,76 @@ msgctxt "desktop:TorrentSpeedTab"
 msgid "The last two minutes"
 msgstr ""
 
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Uninstall Sağanak"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Do you want to delete these as well?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Sağanak is being removed. The files you downloaded are never deleted."
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Your preferences, paired devices and translations"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Downloads list and history"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "The list, statistics, requests and the parts of unfinished downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Logs"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "What Sağanak wrote down about its work"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Helper programs and temporary files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "yt-dlp, FFmpeg and what is fetched again when needed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "What you keep stays in {} for the next install."
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Windows will ask for permission to remove Sağanak's firewall rule."
+msgstr ""
+
+#: crates/saganak-desktop/ui/uninstall_window.slint
+msgctxt "desktop:UninstallWindow"
+msgid "Continue"
+msgstr ""
+
 #: crates/saganak-desktop/ui/update_window.slint
 msgctxt "desktop:UpdateWindow"
 msgid "Downloading… {}%"

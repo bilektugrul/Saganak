@@ -10,6 +10,7 @@ pub mod associations;
 pub mod autostart;
 pub mod browsers;
 pub mod console;
+pub mod data;
 pub mod dpi;
 pub mod drop;
 pub mod explorer;
@@ -26,6 +27,7 @@ pub mod shortcuts;
 pub mod taskbar;
 pub mod trash;
 pub mod tray;
+pub mod uninstall;
 pub mod update;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};

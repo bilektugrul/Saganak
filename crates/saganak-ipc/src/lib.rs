@@ -7,6 +7,7 @@ pub mod frames;
 pub mod lan;
 pub mod message;
 pub mod pipe;
+pub mod place;
 pub mod seen;
 
 pub use message::{
@@ -23,11 +24,15 @@ pub const EXTENSION_ID: &str = "saganak@dev.saganak";
 /// The Chrome, Edge and Brave extension, fixed by the public key in its manifest.
 pub const CHROMIUM_EXTENSION_ID: &str = "lpefabigiejpgoddmmbkjodonbkplnnb";
 
-/// The data folder; `SAGANAK_DATA` overrides it, so a test copy keeps its own.
+/// The data folder; `SAGANAK_DATA` overrides it, so a test copy keeps its own. On Windows it moves once, when an
+/// installed app takes its data into its own folder.
 pub fn data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("SAGANAK_DATA") {
         return PathBuf::from(dir);
     }
+    #[cfg(windows)]
+    return place::in_use(platform_data_dir());
+    #[cfg(not(windows))]
     platform_data_dir()
 }
 

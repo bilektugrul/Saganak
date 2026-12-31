@@ -33,9 +33,13 @@ fn start_app(data: &Path, target_app: Option<&Path>) -> bool {
         || me.with_file_name(if cfg!(windows) { "saganak.exe" } else { "saganak" }),
         Path::to_path_buf,
     );
-    std::process::Command::new(app)
+    let mut command = std::process::Command::new(app);
+    // A copy at the usual place finds its data itself, and moves it when it has to.
+    if target_app.is_some() {
+        command.env("SAGANAK_DATA", data);
+    }
+    command
         .arg("--background")
-        .env("SAGANAK_DATA", data)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -77,7 +81,7 @@ async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path)
 
 /// Messages only the app's own copies send; from an extension they would get around the person's answer.
 fn refused(message: &Message) -> bool {
-    matches!(message, Message::Open { .. } | Message::Share { .. })
+    matches!(message, Message::Open { .. } | Message::Share { .. } | Message::Quit)
 }
 
 /// The browser and extension version a message came with: from the process above, else the name the extension
@@ -211,7 +215,7 @@ mod tests {
         let open: Message = serde_json::from_str(r#"{"type":"open","links":["https://example.com/a"]}"#).unwrap();
         let add: Message = serde_json::from_str(r#"{"type":"add","items":[]}"#).unwrap();
         let share: Message = serde_json::from_str(r#"{"type":"share","files":["C:/a.txt"]}"#).unwrap();
-        assert!(refused(&open) && refused(&share) && !refused(&add));
+        assert!(refused(&open) && refused(&share) && refused(&Message::Quit) && !refused(&add));
     }
 
     #[test]

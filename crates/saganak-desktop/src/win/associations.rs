@@ -34,7 +34,7 @@ pub fn association_values(exe: &Path) -> Vec<RegValue> {
     ]
 }
 
-fn owns_magnet(exe: &Path) -> bool {
+pub fn owns_magnet(exe: &Path) -> bool {
     read(&format!(r"{MAGNET}\shell\open\command"), "").is_some_and(|c| c.eq_ignore_ascii_case(&command(exe)))
 }
 

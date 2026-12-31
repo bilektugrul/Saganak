@@ -104,6 +104,20 @@ pub fn register(data: &Path) -> io::Result<()> {
     set_default(&key_path(), &file)
 }
 
+/// Takes back what names the helper beside this copy, or a file that is gone.
+pub fn forget() {
+    let Some(host) = host_exe() else { return };
+    let host = serde_json::json!(host).to_string();
+    let keys = saganak_ipc::browsers::chromium_registry().map(chromium_key_path);
+    for key in keys.chain([key_path()]) {
+        let ours = registered_manifest(&key)
+            .is_some_and(|file| std::fs::read_to_string(file).map_or(true, |text| text.contains(&host)));
+        if ours {
+            super::registry::delete_tree(&key);
+        }
+    }
+}
+
 /// Names `file` as the default value of `path` under the user's registry.
 fn set_default(path: &str, file: &Path) -> io::Result<()> {
     let mut key: HKEY = null_mut();

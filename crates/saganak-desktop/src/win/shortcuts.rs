@@ -9,7 +9,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_UserPinned, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
-    ShellLink,
+    SLGP_RAWPATH, ShellLink,
 };
 use windows_core::{GUID, HSTRING, Interface, Result};
 
@@ -17,12 +17,19 @@ const NAME: &str = "Sağanak.lnk";
 
 /// Gives the shortcuts of the installed app the program's own icon.
 pub fn mend() {
-    let (Ok(exe), Some(local)) = (std::env::current_exe(), std::env::var_os("LOCALAPPDATA")) else {
-        return;
-    };
-    if exe.parent() != Some(&Path::new(&local).join("Saganak")) {
+    if saganak_ipc::place::install_dir().is_none() {
         return;
     }
+    each(own_icon);
+}
+
+/// Has the shortcuts that start `old` start this copy.
+pub fn follow(old: &Path) {
+    each(|link, exe| retarget(link, old, exe));
+}
+
+fn each(change: impl Fn(&Path, &Path) -> Result<bool>) {
+    let Ok(exe) = std::env::current_exe() else { return };
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
@@ -33,7 +40,7 @@ pub fn mend() {
     ];
     for link in links.into_iter().flatten().map(|dir| dir.join(NAME)) {
         if link.exists() {
-            let _ = own_icon(&link, &exe);
+            let _ = change(&link, &exe);
         }
     }
 }
@@ -62,12 +69,39 @@ fn own_icon(link: &Path, exe: &Path) -> Result<bool> {
     }
 }
 
+/// Whether the shortcut started `old`.
+fn retarget(link: &Path, old: &Path, exe: &Path) -> Result<bool> {
+    unsafe {
+        let shell: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        let file: IPersistFile = shell.cast()?;
+        file.Load(&HSTRING::from(link), STGM_READWRITE)?;
+        let mut path = [0; 1024];
+        shell.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0.cast_unsigned())?;
+        if text(&path).to_lowercase() != old.to_string_lossy().to_lowercase() {
+            return Ok(false);
+        }
+        shell.SetPath(&HSTRING::from(exe))?;
+        if let Some(dir) = exe.parent() {
+            shell.SetWorkingDirectory(&HSTRING::from(dir))?;
+        }
+        if icon(&shell)?.to_lowercase() == old.to_string_lossy().to_lowercase() {
+            shell.SetIconLocation(&HSTRING::from(exe), 0)?;
+        }
+        file.Save(&HSTRING::from(link), true)?;
+        Ok(true)
+    }
+}
+
+fn text(wide: &[u16]) -> String {
+    let len = wide.iter().position(|c| *c == 0).unwrap_or(wide.len());
+    String::from_utf16_lossy(&wide[..len])
+}
+
 fn icon(shell: &IShellLinkW) -> Result<String> {
     let mut path = [0; 1024];
     let mut index = 0;
     unsafe { shell.GetIconLocation(&mut path, &raw mut index)? };
-    let len = path.iter().position(|c| *c == 0).unwrap_or(path.len());
-    Ok(String::from_utf16_lossy(&path[..len]))
+    Ok(text(&path))
 }
 
 fn of_installer(icon: &str) -> bool {
@@ -118,5 +152,21 @@ mod tests {
         assert!(!own_icon(&ours, &exe).unwrap(), "once is enough");
         assert!(!own_icon(&chosen, &exe).unwrap());
         assert_eq!(icon_of(&chosen), r"C:\Icons\mine.ico");
+    }
+
+    #[test]
+    fn only_a_shortcut_to_the_old_place_follows() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let (old, path) = (Path::new(r"C:\No such folder\Saganak.exe"), dir.path().join(NAME));
+        link(&path, old, &old.to_string_lossy());
+
+        assert!(!retarget(&path, Path::new(r"C:\Another\Saganak.exe"), &exe).unwrap());
+        assert!(retarget(&path, old, &exe).unwrap());
+        assert_eq!(icon_of(&path).to_lowercase(), exe.to_string_lossy().to_lowercase());
+        assert!(!retarget(&path, old, &exe).unwrap(), "it starts the new one now");
     }
 }

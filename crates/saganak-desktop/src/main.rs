@@ -38,6 +38,8 @@ mod theme;
 mod torrent_row;
 mod tray_menu;
 mod type_ahead;
+#[cfg(windows)]
+mod uninstall_window;
 mod version;
 mod video_answer;
 mod window_state;
@@ -78,10 +80,6 @@ pub fn system_language() -> &'static saganak_i18n::Language {
     saganak_i18n::tiers::for_system(sys_locale::get_locales())
 }
 
-/// The installer runs this before it removes the app, so Windows doesn't keep pointing to it.
-#[cfg(feature = "torrent")]
-const FORGET_LINKS: &str = "--forget-links";
-
 /// The links, torrent files and magnets the app was started with; a file's path is made whole, as the running copy may
 /// have another working folder.
 fn opened(text: &str) -> Vec<String> {
@@ -108,16 +106,12 @@ fn opened(text: &str) -> Vec<String> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let background = args.iter().any(|a| a == os::autostart::BACKGROUND_FLAG);
-    #[cfg(feature = "torrent")]
-    if args.iter().any(|a| a == FORGET_LINKS) {
-        #[cfg(windows)]
-        os::explorer::forget();
-        os::associations::set(false)?;
+    #[cfg(windows)]
+    if os::uninstall::answer(&args) {
         return Ok(());
     }
     let data = saganak_ipc::data_dir();
     std::fs::create_dir_all(&data)?;
-    log_panics(&data);
     let links = match cli::parse(&args) {
         None => opened(&args.join("\n")),
         Some(cli::Cli::Add(text)) => opened(&text),
@@ -161,11 +155,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         return Ok(());
     };
+    #[allow(unused_mut)]
+    let mut servers = vec![(server, pipe)];
+    #[cfg(windows)]
+    if let Some(home) = saganak_ipc::place::home().filter(|home| *home != data) {
+        // Both are answered: the browser's helper may be waiting at the old one.
+        let pipe = saganak_ipc::pipe::name(&home);
+        let Some(server) = saganak_ipc::pipe::claim(&pipe)? else {
+            rt.block_on(saganak_ipc::pipe::send(&pipe, &launch))?;
+            return Ok(());
+        };
+        servers.push((server, pipe));
+    }
+    #[cfg(windows)]
+    let data = os::data::settle(data);
+    log_panics(&data);
     if saganak_ipc::default_data_dir() && !os::firefox::registered(&data) {
         let _ = os::firefox::register(&data);
     }
 
-    run(&data, launch, background, &rt, server, pipe)
+    run(&data, launch, background, &rt, servers)
 }
 
 /// Opens the window and stays until the app is quit.
@@ -174,8 +183,7 @@ fn run(
     launch: Message,
     background: bool,
     rt: &tokio::runtime::Runtime,
-    server: saganak_ipc::pipe::Server,
-    pipe: String,
+    servers: Vec<(saganak_ipc::pipe::Server, String)>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let db = Arc::new(Database::open(data.join("saganak.db"))?);
     let _ = db.import_legacy_stats(&data.join("stats.db"));
@@ -208,12 +216,7 @@ fn run(
     })?;
     app::log_unread(service.logger(), unread);
 
-    if std::env::var_os("SLINT_BACKEND").is_none() {
-        let _ = slint::BackendSelector::new()
-            .backend_name("winit".into())
-            .renderer_name(RENDERER.into())
-            .select();
-    }
+    select_renderer();
     let window = AppWindow::new()?;
     locale::select(&lang);
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
@@ -237,11 +240,13 @@ fn run(
     rt.spawn_blocking(os::explorer::follow_language);
     #[cfg(windows)]
     std::thread::spawn(os::shortcuts::mend);
-    let pipe_service = service.clone();
-    let pipe_rt = rt.handle().clone();
-    rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
-        incoming::answer(&pipe_service, &pipe_rt, message)
-    }));
+    for (server, pipe) in servers {
+        let pipe_service = service.clone();
+        let pipe_rt = rt.handle().clone();
+        rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
+            incoming::answer(&pipe_service, &pipe_rt, message)
+        }));
+    }
     if background || matches!(launch, Message::Share { .. }) {
         os::tray::look_for_host(10, || app::later(|p| p.show_without_tray()));
     } else {
@@ -258,6 +263,15 @@ fn run(
     os::tray::remove();
     rt.block_on(service.shutdown());
     Ok(())
+}
+
+fn select_renderer() {
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        let _ = slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name(RENDERER.into())
+            .select();
+    }
 }
 
 /// Closing the window hides it to the tray (or quits without one), keeping its place for the next run.
