@@ -147,6 +147,10 @@ impl Known {
         self.turn == Turn::None && !self.checked && self.reads_all && self.stage == Stage::Running && !self.failed()
     }
 
+    pub(super) fn to_be_checked(&self) -> bool {
+        self.turn != Turn::None || self.is_checking()
+    }
+
     /// Asks how much of each file is here.
     pub(super) fn ask_files(&mut self, lt: &LtSession) {
         if lt.post_files(self.id).is_ok() {

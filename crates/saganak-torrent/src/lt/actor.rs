@@ -316,7 +316,7 @@ impl Actor {
         if self.torrents.get(&key).is_some_and(Known::failed) {
             self.release(key).await?;
         }
-        let here = self.torrents.contains_key(&key);
+        let mut here = self.torrents.contains_key(&key);
         if let Some(old) = here.then(|| self.mail.registry.get(&key)).flatten() {
             placement.follow(&old);
         }
@@ -326,8 +326,17 @@ impl Actor {
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&wanted);
         let torn = self.mail.registry.torn(&key, &placement, &wanted);
+        if torn && self.torrents.get(&key).is_some_and(Known::to_be_checked) {
+            // That check may have passed what moves now.
+            self.release(key).await?;
+            here = false;
+        }
         if torn {
             self.memory().forget(&key)?;
+        }
+        if here {
+            // What comes in meanwhile still follows the old placement.
+            self.mail.registry.select(&key, &wanted)?;
         }
         self.mail.registry.gather(&key, &placement, &wanted)?;
         let wish = Wish {
@@ -662,7 +671,7 @@ impl Actor {
     async fn recheck(&mut self, key: HashKey) -> Result<(), TorrentError> {
         let enough = self.checks_enough();
         let known = self.torrents.get_mut(&key).ok_or(TorrentError::NotLoaded)?;
-        if known.turn != Turn::None || known.is_checking() {
+        if known.to_be_checked() {
             return Ok(());
         }
         let failed = known.failed();
