@@ -279,6 +279,7 @@ private fun settingName(key: String): StringResource? = when (key) {
     "DHT" -> Res.string.settings_torrent_dht
     "LSD" -> Res.string.settings_torrent_lsd
     "PROTOCOL" -> Res.string.settings_torrent_protocol
+    "TORRENT_ENCRYPTION" -> Res.string.settings_torrent_encryption
     else -> null
 }
 

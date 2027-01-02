@@ -415,6 +415,7 @@ fn limited(item: &TorrentItem) -> TorrentSpec {
         peer_limit: item.peer_limit,
         share: item.share,
         stop_after: item.stop_after,
+        order: item.pieces,
         comment: item.comment.clone(),
         origin: TorrentOrigin::Import,
         ..TorrentSpec::default()

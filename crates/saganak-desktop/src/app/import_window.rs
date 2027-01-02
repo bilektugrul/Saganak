@@ -145,6 +145,7 @@ const fn anchor(key: SettingKey) -> &'static str {
         SettingKey::Dht => "bittorrent-dht",
         SettingKey::Lsd => "bittorrent-lsd",
         SettingKey::Protocol => "bittorrent-protocol",
+        SettingKey::Encryption => "bittorrent-encryption",
         SettingKey::Anonymous => "bittorrent-anonymous",
         SettingKey::MaxPeers => "connection-torrent-peers",
         SettingKey::MaxChecking => "bittorrent-checking",

@@ -10,7 +10,7 @@ use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
 use saganak_domain::settings::Settings;
 use saganak_domain::site_rules::SiteRule;
-use saganak_domain::torrent::{FilePriority, SeedCounters, ShareChoice, StopCondition};
+use saganak_domain::torrent::{FilePriority, PieceOrder, SeedCounters, ShareChoice, StopCondition};
 use serde::Serialize;
 
 use crate::{ReadError, input};
@@ -40,6 +40,16 @@ impl Bundle {
         if count > 0 {
             let sum = self.unsupported.entry(what).or_default();
             *sum = sum.saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
+        }
+    }
+
+    /// How a torrent's pieces are fetched; the ends first is only possible together with an order.
+    pub(crate) fn piece_order(&mut self, in_order: bool, ends_first: bool) -> PieceOrder {
+        if in_order {
+            PieceOrder::Sequential { first_last: ends_first }
+        } else {
+            self.leave_out(Unsupported::EndsFirst, usize::from(ends_first));
+            PieceOrder::Default
         }
     }
 
@@ -113,6 +123,7 @@ pub struct TorrentItem {
     pub peer_limit: u16,
     pub share: ShareChoice,
     pub stop_after: StopCondition,
+    pub pieces: PieceOrder,
     pub comment: Option<String>,
     /// Unix milliseconds.
     pub added: Option<i64>,
@@ -145,6 +156,7 @@ impl TorrentItem {
             peer_limit: 0,
             share: ShareChoice::Global,
             stop_after: StopCondition::Nothing,
+            pieces: PieceOrder::Default,
             comment: None,
             added: None,
             finished: None,

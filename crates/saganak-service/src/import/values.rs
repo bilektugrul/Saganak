@@ -1,7 +1,7 @@
 use saganak_domain::import::SettingKey;
 use saganak_domain::proxy::ProxyParts;
 use saganak_domain::settings::{DnsMode, ProxyMode};
-use saganak_domain::torrent::{ContentLayout, LimitAction, PeerProtocol, ShareLimits};
+use saganak_domain::torrent::{ContentLayout, Encryption, LimitAction, PeerProtocol, ShareLimits};
 use saganak_i18n::texts;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -85,6 +85,11 @@ fn shown(key: SettingKey, fields: &Fields) -> String {
             PeerProtocol::Utp => "µTP",
         }
         .to_owned(),
+        SettingKey::Encryption => say(match field(fields, "torrent_encryption").unwrap_or_default() {
+            Encryption::Prefer => "import_value_encryption_needed",
+            Encryption::Require => "import_value_encryption_always",
+            Encryption::Off => "import_value_encryption_never",
+        }),
         SettingKey::ExtraTrackers => match text(fields, "torrent_extra_trackers").lines().count() {
             0 => say("import_value_none"),
             count => texts().get("import_value_entries", &[&count]),

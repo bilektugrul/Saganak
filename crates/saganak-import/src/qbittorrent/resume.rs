@@ -234,8 +234,8 @@ pub fn item(
     item.order = own.order;
     item.queue = Some(own.category.clone()).filter(|c| !c.is_empty());
     out.leave_out(Unsupported::Tags, usize::from(own.tagged));
-    let ordered = own.ends_first || int("sequential_download").is_some_and(|n| n != 0);
-    out.leave_out(Unsupported::Ordered, usize::from(ordered));
+    let in_order = int("sequential_download").is_some_and(|n| n != 0);
+    item.pieces = out.piece_order(in_order, own.ends_first);
     Some(item)
 }
 

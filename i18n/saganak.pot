@@ -12042,8 +12042,8 @@ msgid "Alternative speed limits"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:import_no_ordered"
-msgid "Downloading in order"
+msgctxt "core:import_no_ends_first"
+msgid "First and last pieces first"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -12089,11 +12089,6 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_no_cookies"
 msgid "The app's own cookies"
-msgstr ""
-
-#: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:import_no_encryption"
-msgid "Encryption setting"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -12191,6 +12186,21 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_value_layout_flat"
 msgid "Never in a folder"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_encryption_needed"
+msgid "When needed"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_encryption_always"
+msgid "Always"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_encryption_never"
+msgid "Never"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

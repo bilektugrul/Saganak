@@ -14,7 +14,7 @@ use saganak_service::import::{
 use crate::{Core, HostError};
 
 /// The settings that mean the same on a phone as on the computer they come from.
-const HERE: [SettingKey; 15] = [
+const HERE: [SettingKey; 16] = [
     SettingKey::SpeedLimit,
     SettingKey::Connections,
     SettingKey::UserAgent,
@@ -30,6 +30,7 @@ const HERE: [SettingKey; 15] = [
     SettingKey::Dht,
     SettingKey::Lsd,
     SettingKey::Protocol,
+    SettingKey::Encryption,
 ];
 
 /// Torrent files on their way to an import, handed over one at a time so that Kotlin never holds them all.

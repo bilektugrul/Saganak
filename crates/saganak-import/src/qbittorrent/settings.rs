@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use saganak_domain::import::{SecretKind, SettingKey as Key, Unsupported};
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
 use saganak_domain::settings::ProxyMode;
-use saganak_domain::torrent::{ContentLayout, PeerProtocol, ShareLimits};
+use saganak_domain::torrent::{ContentLayout, Encryption, PeerProtocol, ShareLimits};
 use serde_json::Value as Json;
 
 use super::ini::Ini;
@@ -181,6 +181,15 @@ fn peers(ini: &Ini, session: &Session<'_>, from: &Profile<'_>, out: &mut Bundle)
     if let Some(protocol) = protocol {
         out.set(Key::Protocol, protocol);
     }
+    let encryption = match session.int("Encryption") {
+        Some(0) => Some(Encryption::Prefer),
+        Some(1) => Some(Encryption::Require),
+        Some(2) => Some(Encryption::Off),
+        _ => None,
+    };
+    if let Some(encryption) = encryption {
+        out.set(Key::Encryption, encryption);
+    }
     for (key, name, allowed) in [
         (Key::MaxPeers, "MaxConnectionsPerTorrent", (10, 500)),
         (Key::MaxChecking, "MaxActiveCheckingTorrents", (1, 4)),
@@ -228,9 +237,7 @@ fn peers(ini: &Ini, session: &Session<'_>, from: &Profile<'_>, out: &mut Bundle)
             s.torrent_natpmp = on;
         });
     }
-    if cfg!(target_os = "linux")
-        && let Some(adapter) = session.text("InterfaceName")
-    {
+    if let Some(adapter) = session.text("InterfaceName").filter(|name| !name.is_empty()) {
         out.set(Key::Adapter, adapter);
     }
 }
@@ -276,8 +283,6 @@ fn lost(ini: &Ini, session: &Session<'_>, from: &Profile<'_>, out: &mut Bundle) 
         .any(|name| session.int(name).is_some_and(|n| n > 0));
     let scheduled = session.on("BandwidthSchedulerEnabled");
     out.leave_out(Unsupported::AltLimits, usize::from(limited || scheduled));
-    let encrypted = session.int("Encryption").is_some_and(|n| n != 0);
-    out.leave_out(Unsupported::Encryption, usize::from(encrypted));
     let entries = |name: &str| match input::json(&from.state.join(name)) {
         Some(Json::Object(all)) => all.len(),
         _ => 0,

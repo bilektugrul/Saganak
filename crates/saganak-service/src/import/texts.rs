@@ -59,7 +59,7 @@ pub fn unsupported_text(what: Unsupported) -> String {
         Unsupported::WatchFolders => "import_no_watch_folders",
         Unsupported::Schedules => "import_no_schedules",
         Unsupported::AltLimits => "import_no_alt_limits",
-        Unsupported::Ordered => "import_no_ordered",
+        Unsupported::EndsFirst => "import_no_ends_first",
         Unsupported::SuperSeeding => "import_no_super_seeding",
         Unsupported::RemoveWithFiles => "import_no_remove_with_files",
         Unsupported::CategoryFolders => "import_no_category_folders",
@@ -69,7 +69,6 @@ pub fn unsupported_text(what: Unsupported) -> String {
         Unsupported::OtherLinks => "import_no_other_links",
         Unsupported::Passwords => "import_no_passwords",
         Unsupported::Cookies => "import_no_cookies",
-        Unsupported::Encryption => "import_no_encryption",
         Unsupported::Statistics => "import_no_statistics",
         Unsupported::Accounts => "import_no_accounts",
     };

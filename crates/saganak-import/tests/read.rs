@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use saganak_domain::import::{App, SecretKind, SettingKey, Unsupported};
-use saganak_domain::torrent::FilePriority;
+use saganak_domain::torrent::{FilePriority, PieceOrder};
 use saganak_import::{
     Bundle, HttpState, Place, ReadError, Roots, TorrentSource, read, read_bytes, recognise, torrents,
 };
@@ -431,6 +431,38 @@ fn picked_torrent_files_are_looked_for_by_name() {
         .collect();
     assert_eq!(items, [("1", "Ders", true), ("2", "b", true)]);
     assert_eq!(all.app, App::Flud);
+}
+
+#[test]
+fn downloading_in_order_is_read() {
+    let content = three_pieces();
+    for (in_order, ends, expected, left_out) in [
+        (0, 0, PieceOrder::Default, None),
+        (1, 0, PieceOrder::Sequential { first_last: false }, None),
+        (1, 1, PieceOrder::Sequential { first_last: true }, None),
+        (0, 1, PieceOrder::Default, Some(1)),
+    ] {
+        let (dir, profile) = profile();
+        let resume = Resume::of(&content, dir.path())
+            .int("sequential_download", in_order)
+            .int("qBt-firstLastPiecePriority", ends);
+        profile.add(&content, &resume);
+        let all = bundle(&dir, &profile);
+        assert_eq!(all.torrents[0].pieces, expected, "{in_order} {ends}");
+        assert_eq!(all.unsupported.get(&Unsupported::EndsFirst).copied(), left_out);
+    }
+}
+
+#[test]
+fn encryption_and_the_adapter_are_read() {
+    for (number, expected) in [(0, "PREFER"), (1, "REQUIRE"), (2, "OFF")] {
+        let (dir, profile) = profile();
+        let ini = format!("[BitTorrent]\nSession\\Encryption={number}\nSession\\InterfaceName=Ethernet 2\n");
+        fs::write(profile.ini(false), ini).unwrap();
+        let all = bundle(&dir, &profile);
+        assert_eq!(setting(&all, SettingKey::Encryption), Some(&json!(expected)));
+        assert_eq!(setting(&all, SettingKey::Adapter), Some(&json!("Ethernet 2")));
+    }
 }
 
 #[test]

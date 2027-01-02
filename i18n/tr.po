@@ -12101,9 +12101,9 @@ msgid "Alternative speed limits"
 msgstr "Alternatif hız sınırları"
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:import_no_ordered"
-msgid "Downloading in order"
-msgstr "Sırayla indirme"
+msgctxt "core:import_no_ends_first"
+msgid "First and last pieces first"
+msgstr "Önce ilk ve son parçalar"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_no_super_seeding"
@@ -12149,11 +12149,6 @@ msgstr "Kayıtlı parolalar"
 msgctxt "core:import_no_cookies"
 msgid "The app's own cookies"
 msgstr "Uygulamanın kendi çerezleri"
-
-#: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:import_no_encryption"
-msgid "Encryption setting"
-msgstr "Şifreleme ayarı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_no_statistics"
@@ -12252,6 +12247,21 @@ msgstr "Her zaman bir klasörde"
 msgctxt "core:import_value_layout_flat"
 msgid "Never in a folder"
 msgstr "Hiçbir zaman klasörde değil"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_encryption_needed"
+msgid "When needed"
+msgstr "Gerektiğinde"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_encryption_always"
+msgid "Always"
+msgstr "Her zaman"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_encryption_never"
+msgid "Never"
+msgstr "Hiçbir zaman"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_value_ratio"
@@ -22665,6 +22675,14 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "core:import_no_ordered"
+#~ msgid "Downloading in order"
+#~ msgstr "Sırayla indirme"
+
+#~ msgctxt "core:import_no_encryption"
+#~ msgid "Encryption setting"
+#~ msgstr "Şifreleme ayarı"
 
 #~ msgctxt "android:settings_torrent_utp_warning"
 #~ msgid "µTP is experimental"

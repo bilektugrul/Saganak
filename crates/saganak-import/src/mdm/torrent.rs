@@ -85,8 +85,7 @@ pub fn read(
         item.order = Some(*place);
     }
     item.private = flag(entry, "private_window").unwrap_or(false);
-    let ordered = has(torrent, "in_order") || has(torrent, "ends_first");
-    out.leave_out(Unsupported::Ordered, usize::from(ordered));
+    item.pieces = out.piece_order(has(torrent, "in_order"), has(torrent, "ends_first"));
     Some(item)
 }
 
