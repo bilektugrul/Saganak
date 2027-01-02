@@ -3,16 +3,23 @@
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, PoisonError, RwLockReadGuard};
 
 use saganak_domain::torrent::{FileDone, FileReceipt, RelPath};
 
 use super::{OpenMode, StorageNote, StorageRegistry, TorrentPlacement};
 use crate::status::HashKey;
 
+fn selection(p: &TorrentPlacement) -> RwLockReadGuard<'_, BTreeSet<u32>> {
+    p.wanted.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn is_among(p: &TorrentPlacement, wanted: &BTreeSet<u32>, file: u32) -> bool {
+    p.paths.get(file as usize).is_some_and(Option::is_some) && wanted.contains(&file)
+}
+
 fn is_wanted(p: &TorrentPlacement, file: u32) -> bool {
-    p.paths.get(file as usize).is_some_and(Option::is_some)
-        && p.wanted.read().unwrap_or_else(PoisonError::into_inner).contains(&file)
+    is_among(p, &selection(p), file)
 }
 
 fn is_finished(p: &TorrentPlacement, file: u32) -> bool {
@@ -57,7 +64,11 @@ impl StorageRegistry {
 
     /// Whether the file's own place is where its data belongs, and not the parts folder.
     fn at_home(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
-        is_wanted(p, file) || self.in_place(key, p, file)
+        self.is_home(key, p, &selection(p), file)
+    }
+
+    fn is_home(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>, file: u32) -> bool {
+        is_among(p, wanted, file) || self.in_place(key, p, file)
     }
 
     /// The files with something in the parts folder that belongs in their own place, when `wanted` are wanted.
@@ -155,7 +166,9 @@ impl StorageRegistry {
         offset: u64,
         buf: &mut [u8],
     ) -> io::Result<()> {
-        if self.at_home(key, p, file) {
+        // Held until the end, or the data could move to its place meanwhile.
+        let wanted = selection(p);
+        if self.is_home(key, p, &wanted, file) {
             let handle = match self.handle(key, p, file, false) {
                 // It may have got its final name just now.
                 Err(e) if e.kind() == io::ErrorKind::NotFound && is_finished(p, file) => {
@@ -179,7 +192,9 @@ impl StorageRegistry {
         offset: u64,
         buf: &[u8],
     ) -> io::Result<()> {
-        if self.at_home(key, p, file) {
+        // Held until the end, or this could go to the parts folder after its data moved away.
+        let wanted = selection(p);
+        if self.is_home(key, p, &wanted, file) {
             let handle = self.handle(key, p, file, true)?;
             return p.backend.write(&handle, buf, offset);
         }
