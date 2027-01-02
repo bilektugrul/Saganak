@@ -273,6 +273,8 @@ enum class SettingsCategory(val section: SettingsSection) {
                 torrentDht = d.torrentDht, torrentLsd = d.torrentLsd, torrentLanPeers = d.torrentLanPeers,
                 torrentAllowDirect = d.torrentAllowDirect, torrentStopEngineIdle = d.torrentStopEngineIdle,
                 torrentIpv4Only = d.torrentIpv4Only, torrentProtocol = d.torrentProtocol,
+                torrentEncryption = d.torrentEncryption, torrentSequential = d.torrentSequential,
+                torrentFirstLast = d.torrentFirstLast,
                 torrentMaxSeeds = d.torrentMaxSeeds, torrentMaxActive = d.torrentMaxActive,
                 torrentIgnoreSlow = d.torrentIgnoreSlow, torrentSlowDownKib = d.torrentSlowDownKib,
                 torrentSlowUpKib = d.torrentSlowUpKib, torrentSlowSecs = d.torrentSlowSecs,

@@ -284,6 +284,7 @@ impl Inner {
             origin: add.origin,
             comment: meta.comment.clone(),
             use_existing: add.use_existing,
+            order: settings.torrent_order(),
             ..TorrentSpec::default()
         };
         let paths = layout::paths(meta, &spec, &add.renamed);

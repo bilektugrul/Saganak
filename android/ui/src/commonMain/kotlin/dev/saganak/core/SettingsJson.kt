@@ -175,6 +175,9 @@ object SettingsJson {
             torrentIpv4Only = o.bool("torrent_ipv4_only", d.torrentIpv4Only),
             torrentMaxChecking = o.int("torrent_max_checking", d.torrentMaxChecking),
             torrentProtocol = o.enum("torrent_protocol", d.torrentProtocol),
+            torrentEncryption = o.enum("torrent_encryption", d.torrentEncryption),
+            torrentSequential = o.bool("torrent_sequential", d.torrentSequential),
+            torrentFirstLast = o.bool("torrent_first_last", d.torrentFirstLast),
             torrentIncoming = o.bool("torrent_incoming", d.torrentIncoming),
             torrentPort = o.int("torrent_port", d.torrentPort),
             torrentUpnp = o.bool("torrent_upnp", d.torrentUpnp),
@@ -343,6 +346,9 @@ object SettingsJson {
         o["torrent_ipv4_only"] = JsonPrimitive(s.torrentIpv4Only)
         o["torrent_max_checking"] = JsonPrimitive(s.torrentMaxChecking)
         o["torrent_protocol"] = JsonPrimitive(s.torrentProtocol.name)
+        o["torrent_encryption"] = JsonPrimitive(s.torrentEncryption.name)
+        o["torrent_sequential"] = JsonPrimitive(s.torrentSequential)
+        o["torrent_first_last"] = JsonPrimitive(s.torrentFirstLast)
         o["torrent_incoming"] = JsonPrimitive(s.torrentIncoming)
         o["torrent_port"] = JsonPrimitive(s.torrentPort)
         o["torrent_upnp"] = JsonPrimitive(s.torrentUpnp)

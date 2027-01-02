@@ -4,7 +4,10 @@ use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
 use crate::network::{NetColumn, NetType, NetworkRule, TransferKind};
 use crate::site_rules::SiteRule;
-use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, SessionFrom, ShareAfter, ShareLimits, TorrentProxy};
+use crate::torrent::{
+    ContentLayout, Encryption, MergeTrackers, PeerProtocol, PieceOrder, SessionFrom, ShareAfter, ShareLimits,
+    TorrentProxy,
+};
 
 text_enum! {
     #[derive(Default)]
@@ -458,6 +461,12 @@ pub struct Settings {
     pub torrent_max_checking: u8,
     #[serde(deserialize_with = "crate::lenient::or_default")]
     pub torrent_protocol: PeerProtocol,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub torrent_encryption: Encryption,
+    /// Download new torrents from the start of each file on.
+    pub torrent_sequential: bool,
+    /// The first and last pieces before the others then.
+    pub torrent_first_last: bool,
     /// Accept connections from other peers.
     pub torrent_incoming: bool,
     /// The listening port; 0 picks one at random once and keeps it.
@@ -672,11 +681,14 @@ impl Default for Settings {
             torrent_stop_engine_idle: true,
             torrent_ipv4_only: false,
             torrent_max_checking: 1,
-            torrent_protocol: PeerProtocol::Tcp,
+            torrent_protocol: PeerProtocol::default(),
+            torrent_encryption: Encryption::default(),
+            torrent_sequential: false,
+            torrent_first_last: false,
             torrent_incoming: true,
             torrent_port: 0,
             torrent_upnp: false,
-            torrent_max_peers_per_torrent: 100,
+            torrent_max_peers_per_torrent: if cfg!(target_os = "android") { 100 } else { 200 },
             torrent_share_after: ShareAfter::Ask,
             torrent_share_limits: ShareLimits {
                 ratio_percent: Some(100),
@@ -737,6 +749,17 @@ impl Settings {
             .as_deref()
             .and_then(|name| self.user_agents.iter().find(|preset| preset.name == name))
             .map_or(platform, |preset| preset.value.as_str())
+    }
+
+    /// How a new torrent's pieces are asked for.
+    pub const fn torrent_order(&self) -> PieceOrder {
+        if self.torrent_sequential {
+            PieceOrder::Sequential {
+                first_last: self.torrent_first_last,
+            }
+        } else {
+            PieceOrder::Default
+        }
     }
 
     /// The networks a kind of transfer may use. Rules that were never changed come from the settings before them.

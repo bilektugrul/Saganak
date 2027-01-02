@@ -138,7 +138,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             s.torrent_protocol
         },
-        encryption: Encryption::default(),
+        encryption: s.torrent_encryption,
         upnp: s.torrent_upnp && open && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
         dht: s.torrent_dht && open,
         lsd: s.torrent_lsd && open,
@@ -374,7 +374,7 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
-                protocol: PeerProtocol::TcpAndUtp,
+                protocol: PeerProtocol::Tcp,
                 ..base.clone()
             },
             EngineConfig {

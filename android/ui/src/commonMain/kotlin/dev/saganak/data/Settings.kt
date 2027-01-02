@@ -24,6 +24,7 @@ data class ShareLimits(
     val matchAll: Boolean = false,
 )
 enum class PeerProtocol { TCP, TCP_AND_UTP, UTP }
+enum class TorrentEncryption { PREFER, REQUIRE, OFF }
 
 data class UserAgentPreset(val name: String, val value: String)
 
@@ -233,7 +234,12 @@ data class Settings(
     val torrentStopEngineIdle: Boolean = true,
     val torrentIpv4Only: Boolean = false,
     val torrentMaxChecking: Int = 1,
-    val torrentProtocol: PeerProtocol = PeerProtocol.TCP,
+    val torrentProtocol: PeerProtocol = PeerProtocol.TCP_AND_UTP,
+    val torrentEncryption: TorrentEncryption = TorrentEncryption.PREFER,
+    /** New torrents download from the start of each file on. */
+    val torrentSequential: Boolean = false,
+    /** The first and last pieces come before the others then. */
+    val torrentFirstLast: Boolean = false,
     val torrentIncoming: Boolean = true,
     /** 0 picks a port at random once and keeps it. */
     val torrentPort: Int = 0,

@@ -18,6 +18,7 @@ pub mod keys {
     pub const TORRENT_UPLOAD_MEASURES: &str = "torrent.upload_measures";
     pub const TORRENT_PUBLIC_TRACKERS: &str = "torrent.public_trackers";
     pub const TORRENT_IP_FILTER: &str = "torrent.ip_filter";
+    pub const TORRENT_DEFAULTS: &str = "torrent.defaults";
 }
 
 /// Small named values: the settings, learned server limits, the last clipboard link.
@@ -103,7 +104,10 @@ mod tests {
             )
             .unwrap();
         let settings = values.settings().unwrap();
-        assert_eq!(settings.torrent_protocol, saganak_domain::torrent::PeerProtocol::Tcp);
+        assert_eq!(
+            settings.torrent_protocol,
+            saganak_domain::torrent::PeerProtocol::TcpAndUtp
+        );
         assert_eq!(
             settings.torrent_content_layout,
             saganak_domain::torrent::ContentLayout::Subfolder

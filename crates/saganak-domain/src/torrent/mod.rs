@@ -102,11 +102,11 @@ text_enum! {
 }
 
 text_enum! {
-    /// How peers are reached; the UDP-based protocol is offered but not the default.
+    /// How peers are reached.
     #[derive(Default)]
     pub enum PeerProtocol {
-        #[default]
         Tcp = "TCP",
+        #[default]
         TcpAndUtp = "TCP_AND_UTP",
         Utp = "UTP",
     }

@@ -200,7 +200,7 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
         "torrent-layout" => {
             s.torrent_content_layout = at(LAYOUTS.len()).map_or(ContentLayout::Subfolder, |i| LAYOUTS[i]);
         }
-        "torrent-protocol" => s.torrent_protocol = at(PROTOCOLS.len()).map_or(PeerProtocol::Tcp, |i| PROTOCOLS[i]),
+        "torrent-protocol" => s.torrent_protocol = at(PROTOCOLS.len()).map_or_default(|i| PROTOCOLS[i]),
         "torrent-queue" => {
             s.torrent_queue = usize::try_from(v - 1)
                 .ok()
@@ -224,7 +224,7 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
         "torrent-session-from" => {
             s.torrent_session_from = at(SESSIONS.len()).map_or(SessionFrom::Opened, |i| SESSIONS[i]);
         }
-        "torrent-peers" => s.torrent_max_peers_per_torrent = u16::try_from(clamped(10, 500)).unwrap_or(100),
+        "torrent-peers" => s.torrent_max_peers_per_torrent = u16::try_from(clamped(10, 500)).unwrap_or(200),
         _ => return torrent_network::set_int(s, key, v),
     }
     true
@@ -278,6 +278,9 @@ pub fn reset_bittorrent(s: &mut Settings, d: &Settings) {
     s.torrent_ipv4_only = d.torrent_ipv4_only;
     s.torrent_max_checking = d.torrent_max_checking;
     s.torrent_protocol = d.torrent_protocol;
+    s.torrent_encryption = d.torrent_encryption;
+    s.torrent_sequential = d.torrent_sequential;
+    s.torrent_first_last = d.torrent_first_last;
     s.torrent_max_seeds = d.torrent_max_seeds;
     s.torrent_max_active = d.torrent_max_active;
     s.torrent_ignore_slow = d.torrent_ignore_slow;
