@@ -13,7 +13,7 @@ use super::convert::{count, rows};
 use super::known::{Ask, Known, Stage, Turn};
 use super::open::why_deaf;
 use super::resume::{Remembered, Unfinished};
-use super::settings::half_open_room;
+use super::settings::with_tries;
 use super::snapshot::CHECKING_FILES;
 use crate::details::PieceMap;
 use crate::snapshot::BUCKETS;
@@ -230,7 +230,7 @@ impl Actor {
     fn state(&mut self, mut state: LtState) {
         self.lookup_state(&state);
         let lt = self.lt();
-        let room = half_open_room(self.config.android);
+        let android = self.config.android;
         let usual = self.config.peer_limit;
         let Some(known) = self.by_number(state.id) else { return };
         if state.map_len > 0 {
@@ -257,7 +257,7 @@ impl Actor {
             known.terms.peer_limit
         });
         let trying = known.state.connections - known.state.peers;
-        let most = places + trying.clamp(0, room);
+        let most = (places + trying.max(0)).min(with_tries(places, android));
         if (most > known.connections || most < known.connections && known.state.peers >= places)
             && lt.set_connections(known.id, most).is_ok()
         {

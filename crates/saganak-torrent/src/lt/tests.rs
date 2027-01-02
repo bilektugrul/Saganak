@@ -11,7 +11,7 @@ use saganak_lt::{LtPart, LtState};
 
 use super::convert::{by_file, edges, levels};
 use super::known::{Counts, Known, Shape, Stage, Turn, Wish};
-use super::settings::{Plan, dialling, plan, settings};
+use super::settings::{Plan, dialling, plan, settings, with_tries};
 use super::snapshot;
 use crate::change::Terms;
 use crate::config::{BoundDevice, EngineConfig, NetFacts, config_from};
@@ -69,6 +69,13 @@ fn a_start_tries_many_addresses_over_tcp_first() {
     c.protocol = PeerProtocol::TcpAndUtp;
     c.proxy = Some("socks5://127.0.0.1:1".into());
     assert!(!over_utp(&c, false).1);
+}
+
+#[test]
+fn a_small_limit_gets_few_places_to_try() {
+    assert_eq!(with_tries(200, false), 350);
+    assert_eq!(with_tries(100, true), 160);
+    assert_eq!(with_tries(1, false), 3);
 }
 
 #[test]

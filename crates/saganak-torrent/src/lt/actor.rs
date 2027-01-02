@@ -14,7 +14,7 @@ use super::known::{Ask, Known, Shape, Stage, Turn, Wish};
 use super::lookup::Looking;
 use super::open::Open;
 use super::resume::Memory;
-use super::settings::{HURRY, dialling, half_open_room, speed_limits};
+use super::settings::{HURRY, dialling, speed_limits, with_tries};
 use crate::TorrentError;
 use crate::budget::{PausedBudget, to_release};
 use crate::change::{Applied, Change, Terms};
@@ -383,7 +383,7 @@ impl Actor {
             open.pool.expect(key, expected);
         }
         let id = self.new_id();
-        let places = self.places(&wish.terms) + half_open_room(self.config.android);
+        let places = with_tries(self.places(&wish.terms), self.config.android);
         let add = session_torrent(id, &wish, &shape, remembered, waits, places);
         let mut known = Known::new(id, wish, shape, self.tick, places);
         known.reads_all = reads_all;

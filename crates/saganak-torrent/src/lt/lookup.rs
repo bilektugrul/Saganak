@@ -11,7 +11,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::actor::Actor;
-use super::settings::half_open_room;
+use super::settings::with_tries;
 use crate::TorrentError;
 use crate::command::Reply;
 use crate::lookup::{DHT_AFTER, GIVE_UP_AFTER, LookupPhase, LookupProgress, PEER_RETRIES};
@@ -100,7 +100,7 @@ impl Actor {
             id: l.id,
             v1: key.to_vec(),
             listing: true,
-            connections: i32::from(self.config.peer_limit) + half_open_room(self.config.android),
+            connections: with_tries(self.config.peer_limit.into(), self.config.android),
             ..LtAdd::default()
         };
         if let Err(e) = self.lt().and_then(|lt| lt.add(&add).map_err(TorrentError::from)) {

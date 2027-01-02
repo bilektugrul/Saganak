@@ -33,6 +33,12 @@ pub(crate) const fn half_open_room(android: bool) -> i32 {
     if android { 60 } else { 150 }
 }
 
+/// The places a torrent for so many peers starts with. A small limit gets fewer more, as peers over it are thrown out.
+pub(crate) const fn with_tries(peers: i32, android: bool) -> i32 {
+    let (room, twice) = (half_open_room(android), 2 * peers);
+    peers + if twice < room { twice } else { room }
+}
+
 /// What may wait to be written before peers are asked to wait.
 pub(crate) const fn most_queued(android: bool) -> i32 {
     if android { 16 << 20 } else { 64 << 20 }
