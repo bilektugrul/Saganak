@@ -55,8 +55,37 @@ pub fn dress(w: &SetupWindow, theme: ThemeMode) {
     }
 }
 
+/// What the app asks for when it starts the setup to update itself: `--update <language> <theme>`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    /// Begins at once and opens the app again afterwards.
+    pub update: bool,
+    pub language: Option<&'static str>,
+    pub theme: ThemeMode,
+}
+
+impl Asked {
+    pub fn read(mut args: impl Iterator<Item = String>) -> Self {
+        if args.next().as_deref() != Some("--update") {
+            return Self::default();
+        }
+        Self {
+            update: true,
+            language: args
+                .next()
+                .and_then(|code| saganak_i18n::languages::find(&code))
+                .map(|l| l.code),
+            theme: args.next().and_then(|theme| theme.parse().ok()).unwrap_or_default(),
+        }
+    }
+}
+
 pub fn run() -> Result<(), slint::PlatformError> {
-    let language = saganak_i18n::tiers::for_system(sys_locale::get_locales()).code;
+    let asked = Asked::read(std::env::args().skip(1));
+    let theme = asked.theme;
+    let language = asked
+        .language
+        .unwrap_or_else(|| saganak_i18n::tiers::for_system(sys_locale::get_locales()).code);
     saganak_i18n::set_language(language);
     slint::BackendSelector::new()
         .backend_name("winit".into())
@@ -72,18 +101,27 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let dir = folder::parse(&dir.to_string_lossy()).unwrap_or(dir);
     w.set_folder(dir.to_string_lossy().as_ref().into());
     w.set_log(work::log_file().to_string_lossy().as_ref().into());
-    dress(&w, ThemeMode::System);
+    dress(&w, theme);
     let weak = w.as_weak();
     let again = Rc::new(move || {
         if let Some(w) = weak.upgrade() {
-            dress(&w, ThemeMode::System);
+            dress(&w, theme);
         }
     });
     let shown = Rc::clone(&again);
     w.on_system_theme_changed(move || again());
     // The title bar is there only once the window is.
     slint::Timer::single_shot(Duration::ZERO, move || shown());
-    connect(&w);
+    let updates = asked.update && !w.get_installed().is_empty();
+    connect(&w, updates);
+    if updates {
+        let weak = w.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            if let Some(w) = weak.upgrade() {
+                w.invoke_install();
+            }
+        });
+    }
     w.run()?;
     if w.get_page() == InstallPage::Done
         && w.get_open_after()
@@ -94,7 +132,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     Ok(())
 }
 
-fn connect(w: &SetupWindow) {
+/// With `updates` the window goes away by itself once the app is installed.
+fn connect(w: &SetupWindow, updates: bool) {
     let on = |f: fn(&SetupWindow)| {
         let weak = w.as_weak();
         move || {
@@ -115,7 +154,7 @@ fn connect(w: &SetupWindow) {
         if let Some(w) = weak.upgrade() {
             let stop = Arc::new(AtomicBool::new(false));
             flag.replace(Arc::clone(&stop));
-            install(&w, stop);
+            install(&w, stop, updates);
         }
     });
     let weak = w.as_weak();
@@ -154,7 +193,7 @@ fn browse(w: &SetupWindow) {
     });
 }
 
-fn install(w: &SetupWindow, stop: Arc<AtomicBool>) {
+fn install(w: &SetupWindow, stop: Arc<AtomicBool>, updates: bool) {
     let Some(folder) = folder::parse(&w.get_folder()) else {
         return;
     };
@@ -180,7 +219,13 @@ fn install(w: &SetupWindow, stop: Arc<AtomicBool>) {
                 w.set_percent(i32::from(percent).max(w.get_percent()));
             });
         });
-        let _ = weak.upgrade_in_event_loop(move |w| finish(&w, end));
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            finish(&w, end);
+            if updates && w.get_page() == InstallPage::Done {
+                let _ = w.hide();
+                let _ = slint::quit_event_loop();
+            }
+        });
     });
 }
 
@@ -197,4 +242,28 @@ pub fn finish(w: &SetupWindow, end: Result<(), Failure>) {
             InstallPage::Failed
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_app_says_how_it_wants_to_be_updated() {
+        let read = |args: &[&str]| Asked::read(args.iter().map(|a| (*a).to_owned()));
+        assert_eq!(read(&[]), Asked::default());
+        assert_eq!(read(&["tr", "--update"]), Asked::default());
+        let plain = Asked {
+            update: true,
+            ..Asked::default()
+        };
+        assert_eq!(read(&["--update"]), plain);
+        assert_eq!(read(&["--update", "xx", "PINK"]), plain);
+        let whole = Asked {
+            language: Some("tr"),
+            theme: ThemeMode::Amoled,
+            ..plain
+        };
+        assert_eq!(read(&["--update", "tr", "AMOLED"]), whole);
+    }
 }

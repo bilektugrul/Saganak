@@ -1243,7 +1243,7 @@ async fn an_update_installer_is_saved_whole() {
     let release = saganak_service::Release {
         version: "9.9.9".into(),
         page: String::new(),
-        asset_name: "Saganak 9.9.9.msi".into(),
+        asset_name: "Saganak 9.9.9.exe".into(),
         asset_url: server.url(),
         size: 0,
         sha256: None,
@@ -1257,18 +1257,18 @@ async fn an_update_installer_is_saved_whole() {
         })
         .await
         .unwrap();
-    assert_eq!(path.file_name().unwrap(), "Saganak_9.9.9.msi");
+    assert_eq!(path.file_name().unwrap(), "Saganak_9.9.9.exe");
     assert_eq!(std::fs::read(&path).unwrap(), data);
     assert_eq!(seen.into_inner(), 50_000);
 }
 
-/// "Saganak-9.9.9.msi" at the server's `/app.msi`, said to be `size` long with the sum `sha256`.
+/// "Saganak-Setup-9.9.9.exe" at the server's `/app.exe`, said to be `size` long with the sum `sha256`.
 fn installer_release(server: &FileServer, size: usize, sha256: String) -> saganak_service::Release {
     saganak_service::Release {
         version: "9.9.9".into(),
         page: String::new(),
-        asset_name: "Saganak-9.9.9.msi".into(),
-        asset_url: format!("{}/app.msi", server.base()),
+        asset_name: "Saganak-Setup-9.9.9.exe".into(),
+        asset_url: format!("{}/app.exe", server.base()),
         size: size as u64,
         sha256: Some(sha256),
         build: None,
@@ -1318,11 +1318,11 @@ fn publish_build(server: &FileServer, data: &[u8]) {
     let (size, commit) = (data.len(), "0123456789".repeat(4));
     let json = format!(
         r#"{{"format":1,"version":"0.8.0","number":110,"commit":"{commit}","files":[
-        {{"name":"Saganak-dev-0123456.msi","arch":"universal","size":{size},"sha256":"{sum}"}}]}}"#
+        {{"name":"Saganak-Setup-dev-0123456.exe","arch":"universal","size":{size},"sha256":"{sum}"}}]}}"#
     );
     server.put("/releases", "[]");
     server.put("/latest/windows.json", json);
-    server.put("/latest/Saganak-dev-0123456.msi", data);
+    server.put("/latest/Saganak-Setup-dev-0123456.exe", data);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1335,13 +1335,13 @@ async fn the_latest_build_is_offered_and_saved() {
     let sources = update_sources(&server);
     let same = app
         .service
-        .check_update_at(&sources, &installed(Some(110)), ".msi")
+        .check_update_at(&sources, &installed(Some(110)), ".exe")
         .await
         .unwrap();
     assert_eq!(same, UpdateAnswer::default(), "the build that is running");
     let found = app
         .service
-        .check_update_at(&sources, &installed(Some(100)), ".msi")
+        .check_update_at(&sources, &installed(Some(100)), ".exe")
         .await
         .unwrap();
     assert_eq!(found.note, None);
@@ -1352,7 +1352,7 @@ async fn the_latest_build_is_offered_and_saved() {
     assert_eq!(std::fs::read(path).unwrap(), data);
     assert_eq!(
         names_in(&updates),
-        BTreeSet::from(["Saganak-dev-0123456.msi".to_owned()])
+        BTreeSet::from(["Saganak-Setup-dev-0123456.exe".to_owned()])
     );
 }
 
@@ -1371,7 +1371,7 @@ async fn builds_are_asked_for_only_on_their_channel() {
         server.reset_hits();
         let found = app
             .service
-            .check_update_at(&update_sources(&server), &installed(build), ".msi")
+            .check_update_at(&update_sources(&server), &installed(build), ".exe")
             .await
             .unwrap();
         seen.push((server.hits(), found.offer.is_some(), found.note));
@@ -1397,10 +1397,10 @@ async fn a_missing_latest_build_is_no_fault() {
     let mut seen = Vec::new();
     for releases in [
         "[]",
-        r#"[{"tag_name":"v0.9.0","assets":[{"name":"Saganak-0.9.0.msi","browser_download_url":"m"}]}]"#,
+        r#"[{"tag_name":"v0.9.0","assets":[{"name":"Saganak-Setup-0.9.0.exe","browser_download_url":"m"}]}]"#,
     ] {
         server.put("/releases", releases);
-        let found = app.service.check_update_at(&sources, &here, ".msi").await.unwrap();
+        let found = app.service.check_update_at(&sources, &here, ".exe").await.unwrap();
         seen.push((found.offer.map(|r| r.version), found.note));
     }
     let note = Some(UpdateNote::NoBuild);
@@ -1417,18 +1417,18 @@ async fn a_failed_check_says_why() {
     let here = installed(Some(100));
     let mut offer = app
         .service
-        .check_update_at(&sources, &here, ".msi")
+        .check_update_at(&sources, &here, ".exe")
         .await
         .unwrap()
         .offer
         .unwrap();
-    offer.asset_url = format!("{}/latest/gone.msi", server.base());
+    offer.asset_url = format!("{}/latest/gone.exe", server.base());
     let updates = dir.path().join("updates");
     let gone = app.service.download_update(&offer, &updates, |_, _| {}).await;
     server.put("/latest/windows.json", "{}");
-    let unreadable = app.service.check_update_at(&sources, &here, ".msi").await;
+    let unreadable = app.service.check_update_at(&sources, &here, ".exe").await;
     server.route("/releases", |_, _| Reply::status(403));
-    let limited = app.service.check_update_at(&sources, &here, ".msi").await;
+    let limited = app.service.check_update_at(&sources, &here, ".exe").await;
     let texts = saganak_i18n::texts();
     assert_eq!(
         [
@@ -1482,15 +1482,15 @@ async fn the_notes_of_missed_releases_come_with_the_offer() {
         "/releases",
         r#"[
         {"tag_name":"v0.10.0","body":"Ten","assets":[{"name":"Saganak-0.10.0.apk","browser_download_url":"a"}]},
-        {"tag_name":"v0.9.0","body":"Nine","assets":[{"name":"Saganak-0.9.0.msi","browser_download_url":"m"}]},
-        {"tag_name":"v0.8.1","body":"Fixes","assets":[{"name":"Saganak-0.8.1.msi","browser_download_url":"m"}]},
+        {"tag_name":"v0.9.0","body":"Nine","assets":[{"name":"Saganak-Setup-0.9.0.exe","browser_download_url":"m"}]},
+        {"tag_name":"v0.8.1","body":"Fixes","assets":[{"name":"Saganak-Setup-0.8.1.exe","browser_download_url":"m"}]},
         {"tag_name":"v0.8.0","body":"Installed"}]"#,
     );
     let app = start(dir.path(), ONLINE, |_| {});
     let sources = update_sources(&server);
     let found = app
         .service
-        .check_update_at(&sources, &installed(None), ".msi")
+        .check_update_at(&sources, &installed(None), ".exe")
         .await
         .unwrap();
     assert_eq!(found.offer.map(|r| r.version).as_deref(), Some("0.9.0"));
@@ -1507,17 +1507,17 @@ async fn a_latest_build_comes_with_its_changes() {
     let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
     let sources = update_sources(&server);
     let here = installed(Some(100));
-    let bare = app.service.check_update_at(&sources, &here, ".msi").await.unwrap();
+    let bare = app.service.check_update_at(&sources, &here, ".exe").await.unwrap();
     assert_eq!((bare.notes, bare.changes), (Vec::new(), None));
     let (commit, sum) = ("0123456789".repeat(4), "ab".repeat(32));
     let json = format!(
         r#"{{"format":1,"version":"0.8.0","number":110,"commit":"{commit}",
         "changes":{{"since":0,"released":90,"list":[
             {{"number":108,"title":"Add *this*"}},{{"number":101,"title":"Fix that"}},{{"number":100,"title":"Old"}}]}},
-        "files":[{{"name":"a.msi","arch":"universal","size":9,"sha256":"{sum}"}}]}}"#
+        "files":[{{"name":"a.exe","arch":"universal","size":9,"sha256":"{sum}"}}]}}"#
     );
     server.put("/latest/windows.json", json);
-    let found = app.service.check_update_at(&sources, &here, ".msi").await.unwrap();
+    let found = app.service.check_update_at(&sources, &here, ".exe").await.unwrap();
     assert_eq!(found.changes, Some(2));
     assert_eq!(found.notes.len(), 1);
     assert_eq!(found.notes[0].version, "0123456");
@@ -1584,7 +1584,7 @@ async fn an_ignored_build_stays_ignored_until_the_next_one() {
         let sum = "ab".repeat(32);
         format!(
             r#"{{"format":1,"version":"0.8.0","number":110,"commit":"{commit}",
-            "files":[{{"name":"a.msi","arch":"universal","size":9,"sha256":"{sum}"}}]}}"#
+            "files":[{{"name":"a.exe","arch":"universal","size":9,"sha256":"{sum}"}}]}}"#
         )
     };
     let [one, two] = ["0123456789", "9876543210"].map(|c| c.repeat(4));
@@ -1593,9 +1593,9 @@ async fn an_ignored_build_stays_ignored_until_the_next_one() {
     let app = start(dir.path(), ONLINE, |s| s.update_channel = UpdateChannel::Latest);
     let sources = update_sources(&server);
     app.service.ignore_update(&format!("build:{one}"));
-    let ignored = offered(&app, &sources, Some(100), ".msi").await;
+    let ignored = offered(&app, &sources, Some(100), ".exe").await;
     server.put("/latest/windows.json", build(&two));
-    let next = offered(&app, &sources, Some(100), ".msi").await;
+    let next = offered(&app, &sources, Some(100), ".exe").await;
     assert_eq!(
         [ignored, next],
         [
@@ -1611,7 +1611,7 @@ async fn an_update_installer_that_is_there_is_not_fetched_again() {
     let data = sample_data(50_000);
     let sum = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
     let server = FileServer::start().await;
-    server.put("/app.msi", data.clone());
+    server.put("/app.exe", data.clone());
     let app = start(dir.path(), ONLINE, |_| {});
     let updates = dir.path().join("updates");
     let known = installer_release(&server, data.len(), sum);
@@ -1647,11 +1647,11 @@ async fn an_update_installer_with_the_right_sum_is_kept() {
     let data = sample_data(50_000);
     let sum = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
     let server = FileServer::start().await;
-    server.put("/app.msi", data.clone());
+    server.put("/app.exe", data.clone());
     let app = start(dir.path(), ONLINE, |_| {});
     let updates = dir.path().join("updates");
     std::fs::create_dir(&updates).unwrap();
-    for name in ["Saganak-old.msi", "Saganak-old.part", "other.txt"] {
+    for name in ["Saganak-old.exe", "Saganak-old.part", "other.txt"] {
         std::fs::write(updates.join(name), "old").unwrap();
     }
     let release = installer_release(&server, data.len(), sum);
@@ -1661,7 +1661,7 @@ async fn an_update_installer_with_the_right_sum_is_kept() {
         .await
         .unwrap();
     assert_eq!(std::fs::read(path).unwrap(), data);
-    let kept = BTreeSet::from(["Saganak-9.9.9.msi", "other.txt"].map(String::from));
+    let kept = BTreeSet::from(["Saganak-Setup-9.9.9.exe", "other.txt"].map(String::from));
     assert_eq!(names_in(&updates), kept);
 }
 
@@ -1671,7 +1671,7 @@ async fn a_damaged_update_installer_is_thrown_away() {
     let data = sample_data(50_000);
     let sum = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
     let server = FileServer::start().await;
-    server.put("/app.msi", data.clone());
+    server.put("/app.exe", data.clone());
     let app = start(dir.path(), ONLINE, |_| {});
     let updates = dir.path().join("updates");
     let mut faults = Vec::new();

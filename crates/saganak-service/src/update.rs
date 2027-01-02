@@ -221,7 +221,12 @@ fn from_page_for(page: &str, current: &str, extension: &str, abi: Option<&str>) 
     let Some(ending) = installer_ending(extension, abi) else {
         return Some(Latest::Missing);
     };
-    let name = format!("Saganak-{version}{ending}");
+    let program = if extension == ".exe" {
+        "Saganak-Setup"
+    } else {
+        "Saganak"
+    };
+    let name = format!("{program}-{version}{ending}");
     Some(Latest::Offer(Release {
         version: version.to_owned(),
         page: page.to_owned(),
@@ -238,10 +243,10 @@ fn installer_ending(extension: &str, abi: Option<&str>) -> Option<String> {
     let arch = match (extension, abi?) {
         // One file for every processor.
         (".dmg" | ".apk", _) => return Some(extension.to_owned()),
-        (".msi", "arm64-v8a") => "arm64",
+        (".exe", "arm64-v8a") => "arm64",
         (".appimage", "arm64-v8a") => "aarch64",
         (".appimage", "armeabi-v7a") => "armv7",
-        (".msi", "x86") => "x86",
+        (".exe", "x86") => "x86",
         (".appimage", "x86") => "i686",
         (_, "x86_64") => "x86_64",
         _ => return None,
@@ -331,7 +336,7 @@ pub enum Latest {
 /// The name of the description for the system whose installers end in `extension`.
 pub fn manifest_name(extension: &str) -> Option<&'static str> {
     match extension {
-        ".msi" => Some("windows.json"),
+        ".exe" => Some("windows.json"),
         ".appimage" => Some("linux.json"),
         ".dmg" => Some("macos.json"),
         ".apk" => Some("android.json"),
@@ -584,21 +589,21 @@ mod tests {
 
     const SAMPLE: &str = r#"[
         {"tag_name":"ext-v0.2.9","assets":[{"name":"saganak-0.2.9.xpi","browser_download_url":"x"}]},
-        {"tag_name":"v0.6.0-beta","prerelease":true,"assets":[{"name":"Saganak-0.6.0.msi","browser_download_url":"b"}]},
+        {"tag_name":"v0.6.0-beta","prerelease":true,"assets":[{"name":"Saganak-Setup-0.6.0.exe","browser_download_url":"b"}]},
         {"tag_name":"v0.5.1","body":"Fixes","html_url":"https://github.com/r/v0.5.1","assets":[
-            {"name":"Saganak-0.5.1.msi","browser_download_url":"https://dl/msi","size":42},
+            {"name":"Saganak-Setup-0.5.1.exe","browser_download_url":"https://dl/setup","size":42},
             {"name":"Saganak-0.5.1.apk","browser_download_url":"https://dl/apk","size":30}]},
-        {"tag_name":"v0.5.0","assets":[{"name":"Saganak-0.5.0.msi","browser_download_url":"old"}]}
+        {"tag_name":"v0.5.0","assets":[{"name":"Saganak-Setup-0.5.0.exe","browser_download_url":"old"}]}
     ]"#;
 
     #[test]
     fn picks_the_newest_app_release_with_an_installer() {
-        let r = newest(SAMPLE, "0.5.0", ".msi").unwrap();
+        let r = newest(SAMPLE, "0.5.0", ".exe").unwrap();
         assert_eq!(r.version, "0.5.1");
-        assert_eq!(r.asset_url, "https://dl/msi");
+        assert_eq!(r.asset_url, "https://dl/setup");
         assert_eq!(newest(SAMPLE, "0.5.0", ".apk").unwrap().asset_url, "https://dl/apk");
-        assert!(newest(SAMPLE, "0.5.1", ".msi").is_none());
-        assert!(newest("not json", "0.5.0", ".msi").is_none());
+        assert!(newest(SAMPLE, "0.5.1", ".exe").is_none());
+        assert!(newest("not json", "0.5.0", ".exe").is_none());
     }
 
     fn versions(notes: &[VersionNotes]) -> Vec<&str> {
@@ -612,7 +617,7 @@ mod tests {
         {"tag_name":"v0.11.0-beta","prerelease":true,"body":"Beta"},
         {"tag_name":"v0.9.1","body":" "},
         {"tag_name":"v0.9.2","body":null,"html_url":null,"assets":[
-            {"name":"Saganak-0.9.2.msi","browser_download_url":"m"}]},
+            {"name":"Saganak-Setup-0.9.2.exe","browser_download_url":"m"}]},
         {"tag_name":"v0.9.0","body":"Nine"},
         {"tag_name":"v0.8.0","body":"Installed"}
     ]"#;
@@ -628,7 +633,7 @@ mod tests {
 
     #[test]
     fn a_release_without_notes_or_a_page_is_offered() {
-        let r = newest(NOTES, "0.8.0", ".msi").unwrap();
+        let r = newest(NOTES, "0.8.0", ".exe").unwrap();
         assert_eq!((r.version.as_str(), r.page.as_str()), ("0.9.2", ""));
     }
 
@@ -667,7 +672,7 @@ mod tests {
                 {"name":"Saganak-0.5.1-armeabi-v7a.apk","browser_download_url":"armv7"},
                 {"name":"Saganak-0.5.1-x86_64.apk","browser_download_url":"x64"},
                 {"name":"Saganak-0.5.1.apk","browser_download_url":"all"},
-                {"name":"Saganak-0.5.1.msi","browser_download_url":"msi"}]"#,
+                {"name":"Saganak-Setup-0.5.1.exe","browser_download_url":"setup"}]"#,
             )
             .unwrap()
         };
@@ -677,8 +682,8 @@ mod tests {
         assert_eq!(url(Some("x86")), "all");
         assert_eq!(url(None), "all");
         assert_eq!(
-            pick_for(assets(), ".msi", Some("x86_64")).unwrap().browser_download_url,
-            "msi"
+            pick_for(assets(), ".exe", Some("x86_64")).unwrap().browser_download_url,
+            "setup"
         );
         let only_split = serde_json::from_str::<Vec<GhAsset>>(
             r#"[{"name":"Saganak-0.5.1-arm64-v8a.apk","browser_download_url":"arm64"}]"#,
@@ -714,12 +719,12 @@ mod tests {
     fn each_processor_gets_its_own_installer() {
         let names = [
             "Saganak-0.9.0-aarch64.AppImage",
-            "Saganak-0.9.0-arm64.msi",
+            "Saganak-Setup-0.9.0-arm64.exe",
             "Saganak-0.9.0-armv7.AppImage",
             "Saganak-0.9.0-i686.AppImage",
-            "Saganak-0.9.0-x86.msi",
+            "Saganak-Setup-0.9.0-x86.exe",
             "Saganak-0.9.0-x86_64.AppImage",
-            "Saganak-0.9.0-x86_64.msi",
+            "Saganak-Setup-0.9.0-x86_64.exe",
             "Saganak-0.9.0.dmg",
         ];
         let assets = || {
@@ -732,10 +737,10 @@ mod tests {
         };
         let page = "https://github.com/r/releases/tag/v0.9.0";
         for (extension, abi, name) in [
-            (".msi", "x86_64", Some("Saganak-0.9.0-x86_64.msi")),
-            (".msi", "arm64-v8a", Some("Saganak-0.9.0-arm64.msi")),
-            (".msi", "x86", Some("Saganak-0.9.0-x86.msi")),
-            (".msi", "armeabi-v7a", None),
+            (".exe", "x86_64", Some("Saganak-Setup-0.9.0-x86_64.exe")),
+            (".exe", "arm64-v8a", Some("Saganak-Setup-0.9.0-arm64.exe")),
+            (".exe", "x86", Some("Saganak-Setup-0.9.0-x86.exe")),
+            (".exe", "armeabi-v7a", None),
             (".appimage", "x86_64", Some("Saganak-0.9.0-x86_64.AppImage")),
             (".appimage", "arm64-v8a", Some("Saganak-0.9.0-aarch64.AppImage")),
             (".appimage", "x86", Some("Saganak-0.9.0-i686.AppImage")),
@@ -785,9 +790,9 @@ mod tests {
         let hex = "0123456789abcdef".repeat(4);
         let sum = |digest: &str| {
             let json = format!(
-                r#"[{{"tag_name":"v0.9.0","assets":[{{"name":"Saganak-0.9.0.msi","browser_download_url":"m","digest":{digest}}}]}}]"#
+                r#"[{{"tag_name":"v0.9.0","assets":[{{"name":"Saganak-Setup-0.9.0.exe","browser_download_url":"m","digest":{digest}}}]}}]"#
             );
-            newest(&json, "0.8.0", ".msi").unwrap().sha256
+            newest(&json, "0.8.0", ".exe").unwrap().sha256
         };
         let sums = [
             sum(&format!(r#""sha256:{hex}""#)),
@@ -800,7 +805,7 @@ mod tests {
         ];
         let known = Some(hex);
         assert_eq!(sums, [known.clone(), known, None, None, None, None, None]);
-        assert_eq!(newest(SAMPLE, "0.5.0", ".msi").unwrap().sha256, None);
+        assert_eq!(newest(SAMPLE, "0.5.0", ".exe").unwrap().sha256, None);
     }
 
     #[test]
@@ -810,7 +815,7 @@ mod tests {
             {"tag_name":"ext-v0.10.0","html_url":"https://p","assets":[
                 {"name":"saganak-0.10.0.xpi","browser_download_url":"x10"},
                 {"name":"saganak-chromium-0.10.0.zip","browser_download_url":"c10"}]},
-            {"tag_name":"v0.11.0","assets":[{"name":"Saganak-0.11.0.msi","browser_download_url":"m"}]}
+            {"tag_name":"v0.11.0","assets":[{"name":"Saganak-Setup-0.11.0.exe","browser_download_url":"m"}]}
         ]"#;
         let r = newest_extension(json).unwrap();
         assert_eq!(r.version, "0.10.0");
@@ -837,14 +842,14 @@ mod tests {
     }
 
     fn read(json: &str) -> Option<Latest> {
-        read_latest_for(json, (100, "v0.8.0"), (".msi", Some("x86_64")), FOLDER)
+        read_latest_for(json, (100, "v0.8.0"), (".exe", Some("x86_64")), FOLDER)
     }
 
     fn release(version: &str) -> Release {
         let json = format!(
-            r#"[{{"tag_name":"v{version}","assets":[{{"name":"Saganak-{version}.msi","browser_download_url":"m"}}]}}]"#
+            r#"[{{"tag_name":"v{version}","assets":[{{"name":"Saganak-Setup-{version}.exe","browser_download_url":"m"}}]}}]"#
         );
-        newest(&json, "0.0.1", ".msi").unwrap()
+        newest(&json, "0.0.1", ".exe").unwrap()
     }
 
     /// "build 110", "0.9.0", or "nothing".
@@ -857,7 +862,7 @@ mod tests {
 
     #[test]
     fn describes_the_latest_build() {
-        let Some(Latest::Offer(r)) = read(&manifest("0.8.0", 110, "Saganak-dev-0123456.msi", "x86_64")) else {
+        let Some(Latest::Offer(r)) = read(&manifest("0.8.0", 110, "Saganak-Setup-dev-0123456.exe", "x86_64")) else {
             panic!("an offer");
         };
         assert_eq!(
@@ -865,8 +870,8 @@ mod tests {
             Release {
                 version: "0.8.0".into(),
                 page: format!("https://github.com/bilektugrul/Saganak/compare/v0.8.0...{}", commit()),
-                asset_name: "Saganak-dev-0123456.msi".into(),
-                asset_url: "https://dl/latest-build/Saganak-dev-0123456.msi".into(),
+                asset_name: "Saganak-Setup-dev-0123456.exe".into(),
+                asset_url: "https://dl/latest-build/Saganak-Setup-dev-0123456.exe".into(),
                 size: 42,
                 sha256: Some("ab".repeat(32)),
                 build: Some(UpdateBuild {
@@ -890,7 +895,7 @@ mod tests {
         ];
         let mut wrong = Vec::new();
         for (what, released, (version, number), expected) in cases {
-            let latest = read(&manifest(version, number, "a.msi", "x86_64")).unwrap();
+            let latest = read(&manifest(version, number, "a.exe", "x86_64")).unwrap();
             let got = told(merge::<()>(Ok(released.map(release)), Ok(latest)).unwrap().offer);
             if got != expected {
                 wrong.push(format!("{what}: {got} instead of {expected}"));
@@ -1011,7 +1016,7 @@ mod tests {
             ),
         ];
         for (what, changes, told, lines, count) in cases {
-            let Some(Latest::Offer(offer)) = read(&manifest("0.9.0", 110, "a.msi", "x86_64")) else {
+            let Some(Latest::Offer(offer)) = read(&manifest("0.9.0", 110, "a.exe", "x86_64")) else {
                 panic!("an offer");
             };
             let nine = VersionNotes {
@@ -1070,7 +1075,7 @@ mod tests {
 
     #[test]
     fn a_strange_list_of_changes_hides_no_offer() {
-        let good = manifest("0.8.0", 110, "a.msi", "x86_64");
+        let good = manifest("0.8.0", 110, "a.exe", "x86_64");
         let with = |list: &str| good.replacen('{', &format!(r#"{{"changes":{list},"#), 1);
         let strange = [
             "5",
@@ -1094,7 +1099,7 @@ mod tests {
 
     #[test]
     fn a_strange_description_offers_nothing() {
-        let good = manifest("0.8.0", 110, "a.msi", "x86_64");
+        let good = manifest("0.8.0", 110, "a.exe", "x86_64");
         let changed = |from: &str, to: &str| {
             let json = good.replace(from, to);
             assert_ne!(json, good, "{from} is in the description");
@@ -1111,15 +1116,15 @@ mod tests {
         ]);
         let names = [
             "",
-            "../x.msi",
-            "a/b.msi",
-            r"a\\b.msi",
-            "http://a/b.msi",
-            "..msi",
-            ".msi",
-            "a b.msi",
+            "../x.exe",
+            "a/b.exe",
+            r"a\\b.exe",
+            "http://a/b.exe",
+            "..exe",
+            ".exe",
+            "a b.exe",
         ];
-        read_as.extend(names.map(|name| changed(r#""name":"a.msi""#, &format!(r#""name":"{name}""#))));
+        read_as.extend(names.map(|name| changed(r#""name":"a.exe""#, &format!(r#""name":"{name}""#))));
         read_as.retain(|(_, latest)| latest.is_some());
         assert!(read_as.is_empty(), "these were read: {read_as:#?}");
     }
@@ -1128,11 +1133,11 @@ mod tests {
     fn a_build_is_for_its_own_devices() {
         let build = |name: &str, arch: &str| read(&manifest("0.8.0", 110, name, arch));
         let offered = |latest: Option<Latest>| matches!(latest, Some(Latest::Offer(_)));
-        assert_eq!(build("a.msi", "arm64-v8a"), Some(Latest::Missing));
+        assert_eq!(build("a.exe", "arm64-v8a"), Some(Latest::Missing));
         assert_eq!(build("a.tar.gz", "x86_64"), Some(Latest::Missing));
-        assert!(offered(build("a.msi", "universal")));
+        assert!(offered(build("a.exe", "universal")));
         assert!(offered(build("A.MSI", "x86_64")));
-        let names = [".msi", ".appimage", ".dmg", ".apk", ".zip"].map(manifest_name);
+        let names = [".exe", ".appimage", ".dmg", ".apk", ".zip"].map(manifest_name);
         assert_eq!(
             names,
             [
@@ -1148,9 +1153,9 @@ mod tests {
     #[test]
     fn the_latest_build_is_no_release() {
         let json = r#"[{"tag_name":"latest-build","prerelease":true,"assets":[
-            {"name":"Saganak-dev-0123456.msi","browser_download_url":"m"}]}]"#;
-        assert_eq!(newest(json, "0.8.0", ".msi"), None);
-        assert_eq!(newest(&json.replace("true", "false"), "0.8.0", ".msi"), None);
+            {"name":"Saganak-Setup-dev-0123456.exe","browser_download_url":"m"}]}]"#;
+        assert_eq!(newest(json, "0.8.0", ".exe"), None);
+        assert_eq!(newest(&json.replace("true", "false"), "0.8.0", ".exe"), None);
     }
 
     #[test]

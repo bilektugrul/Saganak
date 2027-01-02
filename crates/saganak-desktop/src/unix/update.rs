@@ -3,6 +3,8 @@
 use std::path::Path;
 use std::process::Command;
 
+use saganak_domain::settings::Settings;
+
 #[cfg(target_os = "macos")]
 pub const EXTENSION: &str = ".dmg";
 #[cfg(not(target_os = "macos"))]
@@ -22,13 +24,13 @@ pub fn can_install() -> bool {
 
 /// Starts installing `installer`; true when the app should quit now.
 #[cfg(target_os = "macos")]
-pub fn install(installer: &Path) -> bool {
+pub fn install(installer: &Path, _: &Settings) -> bool {
     Command::new("open").arg(installer).spawn().is_ok()
 }
 
 /// Starts installing `installer`; true when the app should quit now.
 #[cfg(not(target_os = "macos"))]
-pub fn install(installer: &Path) -> bool {
+pub fn install(installer: &Path, _: &Settings) -> bool {
     use std::os::unix::fs::PermissionsExt;
     let Some(current) = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from) else {
         return false;

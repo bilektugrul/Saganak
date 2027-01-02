@@ -280,7 +280,7 @@ impl Presenter {
         }
         let gone = matches!(result, Err(DownloadError::Http { code: 404, .. }));
         let error = match result {
-            Ok(path) if crate::os::update::install(&path) => {
+            Ok(path) if crate::os::update::install(&path, &self.settings.borrow()) => {
                 crate::os::tray::remove();
                 let _ = slint::quit_event_loop();
                 return;

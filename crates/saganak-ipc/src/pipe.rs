@@ -72,7 +72,7 @@ pub fn quit_running(data: &Path) -> bool {
         return false;
     }
     let _guard = rt.enter();
-    let until = std::time::Instant::now() + Duration::from_secs(20);
+    let until = std::time::Instant::now() + Duration::from_secs(60);
     while std::time::Instant::now() < until {
         if matches!(claim(&pipe), Ok(Some(_))) {
             return true;
