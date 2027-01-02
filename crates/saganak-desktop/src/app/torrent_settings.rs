@@ -420,8 +420,8 @@ mod tests {
         let mut s = Settings::default();
         assert!(set_int(&mut s, "torrent-max", 99));
         assert_eq!(s.torrent_max_downloads, 20);
-        assert!(set_int(&mut s, "torrent-protocol", 1));
-        assert_eq!(s.torrent_protocol, PeerProtocol::TcpAndUtp);
+        assert!(set_int(&mut s, "torrent-protocol", 2));
+        assert_eq!(s.torrent_protocol, PeerProtocol::Utp);
         assert!(set_int(&mut s, "torrent-layout", 9));
         assert_eq!(s.torrent_content_layout, ContentLayout::Subfolder);
         set_port(&mut s, "51413");
