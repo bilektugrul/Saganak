@@ -44,6 +44,8 @@ pub struct TorrentPlacement {
     /// Indexes of the files the user wants; data of the others goes to `parts`.
     pub wanted: Arc<RwLock<BTreeSet<u32>>>,
     pub files: Arc<Mutex<TorrentFiles>>,
+    /// The files the app made itself; without a working name any other one could be somebody else's.
+    pub own: BTreeSet<u32>,
     pub parts: Parts,
     pub part_ext: bool,
     /// The user let files from before the download be used; they are written in place.
@@ -75,6 +77,7 @@ mod tests {
             paths: vec![Some(RelPath::from_parts(&["a"]))],
             wanted: Arc::default(),
             files: Arc::clone(files),
+            own: BTreeSet::new(),
             parts: Parts::new("parts"),
             part_ext,
             use_existing: false,

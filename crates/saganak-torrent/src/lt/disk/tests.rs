@@ -179,6 +179,7 @@ impl Kit {
                 paths: vec![path("a.bin"), path("empty"), path("b.bin")],
                 wanted: Arc::new(RwLock::new(BTreeSet::from([0, 1, 2]))),
                 files: Arc::default(),
+                own: BTreeSet::new(),
                 parts: Parts::new(root.join("parts")),
                 part_ext: true,
                 use_existing: false,

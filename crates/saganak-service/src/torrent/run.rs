@@ -26,6 +26,7 @@ use saganak_torrent::storage::{FileBackend, Parts, TorrentPlacement, part_name};
 use saganak_torrent::{EngineHandle, Lease, LeaseKind};
 
 use super::checks::foreign_files;
+use super::lifecycle::deletable;
 use super::trackers::tiers_of;
 use crate::network_rules::Hold;
 use crate::run::{Active, Run, StopReason};
@@ -240,6 +241,16 @@ impl Inner {
         part_ext
     }
 
+    /// The files with their final name that Sağanak made.
+    fn made_here(&self, id: DownloadId, placing: &Placing) -> BTreeSet<u32> {
+        let receipts = self.db.torrents().receipts(id).unwrap_or_default();
+        let made = receipts.iter().filter(|r| {
+            let path = placing.paths.get(r.index as usize).and_then(Option::as_ref);
+            path.is_some_and(|p| deletable(r, placing.backend.created(p)))
+        });
+        made.map(|r| r.index).collect()
+    }
+
     pub(crate) fn add_spec(
         &self,
         d: &Download,
@@ -250,6 +261,11 @@ impl Inner {
     ) -> AddSpec {
         let settings = self.settings();
         let part_ext = self.names_with_part(d.id, spec, &placing);
+        let own = if part_ext && !spec.use_existing {
+            BTreeSet::new()
+        } else {
+            self.made_here(d.id, &placing)
+        };
         AddSpec {
             key,
             bytes: Arc::new(bytes),
@@ -258,6 +274,7 @@ impl Inner {
                 paths: placing.paths,
                 wanted: Arc::new(RwLock::new(placing.wanted.clone())),
                 files: placing.files,
+                own,
                 parts: Parts::new(self.torrent_parts_dir(&saganak_torrent::bitv::hex(&key))),
                 part_ext,
                 use_existing: spec.use_existing,

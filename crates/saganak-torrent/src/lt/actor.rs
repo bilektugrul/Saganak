@@ -261,7 +261,8 @@ impl Actor {
                 priorities,
                 reply,
             } => {
-                let _ = reply.send(self.set_files(key, &wanted, &priorities));
+                let result = self.set_files(key, &wanted, &priorities).await;
+                let _ = reply.send(result);
             }
             Command::SetOrder { key, order, reply } => {
                 let _ = reply.send(self.set_order(key, order));
@@ -324,9 +325,11 @@ impl Actor {
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&wanted);
-        for &file in &wanted {
-            self.mail.registry.take_over_parts(key, &placement, file)?;
+        let torn = self.mail.registry.torn(&key, &placement, &wanted);
+        if torn {
+            self.memory().forget(&key)?;
         }
+        self.mail.registry.gather(&key, &placement, &wanted)?;
         let wish = Wish {
             terms: Terms {
                 bytes,
@@ -341,7 +344,8 @@ impl Actor {
         };
         self.mail.registry.register(key, placement);
         if here {
-            return self.renew(key, wish).await;
+            self.renew(key, wish).await?;
+            return if torn { self.recheck(key).await } else { Ok(()) };
         }
         let entered = self.enter(key, wish).await;
         if entered.is_err() {
@@ -482,16 +486,19 @@ impl Actor {
         Ok(Applied::Readded)
     }
 
-    fn set_files(&mut self, key: HashKey, wanted: &BTreeSet<u32>, priorities: &[u8]) -> Result<(), TorrentError> {
+    async fn set_files(&mut self, key: HashKey, wanted: &BTreeSet<u32>, priorities: &[u8]) -> Result<(), TorrentError> {
         if wanted.is_empty() {
             return Err(TorrentError::NothingSelected);
         }
         let known = self.torrents.get(&key).ok_or(TorrentError::NotLoaded)?;
         let levels = levels(known.levels.len(), wanted, priorities);
-        self.mail.registry.select(&key, wanted)?;
+        let registry = &self.mail.registry;
+        let torn = registry.get(&key).is_some_and(|p| registry.torn(&key, &p, wanted));
+        registry.select(&key, wanted)?;
         // Those selected now get their length with the first block.
         self.tell_moved(key);
-        self.set_levels(key, levels)
+        self.set_levels(key, levels)?;
+        if torn { self.recheck(key).await } else { Ok(()) }
     }
 
     fn set_levels(&mut self, key: HashKey, levels: Vec<u8>) -> Result<(), TorrentError> {

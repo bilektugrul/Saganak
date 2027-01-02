@@ -66,6 +66,7 @@ async fn trackers_are_reached_through_the_relay() {
             paths: vec![Some(RelPath::from_parts(&["a.bin"]))],
             wanted: Arc::new(RwLock::new(wanted.clone())),
             files: Arc::new(Mutex::new(TorrentFiles::default())),
+            own: BTreeSet::new(),
             parts: Parts::new(root.path().join(".parts")),
             part_ext: false,
             use_existing: false,

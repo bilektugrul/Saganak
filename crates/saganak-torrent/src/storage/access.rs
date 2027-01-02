@@ -21,7 +21,6 @@ fn is_finished(p: &TorrentPlacement, file: u32) -> bool {
 }
 
 /// The name an engine reads and writes the file under.
-#[cfg(feature = "libtorrent")]
 pub(crate) fn name_in_use(p: &TorrentPlacement, file: u32) -> Option<RelPath> {
     name(p, file, is_finished(p, file))
 }
@@ -37,23 +36,23 @@ fn name(p: &TorrentPlacement, file: u32, finished: bool) -> Option<RelPath> {
     })
 }
 
+/// Whether the file's own place has its data, as far as the disk tells.
+fn lies_in_place(p: &TorrentPlacement, file: u32) -> bool {
+    let Some(name) = name_in_use(p, file) else {
+        return false;
+    };
+    let named_as_ever = p
+        .paths
+        .get(file as usize)
+        .is_some_and(|rel| rel.as_ref() == Some(&name));
+    is_finished(p, file) || p.backend.exists(&name) && (!named_as_ever || p.own.contains(&file))
+}
+
 impl StorageRegistry {
     /// Whether a file nobody wants has its data in its own place, as one does that was deselected halfway.
     fn in_place(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
-        let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
-            return false;
-        };
         let mut here = self.here.lock().unwrap_or_else(PoisonError::into_inner);
-        *here.entry((*key, file)).or_insert_with(|| {
-            let backend = p.backend.as_ref();
-            is_finished(p, file)
-                || if p.part_ext {
-                    backend.exists(&super::part_name(rel))
-                } else {
-                    // Without a working name it may be somebody else's file.
-                    p.use_existing && backend.exists(rel)
-                }
-        })
+        *here.entry((*key, file)).or_insert_with(|| lies_in_place(p, file))
     }
 
     /// Whether the file's own place is where its data belongs, and not the parts folder.
@@ -61,15 +60,64 @@ impl StorageRegistry {
         is_wanted(p, file) || self.in_place(key, p, file)
     }
 
+    /// The files with something in the parts folder that belongs in their own place, when `wanted` are wanted.
+    #[cfg(feature = "libtorrent")]
+    fn misplaced(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>) -> Vec<u32> {
+        let here = self.here.lock().unwrap_or_else(PoisonError::into_inner);
+        let at_home = |file: &u32| {
+            wanted.contains(file)
+                || here
+                    .get(&(*key, *file))
+                    .copied()
+                    .unwrap_or_else(|| lies_in_place(p, *file))
+        };
+        p.parts.kept().into_iter().filter(at_home).collect()
+    }
+
+    /// Whether the data of a file is in both places, as older versions left it when it was deselected halfway. Which
+    /// bytes hold then only a check can tell.
+    #[cfg(feature = "libtorrent")]
+    pub(crate) fn torn(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>) -> bool {
+        let there = |file| name_in_use(p, file).is_some_and(|name| p.backend.exists(&name));
+        self.misplaced(key, p, wanted).into_iter().any(there)
+    }
+
+    /// Moves everything to its own place that belongs there.
+    ///
+    /// # Errors
+    /// Something couldn't be moved.
+    #[cfg(feature = "libtorrent")]
+    pub(crate) fn gather(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>) -> io::Result<()> {
+        let misplaced = self.misplaced(key, p, wanted);
+        misplaced
+            .into_iter()
+            .try_for_each(|file| self.take_over_parts(*key, p, file))
+    }
+
+    /// Whether something else has the name of a file whose data is in the parts folder, if anywhere.
+    #[cfg(feature = "libtorrent")]
+    pub(crate) fn elsewhere(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
+        let rel = p.paths.get(file as usize).and_then(Option::as_ref);
+        rel.is_some_and(|rel| !self.at_home(key, p, file) && p.backend.exists(rel))
+    }
+
     /// Changes which files are wanted. Those selected now first take over what the parts folder kept for them.
     ///
     /// # Errors
-    /// Something couldn't be moved to its place; the selection stays as it was.
+    /// Somebody else's file has the name of one, or something couldn't be moved to its place; the selection stays as
+    /// it was.
     pub(crate) fn select(&self, key: &HashKey, wanted: &BTreeSet<u32>) -> io::Result<()> {
         let Some(p) = self.get(key) else {
             return Ok(());
         };
         let mut current = p.wanted.write().unwrap_or_else(PoisonError::into_inner);
+        let strange = |file: &u32| {
+            let name = name_in_use(&p, *file).filter(|_| !p.part_ext && !p.use_existing);
+            name.is_some_and(|name| !self.in_place(key, &p, *file) && p.backend.exists(&name))
+        };
+        if wanted.difference(&current).any(strange) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
         for &file in wanted.difference(&current) {
             self.take_over_parts(*key, &p, file)?;
         }
@@ -202,24 +250,30 @@ mod tests {
 
     const KEY: HashKey = [3; 20];
 
-    fn registered(root: &Path, wanted: &[u32]) -> (Arc<StorageRegistry>, Arc<TorrentPlacement>) {
-        let registry = StorageRegistry::new(HandleBudget::new(8));
+    fn placement(root: &Path, wanted: &[u32]) -> TorrentPlacement {
         let path = |name| Some(RelPath::from_parts(&[name]));
-        registry.register(
-            KEY,
-            TorrentPlacement {
-                backend: Arc::new(PathBackend::new(root.join("out"))),
-                paths: vec![path("a.bin"), path("b.bin")],
-                wanted: Arc::new(wanted.iter().copied().collect::<BTreeSet<_>>().into()),
-                files: Arc::default(),
-                parts: Parts::new(root.join("parts")),
-                part_ext: true,
-                use_existing: false,
-                preallocate: false,
-            },
-        );
+        TorrentPlacement {
+            backend: Arc::new(PathBackend::new(root.join("out"))),
+            paths: vec![path("a.bin"), path("b.bin")],
+            wanted: Arc::new(wanted.iter().copied().collect::<BTreeSet<_>>().into()),
+            files: Arc::default(),
+            own: BTreeSet::new(),
+            parts: Parts::new(root.join("parts")),
+            part_ext: true,
+            use_existing: false,
+            preallocate: false,
+        }
+    }
+
+    fn with(placement: TorrentPlacement) -> (Arc<StorageRegistry>, Arc<TorrentPlacement>) {
+        let registry = StorageRegistry::new(HandleBudget::new(8));
+        registry.register(KEY, placement);
         let p = registry.get(&KEY).unwrap();
         (registry, p)
+    }
+
+    fn registered(root: &Path, wanted: &[u32]) -> (Arc<StorageRegistry>, Arc<TorrentPlacement>) {
+        with(placement(root, wanted))
     }
 
     fn read(registry: &StorageRegistry, p: &TorrentPlacement, file: u32) -> [u8; 4] {
@@ -238,6 +292,86 @@ mod tests {
         registry.write_at(&KEY, &p, 0, 4, b"efgh").unwrap();
         assert_eq!(std::fs::read(dir.path().join("out/a.bin.part")).unwrap(), b"abcdefgh");
         assert!(!dir.path().join("parts/0").exists());
+        registry.select(&KEY, &BTreeSet::from([0, 1])).unwrap();
+        let mut all = [0; 8];
+        registry.read_at(&KEY, &p, 0, 0, &mut all).unwrap();
+        assert_eq!(&all, b"abcdefgh", "what came after it was deselected counts too");
+    }
+
+    #[cfg(feature = "libtorrent")]
+    #[test]
+    fn a_file_an_older_version_tore_apart_is_put_together() {
+        for wanted in [[0, 1].as_slice(), &[1]] {
+            let dir = saganak_tempdir::tempdir().unwrap();
+            let place = dir.path().join("out/a.bin.part");
+            std::fs::create_dir_all(dir.path().join("out")).unwrap();
+            std::fs::write(&place, b"abcd\0\0\0\0ijkl").unwrap();
+            let p = placement(dir.path(), wanted);
+            p.parts.write(0, 4, b"efgh").unwrap();
+            p.parts.write(1, 0, b"other").unwrap();
+            let registry = StorageRegistry::new(HandleBudget::new(8));
+            let wanted = BTreeSet::from_iter(wanted.iter().copied());
+            assert!(registry.torn(&KEY, &p, &wanted));
+            registry.gather(&KEY, &p, &wanted).unwrap();
+            assert_eq!(std::fs::read(&place).unwrap(), b"abcdefghijkl");
+            assert_eq!(std::fs::read(dir.path().join("out/b.bin.part")).unwrap(), b"other");
+            assert!(p.parts.kept().is_empty());
+            assert!(!registry.torn(&KEY, &p, &wanted));
+        }
+    }
+
+    #[test]
+    fn without_working_names_only_own_files_are_touched() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let place = dir.path().join("out/a.bin");
+        std::fs::create_dir_all(dir.path().join("out")).unwrap();
+        std::fs::write(&place, b"mine").unwrap();
+        let plain = || TorrentPlacement {
+            part_ext: false,
+            ..placement(dir.path(), &[1])
+        };
+        let (registry, p) = with(plain());
+        registry.write_at(&KEY, &p, 0, 0, b"abcd").unwrap();
+        assert_eq!(&read(&registry, &p, 0), b"abcd");
+        let refused = registry.select(&KEY, &BTreeSet::from([0, 1])).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&place).unwrap(), b"mine");
+        assert_eq!(&read(&registry, &p, 0), b"abcd");
+        registry.unregister(&KEY);
+        std::fs::remove_dir_all(dir.path().join("parts")).unwrap();
+
+        let (registry, p) = with(TorrentPlacement {
+            own: BTreeSet::from([0]),
+            ..plain()
+        });
+        assert_eq!(
+            &read(&registry, &p, 0),
+            b"mine",
+            "the app made it before it was deselected"
+        );
+        registry.select(&KEY, &BTreeSet::from([0, 1])).unwrap();
+        assert_eq!(std::fs::read(&place).unwrap(), b"mine");
+    }
+
+    #[cfg(feature = "libtorrent")]
+    #[test]
+    fn a_name_taken_by_something_else_is_noticed() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("out")).unwrap();
+        for (name, own, wanted, expected) in [
+            ("nothing", false, 1, false),
+            ("a.bin", false, 1, true),
+            ("a.bin", false, 0, false),
+            ("a.bin", true, 1, false),
+        ] {
+            std::fs::write(dir.path().join("out").join(name), b"mine").unwrap();
+            let (registry, p) = with(TorrentPlacement {
+                part_ext: false,
+                own: own.then_some(0).into_iter().collect(),
+                ..placement(dir.path(), &[wanted])
+            });
+            assert_eq!(registry.elsewhere(&KEY, &p, 0), expected, "{name} {own} {wanted}");
+        }
     }
 
     #[test]

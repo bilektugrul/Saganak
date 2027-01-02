@@ -83,7 +83,7 @@ pub(super) fn look(shared: &Shared, seen: &Seen, resumed: bool, have: &[u8]) -> 
     } else if have.is_empty() {
         !anything(shared, seen, &p, &files)
     } else {
-        long_enough(seen, have, &files) && samples_match(shared, seen, have, &files)
+        long_enough(seen, have, &files) && samples_match(shared, seen, have, &files, &p)
     };
     if !right {
         // No piece of an empty file is ever written.
@@ -137,7 +137,26 @@ fn long_enough(seen: &Seen, have: &[u8], files: &[Here]) -> bool {
     })
 }
 
-fn samples_match(shared: &Shared, seen: &Seen, have: &[u8], files: &[Here]) -> bool {
+/// Files nobody wants that something else has the name of, though pieces of them are said to be here. An older version
+/// may have left those under that name, where nobody looks for them.
+fn elsewhere(shared: &Shared, seen: &Seen, have: &[u8], p: &TorrentPlacement) -> Vec<Here> {
+    let count = u32::try_from(p.paths.len()).unwrap_or(u32::MAX);
+    let files = (0..count).filter_map(|file| {
+        let (start, size) = seen.file(file)?;
+        Some(Here {
+            file,
+            start,
+            size,
+            len: None,
+            modified: 0,
+        })
+    });
+    files
+        .filter(|f| pieces_of(seen, have, f).is_some() && shared.registry.elsewhere(&seen.key, p, f.file))
+        .collect()
+}
+
+fn samples_match(shared: &Shared, seen: &Seen, have: &[u8], files: &[Here], p: &TorrentPlacement) -> bool {
     let Some(expected) = shared.expected(&seen.key) else {
         return true;
     };
@@ -161,11 +180,10 @@ fn samples_match(shared: &Shared, seen: &Seen, have: &[u8], files: &[Here]) -> b
     if !some.into_iter().take(most.max(1)).all(matches) {
         return false;
     }
-    let Some(since) = expected.doubted_since.and_then(millis) else {
-        return true;
-    };
-    let changed = files.iter().filter(|f| f.modified >= since);
+    let since = expected.doubted_since.and_then(millis);
+    let changed = files.iter().filter(|f| since.is_some_and(|at| f.modified >= at));
     let mut doubted: Vec<u32> = changed
+        .chain(&elsewhere(shared, seen, have, p))
         .filter_map(|f| pieces_of(seen, have, f))
         .flat_map(|(first, last)| (first..=last).filter(|i| has(have, *i)))
         .collect();

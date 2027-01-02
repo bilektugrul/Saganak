@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use saganak_domain::torrent::{FileDone, FileReceipt};
+use saganak_domain::torrent::FileReceipt;
 
 #[cfg(feature = "librqbit")]
 use super::pending::{Geometry, Pending};
@@ -41,7 +41,6 @@ impl StorageRegistry {
 
     /// A second registration of the same torrent replaces the first.
     pub fn register(&self, key: HashKey, placement: TorrentPlacement) {
-        self.forget_places(&key);
         self.map
             .write()
             .unwrap_or_else(PoisonError::into_inner)
@@ -107,13 +106,12 @@ impl StorageRegistry {
             .cloned()
     }
 
-    /// Moves what the parts folder kept for a file the user now wants to its place.
+    /// Moves what the parts folder kept of a file to its place.
     pub(crate) fn take_over_parts(&self, key: HashKey, p: &TorrentPlacement, file: u32) -> std::io::Result<()> {
-        let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
+        let Some(name) = super::access::name_in_use(p, file) else {
             return Ok(());
         };
         let backend = p.backend.as_ref();
-        let name = super::current_name(rel, FileDone::NotDone, p.part_ext, backend);
         if p.parts.adopt(file, backend, &name)? {
             let receipt = FileReceipt {
                 index: file,

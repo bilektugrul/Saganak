@@ -43,6 +43,7 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
             paths: vec![Some(RelPath::from_parts(&["a.bin"]))],
             wanted: Arc::new(RwLock::new(wanted.clone())),
             files: Arc::new(Mutex::new(TorrentFiles::default())),
+            own: BTreeSet::new(),
             parts: Parts::new(root.path().join(".parts")),
             part_ext: false,
             use_existing: false,

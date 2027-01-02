@@ -24,6 +24,7 @@ fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
             paths: names.iter().map(|n| Some(RelPath::from_parts(&["Pack", n]))).collect(),
             wanted: Arc::new(RwLock::new(wanted.clone())),
             files: Arc::new(Mutex::new(TorrentFiles::default())),
+            own: BTreeSet::new(),
             parts: Parts::new(root.join(".parts")),
             part_ext: false,
             use_existing: false,

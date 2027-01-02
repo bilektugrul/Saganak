@@ -31,6 +31,7 @@ fn spec(path: &str, peers: &[String], plan: &Plan, number: usize) -> AddSpec {
             paths: vec![Some(RelPath::from_parts(&["content"]))],
             wanted: Arc::new(RwLock::new(wanted.clone())),
             files: Arc::new(Mutex::new(TorrentFiles::default())),
+            own: BTreeSet::new(),
             parts: Parts::new(Path::new(&plan.out).join("parts")),
             part_ext: false,
             use_existing: plan.present,

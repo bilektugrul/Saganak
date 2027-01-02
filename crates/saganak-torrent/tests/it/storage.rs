@@ -19,6 +19,7 @@ fn placement(root: &std::path::Path, parts: &std::path::Path, names: &[&str], pa
             (0..u32::try_from(names.len()).expect("ok")).collect::<BTreeSet<_>>(),
         )),
         files: Arc::new(Mutex::new(TorrentFiles::default())),
+        own: BTreeSet::new(),
         parts: Parts::new(parts),
         part_ext,
         use_existing: false,
