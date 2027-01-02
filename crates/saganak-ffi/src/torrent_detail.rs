@@ -531,6 +531,13 @@ impl Core {
             .spawn(async move { service.recheck_torrents(&ids(&list)).await });
     }
 
+    /// From the start on, or in any order.
+    pub fn set_torrents_in_order(&self, list: Vec<i64>, on: bool) {
+        let service = self.service.clone();
+        self.rt
+            .spawn(async move { service.set_in_order(&ids(&list), on).await });
+    }
+
     pub fn reannounce_torrents(&self, list: Vec<i64>) {
         let service = self.service.clone();
         self.rt.spawn(async move { service.reannounce(&ids(&list)).await });

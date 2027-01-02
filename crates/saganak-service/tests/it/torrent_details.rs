@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use crate::common::{App, item, open, quiet_settings};
 use saganak_domain::download::{DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::{FilePriority, Renaming, SeedStop, SessionFrom, ShareAfter, StopCondition, WaitReason};
+use saganak_domain::torrent::{
+    FilePriority, PieceOrder, Renaming, SeedStop, SessionFrom, ShareAfter, StopCondition, WaitReason,
+};
 use saganak_service::ServiceEvent;
 use saganak_service::torrent::{
     DetailTab, SessionTotals, TorrentCallError, TorrentGeneral, TorrentSource, TrackerState,
@@ -451,6 +453,35 @@ async fn files_with_a_higher_priority_come_first() {
     swarm.limit(None);
     finished(&app, id).await;
     assert_eq!(std::fs::read(place("a.bin")).unwrap(), swarm.content.bytes_of(0));
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pieces_come_in_order_once_that_is_asked() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, slow(400_000)).await;
+    let id = app.run(&swarm).await;
+    general(&app, id, "its first pieces", |g| g.session.down > 100_000).await;
+    app.service.set_in_order(&[id], true).await;
+    let g = general(&app, id, "the pieces at the start", |g| {
+        g.pieces
+            .as_ref()
+            .is_some_and(|p| p.have[..8].iter().all(|b| *b == 0xff))
+    })
+    .await;
+    let have: u32 = g.pieces.unwrap().have.iter().map(|b| b.count_ones()).sum();
+    assert!(
+        have < 300,
+        "without an order the first 64 are there only near the end: {have}"
+    );
+    let order = || app.service.download(id).unwrap().torrent.unwrap().order;
+    assert_eq!(order(), PieceOrder::Sequential { first_last: false });
+    app.service.set_in_order(&[id], false).await;
+    assert_eq!(order(), PieceOrder::Default);
+    swarm.limit(None);
+    finished(&app, id).await;
     app.service.shutdown().await;
     swarm.stop();
 }

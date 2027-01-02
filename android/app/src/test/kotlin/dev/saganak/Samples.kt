@@ -265,7 +265,7 @@ private fun item(id: Long, name: String, total: Int, done: Int, status: Download
 )
 
 private fun summary() = FfiTorrentSummary(
-    "0123456789abcdef0123456789abcdef01234567", "acik-kaynak-film", false, 800u, 4_194_304u, 3u, null, "ORIGINAL", null, null, false, "Açık kaynak film", false,
+    "0123456789abcdef0123456789abcdef01234567", "acik-kaynak-film", false, 800u, 4_194_304u, 3u, null, "ORIGINAL", null, null, false, "Açık kaynak film", false, false,
 )
 
 private fun liveIso(): LiveStats {

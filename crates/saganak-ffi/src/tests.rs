@@ -394,7 +394,7 @@ fn the_receiver_turns_links_into_requests() {
 
 #[test]
 fn a_torrent_summary_carries_its_fixed_facts() {
-    use saganak_domain::torrent::{InfoHash, SeedStop, TorrentSpec, WaitReason};
+    use saganak_domain::torrent::{InfoHash, PieceOrder, SeedStop, TorrentSpec, WaitReason};
 
     let mut spec = TorrentSpec {
         hash: Some(InfoHash::v1([0xab; 20])),
@@ -417,10 +417,12 @@ fn a_torrent_summary_carries_its_fixed_facts() {
     assert_eq!(s.wait.as_deref(), Some("DiskGone"));
     assert_eq!(s.comment.as_deref(), Some("Made for a test"));
     assert!(s.use_existing);
-    assert!(!s.share_waits);
+    assert!(!s.share_waits && !s.in_order);
     assert!(s.magnet.is_some_and(|m| m.starts_with("magnet:?xt=urn:btih:abab")));
     spec.seed_stop = Some(SeedStop::Metered);
-    assert!(crate::torrent_records::FfiTorrentSummary::from(&spec).share_waits);
+    spec.order = PieceOrder::Sequential { first_last: false };
+    let s = crate::torrent_records::FfiTorrentSummary::from(&spec);
+    assert!(s.share_waits && s.in_order);
 }
 
 #[cfg(feature = "torrent")]

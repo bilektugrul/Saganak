@@ -1,9 +1,10 @@
 //! Torrent values as Kotlin sees them; enums cross as their stored names.
 
-use saganak_domain::torrent::{SeedStop, TorrentMeta, TorrentSpec};
+use saganak_domain::torrent::{PieceOrder, SeedStop, TorrentMeta, TorrentSpec};
 
 /// A torrent download's fixed facts, carried on its `FfiDownload`.
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct FfiTorrentSummary {
     pub hash: Option<String>,
     pub name: String,
@@ -21,6 +22,8 @@ pub struct FfiTorrentSummary {
     pub comment: Option<String>,
     /// It took over files that were there already.
     pub use_existing: bool,
+    /// Its pieces are fetched from the start on.
+    pub in_order: bool,
 }
 
 impl From<&TorrentSpec> for FfiTorrentSummary {
@@ -42,6 +45,7 @@ impl From<&TorrentSpec> for FfiTorrentSummary {
             share_waits: t.seed_stop == Some(SeedStop::Metered),
             comment: t.comment.clone(),
             use_existing: t.use_existing,
+            in_order: t.order != PieceOrder::Default,
         }
     }
 }

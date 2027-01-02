@@ -35,7 +35,7 @@ class DetailPagesTest {
     private val file = DownloadItem(url = "https://example.com/a.iso", fileName = "a.iso", status = DownloadStatus.DOWNLOADING)
     private val stream = file.copy(mimeType = Hls.MIME)
     private val torrent = file.copy(
-        torrent = FfiTorrentSummary("00", "a", false, 1u, 1u, 1u, null, "ORIGINAL", null, null, false, null, false),
+        torrent = FfiTorrentSummary("00", "a", false, 1u, 1u, 1u, null, "ORIGINAL", null, null, false, null, false, false),
     )
 
     private fun download(item: DownloadItem, missing: Boolean = false, recording: Boolean = false, paired: Boolean = true) =

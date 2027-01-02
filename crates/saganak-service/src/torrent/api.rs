@@ -9,7 +9,7 @@ use std::time::Duration;
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::torrent::trackers::{BadLine, TrackerScheme, parse_text, scheme, to_text};
 use saganak_domain::torrent::{
-    FileDone, FilePriority, SeedStop, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
+    FileDone, FilePriority, PieceOrder, SeedStop, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
 use saganak_torrent::announce::{DropReason, Heard, refusal};
 use saganak_torrent::change::Change;
@@ -458,6 +458,31 @@ impl DownloadService {
         changes: &[(u32, FilePriority)],
     ) -> Result<(), TorrentCallError> {
         self.inner.select_files(id, changes).await
+    }
+
+    /// Has the torrents' pieces fetched from the start on, or in any order.
+    pub async fn set_in_order(&self, ids: &[DownloadId], on: bool) {
+        let inner = &self.inner;
+        let order = if on {
+            PieceOrder::Sequential {
+                first_last: inner.settings().torrent_first_last,
+            }
+        } else {
+            PieceOrder::Default
+        };
+        for &id in ids {
+            inner.repo.update(id, |d| {
+                if let Some(t) = d.torrent.as_mut() {
+                    t.order = order;
+                }
+            });
+            let Some(key) = inner.torrent_key(id).filter(|key| inner.torrent.id_of(key) == Some(id)) else {
+                continue;
+            };
+            if let Some(engine) = inner.torrent.engine() {
+                let _ = engine.call(|reply| Command::SetOrder { key, order, reply }).await;
+            }
+        }
     }
 
     /// # Errors
