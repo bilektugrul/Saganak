@@ -120,7 +120,7 @@ def toolchain(target):
     if target in ANDROID:
         ndk = Path(os.environ["ANDROID_NDK_HOME"])
         return [f"-DCMAKE_TOOLCHAIN_FILE={ndk / 'build/cmake/android.toolchain.cmake'}", f"-DANDROID_ABI={ANDROID[target]}",
-                "-DANDROID_PLATFORM=android-26", "-DANDROID_STL=c++_shared", f"-DCMAKE_CXX_FLAGS={GUARDED}"], env
+                "-DANDROID_PLATFORM=android-26", "-DANDROID_STL=c++_shared", f"-DCMAKE_CXX_FLAGS={GUARDED} -g0"], env  # the NDK asks for -g
     if target in CROSS:
         gcc, processor, flags = CROSS[target]
         return [f"-DCMAKE_C_COMPILER={gcc}-gcc", f"-DCMAKE_CXX_COMPILER={gcc}-g++", "-DCMAKE_SYSTEM_NAME=Linux",
