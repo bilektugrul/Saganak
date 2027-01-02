@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use saganak_domain::bencode::{self, Value, put_bytes};
 use sha1::{Digest as _, Sha1};
 
-use crate::bitv::{bitv, hex};
+use crate::bitv::{bitv, hex, kept};
 use crate::status::HashKey;
 
 /// Pieces are at most a gigabyte.
@@ -77,6 +77,8 @@ impl Memory {
 
     pub(crate) fn forget(&self, key: &HashKey) -> io::Result<()> {
         gone(&self.resume(key))?;
+        // The copy 0.9.0 left would come back as the map.
+        gone(&kept(&self.maps, key))?;
         gone(&bitv(&self.maps, key))
     }
 }

@@ -21,6 +21,11 @@ pub(crate) fn bitv(dir: &Path, key: &HashKey) -> PathBuf {
     dir.join(format!("{}.bitv", hex(key)))
 }
 
+/// Where version 0.9.0 left a copy of a map.
+pub(crate) fn kept(dir: &Path, key: &HashKey) -> PathBuf {
+    dir.join(format!("{}.bitv.keep", hex(key)))
+}
+
 /// Version 0.9.0 copied a map aside while it worked with the torrent. After a crash, copies whose map is gone are put
 /// back; others are stale and removed.
 ///
@@ -59,11 +64,23 @@ mod tests {
         let key = [7; 20];
         std::fs::write(bitv(dir.path(), &key), b"bits").unwrap();
         let other = [8; 20];
-        std::fs::write(dir.path().join(format!("{}.bitv.keep", hex(&other))), b"x").unwrap();
-        std::fs::write(dir.path().join(format!("{}.bitv.keep", hex(&key))), b"stale").unwrap();
+        std::fs::write(kept(dir.path(), &other), b"x").unwrap();
+        std::fs::write(kept(dir.path(), &key), b"stale").unwrap();
         assert_eq!(recover_kept(dir.path()).unwrap(), 1);
         assert!(bitv(dir.path(), &other).exists());
         assert_eq!(std::fs::read(bitv(dir.path(), &key)).unwrap(), b"bits");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_forgotten_map_does_not_come_back_from_its_copy() {
+        let data = saganak_tempdir::tempdir().unwrap();
+        let maps = data.path().join("torrent").join("session");
+        std::fs::create_dir_all(&maps).unwrap();
+        let key = [7; 20];
+        std::fs::write(kept(&maps, &key), b"bits").unwrap();
+        crate::forget_map(data.path(), &key);
+        assert_eq!(recover_kept(&maps).unwrap(), 0);
+        assert!(!bitv(&maps, &key).exists());
     }
 }
