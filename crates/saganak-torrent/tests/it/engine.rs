@@ -31,6 +31,8 @@ fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
         },
         wanted,
         open: None,
+        priorities: Vec::new(),
+        order: saganak_domain::torrent::PieceOrder::Default,
         paused,
         peers: swarm.seeders.iter().map(|s| s.addr).collect(),
         down_bps: None,

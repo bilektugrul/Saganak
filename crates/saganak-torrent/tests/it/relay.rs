@@ -24,6 +24,7 @@ async fn raw(addr: &str, request: String) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[allow(clippy::too_many_lines)]
 async fn trackers_are_reached_through_the_relay() {
     let swarm = Swarm::new(&[("a.bin", 80_000)], 1).await;
     let key = swarm.content.info_hash;
@@ -72,6 +73,8 @@ async fn trackers_are_reached_through_the_relay() {
         },
         wanted,
         open: None,
+        priorities: Vec::new(),
+        order: saganak_domain::torrent::PieceOrder::Default,
         paused: false,
         peers: Vec::new(),
         down_bps: None,

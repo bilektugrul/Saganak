@@ -207,7 +207,15 @@ impl Actor {
                 let _ = reply.send(self.peers(key));
             }
             Command::Apply { key, changes, reply } => self.change(key, changes, reply),
-            Command::SetFiles { key, wanted, reply } => {
+            Command::AddPeers { key, peers, .. } => {
+                if let Some(known) = self.torrents.get_mut(&key) {
+                    known.terms.take(crate::change::Change::AddPeers(peers));
+                }
+            }
+            Command::SetOrder { reply, .. } => drop(reply.send(Ok(()))),
+            Command::Availability(_, reply) => drop(reply.send(Ok(Vec::new()))),
+            Command::ReopenSockets => {}
+            Command::SetFiles { key, wanted, reply, .. } => {
                 let _ = reply.send(self.set_files(key, wanted).await);
             }
             Command::SetOpen { key, open, reply } => {

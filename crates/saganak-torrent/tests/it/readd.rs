@@ -39,6 +39,8 @@ fn spec(swarm: &Swarm, root: &std::path::Path) -> AddSpec {
         },
         wanted,
         open: None,
+        priorities: Vec::new(),
+        order: saganak_domain::torrent::PieceOrder::Default,
         paused: false,
         peers: swarm.seeders.iter().map(|s| s.addr).collect(),
         down_bps: None,
@@ -476,7 +478,12 @@ async fn a_file_selected_after_a_resume_is_whole() {
     engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
     let wanted = [0, 1].into();
     engine
-        .call(|reply| Command::SetFiles { key, wanted, reply })
+        .call(|reply| Command::SetFiles {
+            key,
+            wanted,
+            priorities: Vec::new(),
+            reply,
+        })
         .await
         .expect("selected");
     wait(&engine, key, |s| s.have == 600_000 && s.finished).await;
@@ -515,7 +522,12 @@ async fn a_file_finished_before_a_pause_stays_finished() {
     engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
     let wanted = [0, 1].into();
     engine
-        .call(|reply| Command::SetFiles { key, wanted, reply })
+        .call(|reply| Command::SetFiles {
+            key,
+            wanted,
+            priorities: Vec::new(),
+            reply,
+        })
         .await
         .expect("selected");
     wait(&engine, key, |s| s.have == 300_000 && s.finished).await;
@@ -668,7 +680,12 @@ async fn a_piece_of_the_next_file_leaves_a_finished_one_alone() {
         .expect("a.bin is finished");
     let wanted = [0, 1].into();
     engine
-        .call(|reply| Command::SetFiles { key, wanted, reply })
+        .call(|reply| Command::SetFiles {
+            key,
+            wanted,
+            priorities: Vec::new(),
+            reply,
+        })
         .await
         .expect("selected");
     renamed(&root.path().join("Pack/b.bin")).await;

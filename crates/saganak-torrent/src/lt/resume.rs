@@ -59,6 +59,11 @@ impl Memory {
         Remembered { have, unfinished }
     }
 
+    /// When the map was written.
+    pub(crate) fn written_at(&self, key: &HashKey) -> Option<std::time::SystemTime> {
+        std::fs::metadata(bitv(&self.maps, key)).ok()?.modified().ok()
+    }
+
     pub(crate) fn write(&self, key: &HashKey, now: &Remembered) -> io::Result<()> {
         std::fs::create_dir_all(&self.maps)?;
         if now.unfinished.is_empty() {
@@ -83,7 +88,7 @@ fn gone(path: &Path) -> io::Result<()> {
     }
 }
 
-fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(super) fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let new = path.with_extension("new");
     std::fs::write(&new, bytes)?;
     std::fs::rename(new, path)

@@ -5,6 +5,7 @@ use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use saganak_domain::torrent::PieceOrder;
 use saganak_domain::torrent::magnet::Magnet;
 use tokio::sync::{oneshot, watch};
 
@@ -35,6 +36,9 @@ pub struct AddSpec {
     pub wanted: BTreeSet<u32>,
     /// The wanted files to ask for first; `None` for all.
     pub open: Option<BTreeSet<u32>>,
+    /// The engine's own number for each file's priority; without one a wanted file gets the normal one.
+    pub priorities: Vec<u8>,
+    pub order: PieceOrder,
     pub paused: bool,
     pub peers: Vec<SocketAddr>,
     pub down_bps: Option<NonZeroU32>,
@@ -59,6 +63,16 @@ pub enum Command {
     Reannounce(HashKey, Reply<bool>),
     Pieces(HashKey, Reply<PieceMap>),
     Peers(HashKey, Reply<Vec<PeerRow>>),
+    /// How many peers have each piece.
+    Availability(HashKey, Reply<Vec<i32>>),
+    /// Peers a tracker named, for a torrent or a lookup.
+    AddPeers {
+        key: HashKey,
+        peers: Vec<SocketAddr>,
+        private: bool,
+    },
+    /// The system's addresses changed, so what listens on the old ones is of no use.
+    ReopenSockets,
     /// For all torrents together, in bytes per second; 0 is no limit.
     SetSessionLimits {
         down: u64,
@@ -73,6 +87,12 @@ pub enum Command {
     SetFiles {
         key: HashKey,
         wanted: BTreeSet<u32>,
+        priorities: Vec<u8>,
+        reply: Reply<()>,
+    },
+    SetOrder {
+        key: HashKey,
+        order: PieceOrder,
         reply: Reply<()>,
     },
     /// Which of the wanted files are asked for now; `None` for all.

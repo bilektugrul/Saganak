@@ -265,6 +265,8 @@ impl Inner {
             },
             wanted: placing.wanted,
             open: None,
+            priorities: Vec::new(),
+            order: saganak_domain::torrent::PieceOrder::Default,
             paused: false,
             peers: spec.peers.iter().filter_map(|p| p.parse().ok()).collect(),
             down_bps: limit(d.speed_limit),

@@ -50,6 +50,8 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
         },
         wanted,
         open: None,
+        priorities: Vec::new(),
+        order: saganak_domain::torrent::PieceOrder::Default,
         paused: false,
         peers: vec![mapped],
         down_bps: None,

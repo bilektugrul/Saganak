@@ -46,6 +46,8 @@ pub mod storage;
 pub use budget::{PausedBudget, to_release};
 pub use engine::EngineHandle;
 pub use lease::{Lease, LeaseKind};
+#[cfg(feature = "libtorrent")]
+pub use lt::level;
 pub use pieces::buckets;
 #[cfg(feature = "librqbit")]
 pub use rqbit::session_options;

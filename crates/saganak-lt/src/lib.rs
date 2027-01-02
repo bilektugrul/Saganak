@@ -1,7 +1,7 @@
 //! The bridge to libtorrent. Only plain values cross it: a torrent is a number the caller gave it, and every C++
 //! exception becomes an error.
 
-pub use cxx::SharedPtr;
+pub use cxx::{Exception, SharedPtr};
 pub use ffi::*;
 
 /// What libtorrent's disk work is done by. Every call comes from the network thread and must not wait.

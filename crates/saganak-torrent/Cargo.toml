@@ -42,6 +42,9 @@ base64.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 rustix = { version = "1", features = ["fs"] }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 [target.'cfg(windows)'.dependencies]
 aws-lc-sys.workspace = true
 windows-sys.workspace = true

@@ -23,7 +23,7 @@ pub struct ReadLimits {
 
 impl ReadLimits {
     /// For files the app has already read once with the user's own limits.
-    const KNOWN: Self = Self {
+    pub(crate) const KNOWN: Self = Self {
         max_bytes: 512 * 1024 * 1024,
         max_depth: 200,
         max_tokens: 100_000_000,

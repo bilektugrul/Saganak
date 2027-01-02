@@ -1118,6 +1118,11 @@ impl Pool {
         }
     }
 
+    /// Whether work with the torrent's files may still be going on.
+    pub(crate) fn holds(&self, key: &HashKey) -> bool {
+        lock(&self.shared.desk).stores.values().any(|s| s.seen.key == *key)
+    }
+
     pub(super) fn answer_to(&self, host: Box<dyn Answers>) {
         let _ = self.shared.host.set(host);
     }

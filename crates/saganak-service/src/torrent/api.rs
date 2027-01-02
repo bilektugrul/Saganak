@@ -307,7 +307,15 @@ impl Inner {
         let Some(engine) = self.torrent.engine().filter(|_| self.torrent.id_of(&key) == Some(id)) else {
             return Ok(());
         };
-        match engine.call(|reply| Command::SetFiles { key, wanted, reply }).await {
+        match engine
+            .call(|reply| Command::SetFiles {
+                key,
+                wanted,
+                priorities: Vec::new(),
+                reply,
+            })
+            .await
+        {
             // It takes the selection along when it joins.
             Ok(()) | Err(saganak_torrent::TorrentError::NotLoaded) => Ok(()),
             Err(e) => Err(engine_error(e)),
