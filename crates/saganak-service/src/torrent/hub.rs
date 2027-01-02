@@ -90,6 +90,7 @@ pub(crate) struct TorrentHub {
     /// repaired.
     pub check_only: Mutex<std::collections::HashSet<DownloadId>>,
     pub splitter: OnceLock<saganak_torrent::splitter::Splitter>,
+    pub tracker_splitter: OnceLock<saganak_torrent::splitter::Splitter>,
     pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
     /// Finished files the storage hasn't been told about yet.
     pub finished: Mutex<Vec<(DownloadId, u32)>>,
@@ -134,6 +135,7 @@ impl TorrentHub {
             relay: tokio::sync::OnceCell::new(),
             check_only: Mutex::default(),
             splitter: OnceLock::new(),
+            tracker_splitter: OnceLock::new(),
             pause_after_check: Mutex::default(),
             finished: Mutex::default(),
             open_when_done: Mutex::default(),

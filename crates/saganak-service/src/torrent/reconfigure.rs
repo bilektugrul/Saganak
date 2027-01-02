@@ -65,6 +65,11 @@ impl Inner {
         if settings.torrent_proxy == TorrentProxy::Never {
             base.proxy = ProxyChoice::Direct;
         }
+        if cfg!(windows)
+            && let Some(device) = base.device.take()
+        {
+            base.proxy = ProxyChoice::Fixed(self.held_tracker_proxy(device));
+        }
         base.check_certificates = settings.torrent_validate_https;
         if settings.torrent_anonymous {
             base.default_user_agent.clear();

@@ -59,7 +59,7 @@ pub struct ClientConfig {
     pub proxy: ProxyChoice,
     pub dns: DnsConfig,
     pub local_address: Option<IpAddr>,
-    /// The network device connections are held to; only Linux and Android can.
+    /// The network device connections are held to; Windows can't.
     pub device: Option<String>,
     pub redirects: bool,
     /// Refuse servers whose HTTPS certificate isn't valid.
@@ -177,11 +177,11 @@ impl HttpClient {
             None => builder.dns_resolver(Arc::new(resolver.clone())),
         };
         if let Some(device) = &config.device {
-            #[cfg(any(target_os = "linux", target_os = "android"))]
+            #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
             {
                 builder = builder.interface(device);
             }
-            #[cfg(not(any(target_os = "linux", target_os = "android")))]
+            #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
             return Err(DownloadError::Unknown(format!("Can't connect through {device} only")));
         }
         if !config.redirects {

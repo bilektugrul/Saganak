@@ -8,6 +8,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use base64::Engine as _;
+use saganak_net::hold::hold_tcp;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio_socks::TargetAddr;
@@ -45,7 +46,7 @@ pub struct Upstream {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Way {
     pub proxy: Option<Upstream>,
-    /// The network device they are held to; only Linux can.
+    /// The network device they are held to.
     pub device: Option<String>,
 }
 
@@ -110,6 +111,12 @@ impl Splitter {
         format!("socks5h://{USER}:{}@{}", rules.password, self.addr)
     }
 
+    /// The same address for a program that looks names up itself, so that it can check what they lead to.
+    pub fn plainly(&self) -> String {
+        let rules = self.rules.read().unwrap_or_else(PoisonError::into_inner);
+        format!("socks5://{USER}:{}@{}", rules.password, self.addr)
+    }
+
     pub fn reach_directly(&self, relay: SocketAddr) {
         self.rules.write().unwrap_or_else(PoisonError::into_inner).relay = Some(relay);
     }
@@ -162,16 +169,6 @@ async fn answer(client: &mut TcpStream, code: u8) -> std::io::Result<()> {
     client.write_all(&[VERSION, code, 0, 1, 0, 0, 0, 0, 0, 0]).await
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
-fn hold(socket: &TcpSocket, device: &str) -> std::io::Result<()> {
-    socket.bind_device(Some(device.as_bytes()))
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn hold(_: &TcpSocket, _: &str) -> std::io::Result<()> {
-    Err(std::io::ErrorKind::Unsupported.into())
-}
-
 async fn dial(host: &str, port: u16, device: Option<&str>) -> std::io::Result<TcpStream> {
     let mut last = std::io::Error::from(std::io::ErrorKind::NotFound);
     for addr in tokio::net::lookup_host((host, port)).await? {
@@ -180,8 +177,11 @@ async fn dial(host: &str, port: u16, device: Option<&str>) -> std::io::Result<Tc
         } else {
             TcpSocket::new_v6()?
         };
-        if let Some(device) = device {
-            hold(&socket, device)?;
+        if let Some(device) = device
+            && let Err(e) = hold_tcp(&socket, device, addr.is_ipv6())
+        {
+            last = e;
+            continue;
         }
         match socket.connect(addr).await {
             Ok(stream) => return Ok(stream),
@@ -351,8 +351,9 @@ mod tests {
         let url = splitter.through(&held("no-such-device"));
         assert_eq!(talk(&url, peer).await, None);
         assert_eq!(talk(&url, relay).await, Some(*b"ping"), "the relay is always in reach");
-        let expected = cfg!(target_os = "linux").then_some(*b"ping");
-        assert_eq!(talk(&splitter.through(&held("lo")), peer).await, expected);
+        let loopback = saganak_net::iface::device_for_address(Ipv4Addr::LOCALHOST.into()).unwrap();
+        assert_eq!(talk(&splitter.through(&held(&loopback)), peer).await, Some(*b"ping"));
+        assert!(splitter.plainly().starts_with("socks5://"));
     }
 
     #[tokio::test]

@@ -217,6 +217,25 @@ impl Inner {
         Some(splitter.map_or_else(|| NOWHERE.to_owned(), |s| s.through(&way)))
     }
 
+    /// What trackers are asked through on Windows, whose HTTP client can't hold its connections to `device` itself.
+    pub(super) fn held_tracker_proxy(&self, device: String) -> String {
+        let settings = self.settings();
+        let proxy = effective_proxy(&settings, &proxy_for(&settings, self.platform.as_ref()));
+        let proxied = self.udp_trackers_left_out();
+        let splitter = self.torrent.tracker_splitter.get().or_else(|| {
+            let _ = self.torrent.tracker_splitter.set(Splitter::start().ok()?);
+            self.torrent.tracker_splitter.get()
+        });
+        let Some(splitter) = splitter.filter(|_| !(proxied && proxy == ProxyKind::Tls)) else {
+            return NOWHERE.to_owned();
+        };
+        let through = splitter.through(&Way {
+            proxy: proxied.then(|| self.torrent_upstream()),
+            device: Some(device),
+        });
+        if proxied { through } else { splitter.plainly() }
+    }
+
     fn torrent_upstream(&self) -> Upstream {
         let parts = ProxyParts::parse(&self.settings().proxy_url);
         let (kind, port) = match parts.kind {

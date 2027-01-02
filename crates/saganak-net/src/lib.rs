@@ -10,6 +10,7 @@ mod dns_wire;
 mod error;
 mod ftp;
 pub mod headers;
+pub mod hold;
 pub mod iface;
 pub mod natpmp;
 mod probe;
