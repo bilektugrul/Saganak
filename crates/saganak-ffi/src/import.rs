@@ -355,9 +355,9 @@ impl ImportDraft {
 
 #[uniffi::export]
 impl Core {
-    /// Torrent files taken out of `app`, which keeps everything else to itself.
+    /// Torrent files taken out of `app`, which keeps everything else to itself. `files` is empty afterwards.
     pub fn import_torrents(&self, app: String, files: Arc<ImportFiles>) -> Arc<ImportDraft> {
-        let files = lock(&files.all).clone();
+        let files = std::mem::take(&mut *lock(&files.all));
         let app = app.parse().unwrap_or(App::Files);
         ImportDraft::new(self, self.service.import_torrents(app, files))
     }
