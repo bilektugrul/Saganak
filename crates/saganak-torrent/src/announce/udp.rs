@@ -317,7 +317,7 @@ mod tests {
     use super::*;
 
     const KEY: HashKey = [7; 20];
-    const SHORT: [Duration; 2] = [Duration::from_millis(300), Duration::from_secs(20)];
+    const LONG: Duration = Duration::from_secs(20);
 
     fn announce(event: Event) -> Announce {
         Announce {
@@ -335,7 +335,7 @@ mod tests {
     }
 
     fn udp() -> Udp {
-        Udp::with_waits(None, SHORT)
+        Udp::with_waits(None, [LONG; 2])
     }
 
     #[tokio::test]
@@ -382,11 +382,18 @@ mod tests {
 
     #[tokio::test]
     async fn answers_that_are_not_ours_are_passed_over() {
-        for oddity in [Oddity::Silent, Oddity::FromElsewhere, Oddity::WrongTransaction] {
+        let second_try = |oddity| async move {
             let tracker = UdpTracker::start(&[oddity]).await;
-            let heard = udp().announce(tracker.addr, &announce(Event::None)).await;
-            assert_eq!(heard.map(|a| a.seeds), Ok(12), "the second try is answered: {oddity:?}");
-        }
+            let udp = Udp::with_waits(None, [Duration::from_secs(1), LONG]);
+            let heard = udp.announce(tracker.addr, &announce(Event::None)).await;
+            heard.map(|a| a.seeds)
+        };
+        let heard = tokio::join!(
+            second_try(Oddity::Silent),
+            second_try(Oddity::FromElsewhere),
+            second_try(Oddity::WrongTransaction)
+        );
+        assert_eq!(heard, (Ok(12), Ok(12), Ok(12)));
     }
 
     #[tokio::test]

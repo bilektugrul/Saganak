@@ -284,6 +284,10 @@ impl Swarm {
                     } else if t.pending.is_some() {
                         t.due = now;
                     }
+                    if ask.event == Event::Started && ask.facts.left > 0 && self.complete {
+                        t.pending = Some(Event::Completed);
+                        t.due = now;
+                    }
                 }
                 said.heard
             }
@@ -523,6 +527,36 @@ mod tests {
         assert!(s.due(now + HOUR, going(0)).is_empty());
         s.answered(&asks[0], Ok(said(1800)), now + HOUR, 0.0);
         assert_eq!(names(&s.due(now + HOUR, going(0))), [("a", Event::Completed)]);
+    }
+
+    #[test]
+    fn completing_during_the_first_announce_is_told_after_it() {
+        let now = Instant::now();
+        let mut s = swarm(&[&["a"]], false, now);
+        let asks = s.due(now, going(5));
+        assert!(s.due(now, going(0)).is_empty());
+        s.answered(&asks[0], Ok(said(1800)), now, 0.0);
+        assert_eq!(names(&s.due(now, going(0))), [("a", Event::Completed)]);
+
+        let mut s = swarm(&[&["a"]], false, now);
+        let asks = s.due(now, going(5));
+        assert!(s.due(now, going(0)).is_empty());
+        s.answered(&asks[0], failed(), now, 0.0);
+        let asks = s.due(now + MINUTE, going(0));
+        assert_eq!(names(&asks), [("a", Event::Started)]);
+        s.answered(&asks[0], Ok(said(1800)), now + MINUTE, 0.0);
+        assert!(s.due(now + MINUTE, going(0)).is_empty(), "it heard of a complete torrent");
+    }
+
+    #[test]
+    fn an_ask_put_off_comes_again_as_it_was() {
+        let now = Instant::now();
+        let mut s = swarm(&[&["a"]], false, now);
+        let asks = s.due(now, going(5));
+        s.put_off(&asks[0], now + MINUTE);
+        assert!(s.due(now, going(5)).is_empty());
+        assert_eq!(s.next(now), Some(now + MINUTE));
+        assert_eq!(names(&s.due(now + MINUTE, going(5))), [("a", Event::Started)]);
     }
 
     #[test]

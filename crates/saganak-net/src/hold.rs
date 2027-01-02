@@ -110,6 +110,7 @@ mod tests {
     async fn sockets_are_held_to_a_device() {
         let loopback = crate::iface::device_for_address(Ipv4Addr::LOCALHOST.into()).expect("a loopback device");
         let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
+        peer.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
         let held = open_udp(Some(&loopback), false).unwrap();
         held.send_to(b"hello", peer.local_addr().unwrap()).unwrap();
         let mut got = [0; 8];
