@@ -20,3 +20,4 @@ thiserror.workspace = true
 
 [dev-dependencies]
 saganak-tempdir.workspace = true
+saganak-testkit.workspace = true
