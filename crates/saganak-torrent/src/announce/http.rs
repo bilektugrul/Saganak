@@ -65,7 +65,7 @@ pub(super) struct Us {
 fn encoded(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 3);
     for byte in bytes {
-        if byte.is_ascii_alphanumeric() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(byte) {
             out.push(char::from(*byte));
         } else {
             let _ = write!(out, "%{byte:02X}");
@@ -157,7 +157,7 @@ mod tests {
         let told = query(&first, &key, us);
         assert_eq!(
             told,
-            "info_hash=%FFaaaaaaaaaaaaaaaaaaa&peer_id=%2DSG0100%2Dabcdefghijk%7E&port=6881&uploaded=0&downloaded=0\
+            "info_hash=%FFaaaaaaaaaaaaaaaaaaa&peer_id=-SG0100-abcdefghijk~&port=6881&uploaded=0&downloaded=0\
              &left=9&compact=1&numwant=200&key=000000AB&supportcrypto=1&event=started"
         );
         let later = Ask {
