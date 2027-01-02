@@ -148,10 +148,10 @@ fn place(meta: &TorrentMeta, now: &[Option<String>]) -> Option<Placed> {
 /// What is on the disk of a torrent.
 pub(super) struct OnDisk {
     /// Each file's name now and its size, 0 when it isn't there.
-    names: Vec<Option<String>>,
-    sizes: Vec<u64>,
+    pub names: Vec<Option<String>>,
+    pub sizes: Vec<u64>,
     here: Vec<bool>,
-    found: u32,
+    pub found: u32,
 }
 
 impl OnDisk {
@@ -335,8 +335,8 @@ fn there(meta: &TorrentMeta, ask: &Ask<'_>, disk: &OnDisk) -> Result<There, Why>
     }
     if ask.skip_absent && disk.found > 0 {
         priorities.resize(meta.files.len(), FilePriority::Normal);
-        for (priority, here) in priorities.iter_mut().zip(&disk.here) {
-            if !here {
+        for (priority, name) in priorities.iter_mut().zip(disk.names.iter().zip(&disk.here)) {
+            if let (Some(_), false) = name {
                 *priority = FilePriority::Skip;
             }
         }
