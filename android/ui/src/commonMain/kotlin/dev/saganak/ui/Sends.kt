@@ -146,8 +146,10 @@ fun SendDetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     var confirmRemove by remember { mutableStateOf(false) }
     val toOpen = files.firstNotNullOfOrNull(::openable)
     val title = offerTitle(sent.title, sent.offer?.files?.toInt() ?: 1)
+    // Files shared into the app are closed when the offer ends, so they can't be sent again from here.
+    val sendable = files.isNotEmpty() && files.none { it.place.startsWith("held:") }
     val actions = sendActions(
-        state, pick = sent.offer?.pick == true, opens = toOpen != null, others = files.isNotEmpty() && devices.any { it.id != sent.deviceId },
+        state, pick = sent.offer?.pick == true, opens = toOpen != null, others = sendable && devices.any { it.id != sent.deviceId },
     )
 
     fun act(action: DetailAction) {
