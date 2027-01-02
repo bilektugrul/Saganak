@@ -52,6 +52,10 @@ fn prepare(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(&session)?;
     std::fs::create_dir_all(dir.join("lt"))?;
     crate::bitv::recover_kept(&session)?;
+    // What the engine of 0.9.0 kept and nobody reads any more.
+    for old in ["dht.json", "blocklist.p2p", "session/session.json"] {
+        let _ = std::fs::remove_file(dir.join(old));
+    }
     Ok(())
 }
 
