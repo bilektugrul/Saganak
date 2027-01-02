@@ -136,7 +136,7 @@ impl Udp {
         let mut out = Vec::new();
         for some in keys.chunks(SCRAPED_TOGETHER) {
             let answer = self.ask(tracker, SCRAPE, &some.concat()).await?;
-            out.extend(some.iter().zip(answer.chunks_exact(12)).filter_map(|(key, row)| {
+            out.extend(some.iter().zip(answer.as_chunks::<12>().0).filter_map(|(key, row)| {
                 let row = ScrapeRow {
                     complete: word(row, 0)?,
                     downloaded: word(row, 1)?,

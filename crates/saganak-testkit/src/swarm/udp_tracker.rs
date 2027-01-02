@@ -121,7 +121,7 @@ impl State {
         if action == 2 {
             self.seen.scrapes += 1;
             let mut answer = numbers(&[2, transaction]);
-            for key in packet.get(16..).unwrap_or_default().chunks_exact(20) {
+            for key in packet.get(16..).unwrap_or_default().as_chunks::<20>().0 {
                 answer.extend(numbers(&[12, u32::from(key[0]), 3]));
             }
             return (Some(answer), false);
