@@ -74,7 +74,7 @@ fun TorrentDetailScreen(
             DetailAction.SHOW_IN_FOLDER -> platform.showInFolder(item)
             DetailAction.SEND -> sendTo { device -> vm.controller.sendDownloads(device, ids) }
             DetailAction.RECHECK -> vm.recheckConfirm.value = id
-            DetailAction.FORCE_START -> torrents.forceTorrents(ids)
+            DetailAction.FORCE_START -> vm.forceTorrents(ids)
             DetailAction.REANNOUNCE -> torrents.reannounceTorrents(ids)
             DetailAction.COPY_MAGNET -> torrents.torrentMagnet(id, false)?.let(platform::copy)
             DetailAction.TORRENT_LIMITS -> limits = true

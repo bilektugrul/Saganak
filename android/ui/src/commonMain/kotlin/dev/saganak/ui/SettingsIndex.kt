@@ -19,6 +19,7 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_clipboard, "clipboard pano copy kopyala link"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_stats_record, "statistics record privacy history istatistik kayıt gizlilik geçmiş"),
     SettingsEntry(SettingsCategory.GENERAL, Res.string.backup_title, "backup yedek export import dışa içe aktar"),
+    SettingsEntry(SettingsCategory.GENERAL, Res.string.import_title, "import migrate içe aktar içeri aktar taşı geçiş flud mdm idm ef2 torrent list liste", Res.string.import_desc),
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_theme, "theme tema dark light koyu açık amoled"),
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_accent, "accent color renk vurgu dynamic dinamik"),
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_ui_scale, "scale size zoom boyut ölçek"),

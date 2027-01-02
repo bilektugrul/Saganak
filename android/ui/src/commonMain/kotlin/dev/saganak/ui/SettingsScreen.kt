@@ -597,6 +597,7 @@ fun SettingsCategoryScreen(
     category: SettingsCategory,
     anchor: String? = null,
     onOpen: (SettingsCategory) -> Unit = {},
+    onImport: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val s = LocalSettings.current
@@ -635,7 +636,7 @@ fun SettingsCategoryScreen(
         ) {
             when (category) {
                 SettingsCategory.LOGS -> Unit
-                SettingsCategory.GENERAL -> GeneralSection(vm, s)
+                SettingsCategory.GENERAL -> GeneralSection(vm, s, onImport)
                 SettingsCategory.APPEARANCE -> {
                     AppearanceSection(s, vm::updateSettings)
                     ColorsSection(s, vm::updateSettings)
@@ -821,7 +822,7 @@ private fun UpdatesSection(vm: MainViewModel, s: Settings) {
 }
 
 @Composable
-private fun GeneralSection(vm: MainViewModel, s: Settings) {
+private fun GeneralSection(vm: MainViewModel, s: Settings, onImport: () -> Unit) {
     LanguagePicker()
     ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         vm.updateSettings { it.copy(clipboardDetection = v) }
@@ -840,6 +841,7 @@ private fun GeneralSection(vm: MainViewModel, s: Settings) {
         )
     }
     BackupRows(vm)
+    NavRow(stringResource(Res.string.import_title), stringResource(Res.string.import_desc), onClick = onImport)
 }
 
 @Composable

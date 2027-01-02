@@ -5,8 +5,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.core.ffi.FfiShareFile
+import dev.saganak.core.ffi.ImportFiles
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.StorageKind
+import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import java.io.File
 
@@ -18,6 +20,9 @@ class PermissionInfo(val title: StringResource, val description: StringResource,
 
 /** What came of handing an APK to the system installer; [GONE] when the file isn't there any more. */
 enum class InstallStart { OPENED, GONE, FAILED }
+
+/** The .torrent files the user showed. [left]: how many couldn't be read or were too much. */
+class PickedTorrents(val files: ImportFiles, val count: Int, val left: Int)
 
 /** What the shared screens need from the operating system. */
 interface PlatformUi {
@@ -73,6 +78,14 @@ interface PlatformUi {
     /** A launcher for the system file picker that hands over what the picked file holds, or null when it is larger than [most] bytes or can't be read. */
     @Composable
     fun rememberBytesPicker(most: Int, onPicked: (ByteArray?) -> Unit): () -> Unit
+
+    /** A launcher for the system file picker that hands over the picked file's name and what it holds, or null when it is larger than [most] bytes or can't be read. */
+    @Composable
+    fun rememberNamedPicker(most: Int, onPicked: (String, ByteArray?) -> Unit): () -> Unit
+
+    /** Launchers that pick .torrent files, or a folder whose .torrent files are taken; they are read in [scope], after [onStart]. */
+    @Composable
+    fun rememberTorrentPickers(scope: CoroutineScope, onStart: () -> Unit, onPicked: (PickedTorrents) -> Unit): Pair<() -> Unit, () -> Unit>
 
     /** A launcher for the system file picker that keeps the picked files open to be sent to a device. */
     @Composable

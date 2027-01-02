@@ -103,6 +103,8 @@ data class DownloadItem(
     val borrowedFrom: String? = null,
 ) {
     val isTorrent: Boolean get() = torrent != null
+    /** A torrent from an app that may still write to its files, which can't be seen here. */
+    val usedOutOfSight: Boolean get() = isTorrent && (borrowedFrom == "" || borrowedFrom == "Flud")
     /** Whole on the disk and not a folder of files. */
     val isOneFile: Boolean get() =
         (status == DownloadStatus.COMPLETED || status == DownloadStatus.SEEDING) && fileRef != null && (torrent == null || torrent.files == 1u)

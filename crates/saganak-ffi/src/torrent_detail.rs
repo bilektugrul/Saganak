@@ -505,6 +505,12 @@ impl Core {
         self.service.use_existing_files(&ids(&list));
     }
 
+    /// Notes that the app these torrents were imported from has let go of their files, which can't be seen here.
+    pub fn release_imported(&self, list: Vec<i64>) {
+        let _in_runtime = self.rt.enter();
+        self.service.release_imported(&ids(&list));
+    }
+
     /// Moves waiting downloads: `to` is `TOP`, `UP`, `DOWN` or `BOTTOM`.
     pub fn move_in_queue(&self, list: Vec<i64>, to: String) {
         use saganak_service::Move;

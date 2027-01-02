@@ -20991,6 +20991,372 @@ msgid "%1$d file sent"
 msgid_plural "%1$d files sent"
 msgstr[0] ""
 
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_title"
+msgid "Import from another app"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_desc"
+msgid "Torrents from Flud, or lists from other apps"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_about"
+msgid "Android doesn't let apps read each other's data, so you show the files here."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_on_phone"
+msgid "Apps on this phone"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_flud_desc"
+msgid "Its .torrent files and the folder it downloads to"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_mdm_desc"
+msgid "An exported list or its settings (.json)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_from_files"
+msgid "From files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_torrent_files"
+msgid ".torrent files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_torrent_files_desc"
+msgid "You can choose several files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_list"
+msgid "List"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_list_desc"
+msgid "An IDM list (.ef2) or links (.txt)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_on_computer"
+msgid "Apps on the computer"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_on_computer_desc"
+msgid "Import them in Sağanak on the computer, save a backup there and open it here in General › Backup. Unfinished downloads start over on the phone."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_last"
+msgid "Last import"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_undo"
+msgid "Undo"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_undo_title"
+msgid "Undo the last import?"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_undo_text"
+msgid "What it added is removed from the list and its settings go back. The files stay, and so does what has started since."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_undo_failed"
+msgid "There is nothing to undo, or an import is still running"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_undone"
+msgid "%1$d download removed"
+msgid_plural "%1$d downloads removed"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_from"
+msgid "Import from %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_torrents"
+msgid "Show the .torrent files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_torrents_flud"
+msgid "If Flud is set to copy torrent files, choose that folder. Otherwise share them from Flud, or get them from their site again."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_torrents_any"
+msgid "Choose the files, or the folder they are in."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_choose_files"
+msgid "Choose files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_choose_folder"
+msgid "Choose folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_found"
+msgid "%1$d torrent found"
+msgid_plural "%1$d torrents found"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_found_none"
+msgid "No .torrent files were found there"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_found_left"
+msgid "%1$d file couldn't be read or didn't fit in one import"
+msgid_plural "%1$d files couldn't be read or didn't fit in one import"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_folder"
+msgid "Show the folder they are downloaded to"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_folder_flud"
+msgid "The files stay where they are. If they are in Android/data, move them to another folder in Flud first. Without a folder, the torrents start over."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_folder_any"
+msgid "The files stay where they are. Without a folder, the torrents start over."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_no_folder"
+msgid "Without a folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_pause"
+msgid "Pause these torrents in Flud"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_step_pause_text"
+msgid "Two apps writing to the same file damage it. Sağanak can't see whether Flud is running."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_reading"
+msgid "Reading…"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_too_large"
+msgid "The file is larger than 64 MB or can't be read. Import it in Sağanak on the computer instead."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_choose"
+msgid "What to import"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_selected"
+msgid "%1$d of %2$d selected"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_select_all"
+msgid "Select all"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_select_none"
+msgid "Select none"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_nothing"
+msgid "There is nothing to import in this file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_checked_later"
+msgid "The files are checked when a torrent starts here."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_bad_folder"
+msgid "Torrents can't continue in this folder. Choose another one or allow access to all files."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_other_folder"
+msgid "Show another folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_absent"
+msgid "Files that weren't found"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_absent_skip"
+msgid "Don't download the missing files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_settings"
+msgid "Settings"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_setting_change"
+msgid "Now: %1$s · New: %2$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_cookies"
+msgid "Import cookies too"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_cookies_desc"
+msgid "Sites know you by them. They are kept with the downloads."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_private_trackers"
+msgid "Some torrents are from private trackers. Many of them don't allow every app, so look at their rules first."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_start"
+msgid "Import"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_running"
+msgid "Importing… %1$d / %2$d"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_stop"
+msgid "Stop"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_busy"
+msgid "Another import or an undo is still running"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_done"
+msgid "Import finished"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_done_stopped"
+msgid "Import stopped"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_done_torrents"
+msgid "%1$d torrent imported"
+msgid_plural "%1$d torrents imported"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_done_downloads"
+msgid "%1$d download imported"
+msgid_plural "%1$d downloads imported"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_done_settings"
+msgid "%1$d setting changed"
+msgid_plural "%1$d settings changed"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_done_text"
+msgid "They are all paused. Sağanak doesn't touch the files until you start them."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_flud_cant"
+msgid "Can't be taken from Flud"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_flud_cant_text"
+msgid "Ratio and uploaded amount, file priorities, order, limits, RSS and settings. Flud keeps them in its own closed folder."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_cant"
+msgid "Can't be imported"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_left_out"
+msgid "Left out"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_left_private"
+msgid "From a private window"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_start_all"
+msgid "Start"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_release_title"
+msgid "Has %1$s let go of these torrents?"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_release_text"
+msgid "Pause them in %1$s or remove them from its list. When you remove them, don't let it delete the files."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_release_title_any"
+msgid "Has the other app let go of these torrents?"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_release_text_any"
+msgid "Pause them in the other app or remove them from its list. When you remove them, don't let it delete the files."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:import_release_yes"
+msgid "Yes, start"
+msgstr ""
+
 #: android/app/src/main/res/values/strings.xml
 msgctxt "android:app/action_download"
 msgid "Download"

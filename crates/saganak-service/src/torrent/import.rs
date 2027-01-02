@@ -572,7 +572,7 @@ impl Inner {
         let folder = folder_of(item, folders);
         let storage = match (&folder, ask.place) {
             (Some(dir), _) => StorageTarget::folder(dir),
-            (None, Some(place)) => place.clone(),
+            (None, Some(place)) => self.torrent_dir(place).0,
             (None, None) => self.torrent_dir(&StorageTarget::default()).0,
         };
         let has_place = folder.is_some() || ask.place.is_some();

@@ -34,6 +34,7 @@ import dev.saganak.ui.AddSheet
 import dev.saganak.ui.CollectorDialog
 import androidx.compose.runtime.collectAsState
 import dev.saganak.ui.AndroidPlatformUi
+import dev.saganak.ui.ImportScreen
 import dev.saganak.ui.LocalPlatformUi
 import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.LogScreen
@@ -44,6 +45,7 @@ import dev.saganak.ui.MainViewModel
 import dev.saganak.ui.Pages
 import dev.saganak.ui.PauseConfirmDialog
 import dev.saganak.ui.RecheckConfirmDialog
+import dev.saganak.ui.ReleaseConfirmDialog
 import dev.saganak.ui.RequestsScreen
 import dev.saganak.ui.SendFilesSheet
 import dev.saganak.ui.SendRefusals
@@ -129,9 +131,11 @@ class MainActivity : ComponentActivity() {
                         is Screen.SettingsPage -> SettingsCategoryScreen(
                             vm, screen.category, screen.anchor,
                             onOpen = { open(Screen.SettingsPage(it)) },
+                            onImport = { open(Screen.Import) },
                             onBack = back,
                         )
                         Screen.Stats -> StatsScreen(vm, back)
+                        Screen.Import -> ImportScreen(vm, back)
                         is Screen.Requests -> RequestsScreen(vm, screen.focus, back)
                         is Screen.Logs -> LogScreen(vm, screen.downloadId, back)
                         is Screen.Verify -> VerifyScreen(vm, screen.id, back)
@@ -153,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 PauseConfirmDialog(vm)
                 SendRefusals(vm)
                 RecheckConfirmDialog(vm)
+                ReleaseConfirmDialog(vm)
             }
             }
         }
@@ -275,6 +280,7 @@ class MainActivity : ComponentActivity() {
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
         data object Stats : Screen
+        data object Import : Screen
         data class Requests(val focus: Long? = null) : Screen
         data class SettingsPage(val category: SettingsCategory, val anchor: String? = null) : Screen
         data class Logs(val downloadId: Long?) : Screen

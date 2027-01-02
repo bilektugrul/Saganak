@@ -32,6 +32,11 @@ impl App {
         }
     }
 
+    /// Whether nothing but the user can tell if the app still uses its files: Android shows no other apps.
+    pub const fn is_out_of_sight(self) -> bool {
+        matches!(self, Self::Flud | Self::Files)
+    }
+
     /// Its programs, in lower case without an extension; none where a running one can't be seen.
     pub const fn programs(self) -> &'static [&'static str] {
         match self {
@@ -60,6 +65,8 @@ pub struct Adopt {
     pub part: Option<BorrowedPart>,
     /// The user said to use the files although they don't look like this torrent's.
     pub accepted: bool,
+    /// The user said the app has let go of the files, where that can't be seen.
+    pub released: bool,
 }
 
 /// The other app's partial file and how far it is.

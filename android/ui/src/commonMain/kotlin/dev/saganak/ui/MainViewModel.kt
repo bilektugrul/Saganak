@@ -254,8 +254,50 @@ class MainViewModel(
     fun resume(ids: Collection<Long>) {
         controller.start()
         ids.mapNotNull(::sentIdOf).forEach(::resumeSent)
-        controller.resume(ids.filter { sentIdOf(it) == null })
+        onceReleased(ids.filter { sentIdOf(it) == null }, controller::resume)
     }
+
+    fun forceTorrents(ids: Collection<Long>) = onceReleased(ids) { controller.torrents.forceTorrents(it.toList()) }
+
+    /** Imported torrents that wait for the answer whether their app has let go of them. */
+    class Borrowed(val app: String, val ids: List<Long>, val start: (List<Long>) -> Unit)
+
+    val releaseConfirm = MutableStateFlow<Borrowed?>(null)
+    /** The answer holds until the app is closed. */
+    private var released = false
+
+    private fun borrowed(ids: Collection<Long>): List<DownloadItem> {
+        val asked = ids.toSet()
+        return all.value.filter { it.id in asked && it.usedOutOfSight }
+    }
+
+    private fun release(ids: List<Long>) {
+        if (ids.isNotEmpty()) controller.torrents.releaseImported(ids)
+    }
+
+    private fun askRelease(items: List<DownloadItem>, start: (List<Long>) -> Unit) {
+        val app = items.firstOrNull()?.borrowedFrom ?: return
+        releaseConfirm.value = Borrowed(app, items.map { it.id }, start)
+    }
+
+    /** Starts the downloads at once, except the torrents another app may still write to: those after a question. */
+    private fun onceReleased(ids: Collection<Long>, start: (List<Long>) -> Unit) {
+        val held = borrowed(ids)
+        if (released) release(held.map { it.id })
+        val waiting = if (released) emptySet() else held.map { it.id }.toSet()
+        val free = ids.filter { it !in waiting }
+        if (free.isNotEmpty()) start(free)
+        if (waiting.isNotEmpty()) askRelease(held, start)
+    }
+
+    fun confirmRelease() {
+        val ask = releaseConfirm.getAndUpdate { null } ?: return
+        released = true
+        release(ask.ids)
+        ask.start(ask.ids)
+    }
+
+    val importing = ImportWork(controller, prefs, viewModelScope)
 
     /** Goes on with files that were paused, and sends those again that couldn't be sent. */
     private fun resumeSent(id: Long) {
@@ -344,7 +386,13 @@ class MainViewModel(
     fun ignoreUpdate() = controller.ignoreUpdate()
     fun importBackup(text: String) = controller.importBackup(text)
     fun pauseAll() = pause(listed.value.filter { it.status.canPause }.map { it.id })
-    fun resumeAll() { controller.start(); controller.resumeAll() }
+    fun resumeAll() {
+        controller.start()
+        val held = borrowed(all.value.filter { it.status.canResume }.map { it.id })
+        if (released) release(held.map { it.id })
+        controller.resumeAll()
+        if (!released) askRelease(held, controller::resume)
+    }
 
     suspend fun probe(url: String, options: RequestOptions): ProbeResult =
         controller.probe(url, DownloadItem(url = url, fileName = "", options = options))

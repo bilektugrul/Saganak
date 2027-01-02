@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use saganak_domain::download::{Download, DownloadId, Status, StorageTarget};
+use saganak_domain::import::Adopt;
 use saganak_domain::torrent::names::{self, NameRules};
 use saganak_domain::torrent::{RelPath, TorrentMeta, WaitReason, layout};
 use saganak_net::DownloadError;
@@ -73,6 +74,17 @@ fn refused(key: &str, path: &RelPath) -> DownloadError {
 }
 
 impl DownloadService {
+    /// Notes that the app imported torrents came from has let go of their files, as the user says.
+    pub fn release_imported(&self, ids: &[DownloadId]) {
+        for id in ids {
+            self.inner.repo.update(*id, |d| {
+                if let Some(adopt) = d.adopt.as_mut() {
+                    adopt.released = true;
+                }
+            });
+        }
+    }
+
     /// Says where an imported torrent's files are when the ones that were found aren't its own, and starts it. Nothing
     /// is moved.
     pub fn point_import(&self, id: DownloadId, to: &StorageTarget) -> Result<(), TorrentCallError> {
@@ -106,6 +118,15 @@ impl DownloadService {
 }
 
 impl Inner {
+    /// Whether the other app may still write to the files it was imported with.
+    fn still_used(&self, adopt: &Adopt) -> bool {
+        if adopt.app.is_out_of_sight() {
+            !adopt.released
+        } else {
+            self.platform.running(adopt.app.programs())
+        }
+    }
+
     /// Takes over an imported torrent's files unless that is done already. `None` when it can't start yet or was
     /// stopped meanwhile.
     pub(super) async fn adopted(
@@ -184,7 +205,7 @@ impl Inner {
         let Some(adopt) = d.adopt.as_deref() else {
             return Ok(Takeover::Done);
         };
-        if !sharing && self.platform.running(adopt.app.programs()) {
+        if !sharing && self.still_used(adopt) {
             return Ok(Takeover::Waits(WaitReason::OtherAppOpen));
         }
         let spec = d.torrent.clone().unwrap_or_default();

@@ -1680,4 +1680,94 @@
         <item quantity="one">%1$d file sent</item>
         <item quantity="other">%1$d files sent</item>
     </plurals>
+    <string name="import_title">Import from another app</string>
+    <string name="import_desc">Torrents from Flud, or lists from other apps</string>
+    <string name="import_about">Android doesn't let apps read each other's data, so you show the files here.</string>
+    <string name="import_on_phone">Apps on this phone</string>
+    <string name="import_flud_desc">Its .torrent files and the folder it downloads to</string>
+    <string name="import_mdm_desc">An exported list or its settings (.json)</string>
+    <string name="import_from_files">From files</string>
+    <string name="import_torrent_files">.torrent files</string>
+    <string name="import_torrent_files_desc">You can choose several files</string>
+    <string name="import_list">List</string>
+    <string name="import_list_desc">An IDM list (.ef2) or links (.txt)</string>
+    <string name="import_on_computer">Apps on the computer</string>
+    <string name="import_on_computer_desc">Import them in Sağanak on the computer, save a backup there and open it here in General › Backup. Unfinished downloads start over on the phone.</string>
+    <string name="import_last">Last import</string>
+    <string name="import_undo">Undo</string>
+    <string name="import_undo_title">Undo the last import?</string>
+    <string name="import_undo_text">What it added is removed from the list and its settings go back. The files stay, and so does what has started since.</string>
+    <string name="import_undo_failed">There is nothing to undo, or an import is still running</string>
+    <plurals name="import_undone">
+        <item quantity="one">%1$d download removed</item>
+        <item quantity="other">%1$d downloads removed</item>
+    </plurals>
+    <string name="import_from">Import from %1$s</string>
+    <string name="import_step_torrents">Show the .torrent files</string>
+    <string name="import_step_torrents_flud">If Flud is set to copy torrent files, choose that folder. Otherwise share them from Flud, or get them from their site again.</string>
+    <string name="import_step_torrents_any">Choose the files, or the folder they are in.</string>
+    <string name="import_choose_files">Choose files</string>
+    <string name="import_choose_folder">Choose folder</string>
+    <plurals name="import_found">
+        <item quantity="one">%1$d torrent found</item>
+        <item quantity="other">%1$d torrents found</item>
+    </plurals>
+    <string name="import_found_none">No .torrent files were found there</string>
+    <plurals name="import_found_left">
+        <item quantity="one">%1$d file couldn't be read or didn't fit in one import</item>
+        <item quantity="other">%1$d files couldn't be read or didn't fit in one import</item>
+    </plurals>
+    <string name="import_step_folder">Show the folder they are downloaded to</string>
+    <string name="import_step_folder_flud">The files stay where they are. If they are in Android/data, move them to another folder in Flud first. Without a folder, the torrents start over.</string>
+    <string name="import_step_folder_any">The files stay where they are. Without a folder, the torrents start over.</string>
+    <string name="import_no_folder">Without a folder</string>
+    <string name="import_step_pause">Pause these torrents in Flud</string>
+    <string name="import_step_pause_text">Two apps writing to the same file damage it. Sağanak can't see whether Flud is running.</string>
+    <string name="import_reading">Reading…</string>
+    <string name="import_too_large">The file is larger than 64 MB or can't be read. Import it in Sağanak on the computer instead.</string>
+    <string name="import_choose">What to import</string>
+    <string name="import_selected">%1$d of %2$d selected</string>
+    <string name="import_select_all">Select all</string>
+    <string name="import_select_none">Select none</string>
+    <string name="import_nothing">There is nothing to import in this file</string>
+    <string name="import_checked_later">The files are checked when a torrent starts here.</string>
+    <string name="import_bad_folder">Torrents can't continue in this folder. Choose another one or allow access to all files.</string>
+    <string name="import_other_folder">Show another folder</string>
+    <string name="import_absent">Files that weren't found</string>
+    <string name="import_absent_skip">Don't download the missing files</string>
+    <string name="import_settings">Settings</string>
+    <string name="import_setting_change">Now: %1$s · New: %2$s</string>
+    <string name="import_cookies">Import cookies too</string>
+    <string name="import_cookies_desc">Sites know you by them. They are kept with the downloads.</string>
+    <string name="import_private_trackers">Some torrents are from private trackers. Many of them don't allow every app, so look at their rules first.</string>
+    <string name="import_start">Import</string>
+    <string name="import_running">Importing… %1$d / %2$d</string>
+    <string name="import_stop">Stop</string>
+    <string name="import_busy">Another import or an undo is still running</string>
+    <string name="import_done">Import finished</string>
+    <string name="import_done_stopped">Import stopped</string>
+    <plurals name="import_done_torrents">
+        <item quantity="one">%1$d torrent imported</item>
+        <item quantity="other">%1$d torrents imported</item>
+    </plurals>
+    <plurals name="import_done_downloads">
+        <item quantity="one">%1$d download imported</item>
+        <item quantity="other">%1$d downloads imported</item>
+    </plurals>
+    <plurals name="import_done_settings">
+        <item quantity="one">%1$d setting changed</item>
+        <item quantity="other">%1$d settings changed</item>
+    </plurals>
+    <string name="import_done_text">They are all paused. Sağanak doesn't touch the files until you start them.</string>
+    <string name="import_flud_cant">Can't be taken from Flud</string>
+    <string name="import_flud_cant_text">Ratio and uploaded amount, file priorities, order, limits, RSS and settings. Flud keeps them in its own closed folder.</string>
+    <string name="import_cant">Can't be imported</string>
+    <string name="import_left_out">Left out</string>
+    <string name="import_left_private">From a private window</string>
+    <string name="import_start_all">Start</string>
+    <string name="import_release_title">Has %1$s let go of these torrents?</string>
+    <string name="import_release_text">Pause them in %1$s or remove them from its list. When you remove them, don't let it delete the files.</string>
+    <string name="import_release_title_any">Has the other app let go of these torrents?</string>
+    <string name="import_release_text_any">Pause them in the other app or remove them from its list. When you remove them, don't let it delete the files.</string>
+    <string name="import_release_yes">Yes, start</string>
 </resources>

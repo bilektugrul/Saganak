@@ -4,6 +4,7 @@ import android.graphics.ImageDecoder
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -18,6 +19,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -42,6 +44,7 @@ import dev.saganak.app
 import dev.saganak.core.Logger
 import dev.saganak.core.ffi.FfiInstalled
 import dev.saganak.core.ffi.FfiShareFile
+import dev.saganak.core.ffi.ImportFiles
 import dev.saganak.core.localAddress
 import dev.saganak.core.str
 import dev.saganak.data.DownloadItem
@@ -52,6 +55,11 @@ import dev.saganak.storage.StorageManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+
+private const val MAX_TORRENT_BYTES = 32 * 1024 * 1024
+/** Torrent files taken for one import at most. */
+private const val MAX_TORRENTS = 5_000
+private const val MAX_TORRENTS_BYTES = 256 * 1024 * 1024
 
 class AndroidPlatformUi(
     private val activity: ComponentActivity,
@@ -274,13 +282,72 @@ class AndroidPlatformUi(
         val scope = rememberCoroutineScope()
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) scope.launch {
-                val bytes = withContext(Dispatchers.IO) {
-                    runCatching { activity.contentResolver.openInputStream(uri)!!.use { readUpTo(it, most) } }.getOrNull()
-                }
-                onPicked(bytes)
+                onPicked(withContext(Dispatchers.IO) { bytesOf(uri, most) })
             }
         }
         return { launcher.launch(arrayOf("*/*")) }
+    }
+
+    @Composable
+    override fun rememberNamedPicker(most: Int, onPicked: (String, ByteArray?) -> Unit): () -> Unit {
+        val scope = rememberCoroutineScope()
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                val (name, bytes) = withContext(Dispatchers.IO) { nameOf(uri) to bytesOf(uri, most) }
+                onPicked(name, bytes)
+            }
+        }
+        return { launcher.launch(arrayOf("*/*")) }
+    }
+
+    @Composable
+    override fun rememberTorrentPickers(scope: CoroutineScope, onStart: () -> Unit, onPicked: (PickedTorrents) -> Unit): Pair<() -> Unit, () -> Unit> {
+        fun take(list: () -> List<Pair<String, Uri>>) {
+            onStart()
+            scope.launch { onPicked(withContext(Dispatchers.IO) { torrentsOf(runCatching(list).getOrDefault(emptyList())) }) }
+        }
+        val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) take { uris.map { nameOf(it) to it } }
+        }
+        val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            if (tree != null) take { filesIn(tree) }
+        }
+        return Pair({ files.launch(arrayOf("*/*")) }, { folder.launch(null) })
+    }
+
+    private fun nameOf(uri: Uri): String = runCatching {
+        activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull() ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')
+
+    private fun bytesOf(uri: Uri, most: Int): ByteArray? =
+        runCatching { activity.contentResolver.openInputStream(uri)!!.use { readUpTo(it, most) } }.getOrNull()
+
+    /** The files right inside the folder. */
+    private fun filesIn(tree: Uri): List<Pair<String, Uri>> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        return activity.contentResolver.query(children, columns, null, null, null)?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue
+                    add(name to DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)))
+                }
+            }
+        }.orEmpty()
+    }
+
+    private fun torrentsOf(all: List<Pair<String, Uri>>): PickedTorrents {
+        val files = ImportFiles()
+        val torrents = all.filter { (name, _) -> name.endsWith(".torrent", ignoreCase = true) }
+        var count = 0
+        var room = MAX_TORRENTS_BYTES
+        for ((name, uri) in torrents.take(MAX_TORRENTS)) {
+            val bytes = bytesOf(uri, minOf(room, MAX_TORRENT_BYTES)) ?: continue
+            files.add(name, bytes)
+            room -= bytes.size
+            count++
+        }
+        return PickedTorrents(files, count, torrents.size - count)
     }
 
     @Composable

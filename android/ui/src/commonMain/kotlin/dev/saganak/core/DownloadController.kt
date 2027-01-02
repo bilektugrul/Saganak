@@ -6,8 +6,12 @@ import dev.saganak.core.ffi.DeviceFinder
 import dev.saganak.core.ffi.FfiDevice
 import dev.saganak.core.ffi.FfiFound
 import dev.saganak.core.ffi.FfiInstalled
+import dev.saganak.core.ffi.FfiLastImport
 import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.core.ffi.FfiRefusedFiles
+import dev.saganak.core.ffi.FfiUndo
+import dev.saganak.core.ffi.ImportDraft
+import dev.saganak.core.ffi.ImportFiles
 import dev.saganak.core.ffi.FfiSending
 import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiSentFile
@@ -273,6 +277,17 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     /** Downloads added, or the reason the file was refused. */
     fun importBackup(text: String): Result<Int> = runCatching { core.importBackup(text).toInt() }
+
+    suspend fun importTorrents(app: String, files: ImportFiles): ImportDraft = withContext(Dispatchers.IO) { core.importTorrents(app, files) }
+
+    /** The draft, or the reason the file can't be read. */
+    suspend fun importFile(name: String, bytes: ByteArray): Result<ImportDraft> =
+        withContext(Dispatchers.IO) { runCatching { core.importFile(name, bytes) } }
+
+    suspend fun lastImport(): FfiLastImport? = withContext(Dispatchers.IO) { core.lastImport() }
+
+    /** Null when there is nothing to undo or an import is running. */
+    suspend fun undoImport(): FfiUndo? = withContext(Dispatchers.IO) { core.undoImport() }
 
     fun setWhenDone(action: String) {
         _whenDone.value = action

@@ -1096,7 +1096,7 @@ private fun ColumnScope.RowMenu(
     val torrents = vm.controller.torrents
     if (item.isTorrent) {
         if (item.status == DownloadStatus.COMPLETED) entry(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
-        if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { torrents.forceTorrents(listOf(item.id)) }
+        if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { vm.forceTorrents(listOf(item.id)) }
         entry(Res.string.torrent_recheck, Icons.Default.Refresh) { vm.recheckConfirm.value = item.id }
         entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
     } else {
@@ -1316,6 +1316,19 @@ fun RecheckConfirmDialog(vm: MainViewModel) {
         },
         confirmButton = { TextButton(onClick = vm::confirmRecheck) { Text(stringResource(Res.string.torrent_recheck_yes)) } },
         dismissButton = { TextButton(onClick = { vm.recheckConfirm.value = null }) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+}
+
+@Composable
+fun ReleaseConfirmDialog(vm: MainViewModel) {
+    val ask = vm.releaseConfirm.collectAsStateWithLifecycle().value ?: return
+    val named = ask.app.isNotEmpty()
+    AlertDialog(
+        onDismissRequest = { vm.releaseConfirm.value = null },
+        title = { Text(if (named) stringResource(Res.string.import_release_title, ask.app) else stringResource(Res.string.import_release_title_any)) },
+        text = { Text(if (named) stringResource(Res.string.import_release_text, ask.app) else stringResource(Res.string.import_release_text_any)) },
+        confirmButton = { TextButton(onClick = vm::confirmRelease) { Text(stringResource(Res.string.import_release_yes)) } },
+        dismissButton = { TextButton(onClick = { vm.releaseConfirm.value = null }) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
