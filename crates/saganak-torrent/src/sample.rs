@@ -142,6 +142,17 @@ fn spread(all: &[u32], most: usize) -> impl Iterator<Item = u32> {
     (0..count).map(move |i| all[i * all.len() / count])
 }
 
+/// The SHA-1 of every piece, one after another.
+///
+/// # Errors
+/// `torrent` isn't a torrent.
+pub(crate) fn piece_hashes(torrent: &[u8]) -> Result<&[u8], TorrentError> {
+    let info = bencode::parse(crate::meta::info_bytes(torrent)?, 200, 100_000_000)?;
+    info.get("pieces")
+        .and_then(Value::bytes)
+        .ok_or_else(|| TorrentError::Damaged("no pieces".into()))
+}
+
 /// Reads a few pieces that should be there and compares them; nothing is written. `now` has the files' names as they
 /// are on the disk, `have` the pieces said to be there, one bit each from the highest on.
 ///
@@ -154,12 +165,7 @@ pub fn sample(
     have: Option<&[u8]>,
     backend: &dyn FileBackend,
 ) -> Result<Sample, TorrentError> {
-    let info = crate::meta::info_bytes(torrent)?;
-    let info = bencode::parse(info, 200, 100_000_000)?;
-    let hashes = info
-        .get("pieces")
-        .and_then(Value::bytes)
-        .ok_or_else(|| TorrentError::Damaged("no pieces".into()))?;
+    let hashes = piece_hashes(torrent)?;
     let mut pieces = Pieces {
         meta,
         now,

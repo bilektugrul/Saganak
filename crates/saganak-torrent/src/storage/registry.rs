@@ -59,6 +59,15 @@ impl StorageRegistry {
         self.handles.close(key);
     }
 
+    /// They open again when they are needed.
+    #[cfg(feature = "libtorrent")]
+    pub(crate) fn close_files(&self, key: &HashKey) {
+        self.handles.close(key);
+        if let Some(p) = self.get(key) {
+            p.parts.close();
+        }
+    }
+
     fn forget_places(&self, key: &HashKey) {
         self.here
             .lock()
