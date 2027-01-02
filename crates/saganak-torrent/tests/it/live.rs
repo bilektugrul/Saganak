@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
-use saganak_testkit::swarm::{SeederOptions, Served, Swarm, fetch};
+use saganak_testkit::swarm::{PeerOptions, Served, Swarm, fetch};
 use saganak_torrent::change::{Applied, Change};
 use saganak_torrent::command::{AddSpec, Command, Reconfigured};
 use saganak_torrent::config::{EngineConfig, NetFacts, config_from};
@@ -128,9 +128,9 @@ async fn a_new_limit_applies_without_a_check() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_new_peer_limit_reaches_a_running_torrent() {
-    let slow = SeederOptions {
+    let slow = PeerOptions {
         upload_bps: Some(50_000),
-        ..SeederOptions::default()
+        ..PeerOptions::default()
     };
     let swarm = Swarm::with(&[("a.bin", 4_000_000)], 2, slow).await;
     let (data, root) = (
@@ -283,10 +283,8 @@ fn in_folder(root: &std::path::Path) -> Vec<(String, u64)> {
 }
 
 /// Fetches the whole torrent from the engine, with the seeders gone.
-async fn fetch_from(engine: &EngineHandle, swarm: &Swarm, root: &std::path::Path) {
-    for seeder in &swarm.seeders {
-        seeder.session.cancellation_token().cancel();
-    }
+async fn fetch_from(engine: &EngineHandle, swarm: &mut Swarm, root: &std::path::Path) {
+    swarm.stop_seeders();
     let listen = engine.status().borrow().listen.expect("listening");
     let content = Served::of(&swarm.content);
     let whole: u64 = swarm.content.files.iter().map(|(_, len)| *len).sum();
@@ -296,7 +294,7 @@ async fn fetch_from(engine: &EngineHandle, swarm: &Swarm, root: &std::path::Path
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_resumed_torrent_shares_the_files_it_finishes() {
-    let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
+    let mut swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
     let (data, root) = (
         saganak_tempdir::tempdir().expect("ok"),
         saganak_tempdir::tempdir().expect("ok"),
@@ -316,7 +314,7 @@ async fn a_resumed_torrent_shares_the_files_it_finishes() {
     engine.call(|r| Command::Add(add(), r)).await.expect("resumed");
     wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
     renamed(&root.path().join("Pack/a.bin")).await;
-    fetch_from(&engine, &swarm, root.path()).await;
+    fetch_from(&engine, &mut swarm, root.path()).await;
     assert_eq!(in_folder(root.path()), [("a.bin".to_owned(), 400_000)]);
     swarm.stop();
 }
@@ -367,7 +365,7 @@ async fn a_file_selected_after_a_resume_is_whole() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_file_finished_before_a_pause_stays_finished() {
-    let swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 200_000)], 1).await;
+    let mut swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 200_000)], 1).await;
     let (data, root) = (
         saganak_tempdir::tempdir().expect("ok"),
         saganak_tempdir::tempdir().expect("ok"),
@@ -398,7 +396,7 @@ async fn a_file_finished_before_a_pause_stays_finished() {
         .expect("selected");
     wait(&engine, key, |s| s.have == 300_000 && s.finished).await;
     renamed(&root.path().join("Pack/b.bin")).await;
-    fetch_from(&engine, &swarm, root.path()).await;
+    fetch_from(&engine, &mut swarm, root.path()).await;
     let whole = [("a.bin".to_owned(), 100_000), ("b.bin".to_owned(), 200_000)];
     assert_eq!(in_folder(root.path()), whole);
     swarm.stop();

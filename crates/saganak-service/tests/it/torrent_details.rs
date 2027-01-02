@@ -13,7 +13,7 @@ use saganak_service::ServiceEvent;
 use saganak_service::torrent::{
     DetailTab, SessionTotals, TorrentCallError, TorrentGeneral, TorrentSource, TrackerState,
 };
-use saganak_testkit::swarm::{Seeder, SeederOptions, Swarm};
+use saganak_testkit::swarm::{PeerOptions, Swarm};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
 const SKIP: FilePriority = FilePriority::Skip;
@@ -26,10 +26,10 @@ fn never_sharing() -> Settings {
     }
 }
 
-fn slow(upload_bps: u32) -> SeederOptions {
-    SeederOptions {
+fn slow(upload_bps: u32) -> PeerOptions {
+    PeerOptions {
         upload_bps: Some(upload_bps),
-        ..SeederOptions::default()
+        ..PeerOptions::default()
     }
 }
 
@@ -145,9 +145,7 @@ async fn what_a_faster_peer_downloads_again_is_wasted() {
     let app = open(dir.path(), Some(&never_sharing()), true);
     let mut swarm = Swarm::in_pieces(&[("a.bin", SIZE)], 1 << 20).await;
     swarm.limit(Some(2_000_000));
-    let crawling = Seeder::start(&swarm.content, slow(32_768)).await;
-    swarm.tracker.add_peer(swarm.content.info_hash, crawling.addr);
-    swarm.seeders.push(crawling);
+    swarm.add_seeder(slow(32_768)).await;
     let id = app.run(&swarm).await;
     finished(&app, id).await;
     let g = general(&app, id, "something is wasted", |g| {
@@ -155,8 +153,7 @@ async fn what_a_faster_peer_downloads_again_is_wasted() {
     })
     .await;
     until("the seeders sent all of it", || {
-        let sent = |s: &Seeder| s.session.stats_snapshot().counters.uploaded_bytes;
-        swarm.seeders.iter().map(sent).sum::<u64>() >= SIZE + g.session.wasted
+        swarm.seeders.iter().map(|s| s.shown().uploaded).sum::<u64>() >= SIZE + g.session.wasted
     })
     .await;
     app.service.shutdown().await;
@@ -389,7 +386,7 @@ async fn a_torrent_can_pause_itself_early() {
 async fn sharing_tells_why_it_stopped() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
-    let swarm = Swarm::with(&[("a.bin", 200_000)], 1, SeederOptions::default()).await;
+    let swarm = Swarm::with(&[("a.bin", 200_000)], 1, PeerOptions::default()).await;
     let id = app.run(&swarm).await;
     finished(&app, id).await;
     until("a reason", || {
@@ -407,7 +404,7 @@ async fn deleting_takes_the_used_files_and_spares_the_skipped_ones() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let files = [("a.bin", 200_000), ("b.bin", 100_000), ("c.bin", 100_000)];
-    let swarm = Swarm::with(&files, 1, SeederOptions::default()).await;
+    let swarm = Swarm::with(&files, 1, PeerOptions::default()).await;
     let old = app.out.join("content").join("a.bin");
     let skipped = app.out.join("content").join("c.bin");
     std::fs::create_dir_all(old.parent().unwrap()).unwrap();
@@ -738,7 +735,7 @@ async fn a_torrent_has_the_category_of_its_largest_file() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let files = [("e1.mkv", 300_000), ("e1.nfo", 1_000), ("extras.zip", 400_000)];
-    let swarm = Swarm::with(&files, 1, SeederOptions::default()).await;
+    let swarm = Swarm::with(&files, 1, PeerOptions::default()).await;
     let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
     add.priorities = vec![NORMAL, NORMAL, SKIP];
     let id = app.service.add_torrent(add).await.unwrap().id;

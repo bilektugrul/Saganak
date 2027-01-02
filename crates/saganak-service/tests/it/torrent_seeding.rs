@@ -14,7 +14,7 @@ use saganak_domain::torrent::{
 use saganak_service::torrent::{AddTorrent, ShareAnswer, TorrentSource};
 use saganak_service::{DownloadService, Hold, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
-use saganak_testkit::swarm::{SeederOptions, Swarm, leech};
+use saganak_testkit::swarm::{PeerOptions, Swarm};
 use saganak_testkit::{Config, TestServer, sample_data};
 use tokio::sync::watch;
 
@@ -153,11 +153,11 @@ fn stopped(d: &Download, why: SeedStop) -> bool {
 async fn a_finished_torrent_is_shared_until_its_ratio() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_notify_seed_done = true);
-    let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
+    let mut swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
     wait_for(&app, id, "sharing", |d| d.status == Status::Seeding).await;
-    swarm.seeders[0].session.stop().await;
-    let taken = leech(&swarm.content, Duration::from_secs(20)).await;
+    swarm.stop_seeders();
+    let taken = swarm.leech(Duration::from_secs(20)).await;
     assert_eq!(taken, 400_000, "another peer got everything from us");
     wait_for(&app, id, "ratio reached", |d| {
         stopped(d, SeedStop::Limit(LimitHit::Ratio))
@@ -178,11 +178,11 @@ async fn a_finished_torrent_is_shared_until_its_ratio() {
 async fn nothing_is_shared_before_the_user_agreed() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
-    let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
+    let mut swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
     wait_for(&app, id, "asks", |d| stopped(d, SeedStop::AwaitingConsent)).await;
-    swarm.seeders[0].session.stop().await;
-    assert_eq!(leech(&swarm.content, Duration::from_secs(5)).await, 0);
+    swarm.stop_seeders();
+    assert_eq!(swarm.leech(Duration::from_secs(5)).await, 0);
     app.service.resume(&[id]);
     wait_for(&app, id, "shared on request", |d| d.status == Status::Seeding).await;
 }
@@ -411,13 +411,13 @@ async fn files_and_torrents_stay_within_one_limit() {
 async fn little_is_uploaded_on_metered_networks() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_seed_metered = true);
-    let swarm = Swarm::new(&[("pack.bin", 1_000_000)], 1).await;
+    let mut swarm = Swarm::new(&[("pack.bin", 1_000_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("out")).await;
-    swarm.seeders[0].session.stop().await;
+    swarm.stop_seeders();
     app.network.send_modify(|n| n.unmetered = false);
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(app.service.download(id).unwrap().status, Status::Seeding);
-    let got = leech(&swarm.content, Duration::from_secs(4)).await;
+    let got = swarm.leech(Duration::from_secs(4)).await;
     assert!(got < 200_000, "{got} bytes in 4 s at 16 KiB/s");
 }
 
@@ -445,9 +445,9 @@ async fn slow_torrent(dir: &Path) -> (App, Swarm, DownloadId) {
         s.torrent_share_after = ShareAfter::Never;
         s.set_cell(TransferKind::Torrent, NetColumn::Metered, false);
     });
-    let slow = SeederOptions {
+    let slow = PeerOptions {
         upload_bps: Some(300_000),
-        ..SeederOptions::default()
+        ..PeerOptions::default()
     };
     let swarm = Swarm::with(&[("slow.bin", 3_000_000)], 1, slow).await;
     let id = app

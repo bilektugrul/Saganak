@@ -10,21 +10,14 @@ use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::torrent::WaitReason;
 use saganak_service::torrent::{TorrentAddError, TorrentSource};
 use saganak_testkit::FileServer;
-use saganak_testkit::swarm::{Announce, SeederOptions, Swarm, is_child, run_child};
+use saganak_testkit::swarm::{PeerOptions, Swarm, is_child, run_child};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
-fn limited(upload_bps: u32) -> SeederOptions {
-    SeederOptions {
+fn limited(upload_bps: u32) -> PeerOptions {
+    PeerOptions {
         upload_bps: Some(upload_bps),
-        ..SeederOptions::default()
+        ..PeerOptions::default()
     }
-}
-
-/// Announces the app sent, told from the seeders' by its client name.
-fn ours(swarm: &Swarm) -> Vec<Announce> {
-    let mut list = swarm.tracker.announces();
-    list.retain(|a| a.query.contains("SG0"));
-    list
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -77,11 +70,11 @@ async fn pausing_silences_the_engine() {
     app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(app.peers(id), 0);
-    let after_pause = ours(&swarm);
+    let after_pause = swarm.tracker.announces();
     assert_eq!(after_pause.last().unwrap().event.as_deref(), Some("stopped"));
     // The tracker asks for an announce every five seconds.
     tokio::time::sleep(Duration::from_secs(7)).await;
-    assert_eq!(ours(&swarm).len(), after_pause.len());
+    assert_eq!(swarm.tracker.announces().len(), after_pause.len());
 
     let checked = app.disk.checked();
     swarm.limit(None);
@@ -297,7 +290,7 @@ async fn local_trackers_and_peers_are_skipped() {
     tokio::time::sleep(Duration::from_secs(4)).await;
     assert_eq!(app.peers(id), 0);
     assert_eq!(app.get(id).unwrap().downloaded_bytes, 0);
-    assert_eq!(ours(&swarm).len(), 0);
+    assert_eq!(swarm.tracker.announces().len(), 0);
     let log = app.log_text().await;
     assert!(log.contains("Tracker left out"), "{log}");
     app.service.shutdown().await;
@@ -518,7 +511,13 @@ async fn a_passkey_reaches_its_tracker_but_no_engine_file() {
         .unwrap()
         .id;
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
-    assert!(ours(&swarm).iter().any(|a| a.query.contains("passkey=SECRETKEY")));
+    assert!(
+        swarm
+            .tracker
+            .announces()
+            .iter()
+            .any(|a| a.query.contains("passkey=SECRETKEY"))
+    );
     app.service.shutdown().await;
     let leaked = files_with(&dir.path().join("data"), b"SECRETKEY");
     assert!(leaked.is_empty(), "{leaked:?}");

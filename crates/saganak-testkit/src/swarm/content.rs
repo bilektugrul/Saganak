@@ -6,7 +6,7 @@ use sha1::{Digest, Sha1};
 
 use super::bencode::{bytes, int};
 
-/// The torrent's name; librqbit puts the files in a folder of this name when there are two or more.
+/// The torrent's name; the files are in a folder of this name when there are two or more.
 pub const NAME: &str = "content";
 
 pub struct Content {
@@ -111,7 +111,7 @@ fn info_dict(files: &[(&str, u64)], piece_length: u32, pieces: &[u8]) -> Vec<u8>
     out
 }
 
-/// The folder librqbit keeps a torrent's files in under its output folder: a name folder only for two or more files.
+/// The folder a torrent's files are in under `output`: one of its own only for two or more files.
 pub fn layout(output: &std::path::Path, files: usize) -> PathBuf {
     if files < 2 {
         output.to_owned()
@@ -120,7 +120,6 @@ pub fn layout(output: &std::path::Path, files: usize) -> PathBuf {
     }
 }
 
-/// The info hash in the form magnet links and trackers print it.
 /// The same torrent marked private, which gives it another info hash.
 pub fn made_private(torrent: &[u8]) -> Vec<u8> {
     let key = b"6:pieces";
@@ -134,6 +133,7 @@ pub fn made_private(torrent: &[u8]) -> Vec<u8> {
     [&torrent[..end], b"7:privatei1e", &torrent[end..]].concat()
 }
 
+/// The info hash in the form magnet links and trackers print it.
 pub fn hex(hash: &[u8; 20]) -> String {
     use std::fmt::Write as _;
     hash.iter().fold(String::with_capacity(40), |mut out, b| {

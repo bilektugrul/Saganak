@@ -7,7 +7,7 @@ use saganak_domain::download::Status;
 use saganak_domain::settings::Settings;
 use saganak_service::torrent::TorrentSource;
 use saganak_testkit::FileServer;
-use saganak_testkit::swarm::{Announce, PIECE, Swarm, Tracker, made_private, make_content};
+use saganak_testkit::swarm::{PIECE, Swarm, Tracker, made_private, make_content};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn listed_trackers_hear_of_public_torrents_only() {
@@ -68,11 +68,6 @@ async fn listed_trackers_hear_of_public_torrents_only() {
     app.service.shutdown().await;
 }
 
-/// The swarm's own seeder names itself as plain librqbit.
-fn is_seeder(a: &Announce) -> bool {
-    a.query.contains("peer_id=-rQ")
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn trackers_are_told_the_chosen_address() {
     let dir = saganak_tempdir::tempdir().unwrap();
@@ -85,9 +80,8 @@ async fn trackers_are_told_the_chosen_address() {
     let id = app.run(&swarm).await;
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
     let all = swarm.tracker.announces();
-    let mut mine = all.iter().filter(|a| !is_seeder(a)).peekable();
-    assert!(mine.peek().is_some());
-    assert!(mine.all(|a| a.query.contains("&ip=203.0.113.9")), "{all:?}");
+    assert!(!all.is_empty());
+    assert!(all.iter().all(|a| a.query.contains("&ip=203.0.113.9")), "{all:?}");
     app.service.shutdown().await;
     swarm.stop();
 }
@@ -99,7 +93,7 @@ async fn told(settings: Settings) -> (Option<String>, String) {
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
     let id = app.run(&swarm).await;
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
-    let mine = swarm.tracker.announces().into_iter().find(|a| !is_seeder(a)).unwrap();
+    let mine = swarm.tracker.announces().into_iter().next().unwrap();
     let peer_id = mine.query.split('&').find_map(|p| p.strip_prefix("peer_id="));
     let told = (mine.user_agent, peer_id.unwrap().chars().take(3).collect());
     app.service.shutdown().await;

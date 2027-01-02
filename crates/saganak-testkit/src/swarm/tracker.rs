@@ -83,6 +83,17 @@ impl Tracker {
         }
     }
 
+    pub fn remove_peer(&self, hash: [u8; 20], peer: SocketAddr) {
+        if let Some(peers) = self.lock().peers.get_mut(&hash) {
+            peers.retain(|p| *p != peer);
+        }
+    }
+
+    /// Who is listed for a torrent, by hand or by an announce.
+    pub fn peers(&self, hash: [u8; 20]) -> Vec<SocketAddr> {
+        self.lock().peers.get(&hash).cloned().unwrap_or_default()
+    }
+
     pub fn set_counts(&self, hash: [u8; 20], complete: i64, incomplete: i64, downloaded: i64) {
         self.lock().counts.insert(hash, [complete, incomplete, downloaded]);
     }

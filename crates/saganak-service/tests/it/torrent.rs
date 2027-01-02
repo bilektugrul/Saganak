@@ -12,7 +12,7 @@ use saganak_domain::torrent::{ContentLayout, StopCondition, TorrentOrigin};
 use saganak_service::torrent::{AddTorrent, Existing, TorrentAddError, TorrentSource};
 use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig};
 use saganak_store::Database;
-use saganak_testkit::swarm::{PIECE, SeederOptions, Swarm, make_content};
+use saganak_testkit::swarm::{PIECE, PeerOptions, Swarm, make_content};
 use tokio::sync::watch;
 
 struct TestPlatform(PathBuf);
@@ -269,9 +269,9 @@ async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
 async fn the_downloaded_size_moves_between_saves_and_survives_a_pause() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let service = start(dir.path());
-    let slow = SeederOptions {
+    let slow = PeerOptions {
         upload_bps: Some(200_000),
-        ..SeederOptions::default()
+        ..PeerOptions::default()
     };
     let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, slow).await;
     let mut item = add(
@@ -456,7 +456,7 @@ async fn a_vpn_adapter_holds_torrents_until_direct_connections_are_allowed() {
     let swarm = Swarm::with(
         &[("a.bin", 4_000_000)],
         1,
-        saganak_testkit::swarm::SeederOptions {
+        PeerOptions {
             upload_bps: Some(300_000),
             ..Default::default()
         },
@@ -486,21 +486,18 @@ async fn trackers_hear_again_when_the_network_changes() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let (service, network) = start_online(dir.path());
-    let slow = SeederOptions {
+    let slow = PeerOptions {
         upload_bps: Some(60_000),
-        ..SeederOptions::default()
+        ..PeerOptions::default()
     };
     let swarm = Swarm::with(&[("a.bin", 3_000_000)], 1, slow).await;
     let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
     item.start = true;
     let id = service.add_torrent(item).await.unwrap().id;
     wait_for(&service, id, "downloading", |d| d.status == Status::Downloading).await;
-    let seeder = swarm.seeders[0].addr.port();
     let starts = || {
         let all = swarm.tracker.announces();
-        all.iter()
-            .filter(|a| a.port != seeder && a.event.as_deref() == Some("started"))
-            .count()
+        all.iter().filter(|a| a.event.as_deref() == Some("started")).count()
     };
     let heard = async |more_than: usize| {
         while starts() <= more_than {

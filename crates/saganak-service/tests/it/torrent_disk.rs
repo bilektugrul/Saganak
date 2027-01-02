@@ -7,7 +7,7 @@ use crate::common::{open, quiet_settings, resume_limit};
 use saganak_domain::download::Status;
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::WaitReason;
-use saganak_testkit::swarm::{SeederOptions, Swarm};
+use saganak_testkit::swarm::{PeerOptions, Swarm};
 
 const SIZE: u64 = 4_000_000;
 /// The guard looks every second in tests.
@@ -17,9 +17,9 @@ async fn slow_swarm(upload_bps: u32) -> Swarm {
     Swarm::with(
         &[("a.bin", SIZE)],
         1,
-        SeederOptions {
+        PeerOptions {
             upload_bps: Some(upload_bps),
-            ..SeederOptions::default()
+            ..PeerOptions::default()
         },
     )
     .await
