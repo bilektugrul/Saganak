@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use saganak_domain::import::App;
 
+use crate::mdm;
 use crate::qbittorrent::{DATABASE, TORRENTS};
 
 /// An app that was found, and where its data is.
@@ -55,11 +56,31 @@ pub fn find(roots: &Roots) -> Vec<Found> {
     let mut all = qbittorrents(roots);
     all.extend(roots.programs.iter().filter_map(|p| portable(&p.join("profile"))));
     all.dedup();
+    let data = if cfg!(windows) { &roots.config } else { &roots.data };
+    let folders = mdm::FOLDERS.iter().map(|name| data.join(name));
+    all.extend(folders.filter(|f| mdm::holds_list(f)).take(1).map(mister));
     all
+}
+
+fn mister(folder: PathBuf) -> Found {
+    Found {
+        app: App::Mdm,
+        place: Place::Folder(folder),
+    }
 }
 
 /// What the folder or file the user picked is; `None` when it belongs to no app known here.
 pub fn recognise(path: &Path, roots: &Roots) -> Option<Found> {
+    if path.is_file() {
+        return mdm::is_export(path).then(|| Found {
+            app: App::Mdm,
+            place: Place::File(path.to_owned()),
+        });
+    }
+    let folders = [path.to_owned(), path.join("data")];
+    if let Some(folder) = folders.into_iter().find(|f| mdm::holds_list(f)) {
+        return Some(mister(folder));
+    }
     let known = |data: &Path| {
         let place = |f: &Found| matches!(&f.place, Place::QBittorrent { data: d, .. } if d == data);
         find(roots).into_iter().find(place)

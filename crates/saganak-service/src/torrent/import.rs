@@ -303,11 +303,10 @@ impl There {
 
 /// Finished is only what has every piece and every file in full, whatever the other app says.
 fn there(meta: &TorrentMeta, item: &TorrentItem, disk: &OnDisk, check_all: bool) -> Result<There, Why> {
-    let priorities = if item.priorities.len() == meta.files.len() {
-        item.priorities.clone()
-    } else {
-        Vec::new()
-    };
+    let mut priorities = item.priorities.clone();
+    if !priorities.is_empty() || item.rest != FilePriority::Normal {
+        priorities.resize(meta.files.len(), item.rest);
+    }
     let wanted = |i: usize| is_wanted(&priorities, i);
     let mut files = meta.files.iter().zip(&disk.sizes).enumerate();
     if disk.found > 0 && files.any(|(i, (f, size))| wanted(i) && !f.padding && *size > f.size) {
@@ -412,7 +411,7 @@ impl Inner {
                 size,
                 outcome,
                 ticked: ticked(outcome, had_something(item)),
-                private: false,
+                private: item.private,
             },
             ready,
         }

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod bundle;
+mod mdm;
 mod places;
 mod qbittorrent;
 mod read;
@@ -43,7 +44,7 @@ pub fn read(found: &Found, scratch: &Path, stop: &dyn Fn() -> bool) -> Result<Bu
             };
             qbittorrent::read(&home, scratch, stop)
         }
-        Place::Folder(path) | Place::File(path) => Err(ReadError::Damaged(file_label(path))),
+        Place::Folder(path) | Place::File(path) => mdm::read(path, stop),
     }
 }
 

@@ -91,6 +91,7 @@ fn hashes(d: &Download) -> impl Iterator<Item = String> {
 pub(super) enum Entry {
     #[cfg(feature = "torrent")]
     Torrent(usize),
+    Download(usize),
 }
 
 impl Import {
@@ -99,26 +100,29 @@ impl Import {
         match entry {
             #[cfg(feature = "torrent")]
             Entry::Torrent(i) => self.bundle.torrents[i].queue.as_ref(),
+            Entry::Download(i) => self.bundle.downloads[i].queue.as_ref(),
         }
     }
 }
 
-/// The entries in the order they stood in the other app's queue.
+/// The entries in the order they stood in the other app's queue, torrents first.
 pub(super) fn entries(import: &Import) -> Vec<Entry> {
+    type Place = (bool, Option<i64>, Option<i64>);
+    fn sorted(places: impl Iterator<Item = Place>) -> impl Iterator<Item = usize> {
+        let mut all: Vec<(Place, usize)> = places.zip(0..).collect();
+        all.sort_unstable();
+        all.into_iter().map(|(_, i)| i)
+    }
+    let bundle = &import.bundle;
+    let downloads = bundle.downloads.iter().map(|d| (d.order.is_none(), d.order, d.added));
+    let downloads = sorted(downloads).map(Entry::Download);
     #[cfg(feature = "torrent")]
     {
-        let mut torrents: Vec<usize> = (0..import.bundle.torrents.len()).collect();
-        torrents.sort_by_key(|i| {
-            let t = &import.bundle.torrents[*i];
-            (t.order.is_none(), t.order, t.added)
-        });
-        torrents.into_iter().map(Entry::Torrent).collect()
+        let torrents = bundle.torrents.iter().map(|t| (t.order.is_none(), t.order, t.added));
+        sorted(torrents).map(Entry::Torrent).chain(downloads).collect()
     }
     #[cfg(not(feature = "torrent"))]
-    {
-        let _ = import;
-        Vec::new()
-    }
+    downloads.collect()
 }
 
 /// Plans one entry after the other, each against the ones before it.
@@ -142,13 +146,11 @@ impl<'a> Planner<'a> {
     }
 
     pub fn plan(&mut self, entry: Entry) -> Planned {
+        let (inner, import, choices) = (self.inner, self.import, self.choices);
         let planned = match entry {
             #[cfg(feature = "torrent")]
-            Entry::Torrent(i) => {
-                let choices = self.choices;
-                self.inner
-                    .plan_torrent(self.import, i, choices, &self.seen, &mut self.folders)
-            }
+            Entry::Torrent(i) => inner.plan_torrent(import, i, choices, &self.seen, &mut self.folders),
+            Entry::Download(i) => inner.plan_download(import, i, choices, &self.seen, &mut self.folders),
         };
         if let Some(ready) = &planned.ready {
             self.seen.add(&ready.download);

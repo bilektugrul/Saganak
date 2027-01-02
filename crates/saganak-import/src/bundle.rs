@@ -102,6 +102,8 @@ pub struct TorrentItem {
     /// Which pieces are there as the app noted it, one bit each, the first one highest.
     pub have: Option<Vec<u8>>,
     pub priorities: Vec<FilePriority>,
+    /// What the files past those get.
+    pub rest: FilePriority,
     pub counters: SeedCounters,
     /// Bytes per second; 0 for no limit.
     pub down_limit: u64,
@@ -115,6 +117,8 @@ pub struct TorrentItem {
     pub finished: Option<i64>,
     pub order: Option<i64>,
     pub queue: Option<String>,
+    /// From a private window; its name stays out of reports.
+    pub private: bool,
 }
 
 impl TorrentItem {
@@ -131,6 +135,7 @@ impl TorrentItem {
             own_folder: false,
             have: None,
             priorities: Vec::new(),
+            rest: FilePriority::Normal,
             counters: SeedCounters::default(),
             down_limit: 0,
             up_limit: 0,
@@ -142,6 +147,7 @@ impl TorrentItem {
             finished: None,
             order: None,
             queue: None,
+            private: false,
         }
     }
 }

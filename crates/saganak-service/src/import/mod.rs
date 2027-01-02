@@ -3,6 +3,7 @@
 
 mod apply;
 mod folders;
+mod http;
 mod plan;
 mod roots;
 mod settings;
