@@ -4,7 +4,7 @@ use std::io;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 
-use saganak_domain::torrent::{FileDone, RelPath};
+use saganak_domain::torrent::{FileDone, RelPath, TorrentFiles};
 
 use super::{FileBackend, OpenMode, StorageNote, StorageRegistry, TorrentPlacement};
 use crate::status::HashKey;
@@ -44,6 +44,10 @@ fn sharing_violation(error: &io::Error) -> bool {
 
 fn set_done(p: &TorrentPlacement, file: u32, done: FileDone) {
     let mut files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
+    mark(&mut files, p, file, done);
+}
+
+fn mark(files: &mut TorrentFiles, p: &TorrentPlacement, file: u32, done: FileDone) {
     let i = file as usize;
     if files.done.len() <= i {
         files.done.resize(p.paths.len().max(i + 1), FileDone::NotDone);
@@ -82,9 +86,17 @@ impl StorageRegistry {
             }
             _ => {}
         }
-        match backend.rename(&part, rel) {
+        let renamed = {
+            // Whoever no longer finds the working name sees at once that the file is finished.
+            let mut files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
+            let renamed = backend.rename(&part, rel);
+            if renamed.is_ok() {
+                mark(&mut files, &p, file, FileDone::Done);
+            }
+            renamed
+        };
+        match renamed {
             Ok(()) => {
-                set_done(&p, file, FileDone::Done);
                 if let Some(root) = backend.local_root() {
                     super::motw::mark_from_internet(&rel.parts().fold(root, |path, part| path.join(part)));
                 }

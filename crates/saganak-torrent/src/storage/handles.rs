@@ -90,18 +90,28 @@ impl HandleBudget {
 
     /// Closes both handles of one file.
     pub fn close_file(&self, torrent: &HashKey, file: usize) {
-        self.open
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|((t, f, _), _)| t != torrent || *f != file);
+        self.close_those(|(t, f, _)| t == torrent && *f == file);
     }
 
     /// Closes every handle of a torrent.
     pub fn close(&self, torrent: &HashKey) {
+        self.close_those(|(t, _, _)| t == torrent);
+    }
+
+    /// Waits for those being opened, so nothing in `get`'s `open` may close files or need what a caller of this holds.
+    fn close_those(&self, which: impl Fn(&HandleKey) -> bool) {
+        let turns: Vec<_> = {
+            let opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
+            let those = opening.iter().filter(|(key, _)| which(key));
+            those.map(|(_, turn)| Arc::clone(turn)).collect()
+        };
+        for turn in turns {
+            drop(turn.lock().unwrap_or_else(PoisonError::into_inner));
+        }
         self.open
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .retain(|((t, _, _), _)| t != torrent);
+            .retain(|(key, _)| !which(key));
     }
 
     pub fn len(&self) -> usize {
@@ -145,6 +155,33 @@ mod tests {
         budget.set_capacity(1);
         assert_eq!(budget.len(), 16, "fewer would make every read open a file");
         budget.close(&[1; 20]);
+        assert!(budget.is_empty());
+    }
+
+    #[test]
+    fn closing_waits_for_a_file_being_opened() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let path = dir.path().join("f");
+        std::fs::write(&path, b"x").unwrap();
+        let budget = HandleBudget::new(4);
+        let (started, starts) = std::sync::mpsc::channel();
+        let (go, goes) = std::sync::mpsc::channel::<()>();
+        std::thread::scope(|scope| {
+            let (budget, path) = (&budget, &path);
+            scope.spawn(move || {
+                let open = || {
+                    started.send(()).unwrap();
+                    goes.recv().unwrap();
+                    File::open(path)
+                };
+                budget.get(([1; 20], 0, false), open).unwrap();
+            });
+            starts.recv().unwrap();
+            let closer = scope.spawn(|| budget.close(&[1; 20]));
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            assert!(!closer.is_finished());
+            go.send(()).unwrap();
+        });
         assert!(budget.is_empty());
     }
 }
