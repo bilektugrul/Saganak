@@ -293,17 +293,15 @@ impl Inner {
         if finished {
             self.repo.update(id, |d| d.downloaded_bytes = total);
         }
-        let had_none = parts.spec.wait == Some(WaitReason::NoFilesSelected);
-        if had_none {
+        let told = self.tell_files(id, parts.key, wanted).await;
+        if told.is_err() {
+            self.take_selection_back(&parts.d, chosen_before);
+        } else if parts.spec.wait == Some(WaitReason::NoFilesSelected) {
             self.repo.update(id, |d| {
                 if let Some(t) = d.torrent.as_mut() {
                     t.wait = None;
                 }
             });
-        }
-        let told = self.tell_files(id, parts.key, wanted).await;
-        if told.is_err() {
-            self.take_selection_back(&parts.d, chosen_before);
         }
         told
     }
