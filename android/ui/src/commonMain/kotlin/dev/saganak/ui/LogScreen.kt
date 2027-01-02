@@ -242,7 +242,9 @@ fun LogCard(vm: MainViewModel, downloadId: Long, onOpen: () -> Unit) {
     if (entries.isEmpty()) return
     var open by rememberSaveable(downloadId) { mutableStateOf(false) }
     val turn by animateFloatAsState(if (open) 180f else 0f)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Card(
+        shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
         Column(Modifier.animateContentSize()) {
             Row(
                 Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),

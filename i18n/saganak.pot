@@ -12979,16 +12979,6 @@ msgid "Download not found."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:detail_segments"
-msgid "Parts"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:threads_active"
-msgid "%1$d / %2$d connections working"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:thread_connecting"
 msgid "Connecting"
 msgstr ""
@@ -13001,6 +12991,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:detail_speed"
 msgid "Speed"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:detail_download_speed"
+msgid "Download"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -14898,11 +14893,6 @@ msgid "single connection: compressed response"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:part_on_connection"
-msgid "Connection %1$d · %2$s"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:parts_show_all"
 msgid "Show all parts"
 msgstr ""
@@ -15186,11 +15176,6 @@ msgid "%1$d segments failed. Review them and approve merging."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:stream_title"
-msgid "Stream manager"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_video"
 msgid "Video"
 msgstr ""
@@ -15246,6 +15231,21 @@ msgid "Retry"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stream_tab"
+msgid "Stream"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stream_total"
+msgid "Total"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stream_gap"
+msgid "Gap"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_merge"
 msgid "Merge without them"
 msgstr ""
@@ -15278,11 +15278,6 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_filter_waiting"
 msgid "Waiting"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:stream_sources"
-msgid "Mirror details"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -15378,11 +15373,6 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_unavailable"
 msgid "Segment details are unavailable; the stream list may be unreachable right now."
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:stream_open"
-msgid "Stream manager"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -16425,6 +16415,48 @@ msgid "Sources"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sources_count"
+msgid "%1$d source"
+msgid_plural "%1$d sources"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:tracks_count"
+msgid "%1$d track"
+msgid_plural "%1$d tracks"
+msgstr[0] ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:source_main"
+msgid "Main source"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:source_mirror"
+msgid "Mirror"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sources_edit"
+msgid "Edit sources"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:connection_number"
+msgid "Connection %1$d"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:part_number"
+msgid "Part %1$d"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:working_of"
+msgid "%1$d / %2$d working"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:source_unused"
 msgid "Not used for now"
 msgstr ""
@@ -16475,11 +16507,6 @@ msgctxt "android:parts_downloaded"
 msgid "%1$d part downloaded"
 msgid_plural "%1$d parts downloaded"
 msgstr[0] ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:parts_tracks_and_connections"
-msgid "Tracks and Connections"
-msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_section_app"
@@ -18463,6 +18490,11 @@ msgid "No connected peers"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:peers_connected"
+msgid "%1$d connected"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_copy_address"
 msgid "Copy address"
 msgstr ""
@@ -19439,33 +19471,13 @@ msgid "Transfer"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_information"
-msgid "Information"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_limits"
 msgid "Limits"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_progress"
-msgid "Progress"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_active"
 msgid "Time active"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_down_speed"
-msgid "Download speed"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_up_speed"
-msgid "Upload speed"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -19524,13 +19536,18 @@ msgid "This session %1$s"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_average"
-msgid "Average %1$s"
+msgctxt "android:figure_max"
+msgid "%1$d (max. %2$d)"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_max"
-msgid "%1$d (max. %2$d)"
+msgctxt "android:figure_down_average"
+msgid "Average download"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_up_average"
+msgid "Average upload"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -19802,6 +19819,11 @@ msgid "Pick again"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_elsewhere"
+msgid "To another device"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:filter_sent"
 msgid "Sent"
 msgstr ""
@@ -19924,11 +19946,6 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:send_file_lost"
 msgid "Couldn't be read"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:send_left"
-msgid "%1$s left"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

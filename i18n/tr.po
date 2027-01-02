@@ -13037,16 +13037,6 @@ msgid "Download not found."
 msgstr "İndirme bulunamadı."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:detail_segments"
-msgid "Parts"
-msgstr "Parçalar"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:threads_active"
-msgid "%1$d / %2$d connections working"
-msgstr "%1$d / %2$d bağlantı çalışıyor"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:thread_connecting"
 msgid "Connecting"
 msgstr "Bağlanıyor"
@@ -13060,6 +13050,11 @@ msgstr "Bitti"
 msgctxt "android:detail_speed"
 msgid "Speed"
 msgstr "Hız"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:detail_download_speed"
+msgid "Download"
+msgstr "İndirme"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:detail_upload_speed"
@@ -14965,11 +14960,6 @@ msgid "single connection: compressed response"
 msgstr "tek bağlantı: sıkıştırılmış yanıt"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:part_on_connection"
-msgid "Connection %1$d · %2$s"
-msgstr "Bağlantı %1$d · %2$s"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:parts_show_all"
 msgid "Show all parts"
 msgstr "Tüm parçaları göster"
@@ -15256,11 +15246,6 @@ msgid "%1$d segments failed. Review them and approve merging."
 msgstr "%1$d parça inemedi. Kontrol edip birleştirmeyi onaylayın."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:stream_title"
-msgid "Stream manager"
-msgstr "Akış Yönetimi"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_video"
 msgid "Video"
 msgstr "Görüntü"
@@ -15316,6 +15301,21 @@ msgid "Retry"
 msgstr "Tekrar dene"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stream_tab"
+msgid "Stream"
+msgstr "Akış"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stream_total"
+msgid "Total"
+msgstr "Toplam"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:stream_gap"
+msgid "Gap"
+msgstr "Boşluk"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_merge"
 msgid "Merge without them"
 msgstr "Eksiklerle birleştir"
@@ -15349,11 +15349,6 @@ msgstr "İndirilenler"
 msgctxt "android:stream_filter_waiting"
 msgid "Waiting"
 msgstr "Bekleyen"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:stream_sources"
-msgid "Mirror details"
-msgstr "Kaynak ayrıntıları"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:stream_sources_unavailable"
@@ -15449,11 +15444,6 @@ msgstr "Atlandı"
 msgctxt "android:stream_unavailable"
 msgid "Segment details are unavailable; the stream list may be unreachable right now."
 msgstr "Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir."
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:stream_open"
-msgid "Stream manager"
-msgstr "Akış Yönetimi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:log_range_throttled"
@@ -16499,6 +16489,50 @@ msgid "Sources"
 msgstr "Kaynaklar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sources_count"
+msgid "%1$d source"
+msgid_plural "%1$d sources"
+msgstr[0] "%1$d kaynak"
+msgstr[1] "%1$d kaynak"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:tracks_count"
+msgid "%1$d track"
+msgid_plural "%1$d tracks"
+msgstr[0] "%1$d iz"
+msgstr[1] "%1$d iz"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:source_main"
+msgid "Main source"
+msgstr "Ana kaynak"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:source_mirror"
+msgid "Mirror"
+msgstr "Ayna"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sources_edit"
+msgid "Edit sources"
+msgstr "Kaynakları düzenle"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:connection_number"
+msgid "Connection %1$d"
+msgstr "Bağlantı %1$d"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:part_number"
+msgid "Part %1$d"
+msgstr "Parça %1$d"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:working_of"
+msgid "%1$d / %2$d working"
+msgstr "%1$d / %2$d çalışıyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:source_unused"
 msgid "Not used for now"
 msgstr "Şimdilik kullanılmıyor"
@@ -16551,11 +16585,6 @@ msgid "%1$d part downloaded"
 msgid_plural "%1$d parts downloaded"
 msgstr[0] "%1$d parça indirdi"
 msgstr[1] "%1$d parça indirdi"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:parts_tracks_and_connections"
-msgid "Tracks and Connections"
-msgstr "İzler ve Bağlantılar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_section_app"
@@ -18550,6 +18579,11 @@ msgid "No connected peers"
 msgstr "Bağlı eş yok"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:peers_connected"
+msgid "%1$d connected"
+msgstr "%1$d bağlı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_copy_address"
 msgid "Copy address"
 msgstr "Adresi kopyala"
@@ -19532,34 +19566,14 @@ msgid "Transfer"
 msgstr "Aktarım"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_information"
-msgid "Information"
-msgstr "Bilgi"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_limits"
 msgid "Limits"
 msgstr "Sınırlar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_progress"
-msgid "Progress"
-msgstr "İlerleme"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_active"
 msgid "Time active"
 msgstr "Etkin süre"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_down_speed"
-msgid "Download speed"
-msgstr "İndirme hızı"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_up_speed"
-msgid "Upload speed"
-msgstr "Yükleme hızı"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_down_limit"
@@ -19617,14 +19631,19 @@ msgid "This session %1$s"
 msgstr "Bu oturum %1$s"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:figure_average"
-msgid "Average %1$s"
-msgstr "Ortalama %1$s"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_max"
 msgid "%1$d (max. %2$d)"
 msgstr "%1$d (en çok %2$d)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_down_average"
+msgid "Average download"
+msgstr "Ortalama indirme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:figure_up_average"
+msgid "Average upload"
+msgstr "Ortalama yükleme"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_total"
@@ -19898,6 +19917,11 @@ msgid "Pick again"
 msgstr "Yeniden seç"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:sent_elsewhere"
+msgid "To another device"
+msgstr "Başka cihaza"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:filter_sent"
 msgid "Sent"
 msgstr "Gönderilenler"
@@ -20021,11 +20045,6 @@ msgstr "Orada iptal edildi"
 msgctxt "android:send_file_lost"
 msgid "Couldn't be read"
 msgstr "Okunamadı"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:send_left"
-msgid "%1$s left"
-msgstr "%1$s kaldı"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:send_device"
@@ -21150,6 +21169,58 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:detail_segments"
+#~ msgid "Parts"
+#~ msgstr "Parçalar"
+
+#~ msgctxt "android:threads_active"
+#~ msgid "%1$d / %2$d connections working"
+#~ msgstr "%1$d / %2$d bağlantı çalışıyor"
+
+#~ msgctxt "android:part_on_connection"
+#~ msgid "Connection %1$d · %2$s"
+#~ msgstr "Bağlantı %1$d · %2$s"
+
+#~ msgctxt "android:stream_title"
+#~ msgid "Stream manager"
+#~ msgstr "Akış Yönetimi"
+
+#~ msgctxt "android:stream_sources"
+#~ msgid "Mirror details"
+#~ msgstr "Kaynak ayrıntıları"
+
+#~ msgctxt "android:stream_open"
+#~ msgid "Stream manager"
+#~ msgstr "Akış Yönetimi"
+
+#~ msgctxt "android:parts_tracks_and_connections"
+#~ msgid "Tracks and Connections"
+#~ msgstr "İzler ve Bağlantılar"
+
+#~ msgctxt "android:figure_information"
+#~ msgid "Information"
+#~ msgstr "Bilgi"
+
+#~ msgctxt "android:figure_progress"
+#~ msgid "Progress"
+#~ msgstr "İlerleme"
+
+#~ msgctxt "android:figure_down_speed"
+#~ msgid "Download speed"
+#~ msgstr "İndirme hızı"
+
+#~ msgctxt "android:figure_up_speed"
+#~ msgid "Upload speed"
+#~ msgstr "Yükleme hızı"
+
+#~ msgctxt "android:figure_average"
+#~ msgid "Average %1$s"
+#~ msgstr "Ortalama %1$s"
+
+#~ msgctxt "android:send_left"
+#~ msgid "%1$s left"
+#~ msgstr "%1$s kaldı"
 
 #~ msgctxt "desktop:UninstallWindow"
 #~ msgid "Sağanak is being removed. The files you downloaded are never deleted."

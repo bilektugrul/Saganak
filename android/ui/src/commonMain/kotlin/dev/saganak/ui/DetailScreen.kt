@@ -7,10 +7,7 @@ import androidx.compose.runtime.produceState
 import dev.saganak.engine.FileNames
 import dev.saganak.engine.FileCategory
 import dev.saganak.core.str
-import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.saganak.core.MergeProgress
 import dev.saganak.core.LiveStats
@@ -21,7 +18,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,37 +25,25 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,7 +57,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -84,7 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -117,8 +99,6 @@ import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
-import dev.saganak.engine.Hls
-import dev.saganak.engine.Dash
 import androidx.compose.material.icons.automirrored.filled.List
 import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.launch
@@ -126,242 +106,281 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.pager.rememberPagerState
+import dev.saganak.engine.SegmentState
+import dev.saganak.engine.StreamSegmentInfo
+import dev.saganak.engine.StreamSegmentStatus
+import kotlin.math.roundToLong
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
-    vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onOpenSources: () -> Unit,
-    onOpenRules: (String) -> Unit, onBack: () -> Unit,
+    vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenRules: (String) -> Unit, onBack: () -> Unit,
 ) {
     sentIdOf(id)?.let {
         SendDetailScreen(vm, it, onBack)
         return
     }
     val all by vm.all.collectAsStateWithLifecycle()
-    val liveMap by vm.live.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
-    val platform = LocalPlatformUi.current
-    var confirmDelete by remember { mutableStateOf(false) }
-    val sendTo = rememberDeviceSender(vm.controller) {}
-    val sendLabel = sendLabel(vm.controller)
-    var refresh by remember { mutableStateOf(false) }
-    var checksum by remember { mutableStateOf(false) }
-    var limit by remember { mutableStateOf(false) }
-    var editMirrors by remember { mutableStateOf(false) }
-    var confirmRestart by remember { mutableStateOf(false) }
-    var diagnosing by remember { mutableStateOf(false) }
     val missingIds by vm.missing.collectAsStateWithLifecycle()
     val missing = item != null && item.status == DownloadStatus.COMPLETED && item.id in missingIds
-    val pickFile = platform.rememberFilePicker { ref, saf -> vm.relocate(id, ref, saf) }
+    val pickFile = LocalPlatformUi.current.rememberFilePicker { ref, saf -> vm.relocate(id, ref, saf) }
     LaunchedEffect(id) { vm.checkMissing() }
-
-    if (item?.isTorrent == true) {
-        TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onOpenRules, onBack)
-        return
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.detail_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
-                actions = {
-                    if (item != null) {
-                        if (sendLabel != null && item.isOneFile && !missing) IconButton(onClick = { vm.askWhereTo(listOf(item)) }) {
-                            Icon(Icons.Outlined.Devices, stringResource(Res.string.device_send_file))
-                        } else if (sendLabel != null && item.fromDevice == null) IconButton(onClick = { sendTo { device -> vm.controller.sendDownloads(device, listOf(id)) } }) {
-                            Icon(Icons.Outlined.Devices, sendLabel)
-                        }
-                        if (item.fromDevice == null || item.isOneFile) IconButton(onClick = { platform.share(item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        if (item == null) {
-            Text(stringResource(Res.string.detail_missing), Modifier.padding(padding).padding(24.dp))
-            return@Scaffold
-        }
-        val live = liveMap[item.id]
-        val verifiedIds by vm.verified.collectAsStateWithLifecycle()
-        val verified = item.id in verifiedIds || item.options.cookies?.contains("cf_clearance=") == true
-        val downloaded = downloadedOf(item, live)
-        val total = totalOf(item, live)
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (item.fromDevice != null) Icons.Outlined.InstallMobile else categoryIcon(item.category), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleMedium) }
-                    Text(
-                        if (missing) stringResource(Res.string.file_missing)
-                        else if (item.status == DownloadStatus.FAILED || item.errorKind != null && !item.waitsForDevice) failureLabel(item)
-                        else receivedLabel(item, senderName(vm.controller, item)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (item.errorKind != null && !item.waitsForDevice || missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            if (!missing && item.status == DownloadStatus.COMPLETED && FileNames.categoryOf(item.fileName, item.mimeType) == FileCategory.IMAGE) {
-                val platform = LocalPlatformUi.current
-                val preview by produceState<ImageBitmap?>(null, item.id, item.fileRef) {
-                    value = platform.previewImage(item, 1600)
-                }
-                preview?.let {
-                    Card {
-                        Image(
-                            it,
-                            contentDescription = item.fileName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(8.dp),
-                        )
-                    }
-                }
-            }
-            if (missing) MissingCard(pickFile, onRestart = if (item.givenOnce) null else ({ confirmRestart = true }), onRemove = { confirmDelete = true })
-
-            // Progress and segment map
-            val merge = live?.merge
-            if (merge != null) MergeCard(merge) else Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            if (total > 0) stringResource(Res.string.percent, downloaded * 100 / total) else Format.bytes(downloaded),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else stringResource(Res.string.size_unknown),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    SegmentMap(live?.segments ?: item.segmentStates, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
-                    if (live != null) {
-                        Spacer(Modifier.height(12.dp))
-                        Row {
-                            Stat(stringResource(Res.string.detail_speed), speedText(live.speed), Modifier.weight(1f))
-                            if (!live.recording) Stat(stringResource(Res.string.detail_average_speed), if (live.average > 0) speedText(live.average) else "—", Modifier.weight(1f))
-                            if (live.recording) Stat(stringResource(Res.string.live_recorded), Format.clock(live.recordingMs), Modifier.weight(1f))
-                            else Stat(stringResource(Res.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
-                            Stat(stringResource(Res.string.detail_connections), live.connections.toString(), Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        SpeedGraph(live.history, Modifier.fillMaxWidth().height(80.dp))
-                    }
-                }
-            }
-
-            // Actions
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when {
-                    missing -> Unit
-                    item.status == DownloadStatus.COMPLETED -> Button(onClick = { platform.open(item) }) {
-                        Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_open))
-                    }
-                    live?.recording == true -> Button(onClick = { vm.pause(listOf(item.id)) }) {
-                        Icon(Icons.Default.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.live_stop))
-                    }
-                    item.status.canPause -> Button(onClick = { vm.pause(listOf(item.id)) }) {
-                        Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_pause))
-                    }
-                    else -> Button(onClick = { vm.resume(listOf(item.id)) }) {
-                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_resume))
-                    }
-                }
-                if (item.mimeType == Hls.MIME || item.mimeType == Dash.MIME) {
-                    if (item.status == DownloadStatus.REVIEW) Button(onClick = onOpenStream) {
-                        Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
-                    } else FilledTonalButton(onClick = onOpenStream) {
-                        Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
-                    }
-                    FilledTonalButton(onClick = onOpenSources) {
-                        Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
-                    }
-                }
-                if (!missing && !item.givenOnce) FilledTonalButton(onClick = { confirmRestart = true }) {
-                    Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
-                }
-                if (item.status == DownloadStatus.FAILED && item.fromDevice == null) {
-                    FilledTonalButton(onClick = { diagnosing = true }) {
-                        Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.diag_check))
-                    }
-                }
-                if (item.status != DownloadStatus.COMPLETED) {
-                    if (item.fromDevice == null) FilledTonalButton(onClick = { refresh = true }) {
-                        Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_refresh_link))
-                    }
-                    FilledTonalButton(onClick = { limit = true }) {
-                        Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_limits))
-                    }
-                    if (item.fromDevice == null && item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) FilledTonalButton(onClick = { editMirrors = true }) {
-                        Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_mirrors))
-                    }
-                } else {
-                    FilledTonalButton(onClick = { checksum = true }) {
-                        Icon(Icons.Outlined.VerifiedUser, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_verify))
-                    }
-                }
-            }
-
-            if (item.status != DownloadStatus.COMPLETED) {
-                val threads = live?.threads?.takeIf { it.isNotEmpty() }
-                    ?: item.segmentStates.sortedBy { it.start }.map {
-                        ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
-                    }
-                val streamLive = live?.takeIf { it.merge == null && item.isStream() }
-                if (streamLive != null && threads.isNotEmpty() && streamLive.streamConnections.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, streamLive.trackParts)
-                else if (threads.isNotEmpty()) PartsTable(
-                    threads,
-                    connections = if (item.singleReason() != null || live?.rangeThrottled == true && live.severalSources.isEmpty()) 1 else item.connections,
-                    running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
-                    sources = live?.sources.orEmpty(), several = live?.severalSources.orEmpty(),
-                )
-            }
-
-            HoldCard(vm, item, onOpenRules)
-            ErrorCard(item, verified, onVerify)
-
-            FileFigures(item, live, senderName(vm.controller, item))
-            LogCard(vm, item.id, onOpenLog)
-        }
-
-        if (confirmDelete) {
-            DeleteDialog(1, onConfirm = { mode ->
-                vm.delete(listOf(item.id), mode)
-                confirmDelete = false
-                if (mode != DeleteMode.FILES) onBack()
-            }, onDismiss = { confirmDelete = false })
-        }
-        if (diagnosing) DiagnoseDialog(vm, item) { diagnosing = false }
-    if (confirmRestart) {
-            RestartDialog(1, downloaded, onConfirm = { vm.restart(listOf(item.id)); confirmRestart = false }, onDismiss = { confirmRestart = false })
-        }
-        if (refresh) RefreshLinkDialog(vm, item) { refresh = false }
-        if (checksum) ChecksumDialog(vm, item) { checksum = false }
-        if (limit) LimitsDialog(vm, item) { limit = false }
-        if (editMirrors) MirrorsDialog(vm, item) { editMirrors = false }
+    when {
+        item == null -> NoDetails(onBack)
+        item.isTorrent -> TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onOpenRules, onBack)
+        else -> DownloadDetailScreen(vm, item, missing, pickFile, onOpenLog, onVerify, onOpenRules, onBack)
     }
 }
 
-/** The figures of a download as a table, with what is too long for it in rows of their own. */
 @Composable
-private fun FileFigures(item: DownloadItem, live: LiveStats?, sender: String?) {
+internal fun NoDetails(onBack: () -> Unit) = Scaffold(topBar = { DetailTopBar(onBack, null, null, emptyList()) {} }) { padding ->
+    Text(stringResource(Res.string.detail_missing), Modifier.padding(padding).padding(24.dp))
+}
+
+private enum class Asked { DELETE, RESTART, REFRESH_LINK, CHECKSUM, LIMITS, MIRRORS, DIAGNOSE, MERGE }
+
+/** A download from a server or from a device. */
+@Composable
+private fun DownloadDetailScreen(
+    vm: MainViewModel, item: DownloadItem, missing: Boolean, onFindFile: () -> Unit, onOpenLog: () -> Unit, onVerify: () -> Unit,
+    onOpenRules: (String) -> Unit, onBack: () -> Unit,
+) {
+    val id = item.id
+    val platform = LocalPlatformUi.current
+    val live by remember(id) { vm.live.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(vm.live.value[id])
+    val verifiedIds by vm.verified.collectAsStateWithLifecycle()
+    val verified = id in verifiedIds || item.options.cookies?.contains("cf_clearance=") == true
+    val sender = senderName(vm.controller, item)
+    val sendTo = rememberDeviceSender(vm.controller) {}
+    var asked by remember { mutableStateOf<Asked?>(null) }
+
+    val tabs = detailTabs(item)
+    val pager = rememberPagerState { tabs.size }
+    val open = tabs.getOrElse(pager.settledPage) { DetailTab.STATUS }
+    val running = item.status.isRunning || item.status.isPending
+    val review = item.status == DownloadStatus.REVIEW
+    val parts = rememberStreamParts(
+        vm, id, running, shown = if (open == DetailTab.STATUS) review else item.hasParts && open != DetailTab.INFO,
+    )
+    val actions = downloadActions(item, missing, recording = live?.recording == true, paired = sendLabel(vm.controller) != null)
+
+    fun act(action: DetailAction) {
+        val ids = listOf(id)
+        when (action) {
+            DetailAction.PAUSE, DetailAction.STOP_RECORDING -> vm.pause(ids)
+            DetailAction.RESUME, DetailAction.RETRY, DetailAction.RETRY_FAILED_PARTS -> vm.resume(ids)
+            DetailAction.OPEN -> platform.open(item)
+            DetailAction.COPY_LINK -> platform.copy(item.url)
+            DetailAction.SEND ->
+                if (item.isOneFile && !missing) vm.askWhereTo(listOf(item)) else sendTo { device -> vm.controller.sendDownloads(device, ids) }
+            DetailAction.LIMITS -> asked = Asked.LIMITS
+            DetailAction.MIRRORS -> asked = Asked.MIRRORS
+            DetailAction.REFRESH_LINK -> asked = Asked.REFRESH_LINK
+            DetailAction.RESTART -> asked = Asked.RESTART
+            DetailAction.DIAGNOSE -> asked = Asked.DIAGNOSE
+            DetailAction.VERIFY -> asked = Asked.CHECKSUM
+            DetailAction.MERGE -> asked = Asked.MERGE
+            else -> Unit
+        }
+    }
+
+    DetailPage(
+        tabs, pager, item.fileName,
+        topBar = {
+            DetailTopBar(
+                onBack, onShare = if (item.fromDevice == null || item.isOneFile) ({ platform.share(item) }) else null,
+                onDelete = { asked = Asked.DELETE }, menu = actions.menu, onAction = ::act,
+            )
+        },
+        progress = { downloadProgress(item, live, missing, parts.all.takeIf { review }.orEmpty()) },
+    ) { tab, side ->
+        when (tab) {
+            DetailTab.STREAM -> StreamPage(vm, id, running, parts, side)
+            DetailTab.SOURCES -> if (item.hasParts) StreamSourcesPage(parts, side) else SourcesPage(item, live, side) { asked = Asked.MIRRORS }
+            DetailTab.INFO -> InfoPage(vm, item, live, sender, side, onOpenLog)
+            else -> StatusColumn(side) {
+                val wrong = item.errorKind != null && !item.waitsForDevice
+                DetailHead(
+                    if (item.fromDevice != null) Icons.Outlined.InstallMobile else categoryIcon(item.category), item.fileName,
+                    if (missing) stringResource(Res.string.file_missing)
+                    else if (item.status == DownloadStatus.FAILED || wrong) failureLabel(item)
+                    else receivedLabel(item, sender),
+                    failed = wrong || missing || review,
+                )
+                val merge = live?.merge
+                if (merge != null) MergeCard(merge)
+                else ProgressCard(downloadProgress(item, live, missing, parts.all.takeIf { review }.orEmpty()))
+                if (missing) MissingCard(
+                    onFindFile, onRestart = if (item.givenOnce) null else ({ asked = Asked.RESTART }), onRemove = { asked = Asked.DELETE },
+                )
+                HoldCard(vm, item, onOpenRules)
+                if (review && parts.failed.isNotEmpty()) NoticeCard(
+                    stringResource(Res.string.stream_review_title, parts.failed.size), stringResource(Res.string.stream_review_text),
+                )
+                ErrorCard(item, verified, onVerify)
+                ActionTiles(actions.tiles, enabled = { it != DetailAction.MERGE || parts.failed.isNotEmpty() }, onAction = ::act)
+                when {
+                    item.status == DownloadStatus.COMPLETED -> {
+                        if (!missing) Preview(item)
+                        DetailCard {
+                            CardTitle(stringResource(Res.string.figure_transfer))
+                            FigureTable(finishedFigures(item))
+                        }
+                    }
+                    merge == null && !review -> Connections(item, live)
+                }
+            }
+        }
+    }
+
+    val done = { asked = null }
+    when (asked) {
+        Asked.DELETE -> DeleteDialog(1, onConfirm = { mode ->
+            vm.delete(listOf(id), mode)
+            done()
+            if (mode != DeleteMode.FILES) onBack()
+        }, onDismiss = done)
+        Asked.RESTART -> RestartDialog(1, downloadedOf(item, live), onConfirm = { vm.restart(listOf(id)); done() }, onDismiss = done)
+        Asked.REFRESH_LINK -> RefreshLinkDialog(vm, item, done)
+        Asked.CHECKSUM -> ChecksumDialog(vm, item, done)
+        Asked.LIMITS -> LimitsDialog(vm, item, done)
+        Asked.MIRRORS -> MirrorsDialog(vm, item, done)
+        Asked.DIAGNOSE -> DiagnoseDialog(vm, item, done)
+        Asked.MERGE -> MergeDialog(parts.failed, onConfirm = { vm.mergeStream(id); done() }, onDismiss = done)
+        null -> Unit
+    }
+}
+
+/** A finished picture. */
+@Composable
+private fun Preview(item: DownloadItem) {
+    if (FileNames.categoryOf(item.fileName, item.mimeType) != FileCategory.IMAGE) return
+    val platform = LocalPlatformUi.current
+    val preview by produceState<ImageBitmap?>(null, item.id, item.fileRef) { value = platform.previewImage(item, 1600) }
+    preview?.let {
+        DetailCard {
+            Image(it, contentDescription = item.fileName, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp))
+        }
+    }
+}
+
+/** The connections a download may open now. */
+private fun allowedConnections(item: DownloadItem, live: LiveStats?): Int =
+    if (item.singleReason() != null || live?.rangeThrottled == true && live.severalSources.isEmpty()) 1 else item.connections
+
+/** How many connections work, and how many could. */
+private fun workingConnections(item: DownloadItem, live: LiveStats?): Pair<Int, Int> {
+    val allowed = allowedConnections(item, live)
+    if (live == null) return 0 to allowed
+    if (live.streamConnections.isNotEmpty()) return live.streamConnections.count { it.state == ThreadState.RECEIVING } to live.streamConnections.size
+    val working = if (live.threads.isEmpty()) live.connections else live.threads.count { it.state == ThreadState.RECEIVING }
+    return working to maxOf(working, allowed)
+}
+
+@Composable
+private fun averageText(item: DownloadItem, live: LiveStats?): String {
+    val average = live?.average ?: if (item.activeMs >= 1000) (item.downloadedBytes.toDouble() * 1000 / item.activeMs).toLong() else 0L
+    return if (average > 0) speedText(average) else "—"
+}
+
+private val StreamSegmentInfo.here get() = status == StreamSegmentStatus.DONE || status == StreamSegmentStatus.MERGED
+
+/** The stretches of a stream that are here, each part taking the same room. */
+fun partFills(parts: List<StreamSegmentInfo>): List<Fill> {
+    val fills = mutableListOf<Fill>()
+    var from = -1
+    for (i in 0..parts.size) {
+        val here = i < parts.size && parts[i].here
+        if (here && from < 0) from = i
+        if (!here && from >= 0) {
+            fills += Fill(from.toFloat() / parts.size, i.toFloat() / parts.size)
+            from = -1
+        }
+    }
+    return fills
+}
+
+/** [reviewed]: every part of a stream that waits to be looked at, once they are read. */
+@Composable
+private fun downloadProgress(item: DownloadItem, live: LiveStats?, missing: Boolean, reviewed: List<StreamSegmentInfo>): Progress {
+    val downloaded = downloadedOf(item, live)
+    val total = totalOf(item, live)
+    val connections = stringResource(Res.string.detail_connections)
+    val average = stringResource(Res.string.detail_average_speed) to averageText(item, live)
+    val failed = item.status == DownloadStatus.FAILED || item.errorKind != null && !item.waitsForDevice || missing
+    if (item.status == DownloadStatus.COMPLETED) return Progress(
+        stringResource(Res.string.thread_done), Format.bytes(if (total > 0) total else downloaded), 1f, fillTo(1f),
+        listOf(
+            average,
+            stringResource(Res.string.figure_active) to timeText(item.activeMs),
+            stringResource(Res.string.info_finished) to clockTime(item.finishedAt),
+            connections to allowedConnections(item, null).toString(),
+        ),
+        failed = failed,
+    )
+    if (item.status == DownloadStatus.REVIEW) {
+        val here = reviewed.count { it.here }
+        val lost = reviewed.filter { it.status == StreamSegmentStatus.FAILED }
+        val known = reviewed.isNotEmpty()
+        val fraction = if (known) here.toFloat() / reviewed.size else if (total > 0) downloaded.toFloat() / total else 0f
+        return Progress(
+            stringResource(Res.string.percent, (fraction * 100).toInt().coerceAtMost(100)), Format.bytes(downloaded), fraction,
+            if (known) partFills(reviewed) else fillTo(fraction),
+            listOf(
+                stringResource(Res.string.stream_count_done) to if (known) here.toString() else "—",
+                stringResource(Res.string.stream_count_failed) to if (known) lost.size.toString() else "—",
+                stringResource(Res.string.stream_total) to if (known) reviewed.size.toString() else "—",
+                stringResource(Res.string.stream_gap) to if (known) durationText(lost.sumOf { it.duration }.roundToLong()) else "—",
+            ),
+            failed = true,
+        )
+    }
+    live?.merge?.let { m ->
+        val merged = if (m.total > 0) (m.done.toFloat() / m.total).coerceIn(0f, 1f) else 0f
+        return Progress(
+            if (m.total > 0) stringResource(Res.string.percent, (merged * 100).toInt()) else "…", "", merged, fillTo(merged), emptyList(), speedText(m.speed),
+        )
+    }
+    val fraction = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val segments = if (item.isStream()) emptyList<SegmentState>() else live?.segments?.ifEmpty { null } ?: item.segmentStates
+    val speed = live?.let { speedText(it.speed) }
+    val (working, allowed) = workingConnections(item, live)
+    return Progress(
+        if (total > 0) stringResource(Res.string.percent, downloaded * 100 / total) else Format.bytes(downloaded),
+        if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else stringResource(Res.string.size_unknown),
+        fraction, segmentFills(segments, total).ifEmpty { fillTo(fraction) },
+        listOfNotNull(
+            stringResource(Res.string.detail_speed) to (speed ?: "—"),
+            average.takeUnless { live?.recording == true },
+            if (live?.recording == true) stringResource(Res.string.live_recorded) to Format.clock(live.recordingMs)
+            else stringResource(Res.string.detail_eta) to (live?.eta?.takeIf { it >= 0 }?.let { durationText(it) } ?: "—"),
+            connections to "$working / $allowed",
+        ),
+        speed, live?.history, failed = failed,
+    )
+}
+
+@Composable
+private fun finishedFigures(item: DownloadItem): List<Figure> = listOf(
+    Figure(stringResource(Res.string.torrent_downloaded), Format.bytes(if (item.totalBytes > 0) item.totalBytes else item.downloadedBytes)),
+    Figure(stringResource(Res.string.figure_active), timeText(item.activeMs)),
+    Figure(stringResource(Res.string.info_created), formatDate(item.createdAt)),
+    Figure(stringResource(Res.string.info_finished), if (item.finishedAt > 0) formatDate(item.finishedAt) else "—"),
+)
+
+/** The figures of a download as a table, with what is too long for it in rows of their own, and its log. */
+@Composable
+private fun InfoPage(vm: MainViewModel, item: DownloadItem, live: LiveStats?, sender: String?, side: Dp, onOpenLog: () -> Unit) = TabColumn(side) {
     val platform = LocalPlatformUi.current
 
     @Composable
     fun row(label: String, value: String, mono: Boolean = false) = InfoRow(label, value, mono, inset = 0.dp) { platform.copy(value) }
-    Column {
-        FigureTitle(stringResource(Res.string.figure_transfer))
-        FigureTable(fileTransfer(item, live))
-        FigureTitle(stringResource(Res.string.figure_information))
-        FigureTable(fileInfo(item))
+    DetailCard {
+        CardTitle(stringResource(Res.string.torrent_tab_info))
+        FigureTable(fileInfo(item, live))
         row(stringResource(Res.string.figure_name), item.fileName)
         row(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
         ownRuleText(item)?.let { row(stringResource(Res.string.info_network_rule), it) }
@@ -376,21 +395,23 @@ private fun FileFigures(item: DownloadItem, live: LiveStats?, sender: String?) {
             row(stringResource(Res.string.info_checksum), stringResource(if (it) Res.string.checksum_ok else Res.string.checksum_bad))
         }
     }
+    LogCard(vm, item.id, onOpenLog)
 }
 
 @Composable
-private fun fileTransfer(item: DownloadItem, live: LiveStats?): List<Figure> = listOf(
-    Figure(stringResource(Res.string.figure_active), activeOf(item, live).let { if (it >= 1000) durationText(it / 1000) else "—" }),
-    if (live?.recording == true) Figure(stringResource(Res.string.live_recorded), Format.clock(live.recordingMs))
-    else Figure(stringResource(Res.string.detail_eta), live?.eta?.takeIf { it >= 0 }?.let { durationText(it) } ?: "—"),
+private fun fileInfo(item: DownloadItem, live: LiveStats?): List<Figure> = listOf(
     Figure(
-        stringResource(Res.string.detail_speed), live?.let { speedText(it.speed) } ?: "—",
-        live?.average?.takeIf { it > 0 }?.let { stringResource(Res.string.figure_average, speedText(it)) },
+        stringResource(Res.string.info_size), if (item.totalBytes >= 0) Format.bytes(item.totalBytes) else "—",
+        item.totalBytes.takeIf { it >= 1024 }?.let { "$it B" },
     ),
+    Figure(stringResource(Res.string.info_type), item.mimeType ?: "—"),
+    Figure(stringResource(Res.string.info_created), formatDate(item.createdAt)),
+    Figure(stringResource(Res.string.info_finished), if (item.finishedAt > 0) formatDate(item.finishedAt) else "—"),
+    Figure(stringResource(Res.string.figure_active), timeText(activeOf(item, live))),
     Figure(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited)),
     Figure(
         stringResource(Res.string.detail_connections), item.connections.toString(),
-        live?.let { stringResource(Res.string.figure_working, it.connections) },
+        live?.let { stringResource(Res.string.figure_working, workingConnections(item, it).first) },
     ),
     Figure(
         stringResource(Res.string.info_resume),
@@ -400,17 +421,6 @@ private fun fileTransfer(item: DownloadItem, live: LiveStats?): List<Figure> = l
             ResumeSupport.UNKNOWN -> "—"
         },
     ),
-)
-
-@Composable
-private fun fileInfo(item: DownloadItem): List<Figure> = listOf(
-    Figure(
-        stringResource(Res.string.info_size), if (item.totalBytes >= 0) Format.bytes(item.totalBytes) else "—",
-        item.totalBytes.takeIf { it >= 1024 }?.let { "$it B" },
-    ),
-    Figure(stringResource(Res.string.info_type), item.mimeType ?: "—"),
-    Figure(stringResource(Res.string.info_created), formatDate(item.createdAt)),
-    Figure(stringResource(Res.string.info_finished), if (item.finishedAt > 0) formatDate(item.finishedAt) else "—"),
     Figure(
         stringResource(Res.string.figure_multi),
         when {
@@ -430,7 +440,7 @@ private fun serverDate(text: String): String = runCatching {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MissingCard(onFind: () -> Unit, onRestart: (() -> Unit)?, onRemove: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.WarningAmber, null)
@@ -476,6 +486,9 @@ private fun MirrorsDialog(vm: MainViewModel, item: DownloadItem, onDismiss: () -
     )
 }
 
+/** The time of day; a dash for 0. */
+internal fun clockTime(ms: Long): String = if (ms > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms)) else "—"
+
 internal fun formatDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
 
 /** Merging a finished stream: the steps, the current step's progress, speed and times. */
@@ -496,7 +509,7 @@ fun MergeCard(m: MergeProgress) {
             },
         )
     }
-    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Layers, null, tint = colors.primary)
@@ -521,13 +534,7 @@ fun MergeCard(m: MergeProgress) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                trackColor = colors.surfaceContainerHighest,
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            ProgressBar(fillTo(progress), fraction, 12.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 steps.forEachIndexed { i, (_, label) ->
                     val state = when {
@@ -586,13 +593,10 @@ internal fun Stat(label: String, value: String, modifier: Modifier) {
     }
 }
 
-@Composable
-internal fun FigureLabel(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-
 /** Long values (signed links etc.) are shortened to two lines; "Show all" expands and collapses them. */
 @Composable
 internal fun InfoRow(
-    label: String, value: String, mono: Boolean = false, strong: Boolean = false, inset: Dp = 16.dp, onLongClick: (() -> Unit)? = null,
+    label: String, value: String, mono: Boolean = false, inset: Dp = 16.dp, onLongClick: (() -> Unit)? = null,
 ) {
     var expanded by remember(value) { mutableStateOf(false) }
     var overflows by remember(value) { mutableStateOf(false) }
@@ -602,12 +606,10 @@ internal fun InfoRow(
         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
     )
     Column(
-        rowModifier.fillMaxWidth().padding(horizontal = inset, vertical = if (strong) 14.dp else 6.dp),
-        verticalArrangement = Arrangement.spacedBy(if (strong) 4.dp else 0.dp),
+        rowModifier.fillMaxWidth().padding(horizontal = inset, vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (strong) FigureLabel(label)
-            else Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onLongClick != null) {
                 Text(
                     " · " + stringResource(Res.string.hold_to_copy),
@@ -792,13 +794,37 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
     )
 }
 
+/** What the connections of a download that isn't finished do. */
+@Composable
+private fun Connections(item: DownloadItem, live: LiveStats?) {
+    val threads = live?.threads?.takeIf { it.isNotEmpty() }
+        ?: item.segmentStates.sortedBy { it.start }.map { ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE) }
+    when {
+        threads.isEmpty() -> Unit
+        item.isStream() && (live == null || live.streamConnections.isNotEmpty()) -> {
+            TracksCard(threads, live)
+            if (live != null) StreamConnectionsCard(live.streamConnections, severalTracks = threads.size > 1)
+        }
+        else -> PartsTable(
+            threads, allowedConnections(item, live),
+            running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
+            sources = live?.sources.orEmpty(), several = live?.severalSources.orEmpty().isNotEmpty(),
+        )
+    }
+}
+
+/** More stopped parts than this are shown only when asked for. */
+private const val STOPPED_SHOWN = 8
+
 /**
- * IDM-style segment table: each segment's range, progress, speed, state and which connection it's on right now.
+ * IDM-style segment table: each segment's progress, speed, state and which connection it's on right now.
  * Segments are split as connections free up, so the segment count can exceed the connection count.
  * When collapsed only running segments show; the button at the top right shows all of them.
  */
 @Composable
-private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, rangeThrottled: Boolean, sources: List<FileSource>, several: List<FileSource>) {
+private fun PartsTable(
+    threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, rangeThrottled: Boolean, sources: List<FileSource>, several: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
     val isWorking = { t: ThreadStats -> t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING }
     val indexed = threads.withIndex().toList()
@@ -809,7 +835,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
     val otherWaiting = waiting - refused.toSet()
     val receiving = working.count { it.value.state == ThreadState.RECEIVING }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val collapsible = otherWaiting.isNotEmpty()
+    val collapsible = otherWaiting.isNotEmpty() && (running || otherWaiting.size > STOPPED_SHOWN)
     val bring = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val arrow by animateFloatAsState(if (expanded) 180f else 0f, label = "partsArrow")
@@ -826,85 +852,95 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
     val figures = { (i, t): IndexedValue<ThreadStats> ->
         val s = t.segment
         val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else 0L
-        PartFigures(i, s.downloaded, if (len > 0) s.downloaded.toDouble() / len else null, t.speed.takeIf { t.state == ThreadState.RECEIVING })
+        PartFigures(
+            if (isWorking(t) && t.worker >= 0) t.worker else threads.size + i,
+            s.downloaded, if (len > 0) s.downloaded.toDouble() / len else null, t.speed.takeIf { t.state == ThreadState.RECEIVING },
+        )
     }
     val shown = rememberSortedParts(working, sort, reversed, figures)
     val listedAfterCard = rememberSortedParts(if (open) otherWaiting else emptyList(), sort, reversed, figures)
     val summarized = if (open) refused else waiting
-    Card(Modifier.bringIntoViewRequester(bring), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
-                Text(stringResource(Res.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(
-                    stringResource(Res.string.threads_active, receiving, connections),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(end = if (collapsible || threads.size > 1) 0.dp else 8.dp),
-                )
+    DetailCard(Modifier.bringIntoViewRequester(bring)) {
+        CardTitle(
+            stringResource(Res.string.parts_connections), stringResource(Res.string.working_of, receiving, connections),
+            button = if (threads.size > 1 || collapsible) ({
                 if (threads.size > 1) PartSortButton(sort, reversed) { by, turned -> sort = by; reversed = turned }
-                if (collapsible) {
-                    IconButton(onClick = toggle) {
-                        Icon(
-                            Icons.Default.ExpandMore,
-                            stringResource(if (expanded) Res.string.action_collapse else Res.string.action_show_all),
-                            Modifier.rotate(arrow),
-                        )
-                    }
-                }
-            }
-            if (several.isEmpty() && (rangeThrottled || serverLimit > 0)) {
-                Text(
-                    if (rangeThrottled) stringResource(Res.string.range_throttled_note) else stringResource(Res.string.server_limit_note, serverLimit),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.tertiary,
-                    modifier = Modifier.padding(end = 8.dp, bottom = 4.dp),
-                )
-            }
-            Column(Modifier.padding(end = 8.dp).animateContentSize()) {
-                if (several.isNotEmpty()) {
-                    Text(stringResource(Res.string.parts_sources), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    several.forEach { SourceRow(it) }
-                    Text(
-                        stringResource(Res.string.parts_connections), Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                if (collapsible) IconButton(onClick = toggle) {
+                    Icon(
+                        Icons.Default.ExpandMore,
+                        stringResource(if (expanded) Res.string.action_collapse else Res.string.action_show_all),
+                        Modifier.rotate(arrow),
                     )
                 }
-                shown.forEachIndexed { row, (i, t) ->
-                    ThreadRow(i, t, running, if (several.isEmpty()) null else sources.getOrNull(t.source)?.name)
-                    if (row < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
-                }
-                if (summarized.isNotEmpty()) {
-                    WaitingSummary(summarized.map { it.value }, running, Modifier.padding(top = if (shown.isEmpty()) 0.dp else 8.dp, bottom = 4.dp))
-                }
-                listedAfterCard.forEachIndexed { row, (i, t) ->
-                    if (row > 0 || shown.isNotEmpty() && summarized.isEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
-                    ThreadRow(i, t, running)
-                }
-                if (done.isNotEmpty()) {
-                    DoneSummary(done.map { it.value }, Modifier.padding(top = 8.dp))
-                }
-                if (!open) {
-                    Text(
-                        stringResource(Res.string.parts_show_all),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary,
-                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { toggle() }.padding(vertical = 10.dp),
-                    )
-                }
+            }) else null,
+        )
+        if (!several && (rangeThrottled || serverLimit > 0)) Text(
+            if (rangeThrottled) stringResource(Res.string.range_throttled_note) else stringResource(Res.string.server_limit_note, serverLimit),
+            style = MaterialTheme.typography.bodySmall, color = colors.tertiary, modifier = Modifier.padding(bottom = 4.dp),
+        )
+        Column(Modifier.animateContentSize()) {
+            shown.forEachIndexed { row, (i, t) ->
+                if (row > 0) RowDivider()
+                ThreadRow(i, t, running, if (several) sources.getOrNull(t.source)?.name else null)
             }
+            if (summarized.isNotEmpty()) {
+                WaitingSummary(summarized.map { it.value }, running, Modifier.padding(top = if (shown.isEmpty()) 0.dp else 8.dp, bottom = 4.dp))
+            }
+            listedAfterCard.forEachIndexed { row, (i, t) ->
+                if (row > 0 || shown.isNotEmpty() && summarized.isEmpty()) RowDivider()
+                ThreadRow(i, t, running)
+            }
+            if (done.isNotEmpty()) DoneSummary(done.map { it.value }, Modifier.padding(top = 8.dp))
+            if (!open) Text(
+                stringResource(Res.string.parts_show_all),
+                style = MaterialTheme.typography.labelLarge, color = colors.primary,
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { toggle() }.padding(vertical = 14.dp),
+            )
         }
     }
 }
 
-private fun DownloadItem.isStream() =
-    stream != null || mimeType == "application/vnd.apple.mpegurl" || mimeType == "application/dash+xml"
+private fun DownloadItem.isStream() = stream != null || hasParts
 
-/** A stream's tracks (when it has several) and its connections in their fixed places, with the part each one fetches. */
+/** A stream's tracks, each with what is here of it. */
 @Composable
-private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<StreamConnection>, trackParts: List<Pair<Int, Int>>) {
+private fun TracksCard(tracks: List<ThreadStats>, live: LiveStats?) = DetailCard {
+    val colors = MaterialTheme.colorScheme
+    val connections = live?.streamConnections.orEmpty()
+    CardTitle(stringResource(Res.string.parts_tracks), pluralStringResource(Res.plurals.tracks_count, tracks.size, tracks.size))
+    tracks.forEachIndexed { i, t ->
+        val s = t.segment
+        val len = if (s.end >= 0) s.end - s.start + 1 else -1L
+        val on = connections.filter { it.state != ThreadState.IDLE && it.track == i }
+        val held = t.state == ThreadState.REFUSED && on.isEmpty()
+        val left = (t.retryAt - System.currentTimeMillis()) / 1000
+        if (i > 0) RowDivider()
+        PartRow(
+            if (i == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, i),
+            when {
+                live == null && t.state != ThreadState.DONE -> stringResource(Res.string.thread_stopped)
+                t.state == ThreadState.DONE -> stringResource(Res.string.thread_done)
+                held && left > 0 -> stringResource(Res.string.parts_server_wait_for, durationText(left))
+                held -> stringResource(Res.string.parts_server_wait)
+                else -> speedText(on.sumOf { it.speed })
+            },
+            fraction = if (len > 0) s.downloaded.toFloat() / len else if (live == null) 0f else -1f,
+            left = listOfNotNull(
+                if (len > 0) stringResource(Res.string.percent, (s.downloaded * 100 / len).coerceIn(0, 100)) else null,
+                live?.trackParts?.getOrNull(i)?.let { (done, all) -> stringResource(Res.string.parts_done_of, done, all) },
+                if (on.isNotEmpty()) pluralStringResource(Res.plurals.parts_connection_count, on.size, on.size) else null,
+            ).joinToString(" · "),
+            right = if (len > 0) Format.bytes(s.downloaded) + " / " + Format.bytes(len) else Format.bytes(s.downloaded),
+            valueColor = if (held) colors.error else if (on.isEmpty()) colors.onSurfaceVariant else colors.onSurface,
+        )
+    }
+}
+
+/** A stream's connections in their fixed places, with the part each one fetches. */
+@Composable
+private fun StreamConnectionsCard(connections: List<StreamConnection>, severalTracks: Boolean) = DetailCard {
     val colors = MaterialTheme.colorScheme
     val receiving = connections.count { it.state == ThreadState.RECEIVING }
-    val working = { i: Int -> connections.filter { it.state != ThreadState.IDLE && it.track == i } }
     var sort by rememberSaveable { mutableStateOf(PartSort.NUMBER) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     val sorted = rememberSortedParts(connections.withIndex().toList(), sort, reversed) { (i, c) ->
@@ -914,100 +950,46 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
             c.speed.takeIf { c.state == ThreadState.RECEIVING },
         )
     }
-    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
-                Text(
-                    stringResource(Res.string.parts_tracks_and_connections),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(stringResource(Res.string.threads_active, receiving, connections.size.coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                if (connections.size > 1) PartSortButton(sort, reversed) { by, turned -> sort = by; reversed = turned }
-            }
-            if (tracks.isNotEmpty()) {
-                Text(stringResource(Res.string.parts_tracks), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                tracks.forEachIndexed { i, t ->
-                    val s = t.segment
-                    val len = if (s.end >= 0) s.end - s.start + 1 else -1L
-                    val on = working(i)
-                    val held = t.state == ThreadState.REFUSED && on.isEmpty()
-                    val left = (t.retryAt - System.currentTimeMillis()) / 1000
-                    var title = if (i == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, i)
-                    trackParts.getOrNull(i)?.let { (done, all) -> title += " · " + stringResource(Res.string.parts_done_of, done, all) }
-                    if (on.isNotEmpty()) title += " · " + pluralStringResource(Res.plurals.parts_connection_count, on.size, on.size)
-                    StreamRow(
-                        label = title,
-                        fraction = if (len > 0) s.downloaded.toFloat() / len else -1f,
-                        status = when {
-                            t.state == ThreadState.DONE -> stringResource(Res.string.thread_done)
-                            held && left > 0 -> stringResource(Res.string.parts_server_wait_for, durationText(left))
-                            held -> stringResource(Res.string.parts_server_wait)
-                            else -> speedText(on.sumOf { it.speed })
-                        },
-                        statusColor = when {
-                            t.state == ThreadState.DONE -> colors.onSurfaceVariant
-                            held -> colors.error
-                            else -> colors.primary
-                        },
-                        bytes = if (len > 0) Format.bytes(s.downloaded) + " / " + Format.bytes(len) else Format.bytes(s.downloaded),
-                    )
-                }
-                Text(stringResource(Res.string.parts_connections), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-            }
-            sorted.forEach { (i, c) ->
-                val busy = c.state != ThreadState.IDLE
-                var title = "#${i + 1}"
-                if (busy && tracks.size > 1) {
-                    title += " · " + if (c.track == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, c.track)
-                }
-                if (busy) title += " · " + stringResource(Res.string.parts_segment, c.segment)
-                val (state, color) = when (c.state) {
-                    ThreadState.RECEIVING -> speedText(c.speed) to colors.primary
-                    ThreadState.IDLE -> stringResource(Res.string.parts_waiting_for_segment) to colors.onSurfaceVariant
-                    else -> stringResource(Res.string.thread_connecting) to colors.tertiary
-                }
-                val downloaded = if (c.parts > 0) " · " + pluralStringResource(Res.plurals.parts_downloaded, c.parts, c.parts) else ""
-                StreamRow(
-                    label = title,
-                    fraction = when {
-                        !busy -> 0f
-                        c.expected > 0 -> c.received.toFloat() / c.expected
-                        else -> -1f
-                    },
-                    status = state + downloaded,
-                    statusColor = color,
-                    bytes = when {
-                        c.received <= 0 -> ""
-                        c.expected > 0 -> Format.bytes(c.received) + " / " + Format.bytes(c.expected)
-                        else -> Format.bytes(c.received)
-                    },
-                    showPercent = busy,
-                )
-            }
+    CardTitle(
+        stringResource(Res.string.parts_connections), stringResource(Res.string.working_of, receiving, connections.size),
+        button = if (connections.size > 1) ({ PartSortButton(sort, reversed) { by, turned -> sort = by; reversed = turned } }) else null,
+    )
+    sorted.forEachIndexed { row, (i, c) ->
+        val busy = c.state != ThreadState.IDLE
+        val track = when {
+            !busy || !severalTracks -> null
+            c.track == 0 -> stringResource(Res.string.stream_video)
+            else -> stringResource(Res.string.stream_audio, c.track)
         }
-    }
-}
-
-@Composable
-private fun StreamRow(label: String, fraction: Float, status: String, statusColor: Color, bytes: String, showPercent: Boolean = true) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (showPercent) {
-                Text(if (fraction >= 0f) stringResource(Res.string.percent, (fraction * 100).toInt().coerceIn(0, 100)) else "—", style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        if (fraction >= 0f) {
-            androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-        } else {
-            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        Row {
-            Text(status, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (bytes.isNotEmpty()) Text(bytes, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
+        if (row > 0) RowDivider()
+        PartRow(
+            stringResource(Res.string.connection_number, i + 1),
+            when (c.state) {
+                ThreadState.RECEIVING -> speedText(c.speed)
+                ThreadState.IDLE -> stringResource(Res.string.parts_waiting_for_segment)
+                else -> stringResource(Res.string.thread_connecting)
+            },
+            fraction = when {
+                !busy -> 0f
+                c.expected > 0 -> c.received.toFloat() / c.expected
+                else -> -1f
+            },
+            left = listOfNotNull(
+                track,
+                if (busy) stringResource(Res.string.parts_segment, c.segment) else null,
+                if (c.parts > 0) pluralStringResource(Res.plurals.parts_downloaded, c.parts, c.parts) else null,
+            ).joinToString(" · "),
+            right = when {
+                c.received <= 0 -> null
+                c.expected > 0 -> Format.bytes(c.received) + " / " + Format.bytes(c.expected)
+                else -> Format.bytes(c.received)
+            },
+            valueColor = when (c.state) {
+                ThreadState.RECEIVING -> colors.onSurface
+                ThreadState.IDLE -> colors.onSurfaceVariant
+                else -> colors.tertiary
+            },
+        )
     }
 }
 
@@ -1058,33 +1040,50 @@ private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier:
     }
 }
 
+/** The servers a file comes from: while it runs with what each gives, otherwise only those known. */
 @Composable
-private fun onConnection(worker: Int, text: String): String =
-    if (worker >= 0) stringResource(Res.string.part_on_connection, worker + 1, text) else text
+private fun SourcesPage(item: DownloadItem, live: LiveStats?, side: Dp, onEdit: () -> Unit) = TabColumn(side) {
+    val running = live?.sources.orEmpty().withIndex().filterNot { it.value.removed }
+    val known = listOf(item.finalUrl ?: item.url) + item.mirrors
+    val count = if (running.isEmpty()) known.size else running.size
+    DetailCard {
+        CardTitle(stringResource(Res.string.parts_sources), pluralStringResource(Res.plurals.sources_count, count, count))
+        running.forEachIndexed { row, (i, source) ->
+            if (row > 0) RowDivider()
+            SourceRow(source, main = i == 0)
+        }
+        if (running.isEmpty()) known.forEachIndexed { i, url ->
+            if (i > 0) RowDivider()
+            PartRow(hostOf(url), stringResource(if (i == 0) Res.string.source_main else Res.string.source_mirror), valueColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (item.status != DownloadStatus.COMPLETED) FilledTonalButton(onEdit, Modifier.padding(top = 8.dp)) {
+            Text(stringResource(Res.string.sources_edit))
+        }
+    }
+}
+
+fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore('?').substringAfterLast('@').ifEmpty { url }
 
 @Composable
-private fun SourceRow(s: FileSource) {
+private fun SourceRow(s: FileSource, main: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val receiving = s.connections > 0
-    val state = when {
-        s.unused -> stringResource(Res.string.source_unused)
-        receiving -> speedText(s.speed) + " · " + pluralStringResource(Res.plurals.parts_connection_count, s.connections, s.connections)
-        else -> stringResource(Res.string.source_waiting)
-    }
-    Column(Modifier.padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                s.name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (s.unused) colors.onSurfaceVariant else colors.onSurface,
-            )
-            Text(Format.bytes(s.downloaded), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
-        }
-        Text(
-            if (s.limit > 0) state + " · " + stringResource(Res.string.source_limit, s.limit) else state,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (s.unused) colors.error else if (receiving) colors.primary else colors.onSurfaceVariant,
-        )
-        s.error?.takeIf { s.unused }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+    PartRow(
+        s.name,
+        when {
+            s.unused -> stringResource(Res.string.source_unused)
+            s.connections > 0 -> speedText(s.speed)
+            else -> stringResource(Res.string.source_waiting)
+        },
+        left = listOfNotNull(
+            if (s.connections > 0 && !s.unused) pluralStringResource(Res.plurals.parts_connection_count, s.connections, s.connections) else null,
+            if (s.limit > 0) stringResource(Res.string.source_limit, s.limit) else null,
+            stringResource(if (main) Res.string.source_main else Res.string.source_mirror),
+        ).joinToString(" · "),
+        right = Format.bytes(s.downloaded),
+        valueColor = if (s.unused) colors.error else if (s.connections > 0) colors.onSurface else colors.onSurfaceVariant,
+    )
+    s.error?.takeIf { s.unused }?.let {
+        Text(it, Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 
@@ -1093,9 +1092,9 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean, source: Stri
     val colors = MaterialTheme.colorScheme
     val s = t.segment
     val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else -1L
-    val (stateText, stateColor) = when (t.state) {
-        ThreadState.RECEIVING -> onConnection(t.worker, speedText(t.speed)) to colors.primary
-        ThreadState.CONNECTING -> onConnection(t.worker, stringResource(Res.string.thread_connecting)) to colors.tertiary
+    val (state, color) = when (t.state) {
+        ThreadState.RECEIVING -> speedText(t.speed) to colors.onSurface
+        ThreadState.CONNECTING -> stringResource(Res.string.thread_connecting) to colors.tertiary
         ThreadState.REFUSED -> {
             val left = (t.retryAt - System.currentTimeMillis()) / 1000
             (if (left > 0) stringResource(Res.string.thread_refused_wait, durationText(left)) else stringResource(Res.string.thread_refused)) to colors.error
@@ -1109,47 +1108,27 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean, source: Stri
         ) to colors.onSurfaceVariant
         ThreadState.DONE -> stringResource(Res.string.thread_done) to colors.onSurfaceVariant
     }
-    val dim = t.state != ThreadState.RECEIVING && t.state != ThreadState.CONNECTING
-    Column(Modifier.padding(vertical = 6.dp)) {
-        source?.let {
-            Text(
-                it, Modifier.padding(start = 36.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "#${index + 1}", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium,
-                color = if (dim) colors.onSurfaceVariant else colors.onSurface,
-            )
-            if (len > 0) {
-                SegmentMap(listOf(s.copy(start = 0, end = len - 1, position = s.downloaded)), len, Modifier.weight(1f).height(8.dp), done = t.state == ThreadState.DONE)
-            } else {
-                androidx.compose.material3.LinearProgressIndicator(Modifier.weight(1f))
-            }
-            Text(
-                if (len > 0) stringResource(Res.string.percent, (s.downloaded * 100 / len).coerceIn(0, 100)) else "—",
-                Modifier.width(48.dp).padding(start = 8.dp),
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-        val bytes = when {
+    val waits = running && (t.state == ThreadState.REFUSED || t.state == ThreadState.IDLE)
+    val part = stringResource(Res.string.part_number, index + 1)
+    val connected = t.worker >= 0 && (t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING)
+    PartRow(
+        if (connected) stringResource(Res.string.connection_number, t.worker + 1) else part,
+        // What a waiting part waits for takes more room than there is beside the name.
+        if (waits) "" else state,
+        fraction = if (len > 0) s.downloaded.toFloat() / len else if (running) -1f else 0f,
+        left = listOfNotNull(
+            state.takeIf { waits },
+            if (len > 0) stringResource(Res.string.percent, (s.downloaded * 100 / len).coerceIn(0, 100)) else null,
+            part.takeIf { connected },
+            source,
+        ).joinToString(" · "),
+        right = when {
             t.state == ThreadState.DONE && len > 0 -> Format.bytes(len)
             s.downloaded > 0 -> Format.bytes(s.downloaded) + (if (len > 0) " / " + Format.bytes(len) else "")
             else -> null
-        }
-        if (t.state == ThreadState.RECEIVING) {
-            Row(Modifier.padding(start = 36.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stateText, style = MaterialTheme.typography.labelMedium, color = stateColor, modifier = Modifier.weight(1f))
-                bytes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1) }
-            }
-        } else {
-            Text(stateText, Modifier.padding(start = 36.dp, top = 2.dp), style = MaterialTheme.typography.labelMedium, color = stateColor)
-            bytes?.let {
-                Text(it, Modifier.padding(start = 36.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
-            }
-        }
-    }
+        },
+        valueColor = color, leftColor = if (waits) color else colors.onSurfaceVariant,
+    )
 }
 
 /** Explains the error in plain words, together with the server's own response. */
@@ -1166,7 +1145,7 @@ internal fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Un
         else -> null
     }
     val colors = MaterialTheme.colorScheme
-    Card(colors = CardDefaults.cardColors(containerColor = if (retrying) colors.tertiaryContainer else colors.errorContainer)) {
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = if (retrying) colors.tertiaryContainer else colors.errorContainer)) {
         val onColor = if (retrying) colors.onTertiaryContainer else colors.onErrorContainer
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
