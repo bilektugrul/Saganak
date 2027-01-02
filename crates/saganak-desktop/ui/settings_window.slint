@@ -7,6 +7,7 @@ import { DeviceDialog, DevicesState, DeviceStage } from "devices.slint";
 import { LanguageDialog, LanguageState } from "language_picker.slint";
 import { ExtensionOffer, ExtensionState } from "extension_offer.slint";
 import { FirewallDialog } from "firewall.slint";
+import { ImportDialogs, ImportState } from "import.slint";
 
 /// The settings, with the dialogs that belong to them.
 export component SettingsWindow inherits Window {
@@ -22,7 +23,7 @@ export component SettingsWindow inherits Window {
     changed devices-shown => { root.devices-shown-changed(root.devices-shown); }
     out property <bool> boxed: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats || SettingsState.confirm-places
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
-        || DevicesState.stage != DeviceStage.none || LanguageState.open || ExtensionState.open || root.firewall-ask;
+        || DevicesState.stage != DeviceStage.none || LanguageState.open || ExtensionState.open || root.firewall-ask || ImportState.confirm-undo;
     out property <length> first-width: 1000px;
     out property <length> first-height: 720px;
     out property <length> least-width: 680px;
@@ -56,6 +57,7 @@ export component SettingsWindow inherits Window {
         SettingsState.editing-rule = false;
         LanguageState.open = false;
         ExtensionState.open = false;
+        ImportState.confirm-undo = false;
         root.firewall-ask = false;
         MenuKeys.left += 1;
     }
@@ -77,6 +79,7 @@ export component SettingsWindow inherits Window {
         if root.ready: SettingsPane { leave-search => { frame.focus(); } }
     }
     SettingsDialogs { }
+    ImportDialogs { }
     if DevicesState.stage != DeviceStage.none: DeviceDialog { }
     if LanguageState.open: LanguageDialog { }
     if ExtensionState.open: ExtensionOffer { }

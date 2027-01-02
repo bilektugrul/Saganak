@@ -1,0 +1,53 @@
+import { Text } from "locale.slint";
+import { Theme, Type } from "theme.slint";
+import { DialogBox } from "components.slint";
+
+export struct ImportSource {
+    name: string,
+    detail: string,
+    running: bool,
+    // It was read, so it can be opened.
+    ready: bool,
+    wrong: bool,
+}
+
+/// Importing from other apps: the page in the settings and the window for it each have a copy.
+export global ImportState {
+    in property <[ImportSource]> sources;
+    in property <bool> looking;
+    /// What came of a folder or file picked by hand.
+    in property <string> message;
+    /// The last import; empty when there was none.
+    in property <string> last;
+    in property <bool> last-broken;
+    in property <bool> can-undo;
+    in property <bool> undoing;
+    in property <string> undone;
+    in-out property <bool> confirm-undo;
+    callback open(int);
+    callback pick-folder();
+    callback pick-file();
+    callback save-report();
+    callback undo();
+}
+
+/// The question before an import is taken back.
+export component ImportDialogs inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    if ImportState.confirm-undo: DialogBox {
+        cancel => { ImportState.confirm-undo = false; }
+        title: @tr("Undo the last import?");
+        confirm-text: @tr("Undo import");
+        accept => {
+            ImportState.confirm-undo = false;
+            ImportState.undo();
+        }
+        Text {
+            text: @tr("Downloads that haven't started here leave the list, and settings go back unless you changed them since. No file is deleted.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body;
+            wrap: word-wrap;
+        }
+    }
+}

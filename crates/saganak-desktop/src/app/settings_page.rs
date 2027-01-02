@@ -99,29 +99,30 @@ pub(crate) mod cat {
     pub const REGIONAL: i32 = 2;
     pub const NOTIFICATIONS: i32 = 3;
     pub const UPDATES: i32 = 4;
-    pub const DOWNLOADS: i32 = 5;
-    pub const QUEUES: i32 = 6;
-    pub const SPEED: i32 = 7;
-    pub const FILES: i32 = 8;
-    pub const DELETING: i32 = 9;
-    pub const STREAMS: i32 = 10;
-    pub const TORRENTS: i32 = 11;
-    pub const VIDEO: i32 = 12;
-    pub const YTDLP: i32 = 13;
-    pub const CONNECTION: i32 = 14;
-    pub const BITTORRENT: i32 = 15;
-    pub const PROXY: i32 = 16;
-    pub const DNS: i32 = 17;
+    pub const IMPORT: i32 = 5;
+    pub const DOWNLOADS: i32 = 6;
+    pub const QUEUES: i32 = 7;
+    pub const SPEED: i32 = 8;
+    pub const FILES: i32 = 9;
+    pub const DELETING: i32 = 10;
+    pub const STREAMS: i32 = 11;
+    pub const TORRENTS: i32 = 12;
+    pub const VIDEO: i32 = 13;
+    pub const YTDLP: i32 = 14;
+    pub const CONNECTION: i32 = 15;
+    pub const BITTORRENT: i32 = 16;
+    pub const PROXY: i32 = 17;
+    pub const DNS: i32 = 18;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SITE_RULES: i32 = 18;
+    pub const SITE_RULES: i32 = 19;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SERVERS: i32 = 19;
-    pub const BROWSER: i32 = 20;
-    pub const REMOTE: i32 = 21;
+    pub const SERVERS: i32 = 20;
+    pub const BROWSER: i32 = 21;
+    pub const REMOTE: i32 = 22;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ABOUT: i32 = 22;
+    pub const ABOUT: i32 = 23;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const COUNT: usize = 23;
+    pub const COUNT: usize = 24;
 }
 
 /// The settings of one category back at their defaults.
@@ -692,6 +693,9 @@ impl Presenter {
         self.renew_system_facts();
         if category == cat::QUEUES {
             self.show_settings();
+        }
+        if category == cat::IMPORT {
+            self.import_look();
         }
         if category == cat::BROWSER {
             self.refresh_extension_rows();

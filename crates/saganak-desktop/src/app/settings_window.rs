@@ -10,7 +10,9 @@ use super::own_window::{Follows, Landing, keep, let_go, own};
 use super::settings_page::cat;
 use super::{Presenter, later};
 use crate::window_state;
-use crate::{DeviceStage, DevicesState, ExtensionState, LanguageState, SettingsJump, SettingsState, SettingsWindow};
+use crate::{
+    DeviceStage, DevicesState, ExtensionState, ImportState, LanguageState, SettingsJump, SettingsState, SettingsWindow,
+};
 
 macro_rules! copy_all {
     ($from:ident, $to:ident, $($get:ident $set:ident),* $(,)?) => {
@@ -150,6 +152,7 @@ impl Presenter {
     fn close_settings(&self) {
         let Some(w) = self.settings_window() else { return };
         self.rest_settings();
+        super::import_page::forget();
         if let Some(main) = self.window() {
             carry(&SettingsState::get(&w), &SettingsState::get(&main));
         }
@@ -169,6 +172,7 @@ impl Presenter {
         Self::connect_settings_tools(&SettingsState::get(w), on);
         Self::connect_devices(&DevicesState::get(w), on);
         Self::connect_languages(&LanguageState::get(w), on);
+        Self::connect_import(&ImportState::get(w), on);
         Self::connect_extension(&ExtensionState::get(w), on);
         w.on_devices_shown_changed(|shown| super::with_presenter(|p| p.devices_page(shown)));
         w.on_window_key(|action| super::with_presenter(|p| p.window_key(&action)));

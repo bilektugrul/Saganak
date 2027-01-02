@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use saganak_domain::import::Unsupported;
 use saganak_i18n::texts;
 
-use super::{ImportReport, LastImport, Outcome, Why};
+use super::{App, ImportReport, LastImport, Outcome, ReadError, Why};
 use crate::DownloadService;
 
 impl Outcome {
@@ -36,6 +36,17 @@ impl Why {
             Self::NotSaved => "import_why_not_saved",
         };
         texts().get(key, &[])
+    }
+}
+
+/// Why an app's data couldn't be read, in the app's language.
+pub fn read_error_text(error: &ReadError, app: App) -> String {
+    match error {
+        ReadError::Io(e) => e.to_string(),
+        ReadError::Damaged(file) => texts().get("import_err_damaged", &[file]),
+        ReadError::TooNew(_) => texts().get("import_err_too_new", &[&app.label()]),
+        ReadError::TooLarge(file) => texts().get("import_err_too_large", &[file]),
+        ReadError::Stopped => texts().get("import_err_stopped", &[]),
     }
 }
 

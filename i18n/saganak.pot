@@ -3463,6 +3463,21 @@ msgctxt "desktop:OwnRule"
 msgid "Follow the rule in settings"
 msgstr ""
 
+#: crates/saganak-desktop/ui/import.slint
+msgctxt "desktop:ImportDialogs"
+msgid "Undo the last import?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import.slint
+msgctxt "desktop:ImportDialogs"
+msgid "Undo import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import.slint
+msgctxt "desktop:ImportDialogs"
+msgid "Downloads that haven't started here leave the list, and settings go back unless you changed them since. No file is deleted."
+msgstr ""
+
 #: crates/saganak-desktop/ui/install_parts.slint
 msgctxt "desktop:InstallProgress"
 msgid "Checking the disk space"
@@ -4526,6 +4541,36 @@ msgid "Release channel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Apps on this computer"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Brings over downloads, torrents and settings. The other app's data is only read."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Somewhere else"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "A portable copy, another profile, or a file you exported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Last import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Takes out what it added, as long as it hasn't started here"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Downloads"
 msgid "Simultaneous downloads"
 msgstr ""
@@ -5518,6 +5563,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
 msgid "Import backup…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Coming from another app?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Bring over your downloads, torrents and settings"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6861,6 +6916,51 @@ msgid "Check now"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Looking for other apps…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "No app Sağanak can import from was found"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Open now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Import…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Choose folder…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Choose file…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "The last import wasn't finished. Import again to bring the rest."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Save report…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Undo import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Browser"
 msgid "The Sağanak extension sends downloads, videos and links from the browser to the app."
 msgstr ""
@@ -6938,6 +7038,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
 msgid "Updates"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsPane"
+msgid "Import"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -11561,6 +11666,67 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_report_unsupported"
 msgid "Can't be imported"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_damaged"
+msgid "{ $a1 } is damaged and can't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_too_new"
+msgid "This comes from a newer version of { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_too_large"
+msgid "{ $a1 } is too large to be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_stopped"
+msgid "Reading was stopped"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_unknown"
+msgid "This isn't the data of an app Sağanak knows"
+msgstr ""
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_count_torrents"
+msgid "{ $a1 } torrent"
+msgid_plural "{ $a1 } torrents"
+msgstr[0] ""
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_count_downloads"
+msgid "{ $a1 } download"
+msgid_plural "{ $a1 } downloads"
+msgstr[0] ""
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_count_settings"
+msgid "{ $a1 } setting"
+msgid_plural "{ $a1 } settings"
+msgstr[0] ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_files"
+msgid "Files"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_undone"
+msgid "Import undone · { $a1 } removed"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_undone_kept"
+msgid "{ $a1 } stayed in the list, since they have started here"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

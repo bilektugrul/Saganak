@@ -36,6 +36,7 @@ import { SettingsWindow } from "settings_window.slint";
 import { LogsWindow } from "logs_window.slint";
 import { RequestsWindow } from "requests_window.slint";
 import { StatsWindow } from "stats_window.slint";
+import { ImportState, ImportSource } from "import.slint";
 import { UpdateWindow, UpdateState, NoteLine } from "update_window.slint";
 import { InstallPage, InstallStep, UninstallWindow } from "uninstall_window.slint";
 import { FirewallDialog } from "firewall.slint";
@@ -45,7 +46,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { AddWindow, LogsWindow, RequestsWindow, SettingsWindow, ShareWindow, StatsWindow, InstallPage, InstallStep, UninstallWindow, UpdateWindow, UpdateState, NoteLine, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, SendFilesState, SendFileRow, SendDeviceRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, ColumnWidths, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, FactCell, SendState, SendFile, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, RuleColumn, RuleCell, RuleRow, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
+export { ImportState, ImportSource, AddWindow, LogsWindow, RequestsWindow, SettingsWindow, ShareWindow, StatsWindow, InstallPage, InstallStep, UninstallWindow, UpdateWindow, UpdateState, NoteLine, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, SendFilesState, SendFileRow, SendDeviceRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, ColumnWidths, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, FactCell, SendState, SendFile, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, RuleColumn, RuleCell, RuleRow, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";

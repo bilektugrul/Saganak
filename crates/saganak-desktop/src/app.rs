@@ -38,6 +38,7 @@ mod diagnose;
 mod extension_offer;
 mod external_ip;
 pub mod facts;
+pub mod import_page;
 mod language;
 pub mod network_rules;
 pub mod own_window;
@@ -1932,6 +1933,11 @@ impl Presenter {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);
             }
         });
+    }
+
+    fn connect_import(im: &crate::ImportState<'_>, on: &On) {
+        bind!(im, on, on_save_report, |p| p.import_save_report());
+        bind!(im, on, on_undo, |p| p.import_undo());
     }
 
     fn connect_stats(ss: &crate::StatsState<'_>, on: &On) {

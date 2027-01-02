@@ -506,6 +506,26 @@ import_report_left_out = Left out
 import_report_private = From a private window
 import_report_damaged = Couldn't be read
 import_report_unsupported = Can't be imported
+import_err_damaged = { $a1 } is damaged and can't be read
+import_err_too_new = This comes from a newer version of { $a1 }
+import_err_too_large = { $a1 } is too large to be read
+import_err_stopped = Reading was stopped
+import_err_unknown = This isn't the data of an app Sağanak knows
+import_count_torrents = { $a1 ->
+    [one] { $a1 } torrent
+   *[other] { $a1 } torrents
+}
+import_count_downloads = { $a1 ->
+    [one] { $a1 } download
+   *[other] { $a1 } downloads
+}
+import_count_settings = { $a1 ->
+    [one] { $a1 } setting
+   *[other] { $a1 } settings
+}
+import_files = Files
+import_undone = Import undone · { $a1 } removed
+import_undone_kept = { $a1 } stayed in the list, since they have started here
 import_close_first = Close { $a1 } first
 import_name_taken = A file named { $a1 } is already there
 import_file_larger = { $a1 } is larger than the torrent's file, so it stays as it is

@@ -29,7 +29,7 @@ pub(crate) use self::plan::Ready;
 #[cfg(feature = "torrent")]
 pub(crate) use self::plan::{Planned, Seen, ticked};
 pub use self::settings::SettingChange;
-pub use self::texts::unsupported_text;
+pub use self::texts::{read_error_text, unsupported_text};
 pub use self::undo::UndoReport;
 use crate::DownloadService;
 

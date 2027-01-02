@@ -7,6 +7,7 @@ import { ListView, ScrollView } from "std-widgets.slint";
 import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 import { LanguageState } from "language_picker.slint";
+import { ImportState } from "import.slint";
 import { Fold, LabelColumn, FormRow, NumberField, NumberLine } from "form.slint";
 import { TableColumn, PlainHeader, TableRow, Cell } from "table.slint";
 import { NetworkTable, RuleColumn, RuleRow } from "network_rules.slint";
@@ -750,24 +751,25 @@ export global Cat {
     out property <int> regional: 2;
     out property <int> notifications: 3;
     out property <int> updates: 4;
-    out property <int> downloads: 5;
-    out property <int> queues: 6;
-    out property <int> speed: 7;
-    out property <int> files: 8;
-    out property <int> deleting: 9;
-    out property <int> streams: 10;
-    out property <int> torrents: 11;
-    out property <int> video: 12;
-    out property <int> ytdlp: 13;
-    out property <int> connection: 14;
-    out property <int> bittorrent: 15;
-    out property <int> proxy: 16;
-    out property <int> dns: 17;
-    out property <int> site-rules: 18;
-    out property <int> servers: 19;
-    out property <int> browser: 20;
-    out property <int> remote: 21;
-    out property <int> about: 22;
+    out property <int> import: 5;
+    out property <int> downloads: 6;
+    out property <int> queues: 7;
+    out property <int> speed: 8;
+    out property <int> files: 9;
+    out property <int> deleting: 10;
+    out property <int> streams: 11;
+    out property <int> torrents: 12;
+    out property <int> video: 13;
+    out property <int> ytdlp: 14;
+    out property <int> connection: 15;
+    out property <int> bittorrent: 16;
+    out property <int> proxy: 17;
+    out property <int> dns: 18;
+    out property <int> site-rules: 19;
+    out property <int> servers: 20;
+    out property <int> browser: 21;
+    out property <int> remote: 22;
+    out property <int> about: 23;
 }
 
 export global SettingsIndex {
@@ -792,6 +794,9 @@ export global SettingsIndex {
         { category: Cat.notifications, anchor: "notifications-notification-per-download", reveal: "", title: @tr("Notifications" => "Notification per download"), description: @tr("Notifications" => "Show a notification when each download finishes or fails"), keywords: "notification bildirim" },
         { category: Cat.updates, anchor: "updates-check-at-start", reveal: "", title: @tr("Updates" => "Check for updates at start"), description: @tr("Updates" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
         { category: Cat.updates, anchor: "updates-release-channel", reveal: "", title: @tr("Updates" => "Release channel"), description: "", keywords: "release channel update latest build beta kanal sürüm derleme güncelleme" },
+        { category: Cat.import, anchor: "import-apps", reveal: "", title: @tr("Import" => "Apps on this computer"), description: @tr("Import" => "Brings over downloads, torrents and settings. The other app's data is only read."), keywords: "import içe aktar içeri aktar taşı geçiş qbittorrent idm mdm flud transmission utorrent ef2" },
+        { category: Cat.import, anchor: "import-by-hand", reveal: "", title: @tr("Import" => "Somewhere else"), description: @tr("Import" => "A portable copy, another profile, or a file you exported"), keywords: "import içe aktar içeri aktar taşı geçiş qbittorrent idm mdm flud transmission utorrent ef2" },
+        { category: Cat.import, anchor: "import-last", reveal: "", title: @tr("Import" => "Last import"), description: @tr("Import" => "Takes out what it added, as long as it hasn't started here"), keywords: "import içe aktar içeri aktar taşı geçiş qbittorrent idm mdm flud transmission utorrent ef2" },
         { category: Cat.downloads, anchor: "downloads-simultaneous-downloads", reveal: "", title: @tr("Downloads" => "Simultaneous downloads"), description: @tr("Downloads" => "How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit."), keywords: "simultaneous concurrent eşzamanlı aynı anda main queue ana kuyruk" },
         { category: Cat.downloads, anchor: "downloads-automatic-retries", reveal: "", title: @tr("Downloads" => "Automatic retries"), description: @tr("Downloads" => "A download that fails for a passing reason (the network, a busy server) starts again this many times"), keywords: "retry retries yeniden dene tekrar" },
         { category: Cat.downloads, anchor: "downloads-restart-non-resumable-downloads", reveal: "", title: @tr("Downloads" => "Restart non-resumable downloads"), description: @tr("Downloads" => "Start over automatically if the connection drops"), keywords: "restart resume devam yeniden başlat" },
@@ -1030,6 +1035,16 @@ component General inherits VerticalLayout {
                 color: Theme.on-surface-variant;
                 font-size: Type.body;
                 wrap: word-wrap;
+            }
+        }
+        LinkRow {
+            icon: Icons.input;
+            title: @tr("Coming from another app?");
+            description: @tr("Bring over your downloads, torrents and settings");
+            outward: false;
+            clicked => {
+                SettingsState.category = Cat.import;
+                SettingsState.category-opened(Cat.import);
             }
         }
     }
@@ -3251,6 +3266,96 @@ component Updates inherits VerticalLayout {
     }
 }
 
+component Import inherits VerticalLayout {
+    spacing: 16px;
+    Group {
+        anchor: "import-apps";
+        title: @tr("Apps on this computer");
+        description: @tr("Brings over downloads, torrents and settings. The other app's data is only read.");
+        if ImportState.sources.length == 0: PlainRow {
+            Text {
+                text: ImportState.looking ? @tr("Looking for other apps…") : @tr("No app Sağanak can import from was found");
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+                accessible-live-region: AccessibleLiveness.polite;
+            }
+        }
+        for source[i] in ImportState.sources: SettingRow {
+            title: source.name;
+            description: source.detail;
+            wrong: source.wrong;
+            if source.running: Text {
+                text: @tr("Open now");
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                vertical-alignment: center;
+            }
+            if !source.ready && !source.wrong: Spinner { size: 18px; }
+            Button {
+                kind: ButtonKind.outlined;
+                text: @tr("Import…");
+                enabled: source.ready;
+                accessible-label: source.name + ": " + self.text;
+                clicked => { ImportState.open(i); }
+            }
+        }
+    }
+    Group {
+        anchor: "import-by-hand";
+        title: @tr("Somewhere else");
+        description: @tr("A portable copy, another profile, or a file you exported");
+        PlainRow {
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button { kind: ButtonKind.outlined; text: @tr("Choose folder…"); clicked => { ImportState.pick-folder(); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Choose file…"); clicked => { ImportState.pick-file(); } }
+            }
+        }
+        if ImportState.message != "": PlainRow {
+            Text {
+                text: ImportState.message;
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+                accessible-live-region: AccessibleLiveness.polite;
+            }
+        }
+    }
+    if ImportState.last != "" || ImportState.undone != "": Group {
+        anchor: "import-last";
+        title: @tr("Last import");
+        description: @tr("Takes out what it added, as long as it hasn't started here");
+        PlainRow {
+            Text {
+                text: ImportState.last != "" ? ImportState.last : ImportState.undone;
+                color: Theme.on-surface;
+                font-size: Type.body;
+                wrap: word-wrap;
+                accessible-live-region: AccessibleLiveness.polite;
+            }
+            if ImportState.last-broken: Text {
+                text: @tr("The last import wasn't finished. Import again to bring the rest.");
+                color: Theme.on-surface-variant;
+                font-size: Type.small;
+                wrap: word-wrap;
+            }
+            if ImportState.last != "": HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button { kind: ButtonKind.outlined; text: @tr("Save report…"); clicked => { ImportState.save-report(); } }
+                Button {
+                    kind: ButtonKind.outlined;
+                    text: @tr("Undo import");
+                    enabled: ImportState.can-undo && !ImportState.undoing;
+                    clicked => { ImportState.confirm-undo = true; }
+                }
+            }
+        }
+    }
+}
+
 component Browser inherits VerticalLayout {
     spacing: 16px;
     Text {
@@ -3455,6 +3560,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.regional) { return @tr("Regional"); }
         if (i == Cat.notifications) { return @tr("Notifications"); }
         if (i == Cat.updates) { return @tr("Updates"); }
+        if (i == Cat.import) { return @tr("Import"); }
         if (i == Cat.downloads) { return @tr("Downloads"); }
         if (i == Cat.queues) { return @tr("Queues"); }
         if (i == Cat.speed) { return @tr("Speed and Connections"); }
@@ -3474,9 +3580,9 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.remote) { return @tr("Remote Control"); }
         return @tr("About");
     }
-    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19), root.title(20), root.title(21), root.title(22)];
+    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19), root.title(20), root.title(21), root.title(22), root.title(23)];
     pure function section(i: int) -> string {
-        if (i <= Cat.updates) { return @tr("App"); }
+        if (i <= Cat.import) { return @tr("App"); }
         if (i <= Cat.torrents) { return @tr("Downloading"); }
         if (i <= Cat.ytdlp) { return @tr("Video"); }
         if (i <= Cat.servers) { return @tr("Network"); }
@@ -3492,6 +3598,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.regional) { return Icons.translate-o; }
         if (i == Cat.notifications) { return Icons.notifications-o; }
         if (i == Cat.updates) { return Icons.update-o; }
+        if (i == Cat.import) { return Icons.input; }
         if (i == Cat.downloads) { return Icons.download-o; }
         if (i == Cat.queues) { return Icons.format-list-numbered; }
         if (i == Cat.speed) { return Icons.speed-o; }
@@ -3513,7 +3620,7 @@ export component SettingsPane inherits Rectangle {
     }
     // The categories whose settings "Reset to defaults" puts back; the others are lists or information.
     pure function resettable(i: int) -> bool {
-        return i != Cat.queues && i != Cat.site-rules && i != Cat.servers && i != Cat.about;
+        return i != Cat.import && i != Cat.queues && i != Cat.site-rules && i != Cat.servers && i != Cat.about;
     }
     // The categories come after the page in the tree, so Tab goes from the search through the page's settings to them.
     search-box := SearchField {
@@ -3574,6 +3681,7 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.regional: Regional { }
                     if SettingsState.category == Cat.notifications: Notifications { }
                     if SettingsState.category == Cat.updates: Updates { }
+                    if SettingsState.category == Cat.import: Import { }
                     if SettingsState.category == Cat.downloads: Downloads { }
                     if SettingsState.category == Cat.queues: Queues { }
                     if SettingsState.category == Cat.speed: Speed { }
@@ -3674,7 +3782,7 @@ export component SettingsPane inherits Rectangle {
                 padding-bottom: 12px;
                 spacing: 2px;
                 for section in [
-                    { title: @tr("App"), from: Cat.general, to: Cat.updates },
+                    { title: @tr("App"), from: Cat.general, to: Cat.import },
                     { title: @tr("Downloading"), from: Cat.downloads, to: Cat.torrents },
                     { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
                     { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
