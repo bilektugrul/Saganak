@@ -1,29 +1,16 @@
 package dev.saganak.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.SendToMobile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -31,22 +18,13 @@ import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,10 +32,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.core.SendState
@@ -66,9 +43,11 @@ import dev.saganak.core.entryIdOf
 import dev.saganak.core.ffi.FfiSending
 import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiSentFile
+import dev.saganak.core.ffi.FfiShareFile
 import dev.saganak.core.sendReason
 import dev.saganak.core.sendState
 import dev.saganak.data.DownloadItem
+import dev.saganak.data.StorageKind
 import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -141,57 +120,82 @@ private fun ColumnScope.SendMenu(
     entry(Res.string.action_remove_from_list, Icons.Default.Delete, onRemove)
 }
 
+/** A file that was sent, as something that can be opened here; null for one that was only kept open for sending. */
+fun openable(file: FfiSentFile): DownloadItem? {
+    val document = file.place.startsWith("content://")
+    if (!document && !file.place.startsWith("/")) return null
+    return DownloadItem(
+        url = "", fileName = file.name, fileRef = file.place, storageKind = if (document) StorageKind.SAF else StorageKind.PATH,
+    )
+}
+
 /** How files sent to a device go, and each of them. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SendDetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     val all by vm.controller.sent.collectAsStateWithLifecycle()
     val sending by vm.controller.sending.collectAsStateWithLifecycle()
-    val sent = all.firstOrNull { it.id == id }
+    val sent = all.firstOrNull { it.id == id } ?: return NoDetails(onBack)
     val now = sending[id]
+    val state = sent.sendState(now)
     val files by produceState(emptyList<FfiSentFile>(), sent, now) { value = vm.controller.sentFiles(id) }
-    var menu by remember { mutableStateOf(false) }
+    val devices by vm.controller.devices.collectAsStateWithLifecycle()
+    val platform = LocalPlatformUi.current
+    val pick = platform.rememberSendPicker { vm.askWhereTo(it, sent.deviceId) }
+    val speeds = rememberSpeeds(state == SendState.RUNNING) { vm.controller.sending.value[id]?.speed?.toLong() ?: 0L }
+    val pager = rememberPagerState { SENT_TABS.size }
     var confirmRemove by remember { mutableStateOf(false) }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.detail_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
-                actions = {
-                    if (sent != null) Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
-                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.action_remove_from_list)) },
-                                leadingIcon = { Icon(Icons.Default.Delete, null) },
-                                onClick = { menu = false; confirmRemove = true },
-                            )
-                        }
-                    }
+    val toOpen = files.firstNotNullOfOrNull(::openable)
+    val title = offerTitle(sent.title, sent.offer?.files?.toInt() ?: 1)
+    val actions = sendActions(
+        state, pick = sent.offer?.pick == true, opens = toOpen != null, others = files.isNotEmpty() && devices.any { it.id != sent.deviceId },
+    )
+
+    fun act(action: DetailAction) {
+        val entry = listOf(entryIdOf(id))
+        when (action) {
+            DetailAction.PAUSE -> vm.pause(entry)
+            DetailAction.RESUME -> vm.resume(entry)
+            DetailAction.SEND_AGAIN -> vm.sendAgain(sent)
+            DetailAction.PICK_AGAIN -> pick()
+            DetailAction.STOP_SENDING -> vm.controller.stopSent(id)
+            DetailAction.OPEN -> toOpen?.let(platform::open)
+            DetailAction.SEND_ELSEWHERE -> vm.askWhereTo(
+                FilesToSend(files.map { FileToSend(it.name, it.size.toLong()) }) { device ->
+                    vm.controller.sendFiles(device, files.map { FfiShareFile(it.place, it.name, it.size) })
                 },
             )
-        },
-    ) { padding ->
-        if (sent == null) {
-            Text(stringResource(Res.string.detail_missing), Modifier.padding(padding).padding(24.dp))
-            return@Scaffold
+            else -> Unit
         }
-        val state = sent.sendState(now)
-        LazyColumn(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
-            item { SendHead(sent, state) }
-            if (state.hasProgress) item { SendProgress(sent, now) }
-            item { SendActions(vm, sent, state) }
-            item { SendFacts(sent, state) }
-            item {
-                Text(
-                    pluralStringResource(Res.plurals.files_count, files.size, files.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-                )
+    }
+
+    DetailPage(
+        SENT_TABS, pager, title,
+        topBar = {
+            DetailTopBar(
+                onBack, onShare = null, onDelete = { confirmRemove = true }, menu = actions.menu,
+                deleteLabel = Res.string.action_remove_from_list, onAction = ::act,
+            )
+        },
+        progress = { sendProgress(sent, state, now, files, speeds) },
+    ) { tab, side ->
+        if (tab == DetailTab.INFO) SendInfoPage(sent, side)
+        else StatusColumn(side) {
+            val failed = state.failed
+            DetailHead(Icons.AutoMirrored.Outlined.SendToMobile, title, "${stringResource(state.text)} · ${sent.device}", failed)
+            ProgressCard(sendProgress(sent, state, now, files, speeds))
+            sent.sendReason(state)?.let { NoticeCard(stringResource(state.text), stringResource(it), failed) }
+            ActionTiles(actions.tiles, onAction = ::act)
+            if (state.canStop) Text(
+                stringResource(Res.string.send_stay_on_wifi),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (files.isNotEmpty()) DetailCard {
+                CardTitle(stringResource(Res.string.torrent_tab_files), pluralStringResource(Res.plurals.files_count, files.size, files.size))
+                files.forEachIndexed { i, file ->
+                    if (i > 0) RowDivider()
+                    SendFileRow(file)
+                }
             }
-            items(files) { SendFileRow(it) }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
     if (confirmRemove) RemoveSentDialog(
@@ -204,94 +208,50 @@ fun SendDetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     )
 }
 
+private val SendState.failed: Boolean get() = this == SendState.FAILED || this == SendState.NOT_SAVED
+
 @Composable
-private fun SendHead(sent: FfiSent, state: SendState) {
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary, modifier = Modifier.size(42.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.SendToMobile, null, Modifier.size(22.dp)) }
-        }
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            SelectionContainer {
-                Text(offerTitle(sent.title, sent.offer?.files?.toInt() ?: 1), style = MaterialTheme.typography.titleMedium)
-            }
-            Text("${stringResource(state.text)} · ${sent.device}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            sent.sendReason(state)?.let {
-                val failed = state == SendState.FAILED || state == SendState.NOT_SAVED
-                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = if (failed) colors.error else colors.onSurfaceVariant)
-            }
-        }
-    }
+private fun sendProgress(sent: FfiSent, state: SendState, now: FfiSending?, files: List<FfiSentFile>, speeds: List<Long>): Progress {
+    val size = sent.offer?.size?.toLong() ?: 0L
+    val done = if (state == SendState.DONE) size else sent.doneOf(now)
+    val fraction = if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else if (state == SendState.DONE) 1f else 0f
+    val running = state == SendState.RUNNING
+    val speed = now?.takeIf { it.connected }?.speed?.toLong() ?: 0L
+    val arrived = stringResource(Res.string.torrent_tab_files) to "${files.count { it.state == "DONE" }} / ${files.size}"
+    return Progress(
+        stringResource(Res.string.percent, (fraction * 100).toInt()),
+        if (state == SendState.DONE) Format.bytes(size) else "${Format.bytes(done)} / ${Format.bytes(size)}",
+        fraction, fillTo(fraction),
+        if (!state.hasProgress) listOf(arrived)
+        else listOf(
+            stringResource(Res.string.detail_speed) to if (running) speedText(speed) else "—",
+            stringResource(Res.string.detail_eta) to if (speed > 0) durationText((size - done) / speed) else "—",
+            arrived,
+        ),
+        speed = if (running) speedText(speed) else null, history = speeds.takeIf { running }, failed = state.failed,
+    )
 }
 
 @Composable
-private fun SendProgress(sent: FfiSent, now: FfiSending?) {
-    val done = sent.doneOf(now)
-    val size = sent.offer?.size?.toLong() ?: 0
-    val speed = now?.takeIf { it.connected }?.speed?.toLong() ?: 0
-    Column(Modifier.padding(bottom = 12.dp)) {
-        LinearProgressIndicator(
-            progress = { if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else 0f },
-            modifier = Modifier.fillMaxWidth(),
-            drawStopIndicator = {},
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            val style = MaterialTheme.typography.bodySmall
-            Text("${Format.bytes(done)} / ${Format.bytes(size)}", style = style)
-            if (speed > 0) {
-                Text(speedText(speed), style = style)
-                Text(stringResource(Res.string.send_left, durationText((size - done) / speed)), style = style)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SendActions(vm: MainViewModel, sent: FfiSent, state: SendState) {
-    val pick = LocalPlatformUi.current.rememberSendPicker { vm.askWhereTo(it, sent.deviceId) }
-    val id = listOf(entryIdOf(sent.id))
+private fun SendInfoPage(sent: FfiSent, side: Dp) = TabColumn(side) {
+    val platform = LocalPlatformUi.current
 
     @Composable
-    fun main(text: StringResource, icon: ImageVector, action: () -> Unit) = Button(onClick = action) {
-        Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(text))
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        when {
-            state.canPause -> main(Res.string.action_pause, Icons.Default.Pause) { vm.pause(id) }
-            state == SendState.PAUSED -> main(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(id) }
-            state.canRepeat && sent.offer?.pick == true -> main(Res.string.sent_pick, Icons.Default.Refresh, pick)
-            state.canRepeat -> main(Res.string.sent_again, Icons.Default.Refresh) { vm.sendAgain(sent) }
-        }
-        if (state.canStop) OutlinedButton(onClick = { vm.controller.stopSent(sent.id) }) {
-            Icon(Icons.Default.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.sent_stop))
-        }
+    fun row(label: StringResource, value: String, copied: String = value) =
+        InfoRow(stringResource(label), value, inset = 0.dp) { platform.copy(copied) }
+    DetailCard {
+        CardTitle(stringResource(Res.string.torrent_tab_info))
+        row(Res.string.send_device, stringResource(Res.string.send_device_local, sent.device), sent.device)
+        sent.offer?.let { row(Res.string.info_size, Format.bytes(it.size.toLong())) }
+        row(Res.string.info_created, formatDate(sent.createdAt))
     }
 }
 
 @Composable
-private fun SendFacts(sent: FfiSent, state: SendState) = Column(Modifier.padding(top = 12.dp)) {
-    val platform = LocalPlatformUi.current
-    InfoRow(stringResource(Res.string.send_device), stringResource(Res.string.send_device_local, sent.device), inset = 0.dp) { platform.copy(sent.device) }
-    val added = formatDate(sent.createdAt)
-    InfoRow(stringResource(Res.string.info_created), added, inset = 0.dp) { platform.copy(added) }
-    if (state.canStop) Text(
-        stringResource(Res.string.send_stay_on_wifi),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-}
-
-@Composable
-private fun SendFileRow(file: FfiSentFile) = Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-    Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SendFileRow(file: FfiSentFile) {
+    val colors = MaterialTheme.colorScheme
     val size = file.size.toLong()
-    if (file.state == "RUNNING" && size > 0) LinearProgressIndicator(
-        progress = { (file.done.toFloat() / size).coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        drawStopIndicator = {},
-    )
+    val fraction = if (file.state == "DONE" || size <= 0) 1f else (file.done.toFloat() / size).coerceIn(0f, 1f)
     val state = when (file.state) {
         "RUNNING" -> Res.string.sent_sending
         "PAUSED" -> Res.string.send_state_paused_there
@@ -301,11 +261,12 @@ private fun SendFileRow(file: FfiSentFile) = Column(Modifier.fillMaxWidth().padd
         "LOST" -> Res.string.send_file_lost
         else -> Res.string.status_queued
     }
-    val failed = file.state == "FAILED" || file.state == "LOST"
-    Text(
-        "${Format.bytes(size)} · ${stringResource(state)}",
-        style = MaterialTheme.typography.bodySmall,
-        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    val over = file.state == "FAILED" || file.state == "LOST" || file.state == "CANCELLED"
+    PartRow(
+        file.name, if (over) "" else stringResource(Res.string.percent, (fraction * 100).toInt()), fraction = if (over) null else fraction,
+        left = stringResource(state),
+        right = if (file.state == "RUNNING") "${Format.bytes(file.done.toLong())} / ${Format.bytes(size)}" else Format.bytes(size),
+        leftColor = if (over && file.state != "CANCELLED") colors.error else colors.onSurfaceVariant,
     )
 }
 
