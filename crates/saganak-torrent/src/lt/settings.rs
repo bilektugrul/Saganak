@@ -31,13 +31,7 @@ pub(crate) const fn half_open_room(android: bool) -> i32 {
 
 /// What may wait to be written before peers are asked to wait.
 pub(crate) const fn most_queued(android: bool) -> i32 {
-    if android {
-        16 << 20
-    } else if cfg!(target_pointer_width = "32") {
-        32 << 20
-    } else {
-        64 << 20
-    }
+    if android { 16 << 20 } else { 64 << 20 }
 }
 
 /// 0 is no limit; a lower one than a block would let nothing through.

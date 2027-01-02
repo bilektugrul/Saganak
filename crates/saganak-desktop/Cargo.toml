@@ -26,7 +26,7 @@ saganak-ytdlp.workspace = true
 saganak-ipc.workspace = true
 saganak-store.workspace = true
 saganak-stream.workspace = true
-slint.workspace = true
+slint = { workspace = true, features = ["renderer-skia"] }
 i-slint-core.workspace = true
 tr.workspace = true
 tokio.workspace = true
@@ -36,10 +36,6 @@ sys-locale.workspace = true
 rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-
-# Skia comes ready-made only for 64-bit processors; elsewhere Slint draws by itself.
-[target.'cfg(target_pointer_width = "64")'.dependencies]
-slint = { workspace = true, features = ["renderer-skia"] }
 
 [target.'cfg(windows)'.dependencies]
 saganak-msi.workspace = true

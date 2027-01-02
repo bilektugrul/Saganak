@@ -14,14 +14,10 @@ saganak-domain.workspace = true
 saganak-i18n = { workspace = true, features = ["ui"] }
 saganak-ipc.workspace = true
 saganak-msi.workspace = true
-slint.workspace = true
+slint = { workspace = true, features = ["renderer-skia"] }
 sys-locale.workspace = true
 tr.workspace = true
 windows-sys.workspace = true
-
-# Skia comes ready-made only for 64-bit processors; elsewhere Slint draws by itself, with softer letters.
-[target.'cfg(all(windows, target_pointer_width = "64"))'.dependencies]
-slint = { workspace = true, features = ["renderer-skia"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 png.workspace = true

@@ -36,7 +36,6 @@ impl Helper {
 pub fn ytdlp_asset(os: &str, arch: &str, musl: bool) -> Option<&'static str> {
     Some(match (os, arch) {
         ("windows", "x86_64") => "yt-dlp.exe",
-        ("windows", "x86") => "yt-dlp_x86.exe",
         ("windows", "aarch64") => "yt-dlp_arm64.exe",
         ("macos", _) => "yt-dlp_macos",
         ("linux", "x86_64") if musl => "yt-dlp_musllinux",
@@ -57,7 +56,6 @@ pub fn node_asset(version: &str, os: &str, arch: &str) -> Option<(String, String
     let arch = match arch {
         "x86_64" => "x64",
         "aarch64" => "arm64",
-        "x86" if os == "windows" => "x86",
         _ => return None,
     };
     match os {
@@ -95,6 +93,6 @@ mod tests {
                 "node-v24.12.0-win-x64/node.exe".into()
             ))
         );
-        assert_eq!(node_asset("v24.12.0", "linux", "x86"), None);
+        assert_eq!(node_asset("v24.12.0", "linux", "riscv64"), None);
     }
 }

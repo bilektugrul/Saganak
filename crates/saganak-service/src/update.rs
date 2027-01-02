@@ -245,9 +245,6 @@ fn installer_ending(extension: &str, abi: Option<&str>) -> Option<String> {
         (".dmg" | ".apk", _) => return Some(extension.to_owned()),
         (".exe", "arm64-v8a") => "arm64",
         (".appimage", "arm64-v8a") => "aarch64",
-        (".appimage", "armeabi-v7a") => "armv7",
-        (".exe", "x86") => "x86",
-        (".appimage", "x86") => "i686",
         (_, "x86_64") => "x86_64",
         _ => return None,
     };
@@ -512,24 +509,18 @@ pub fn newest_extension(json: &str) -> Option<ExtensionRelease> {
 }
 
 /// How release file names end, and the processor each ending is for, by its Android name.
-const ABIS: [(&str, &str); 8] = [
+const ABIS: [(&str, &str); 4] = [
     ("arm64-v8a", "arm64-v8a"),
     ("arm64", "arm64-v8a"),
     ("aarch64", "arm64-v8a"),
-    ("armeabi-v7a", "armeabi-v7a"),
-    ("armv7", "armeabi-v7a"),
     ("x86_64", "x86_64"),
-    ("x86", "x86"),
-    ("i686", "x86"),
 ];
 
 /// The processor this program was built for, by its Android name.
 fn own_abi() -> Option<&'static str> {
     match std::env::consts::ARCH {
         "aarch64" => Some("arm64-v8a"),
-        "arm" => Some("armeabi-v7a"),
         "x86_64" => Some("x86_64"),
-        "x86" => Some("x86"),
         _ => None,
     }
 }
@@ -669,7 +660,6 @@ mod tests {
             serde_json::from_str::<Vec<GhAsset>>(
                 r#"[
                 {"name":"Saganak-0.5.1-arm64-v8a.apk","browser_download_url":"arm64"},
-                {"name":"Saganak-0.5.1-armeabi-v7a.apk","browser_download_url":"armv7"},
                 {"name":"Saganak-0.5.1-x86_64.apk","browser_download_url":"x64"},
                 {"name":"Saganak-0.5.1.apk","browser_download_url":"all"},
                 {"name":"Saganak-Setup-0.5.1.exe","browser_download_url":"setup"}]"#,
@@ -677,9 +667,8 @@ mod tests {
             .unwrap()
         };
         let url = |abi| pick_for(assets(), ".apk", abi).unwrap().browser_download_url;
-        assert_eq!(url(Some("armeabi-v7a")), "armv7");
         assert_eq!(url(Some("x86_64")), "x64");
-        assert_eq!(url(Some("x86")), "all");
+        assert_eq!(url(Some("riscv64")), "all");
         assert_eq!(url(None), "all");
         assert_eq!(
             pick_for(assets(), ".exe", Some("x86_64")).unwrap().browser_download_url,
@@ -694,25 +683,17 @@ mod tests {
 
     #[test]
     fn picks_the_installer_by_the_short_abi_names() {
-        let picked = [
-            Some("arm64-v8a"),
-            Some("armeabi-v7a"),
-            Some("x86_64"),
-            Some("x86"),
-            None,
-        ]
-        .map(|abi| {
+        let picked = [Some("arm64-v8a"), Some("x86_64"), None].map(|abi| {
             let assets = serde_json::from_str::<Vec<GhAsset>>(
                 r#"[
                 {"name":"Saganak-0.8.0-arm64.apk","browser_download_url":"arm64"},
-                {"name":"Saganak-0.8.0-armv7.apk","browser_download_url":"armv7"},
                 {"name":"Saganak-0.8.0-x86_64.apk","browser_download_url":"x64"},
                 {"name":"Saganak-0.8.0.apk","browser_download_url":"all"}]"#,
             )
             .unwrap();
             pick_for(assets, ".apk", abi).unwrap().browser_download_url
         });
-        assert_eq!(picked, ["arm64", "armv7", "x64", "all", "all"]);
+        assert_eq!(picked, ["arm64", "x64", "all"]);
     }
 
     #[test]
@@ -720,9 +701,6 @@ mod tests {
         let names = [
             "Saganak-0.9.0-aarch64.AppImage",
             "Saganak-Setup-0.9.0-arm64.exe",
-            "Saganak-0.9.0-armv7.AppImage",
-            "Saganak-0.9.0-i686.AppImage",
-            "Saganak-Setup-0.9.0-x86.exe",
             "Saganak-0.9.0-x86_64.AppImage",
             "Saganak-Setup-0.9.0-x86_64.exe",
             "Saganak-0.9.0.dmg",
@@ -739,12 +717,8 @@ mod tests {
         for (extension, abi, name) in [
             (".exe", "x86_64", Some("Saganak-Setup-0.9.0-x86_64.exe")),
             (".exe", "arm64-v8a", Some("Saganak-Setup-0.9.0-arm64.exe")),
-            (".exe", "x86", Some("Saganak-Setup-0.9.0-x86.exe")),
-            (".exe", "armeabi-v7a", None),
             (".appimage", "x86_64", Some("Saganak-0.9.0-x86_64.AppImage")),
             (".appimage", "arm64-v8a", Some("Saganak-0.9.0-aarch64.AppImage")),
-            (".appimage", "x86", Some("Saganak-0.9.0-i686.AppImage")),
-            (".appimage", "armeabi-v7a", Some("Saganak-0.9.0-armv7.AppImage")),
             (".dmg", "arm64-v8a", Some("Saganak-0.9.0.dmg")),
             (".dmg", "x86_64", Some("Saganak-0.9.0.dmg")),
         ] {

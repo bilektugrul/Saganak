@@ -39,13 +39,6 @@ fn shown_step(step: Step) -> InstallStep {
     }
 }
 
-/// As in the app.
-const RENDERER: &str = if cfg!(target_pointer_width = "64") {
-    "skia"
-} else {
-    "software"
-};
-
 pub fn dress(w: &SetupWindow, theme: ThemeMode) {
     let scheme = theme::scheme(theme, Settings::default().accent, w.get_system_dark());
     paint::colors(&w.global(), &scheme);
@@ -89,7 +82,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     saganak_i18n::set_language(language);
     slint::BackendSelector::new()
         .backend_name("winit".into())
-        .renderer_name(RENDERER.into())
+        .renderer_name("skia".into())
         .select()?;
     let w = SetupWindow::new()?;
     locale::select(language);
