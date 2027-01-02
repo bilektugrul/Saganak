@@ -507,7 +507,15 @@ impl Actor {
         // Those selected now get their length with the first block.
         self.tell_moved(key);
         self.set_levels(key, levels)?;
-        if torn { self.recheck(key).await } else { Ok(()) }
+        if !torn {
+            return Ok(());
+        }
+        if self.torrents.get(&key).is_some_and(Known::to_be_checked) {
+            // That check may have passed what moved now.
+            self.memory().forget(&key)?;
+            return self.add_again(key).await;
+        }
+        self.recheck(key).await
     }
 
     fn set_levels(&mut self, key: HashKey, levels: Vec<u8>) -> Result<(), TorrentError> {
