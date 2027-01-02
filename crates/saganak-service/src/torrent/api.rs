@@ -7,7 +7,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
-use saganak_domain::torrent::trackers::{BadLine, TrackerScheme, parse_text, scheme, to_text};
+use saganak_domain::torrent::trackers::{BadLine, parse_text, to_text};
 use saganak_domain::torrent::{
     FileDone, FilePriority, PieceOrder, SeedStop, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
@@ -73,8 +73,6 @@ pub enum TrackerState {
     NotContacted,
     Working,
     Failed(String),
-    /// Asked by the engine itself, which doesn't tell how it went.
-    Udp,
     Dropped(DropReason),
 }
 
@@ -131,7 +129,6 @@ fn row_of(tier: u32, url: &str, dropped: Option<DropReason>, heard: Option<&Hear
     let state = match (dropped, heard) {
         (Some(reason), _) => TrackerState::Dropped(reason),
         (None, Some(h)) => h.failure.clone().map_or(TrackerState::Working, TrackerState::Failed),
-        (None, None) if scheme(url) == TrackerScheme::Udp => TrackerState::Udp,
         (None, None) => TrackerState::NotContacted,
     };
     TrackerRow {
@@ -738,7 +735,7 @@ mod tests {
             TrackerState::Failed("no".into())
         );
         assert_eq!(state("http://a/x", None, None), TrackerState::NotContacted);
-        assert_eq!(state("udp://a:1", None, None), TrackerState::Udp);
+        assert_eq!(state("udp://a:1", None, None), TrackerState::NotContacted);
         assert_eq!(
             state("udp://a:1", Some(DropReason::UdpBehindProxy), None),
             TrackerState::Dropped(DropReason::UdpBehindProxy)

@@ -1337,7 +1337,6 @@
     <string name="torrent_no_trackers">This torrent has no trackers</string>
     <string name="torrent_tracker_working">Working</string>
     <string name="torrent_tracker_failed">Failed</string>
-    <string name="torrent_tracker_udp">Asked over UDP</string>
     <string name="torrent_tracker_dropped">Not used</string>
     <string name="torrent_tracker_waiting">Not contacted yet</string>
     <string name="torrent_tracker_counts">%1$d seeds, %2$d downloading</string>
@@ -1599,7 +1598,7 @@
     <string name="figure_tip_seeds">Connected peers that have everything. The total comes from the trackers. These connections close when the download is done.</string>
     <string name="figure_tip_popularity">The share ratio for each active day.</string>
     <string name="figure_tip_complete">The last time a peer with everything was connected.</string>
-    <string name="figure_tip_announce">When the trackers are asked for new peers. Not known for UDP trackers.</string>
+    <string name="figure_tip_announce">When the trackers are asked for new peers.</string>
     <string name="settings_torrent_session">“This session” counts from</string>
     <string name="settings_torrent_session_opened">When Sağanak was opened</string>
     <string name="settings_torrent_session_started">When the torrent was last started</string>

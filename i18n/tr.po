@@ -11751,11 +11751,6 @@ msgid "Failed"
 msgstr "Başarısız"
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:torrent_tracker_udp"
-msgid "Asked over UDP"
-msgstr "UDP ile soruluyor"
-
-#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_tracker_local"
 msgid "Not used: local address"
 msgstr "Kullanılmıyor: yerel adres"
@@ -13354,8 +13349,10 @@ msgid "The last time a peer with everything was connected."
 msgstr "Dosyanın tamamına sahip bir eşin son bağlı olduğu an."
 
 #: crates/saganak-i18n/ftl/en.ftl
+#, fuzzy
+#| msgid "When the trackers are asked for new peers. Not known for UDP trackers."
 msgctxt "core:fact_tip_announce"
-msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgid "When the trackers are asked for new peers."
 msgstr "İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez."
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -19573,11 +19570,6 @@ msgid "Failed"
 msgstr "Başarısız"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_tracker_udp"
-msgid "Asked over UDP"
-msgstr "UDP ile soruluyor"
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_tracker_dropped"
 msgid "Not used"
 msgstr "Kullanılmıyor"
@@ -20805,8 +20797,10 @@ msgid "The last time a peer with everything was connected."
 msgstr "Dosyanın tamamına sahip bir eşin son bağlı olduğu an."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+#, fuzzy
+#| msgid "When the trackers are asked for new peers. Not known for UDP trackers."
 msgctxt "android:figure_tip_announce"
-msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgid "When the trackers are asked for new peers."
 msgstr "İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -22590,6 +22584,14 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "core:torrent_tracker_udp"
+#~ msgid "Asked over UDP"
+#~ msgstr "UDP ile soruluyor"
+
+#~ msgctxt "android:torrent_tracker_udp"
+#~ msgid "Asked over UDP"
+#~ msgstr "UDP ile soruluyor"
 
 #~ msgctxt "desktop:BitTorrent"
 #~ msgid "µTP is experimental and can be slower"

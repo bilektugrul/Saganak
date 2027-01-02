@@ -1326,7 +1326,6 @@
     <string name="torrent_no_trackers">Bu torrentin izleyicisi yok</string>
     <string name="torrent_tracker_working">Çalışıyor</string>
     <string name="torrent_tracker_failed">Başarısız</string>
-    <string name="torrent_tracker_udp">UDP ile soruluyor</string>
     <string name="torrent_tracker_dropped">Kullanılmıyor</string>
     <string name="torrent_tracker_waiting">Henüz sorulmadı</string>
     <string name="torrent_tracker_counts">%1$d kaynak, %2$d indiren</string>
@@ -1588,7 +1587,6 @@
     <string name="figure_tip_seeds">Dosyanın tamamına sahip bağlı eşler. Toplamı izleyiciler söyler. İndirme bitince bu bağlantılar kapanır.</string>
     <string name="figure_tip_popularity">Etkin geçen her gün için paylaşım oranı.</string>
     <string name="figure_tip_complete">Dosyanın tamamına sahip bir eşin son bağlı olduğu an.</string>
-    <string name="figure_tip_announce">İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez.</string>
     <string name="settings_torrent_session">“Bu oturum”un başlangıcı</string>
     <string name="settings_torrent_session_opened">Sağanak açıldığından beri</string>
     <string name="settings_torrent_session_started">Torrent son başlatıldığından beri</string>

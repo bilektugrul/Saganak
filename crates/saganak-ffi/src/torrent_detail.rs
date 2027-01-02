@@ -27,7 +27,7 @@ pub struct FfiTorrentFileRow {
 pub struct FfiTracker {
     pub tier: u32,
     pub url: String,
-    /// `NOT_CONTACTED`, `WORKING`, `FAILED`, `UDP` or `DROPPED`.
+    /// `NOT_CONTACTED`, `WORKING`, `FAILED` or `DROPPED`.
     pub state: String,
     /// The failure or the tracker's own warning.
     pub detail: Option<String>,
@@ -44,7 +44,6 @@ impl From<TrackerRow> for FfiTracker {
             TrackerState::NotContacted => ("NOT_CONTACTED", None),
             TrackerState::Working => ("WORKING", t.warning),
             TrackerState::Failed(why) => ("FAILED", Some(why)),
-            TrackerState::Udp => ("UDP", None),
             TrackerState::Dropped(_) => ("DROPPED", None),
         };
         Self {

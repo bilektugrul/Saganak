@@ -336,7 +336,6 @@ private fun TrackerRow(t: FfiTracker) {
             when (t.state) {
                 "WORKING" -> Res.string.torrent_tracker_working
                 "FAILED" -> Res.string.torrent_tracker_failed
-                "UDP" -> Res.string.torrent_tracker_udp
                 "DROPPED" -> Res.string.torrent_tracker_dropped
                 else -> Res.string.torrent_tracker_waiting
             }

@@ -11692,11 +11692,6 @@ msgid "Failed"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
-msgctxt "core:torrent_tracker_udp"
-msgid "Asked over UDP"
-msgstr ""
-
-#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_tracker_local"
 msgid "Not used: local address"
 msgstr ""
@@ -13290,7 +13285,7 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:fact_tip_announce"
-msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgid "When the trackers are asked for new peers."
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -19476,11 +19471,6 @@ msgid "Failed"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:torrent_tracker_udp"
-msgid "Asked over UDP"
-msgstr ""
-
-#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_tracker_dropped"
 msgid "Not used"
 msgstr ""
@@ -20703,7 +20693,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:figure_tip_announce"
-msgid "When the trackers are asked for new peers. Not known for UDP trackers."
+msgid "When the trackers are asked for new peers."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

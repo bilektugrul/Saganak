@@ -189,10 +189,9 @@ fn sorted_trackers(rows: &[TrackerRow], order: Order) -> Vec<&TrackerRow> {
     fn rank(r: &TrackerRow) -> u8 {
         match r.state {
             TrackerState::Working => 0,
-            TrackerState::Udp => 1,
-            TrackerState::NotContacted => 2,
-            TrackerState::Failed(_) => 3,
-            TrackerState::Dropped(_) => 4,
+            TrackerState::NotContacted => 1,
+            TrackerState::Failed(_) => 2,
+            TrackerState::Dropped(_) => 3,
         }
     }
     let mut list: Vec<&TrackerRow> = rows.iter().collect();
@@ -446,7 +445,6 @@ impl Presenter {
                     TrackerState::NotContacted => ("torrent_tracker_waiting", 0, None),
                     TrackerState::Working => ("torrent_tracker_works", 1, None),
                     TrackerState::Failed(e) => ("torrent_tracker_failed", 2, Some(e)),
-                    TrackerState::Udp => ("torrent_tracker_udp", 0, None),
                     TrackerState::Dropped(reason) => (dropped_text(*reason), 3, None),
                 };
                 let mut state = t.get(key, &[]);
