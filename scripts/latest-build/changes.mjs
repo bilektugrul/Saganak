@@ -45,7 +45,7 @@ const ELSEWHERE = {
   android: [/^crates\/saganak-(desktop|nmhost)\//],
 };
 /** Changed along with other work; they count only in a commit that has nothing else. */
-const BESIDE = [/^i18n\//, /(^|\/)Cargo\.toml$/, /^Cargo\.lock$/, /(^|\/)third-party\.json$/, /\/values[^/]*\/strings\.xml$/];
+const BESIDE = [/^i18n\//, /(^|\/)Cargo\.toml$/, /^Cargo\.lock$/, /(^|\/)third-party(-licenses)?\.json$/, /\/values[^/]*\/strings\.xml$/];
 const any = (rules, file) => rules.some((r) => r.test(file));
 
 export function isListed({ title, files }, system) {
