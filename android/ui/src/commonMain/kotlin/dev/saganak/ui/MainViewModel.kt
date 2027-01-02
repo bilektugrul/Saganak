@@ -384,7 +384,7 @@ class MainViewModel(
     fun resetUpdate() = controller.resetUpdate()
     fun putOffUpdate() = controller.putOffUpdate()
     fun ignoreUpdate() = controller.ignoreUpdate()
-    fun importBackup(text: String) = controller.importBackup(text)
+    fun importBackup(text: String) = controller.importBackup(text).onSuccess { prefs.reload() }
     fun pauseAll() = pause(listed.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() {
         controller.start()
