@@ -8,7 +8,10 @@ use crate::TorrentError;
 use crate::command::Command;
 use crate::config::EngineConfig;
 use crate::lease::{Lease, LeaseKind, Leases};
+#[cfg(feature = "libtorrent")]
+use crate::lt::Actor;
 use crate::pauses::PendingPauses;
+#[cfg(feature = "librqbit")]
 use crate::rqbit::Actor;
 use crate::snapshot::Snapshots;
 use crate::status::{EngineEvent, EngineStatus, HashKey};

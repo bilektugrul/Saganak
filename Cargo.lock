@@ -7184,6 +7184,7 @@ dependencies = [
  "rustix 1.1.6",
  "saganak-domain",
  "saganak-engine",
+ "saganak-lt",
  "saganak-net",
  "saganak-tempdir",
  "saganak-testkit",

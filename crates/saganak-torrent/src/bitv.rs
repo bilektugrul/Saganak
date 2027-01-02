@@ -19,7 +19,7 @@ pub fn hex_bytes(bytes: &[u8]) -> String {
     })
 }
 
-fn bitv(dir: &Path, key: &HashKey) -> PathBuf {
+pub(crate) fn bitv(dir: &Path, key: &HashKey) -> PathBuf {
     dir.join(format!("{}.bitv", hex(key)))
 }
 

@@ -1,9 +1,17 @@
-//! Torrent downloads on top of `librqbit`.
+//! Torrent downloads on top of `librqbit` or libtorrent, whichever is built in.
 
-#[cfg(windows)]
+#[cfg(all(feature = "librqbit", feature = "libtorrent"))]
+compile_error!("only one torrent engine can be built in");
+#[cfg(not(any(feature = "librqbit", feature = "libtorrent")))]
+compile_error!("a torrent engine has to be built in");
+
+#[cfg(all(windows, feature = "librqbit"))]
 use aws_lc_sys as _;
+#[cfg(feature = "librqbit")]
 use librqbit as _;
+#[cfg(feature = "librqbit")]
 use librqbit_http as _;
+#[cfg(feature = "librqbit")]
 use librqbit_sha1_wrapper as _;
 
 pub mod bitv;
@@ -19,11 +27,14 @@ mod error;
 mod lease;
 pub mod limits;
 pub mod lookup;
+#[cfg(feature = "libtorrent")]
+mod lt;
 pub mod meta;
 mod pauses;
 mod pieces;
 pub mod ports;
 pub mod relay;
+#[cfg(feature = "librqbit")]
 mod rqbit;
 pub mod sample;
 pub mod scrape;
@@ -36,6 +47,7 @@ pub use budget::{PausedBudget, to_release};
 pub use engine::EngineHandle;
 pub use lease::{Lease, LeaseKind};
 pub use pieces::buckets;
+#[cfg(feature = "librqbit")]
 pub use rqbit::session_options;
 
 pub use error::TorrentError;

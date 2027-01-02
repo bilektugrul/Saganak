@@ -3,12 +3,14 @@
 
 mod access;
 mod backend;
+#[cfg(feature = "librqbit")]
 mod factory;
 mod finish;
 mod handles;
 mod motw;
 mod notes;
 mod parts;
+#[cfg(feature = "librqbit")]
 mod pending;
 mod registry;
 mod space;
@@ -17,6 +19,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 pub use backend::{FileBackend, OpenMode, PathBackend};
+#[cfg(feature = "librqbit")]
 pub use factory::{SaganakStorage, SaganakStorageFactory};
 pub use finish::{FinishError, current_name, part_name};
 pub use handles::HandleBudget;
