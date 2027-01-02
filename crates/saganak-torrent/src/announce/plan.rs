@@ -167,6 +167,22 @@ mod tests {
     }
 
     #[test]
+    fn some_trackers_are_never_asked() {
+        let reach = Reach::lan(false);
+        for (url, udp, expected) in [
+            ("http://t.example/announce", false, None),
+            ("udp://t.example:6969", true, None),
+            ("udp://t.example", true, Some(DropReason::Unsupported)),
+            ("udp://t.example:6969", false, Some(DropReason::UdpBehindProxy)),
+            ("http://localhost/announce", true, Some(DropReason::LocalHost)),
+            ("http://10.0.0.1/announce", true, Some(DropReason::LocalAddress)),
+            ("wss://t.example/announce", true, Some(DropReason::Unsupported)),
+        ] {
+            assert_eq!(refusal(url, &reach, udp), expected, "{url}");
+        }
+    }
+
+    #[test]
     fn trackers_are_planned() {
         let local = |_: &str| vec!["192.168.1.5".parse().unwrap()];
         let public = |_: &str| vec!["10.0.0.1".parse().unwrap(), "1.2.3.4".parse().unwrap()];
