@@ -56,7 +56,7 @@ internal fun HoldCard(vm: MainViewModel, item: DownloadItem, onOpenRules: (Strin
     val sharing = item.status == DownloadStatus.COMPLETED
     val kind = if (sharing) TransferKind.SHARE else if (item.isTorrent) TransferKind.TORRENT else TransferKind.WEB
     val rules = stringResource(Res.string.settings_network_rules)
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp), Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(if (sharing) Res.string.rule_holds_sharing_because else Res.string.rule_holds_because, networks),

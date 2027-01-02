@@ -147,11 +147,10 @@
 
     <string name="detail_title">Details</string>
     <string name="detail_missing">Download not found.</string>
-    <string name="detail_segments">Parts</string>
-    <string name="threads_active">%1$d / %2$d connections working</string>
     <string name="thread_connecting">Connecting</string>
     <string name="thread_done">Done</string>
     <string name="detail_speed">Speed</string>
+    <string name="detail_download_speed">Download</string>
     <string name="detail_upload_speed">Upload</string>
     <string name="detail_average_speed">Average</string>
     <string name="detail_eta">Time left</string>
@@ -562,7 +561,6 @@
     <string name="log_single_range">single connection: no Range support</string>
     <string name="log_single_size">single connection: size unknown</string>
     <string name="log_single_encoded">single connection: compressed response</string>
-    <string name="part_on_connection">Connection %1$d · %2$s</string>
     <string name="parts_show_all">Show all parts</string>
     <string name="parts_retry_in">Retrying in %1$s at the earliest. Working connections take these parts over as they finish.</string>
     <string name="parts_takeover">Working connections take these parts over as they finish.</string>
@@ -628,7 +626,6 @@
     <string name="status_seeding">Sharing</string>
     <string name="status_moving">Moving</string>
     <string name="notif_review">%1$d segments failed. Review them and approve merging.</string>
-    <string name="stream_title">Stream manager</string>
     <string name="stream_video">Video</string>
     <string name="stream_audio">Audio %1$d</string>
     <string name="stream_count_done">Downloaded</string>
@@ -640,6 +637,9 @@
     <string name="stream_running_note">%1$d segments failed for now. You will be asked to review them when the download finishes.</string>
     <string name="stream_retry_failed">Retry failed</string>
     <string name="stream_retry_one">Retry</string>
+    <string name="stream_tab">Stream</string>
+    <string name="stream_total">Total</string>
+    <string name="stream_gap">Gap</string>
     <string name="stream_merge">Merge without them</string>
     <string name="stream_merge_confirm_title">Merge with missing segments?</string>
     <string name="stream_merge_confirm_text">%1$d failed segments (%2$s) will be skipped. They cannot be added after merging.</string>
@@ -647,7 +647,6 @@
     <string name="stream_filter_failed">Failed</string>
     <string name="stream_filter_downloaded">Downloaded</string>
     <string name="stream_filter_waiting">Waiting</string>
-    <string name="stream_sources">Mirror details</string>
     <string name="stream_sources_unavailable">Mirror details appear once the stream's segments start downloading.</string>
     <string name="stream_sources_note">The %1$d servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server.</string>
     <string name="stream_source_active">In use · %1$d connections now</string>
@@ -667,7 +666,6 @@
     <string name="stream_status_failed">Failed · HTTP %1$s</string>
     <string name="stream_status_skipped">Skipped</string>
     <string name="stream_unavailable">Segment details are unavailable; the stream list may be unreachable right now.</string>
-    <string name="stream_open">Stream manager</string>
     <string name="log_range_throttled">The server throttles segmented downloads (%1$s/s per segment, single stream %2$s/s); the rest is downloaded over one connection</string>
     <string name="log_slowdown">Server seems to be throttling: speed dropped from %1$s/s to %2$s/s</string>
     <string name="merge_title">Merging the file</string>
@@ -887,6 +885,20 @@
     <string name="parts_tracks">Tracks</string>
     <string name="parts_connections">Connections</string>
     <string name="parts_sources">Sources</string>
+    <plurals name="sources_count">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="source_main">Main source</string>
+    <string name="source_mirror">Mirror</string>
+    <string name="sources_edit">Edit sources</string>
+    <string name="connection_number">Connection %1$d</string>
+    <string name="part_number">Part %1$d</string>
+    <string name="working_of">%1$d / %2$d working</string>
     <string name="source_unused">Not used for now</string>
     <string name="source_waiting">Waiting</string>
     <string name="source_limit">allows at most %1$d</string>
@@ -903,7 +915,6 @@
         <item quantity="one">%1$d part downloaded</item>
         <item quantity="other">%1$d parts downloaded</item>
     </plurals>
-    <string name="parts_tracks_and_connections">Tracks and Connections</string>
     <string name="settings_section_app">App</string>
     <string name="settings_section_downloading">Downloading</string>
     <string name="settings_section_network">Network</string>
@@ -1332,6 +1343,7 @@
     <string name="torrent_edit_trackers_hint">One per line, with an empty line between groups</string>
     <string name="torrent_bad_trackers">Some lines aren't tracker addresses</string>
     <string name="torrent_no_peers">No connected peers</string>
+    <string name="peers_connected">%1$d connected</string>
     <string name="torrent_copy_address">Copy address</string>
     <string name="torrent_ban_peer">Ban this address</string>
     <string name="torrent_add_peers">Add peers</string>
@@ -1544,12 +1556,8 @@
     <string name="link_receiver_requests">Requests</string>
     <string name="link_receiver_stop">Stop receiving</string>
     <string name="figure_transfer">Transfer</string>
-    <string name="figure_information">Information</string>
     <string name="figure_limits">Limits</string>
-    <string name="figure_progress">Progress</string>
     <string name="figure_active">Time active</string>
-    <string name="figure_down_speed">Download speed</string>
-    <string name="figure_up_speed">Upload speed</string>
     <string name="figure_down_limit">Download limit</string>
     <string name="figure_up_limit">Upload limit</string>
     <string name="figure_popularity">Popularity</string>
@@ -1561,8 +1569,9 @@
     <string name="figure_complete">Last seen complete</string>
     <string name="figure_never">Not seen yet</string>
     <string name="figure_session">This session %1$s</string>
-    <string name="figure_average">Average %1$s</string>
     <string name="figure_max">%1$d (max. %2$d)</string>
+    <string name="figure_down_average">Average download</string>
+    <string name="figure_up_average">Average upload</string>
     <string name="figure_total">%1$d (%2$d in total)</string>
     <string name="figure_working">%1$d working</string>
     <string name="figure_have">%1$d here</string>
@@ -1625,6 +1634,7 @@
     <string name="sent_stop">Cancel sending</string>
     <string name="sent_again">Send again</string>
     <string name="sent_pick">Pick again</string>
+    <string name="sent_elsewhere">To another device</string>
     <string name="filter_sent">Sent</string>
     <string name="filter_received">Received</string>
     <string name="receive_running">Receiving</string>
@@ -1650,7 +1660,6 @@
     <string name="send_file_not_saved">Couldn't be saved there</string>
     <string name="send_file_cancelled">Cancelled there</string>
     <string name="send_file_lost">Couldn't be read</string>
-    <string name="send_left">%1$s left</string>
     <string name="send_device">Device</string>
     <string name="send_device_local">%1$s · over the local network, encrypted</string>
     <string name="send_stay_on_wifi">This phone has to stay on Wi-Fi until everything is sent.</string>

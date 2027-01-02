@@ -1,62 +1,25 @@
 package dev.saganak.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
@@ -72,65 +35,93 @@ import dev.saganak.resources.Res
 import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.layout.heightIn
+import dev.saganak.core.LiveStats
+import org.jetbrains.compose.resources.pluralStringResource
 
-/** A torrent's details in pages that are swiped or picked from the tabs; only the settled page is read. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A torrent's details; only the settled tab is read. */
 @Composable
 fun TorrentDetailScreen(
     vm: MainViewModel, item: DownloadItem, missing: Boolean, onFindFile: () -> Unit, onOpenLog: () -> Unit,
     onOpenRules: (String) -> Unit, onBack: () -> Unit,
 ) {
     val torrents = vm.controller.torrents
+    val platform = LocalPlatformUi.current
     val id = item.id
     val details = remember(id) { vm.torrentDetails(id) }
-    val pager = rememberPagerState { TorrentTab.entries.size }
-    val scope = rememberCoroutineScope()
+    val tabs = detailTabs(item)
+    val pager = rememberPagerState { tabs.size }
     val onTop = LocalPageOnTop.current
+    val sendTo = rememberDeviceSender(vm.controller) {}
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmRestart by rememberSaveable { mutableStateOf(false) }
     var limits by rememberSaveable { mutableStateOf(false) }
     var shareLimits by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
-    LoadDetails(torrents, item, TorrentTab.entries[pager.settledPage], details)
+    LoadDetails(torrents, item, tabs[pager.settledPage], details)
+    val uploads = rememberSpeeds(item.status.isSeeding) { vm.torrentLive.value[id]?.up?.toLong() ?: 0L }
+    val actions = torrentActions(item, missing, paired = sendLabel(vm.controller) != null)
 
-    Scaffold(
+    fun act(action: DetailAction) {
+        val ids = listOf(id)
+        when (action) {
+            DetailAction.PAUSE, DetailAction.STOP_SHARING -> vm.pause(ids)
+            DetailAction.RESUME, DetailAction.RETRY, DetailAction.SHARE_NOW -> vm.resume(ids)
+            DetailAction.OPEN -> platform.open(item)
+            DetailAction.SHOW_IN_FOLDER -> platform.showInFolder(item)
+            DetailAction.SEND -> sendTo { device -> vm.controller.sendDownloads(device, ids) }
+            DetailAction.RECHECK -> vm.recheckConfirm.value = id
+            DetailAction.FORCE_START -> torrents.forceTorrents(ids)
+            DetailAction.REANNOUNCE -> torrents.reannounceTorrents(ids)
+            DetailAction.COPY_MAGNET -> torrents.torrentMagnet(id, false)?.let(platform::copy)
+            DetailAction.TORRENT_LIMITS -> limits = true
+            DetailAction.SHARE_LIMITS -> shareLimits = true
+            DetailAction.RENAME -> renaming = true
+            DetailAction.MOVE -> moving = true
+            else -> Unit
+        }
+    }
+
+    DetailPage(
+        tabs, pager, item.fileName,
         topBar = {
-            TorrentTopBar(
-                vm, item, missing,
-                onLimits = { limits = true }, onShareLimits = { shareLimits = true }, onRename = { renaming = true }, onMove = { moving = true },
-                onDelete = { confirmDelete = true }, onBack = onBack,
+            DetailTopBar(
+                onBack, onShare = { platform.share(item) }, onDelete = { confirmDelete = true }, menu = actions.menu,
+                shareLabel = Res.string.torrent_send, onAction = ::act,
             )
         },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            PrimaryScrollableTabRow(pager.currentPage, edgePadding = 8.dp) {
-                TorrentTab.entries.forEachIndexed { i, tab ->
-                    Tab(
-                        pager.currentPage == i, { scope.launch { pager.animateScrollToPage(i) } },
-                        text = { Text(stringResource(tab.title), maxLines = 1) },
-                    )
-                }
-            }
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val side = ((maxWidth - 840.dp) / 2).coerceAtLeast(0.dp)
-                HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-                    when (TorrentTab.entries[page]) {
-                        TorrentTab.STATUS -> StatusPage(
-                            vm, item, missing, details, side,
-                            onFind = onFindFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true },
-                            onOpenRules = onOpenRules,
-                        )
-                        TorrentTab.FILES -> FilesPage(vm, id, details, side, open = pager.settledPage == page)
-                        TorrentTab.TRACKERS -> TrackersPage(torrents, id, item.status.canPause, details, side)
-                        TorrentTab.PEERS -> PeersPage(torrents, id, details, side)
-                        TorrentTab.PIECES -> PiecesPage(details, side)
-                        TorrentTab.SHARING -> SharingPage(details, side) { shareLimits = true }
-                        TorrentTab.INFO -> InfoPage(vm, item, details, side, { limits = true }, { shareLimits = true }, onOpenLog)
-                    }
+        progress = { torrentProgress(vm, item, details, uploads) },
+    ) { tab, side ->
+        when (tab) {
+            DetailTab.FILES -> FilesPage(vm, id, details, side, open = tabs[pager.settledPage] == tab)
+            DetailTab.TRACKERS -> TrackersPage(torrents, id, item.status.canPause, details, side)
+            DetailTab.PEERS -> PeersPage(torrents, id, item.torrent?.pieces?.toInt() ?: 0, details, side)
+            DetailTab.PIECES -> PiecesPage(details, side)
+            DetailTab.SHARING -> SharingPage(item, details, side) { shareLimits = true }
+            DetailTab.INFO -> TorrentInfoPage(vm, item, details, side, { limits = true }, { shareLimits = true }, onOpenLog)
+            else -> StatusColumn(side) {
+                val wrong = item.errorKind != null && !item.waitsForDevice
+                val files = item.torrent?.files?.toInt() ?: 0
+                DetailHead(
+                    categoryIcon(item.category), item.fileName,
+                    listOfNotNull(
+                        if (missing) stringResource(Res.string.file_missing) else if (wrong && item.status == DownloadStatus.CONNECTING) failureLabel(item) else statusLabel(item),
+                        if (files > 0) pluralStringResource(Res.plurals.files_count, files, files) else null,
+                    ).joinToString(" · "),
+                    failed = wrong || missing,
+                )
+                ProgressCard(torrentProgress(vm, item, details, uploads))
+                if (missing) MissingCard(onFindFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true })
+                WaitCard(item) { torrents.useExistingFiles(listOf(id)) }
+                HoldCard(vm, item, onOpenRules)
+                ErrorCard(item, verified = true, onVerify = {})
+                ActionTiles(actions.tiles, onAction = ::act)
+                DetailCard {
+                    CardTitle(stringResource(Res.string.figure_transfer))
+                    FigureTable(transferFigures(vm, item, details))
                 }
             }
         }
@@ -153,80 +144,6 @@ fun TorrentDetailScreen(
     }
 }
 
-private const val MAX_TITLE = 15
-
-/** The name as it fits next to the buttons; the page shows all of it. */
-private fun shortName(name: String): String {
-    if (name.codePointCount(0, name.length) <= MAX_TITLE) return name
-    return name.substring(0, name.offsetByCodePoints(0, MAX_TITLE)).trimEnd() + "…"
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TorrentTopBar(
-    vm: MainViewModel, item: DownloadItem, missing: Boolean,
-    onLimits: () -> Unit, onShareLimits: () -> Unit, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onBack: () -> Unit,
-) {
-    val platform = LocalPlatformUi.current
-    val torrents = vm.controller.torrents
-    val ids = listOf(item.id)
-    val sendTo = rememberDeviceSender(vm.controller) {}
-    val sendLabel = sendLabel(vm.controller)
-    var menu by remember { mutableStateOf(false) }
-
-    @Composable
-    fun action(text: StringResource, icon: ImageVector, run: () -> Unit) =
-        IconButton(onClick = run) { Icon(icon, stringResource(text)) }
-
-    @Composable
-    fun entry(text: String, icon: ImageVector, run: () -> Unit) = DropdownMenuItem(
-        text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(icon, null) },
-        onClick = { menu = false; run() },
-    )
-
-    @Composable
-    fun entry(text: StringResource, icon: ImageVector, run: () -> Unit) = entry(stringResource(text), icon, run)
-
-    TopAppBar(
-        title = { Text(shortName(item.fileName), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { action(Res.string.action_back, Icons.AutoMirrored.Filled.ArrowBack, onBack) },
-        actions = {
-            when {
-                missing -> Unit
-                item.status == DownloadStatus.COMPLETED -> action(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(ids) }
-                item.status.canPause -> action(
-                    if (item.status.isSeeding) Res.string.torrent_stop_sharing else Res.string.action_pause, Icons.Default.Pause,
-                ) { vm.pause(ids) }
-                else -> action(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(ids) }
-            }
-            action(Res.string.torrent_recheck, Icons.Outlined.VerifiedUser) { vm.recheckConfirm.value = item.id }
-            Box {
-                action(Res.string.action_more, Icons.Default.MoreVert) { menu = true }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    if (item.status == DownloadStatus.COMPLETED && !missing) {
-                        entry(Res.string.action_open, Icons.AutoMirrored.Outlined.OpenInNew) { platform.open(item) }
-                        entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.showInFolder(item) }
-                    }
-                    if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { torrents.forceTorrents(ids) }
-                    if (item.status.canPause) entry(Res.string.torrent_reannounce, Icons.Default.Refresh) { torrents.reannounceTorrents(ids) }
-                    HorizontalDivider()
-                    entry(Res.string.torrent_share_limits, Icons.Default.Share, onShareLimits)
-                    entry(Res.string.torrent_limits, Icons.Outlined.Speed, onLimits)
-                    HorizontalDivider()
-                    entry(Res.string.torrent_rename, Icons.Outlined.Edit, onRename)
-                    entry(Res.string.torrent_move, Icons.Outlined.FolderOpen, onMove)
-                    entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
-                    entry(Res.string.torrent_send, Icons.Default.Share) { platform.share(item) }
-                    if (sendLabel != null) entry(sendLabel, Icons.Outlined.Devices) { sendTo { device -> vm.controller.sendDownloads(device, ids) } }
-                    HorizontalDivider()
-                    entry(Res.string.action_delete, Icons.Default.Delete, onDelete)
-                }
-            }
-        },
-    )
-}
-
 /** Why a torrent waits, from the core's `WaitReason`. */
 private fun waitLabel(wait: String): StringResource = when (wait) {
     "BindUnsupported" -> Res.string.torrent_wait_bind
@@ -242,42 +159,94 @@ private fun waitLabel(wait: String): StringResource = when (wait) {
 }
 
 @Composable
-private fun StatusPage(
-    vm: MainViewModel, item: DownloadItem, missing: Boolean, details: TorrentDetails, side: Dp,
-    onFind: () -> Unit, onRestart: () -> Unit, onRemove: () -> Unit, onOpenRules: (String) -> Unit,
-) {
-    val id = item.id
-    val live by remember(id) { vm.torrentLive.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-    val running by remember(id) { vm.live.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-    val downloaded = downloadedOf(item, running)
-    val total = item.totalBytes
-    val wait = item.torrent?.wait?.takeIf { item.status == DownloadStatus.WAITING_NETWORK || item.status == DownloadStatus.PAUSED }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side)).padding(horizontal = 16.dp)) {
-        Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (missing) MissingCard(onFind, onRestart, onRemove)
-            HoldCard(vm, item, onOpenRules)
-            ErrorCard(item, verified = true, onVerify = {})
-            SummaryCard(item, live, details.bar, downloaded, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
-        }
-        FigureTitle(stringResource(Res.string.figure_transfer))
-        FigureTable(transferFigures(item, live, details, downloaded, activeOf(item, running)))
+private fun WaitCard(item: DownloadItem, onUseExisting: () -> Unit) {
+    val wait = item.torrent?.wait?.takeIf { item.status == DownloadStatus.WAITING_NETWORK || item.status == DownloadStatus.PAUSED } ?: return
+    NoticeCard(stringResource(waitLabel(wait)), null) {
+        if (wait == "ForeignFiles") FilledTonalButton(onClick = onUseExisting) { Text(stringResource(Res.string.torrent_error_use_existing)) }
     }
 }
 
+/** The torrent's live figures, here so that only what shows them is drawn again. */
+@Composable
+private fun torrentLive(vm: MainViewModel, id: Long): FfiTorrentLive? {
+    val live by remember(id) { vm.torrentLive.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(vm.torrentLive.value[id])
+    return live
+}
+
+@Composable
+private fun liveStats(vm: MainViewModel, id: Long): LiveStats? {
+    val live by remember(id) { vm.live.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(vm.live.value[id])
+    return live
+}
+
+/** [uploads]: the upload speeds seen so far. */
+@Composable
+private fun torrentProgress(vm: MainViewModel, item: DownloadItem, details: TorrentDetails, uploads: List<Long>): Progress {
+    val live = torrentLive(vm, item.id)
+    val running = liveStats(vm, item.id)
+    val status = item.status
+    val downloaded = downloadedOf(item, running)
+    val total = item.totalBytes
+    val flow = live?.takeIf { status == DownloadStatus.DOWNLOADING || status.isSeeding }
+    val checking = live?.checking ?: -1
+    val bar = details.bar
+    val fraction = if (checking >= 0) checking / 1000f else if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val down = flow?.down?.toLong() ?: 0L
+    val up = flow?.let { speedText(it.up.toLong()) }
+    val peers = stringResource(Res.string.torrent_tab_peers) to (flow?.peers?.toString() ?: "—")
+    val uploaded = stringResource(Res.string.torrent_uploaded) to ((live?.uploaded ?: details.sharing?.uploaded)?.let { Format.bytes(it.toLong()) } ?: "—")
+    val ratio = stringResource(Res.string.torrent_ratio_label) to ((live?.ratioPercent ?: details.sharing?.ratioPercent)?.let(::ratioText) ?: "—")
+    return Progress(
+        if (total > 0) stringResource(Res.string.percent, downloaded * 100 / total) else Format.bytes(downloaded),
+        when {
+            total <= 0 -> stringResource(Res.string.size_unknown)
+            status.isSeeding || status == DownloadStatus.COMPLETED -> Format.bytes(total)
+            else -> "${Format.bytes(downloaded)} / ${Format.bytes(total)}"
+        },
+        fraction,
+        if (bar == null || checking >= 0) fillTo(fraction) else pieceFills(bar),
+        when {
+            status.isSeeding -> listOf(stringResource(Res.string.detail_upload_speed) to (up ?: "—"), uploaded, ratio, peers)
+            status == DownloadStatus.COMPLETED -> listOf(
+                uploaded, ratio,
+                stringResource(Res.string.figure_active) to timeText(activeOf(item, running) + (details.sharing?.seedingMs?.toLong() ?: 0L)),
+                stringResource(Res.string.info_finished) to clockTime(item.finishedAt),
+            )
+            else -> listOf(
+                stringResource(Res.string.detail_download_speed) to (if (flow == null) "—" else speedText(down)),
+                stringResource(Res.string.detail_upload_speed) to (up ?: "—"),
+                stringResource(Res.string.detail_eta) to
+                    if (down > 0 && total > downloaded) timeText(((total - downloaded) / down).coerceAtLeast(1) * 1000) else "—",
+                peers,
+            )
+        },
+        speed = if (status.isSeeding) up else if (flow != null) speedText(down) else null,
+        history = if (status.isSeeding) uploads else running?.history,
+        note = if (checking < 0) null
+        else stringResource(if (status == DownloadStatus.MOVING) Res.string.torrent_moving else Res.string.torrent_checking, checking / 10),
+        failed = status == DownloadStatus.FAILED || item.errorKind != null && !item.waitsForDevice,
+    )
+}
+
+/** Which pieces are here, each cell as full as it is. */
+private fun pieceFills(grid: PieceGrid): List<Fill> = grid.cells.mapIndexedNotNull { i, part ->
+    if (part > 0f) Fill(i.toFloat() / grid.cells.size, (i + 1f) / grid.cells.size, part) else null
+}
+
 private const val MINUTE_MS = 60_000L
-private const val HOUR_MS = 60 * MINUTE_MS
 
 /** An average over less time than this says nothing. */
 private const val LEAST_AVERAGE_MS = 10_000L
 
-/** Downloading beside uploading, then the peers. */
 @Composable
-private fun transferFigures(
-    item: DownloadItem, live: FfiTorrentLive?, details: TorrentDetails, downloaded: Long, loadingMs: Long,
-): List<Figure> {
+private fun transferFigures(vm: MainViewModel, item: DownloadItem, details: TorrentDetails): List<Figure> {
+    val live = torrentLive(vm, item.id)
+    val running = liveStats(vm, item.id)
     val sharing = details.sharing
     val general = details.general
-    val flow = live?.takeIf { item.status == DownloadStatus.DOWNLOADING || item.status.isSeeding }
+    val whole = item.status.isSeeding || item.status == DownloadStatus.COMPLETED
+    val downloaded = downloadedOf(item, running)
+    val loadingMs = activeOf(item, running)
     val sinceStart = LocalSettings.current.torrentSessionFrom == SessionFrom.STARTED
     val sessionTip = stringResource(if (sinceStart) Res.string.figure_tip_session_started else Res.string.figure_tip_session)
     val uploaded = (live?.uploaded ?: sharing?.uploaded)?.toLong()
@@ -287,16 +256,13 @@ private fun transferFigures(
     val unlimited = stringResource(Res.string.unlimited)
 
     @Composable
-    fun time(ms: Long) = if (ms < 1000) "—" else durationText(ms / 1000)
-
-    @Composable
     fun session(bytes: ULong?) = bytes?.takeIf { general != null && general.sessionDown + general.sessionUp > 0uL }
         ?.let { stringResource(Res.string.figure_session, Format.bytes(it.toLong())) }
 
     @Composable
     fun average(bytes: Long, ms: Long) =
-        if (item.torrent?.useExisting == true || ms < LEAST_AVERAGE_MS || bytes <= 0) null
-        else stringResource(Res.string.figure_average, speedText((bytes.toDouble() * 1000 / ms).toLong()))
+        if (item.torrent?.useExisting == true || ms < LEAST_AVERAGE_MS || bytes <= 0) "—"
+        else speedText((bytes.toDouble() * 1000 / ms).toLong())
 
     @Composable
     fun total(here: Long, all: Long) = when {
@@ -313,47 +279,33 @@ private fun transferFigures(
         return stringResource(Res.string.figure_announce_in, time)
     }
 
-    val down = flow?.down?.toLong() ?: 0L
-    val left = when {
-        item.status.isSeeding -> sharing?.timeLeftMs ?: -1L
-        flow != null && down > 0 && item.totalBytes > downloaded -> ((item.totalBytes - downloaded) / down).coerceAtLeast(1) * 1000
-        else -> -1L
-    }
-    val popularity = ratio?.takeIf { activeMs >= HOUR_MS }?.let { (it.toLong() * 24 * HOUR_MS / activeMs).toUInt() }
-    return listOf(
-        Figure(stringResource(Res.string.figure_active), time(activeMs)),
-        Figure(stringResource(Res.string.detail_eta), time(left)),
+    return listOfNotNull(
+        Figure(stringResource(Res.string.figure_active), timeText(activeMs)),
+        if (whole) Figure(stringResource(Res.string.torrent_shared_for), timeText(seedingMs))
+        else Figure(stringResource(Res.string.torrent_ratio_label), ratio?.let(::ratioText) ?: "—"),
         Figure(stringResource(Res.string.torrent_downloaded), Format.bytes(downloaded), session(general?.sessionDown), sessionTip),
         Figure(stringResource(Res.string.torrent_uploaded), uploaded?.let { Format.bytes(it) } ?: "—", session(general?.sessionUp), sessionTip),
-        Figure(
-            stringResource(Res.string.figure_down_speed), if (flow != null && !item.status.isSeeding) speedText(down) else "—",
-            average(downloaded, loadingMs),
-        ),
-        Figure(stringResource(Res.string.figure_up_speed), flow?.let { speedText(it.up.toLong()) } ?: "—", average(uploaded ?: 0L, activeMs)),
-        Figure(stringResource(Res.string.figure_down_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else unlimited),
-        Figure(
-            stringResource(Res.string.figure_up_limit),
-            sharing?.let { s -> if (s.uploadLimit > 0uL) speedText(s.uploadLimit.toLong()) else unlimited } ?: "—",
-        ),
-        Figure(stringResource(Res.string.torrent_ratio_label), ratio?.let(::ratioText) ?: "—"),
-        Figure(
-            stringResource(Res.string.figure_popularity), popularity?.let(::ratioText) ?: "—",
-            tip = stringResource(Res.string.figure_tip_popularity),
-        ),
-        Figure(stringResource(Res.string.torrent_shared_for), time(seedingMs)),
-        Figure(stringResource(Res.string.figure_announce), announce(general?.nextAnnounceMs ?: -1L), tip = stringResource(Res.string.figure_tip_announce)),
-        Figure(
-            stringResource(Res.string.detail_connections),
-            general?.takeIf { it.connections >= 0 }?.let { stringResource(Res.string.figure_max, it.connections.toInt(), it.peerLimit.toInt()) } ?: "—",
-        ),
         Figure(
             stringResource(Res.string.torrent_seeds), total(general?.seeds ?: -1L, general?.swarmSeeds ?: -1L),
             tip = stringResource(Res.string.figure_tip_seeds),
         ),
-        Figure(stringResource(Res.string.figure_peers), total(general?.others ?: -1L, general?.swarmLeechers ?: -1L)),
+        Figure(stringResource(Res.string.figure_announce), announce(general?.nextAnnounceMs ?: -1L), tip = stringResource(Res.string.figure_tip_announce)),
+        if (whole) null
+        else Figure(stringResource(Res.string.figure_down_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else unlimited),
+        Figure(
+            stringResource(Res.string.figure_up_limit),
+            sharing?.let { s -> if (s.uploadLimit > 0uL) speedText(s.uploadLimit.toLong()) else unlimited } ?: "—",
+        ),
         Figure(
             stringResource(Res.string.figure_wasted), general?.let { Format.bytes(it.wasted.toLong()) } ?: "—",
             tip = stringResource(if (sinceStart) Res.string.figure_tip_wasted_started else Res.string.figure_tip_wasted),
+        ),
+        Figure(stringResource(Res.string.figure_peers), total(general?.others ?: -1L, general?.swarmLeechers ?: -1L)),
+        Figure(stringResource(Res.string.figure_down_average), average(downloaded, loadingMs)),
+        Figure(stringResource(Res.string.figure_up_average), average(uploaded ?: 0L, activeMs)),
+        Figure(
+            stringResource(Res.string.detail_connections),
+            general?.takeIf { it.connections >= 0 }?.let { stringResource(Res.string.figure_max, it.connections.toInt(), it.peerLimit.toInt()) } ?: "—",
         ),
         Figure(
             stringResource(Res.string.figure_complete),
@@ -363,59 +315,8 @@ private fun transferFigures(
     )
 }
 
-/** The torrent's state and progress. */
-@Composable
-private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, bar: PieceGrid?, downloaded: Long, wait: String?, onUseExisting: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val total = item.totalBytes
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainer) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    Surface(shape = CircleShape, color = colors.surfaceContainerHighest) {
-                        Text(statusLabel(item.status), Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                Text(
-                    if (total > 0) stringResource(Res.string.percent, downloaded * 100 / total) else Format.bytes(downloaded),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(Res.string.figure_progress), Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                )
-                Text(
-                    if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            TorrentProgress(item.status, live, bar, downloaded, total)
-            wait?.let { Text(stringResource(waitLabel(it)), style = MaterialTheme.typography.bodyMedium, color = colors.error) }
-            if (wait == "ForeignFiles") FilledTonalButton(onClick = onUseExisting) { Text(stringResource(Res.string.torrent_error_use_existing)) }
-        }
-    }
-}
-
 private fun piecesText(item: DownloadItem): String? =
     item.torrent?.takeIf { it.pieces > 0u }?.let { "${it.pieces} × ${Format.bytes(it.pieceLength.toLong())}" }
-
-@Composable
-private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, bar: PieceGrid?, downloaded: Long, total: Long) {
-    val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
-    val checking = live?.checking ?: -1
-    val size = Modifier.fillMaxWidth().height(8.dp)
-    if (bar != null && checking < 0) PieceBar(bar, size) else LinearProgressIndicator(
-        progress = { if (checking >= 0) checking / 1000f else done },
-        modifier = size,
-        drawStopIndicator = {},
-    )
-    if (checking >= 0) Text(
-        stringResource(if (status == DownloadStatus.MOVING) Res.string.torrent_moving else Res.string.torrent_checking, checking / 10),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-}
 
 @Composable
 private fun infoFigures(item: DownloadItem, details: TorrentDetails): List<Figure> {
@@ -445,10 +346,10 @@ private fun infoFigures(item: DownloadItem, details: TorrentDetails): List<Figur
 }
 
 @Composable
-private fun InfoPage(
+private fun TorrentInfoPage(
     vm: MainViewModel, item: DownloadItem, details: TorrentDetails, side: Dp,
     onLimits: () -> Unit, onShareLimits: () -> Unit, onOpenLog: () -> Unit,
-) {
+) = TabColumn(side) {
     val platform = LocalPlatformUi.current
     val torrent = item.torrent
     val sharing = details.sharing
@@ -456,38 +357,37 @@ private fun InfoPage(
 
     @Composable
     fun row(label: StringResource, value: String, mono: Boolean = false) =
-        InfoRow(stringResource(label), value, mono = mono, strong = true, onLongClick = { platform.copy(value) })
+        InfoRow(stringResource(label), value, mono, inset = 0.dp) { platform.copy(value) }
 
     @Composable
-    fun choice(label: StringResource, value: String, onClick: () -> Unit) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                FigureLabel(stringResource(label))
-                Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary)
+    fun choice(label: StringResource, value: String, onClick: () -> Unit) = Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium)
         }
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        Icon(Icons.Outlined.Edit, null, tint = MaterialTheme.colorScheme.primary)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side))) {
-        val inset = Modifier.padding(horizontal = 16.dp)
-        FigureTitle(stringResource(Res.string.figure_information), inset)
-        FigureTable(infoFigures(item, details), inset)
+    DetailCard {
+        CardTitle(stringResource(Res.string.torrent_tab_info))
+        FigureTable(infoFigures(item, details))
         row(Res.string.figure_name, item.fileName)
         row(Res.string.info_location, platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
         ownRuleText(item)?.let { row(Res.string.info_network_rule, it) }
         torrent?.hash?.let { row(Res.string.torrent_hash, it, mono = true) }
         torrent?.magnet?.let { row(Res.string.figure_magnet, it, mono = true) }
         torrent?.comment?.takeIf { it.isNotBlank() }?.let { row(Res.string.torrent_comment, it) }
-        FigureTitle(stringResource(Res.string.figure_limits), inset)
+    }
+    DetailCard {
+        CardTitle(stringResource(Res.string.figure_limits))
         val down = if (item.speedLimit > 0) speedText(item.speedLimit) else unlimited
         val up = sharing?.uploadLimit?.toLong()?.takeIf { it > 0 }?.let { speedText(it) } ?: unlimited
         choice(Res.string.torrent_limits, "$down ↓  •  $up ↑", onLimits)
+        RowDivider()
         choice(Res.string.torrent_share_limits, sharing?.let { stringResource(shareLabel(it.choice)) } ?: "—", onShareLimits)
-        Box(Modifier.padding(16.dp)) { LogCard(vm, item.id, onOpenLog) }
     }
+    LogCard(vm, item.id, onOpenLog)
 }

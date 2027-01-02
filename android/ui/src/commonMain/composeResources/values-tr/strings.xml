@@ -142,11 +142,10 @@
     <string name="error_offer_ended">Gönderen bu dosyayı artık sunmuyor</string>
     <string name="detail_title">Ayrıntılar</string>
     <string name="detail_missing">İndirme bulunamadı.</string>
-    <string name="detail_segments">Parçalar</string>
-    <string name="threads_active">%1$d / %2$d bağlantı çalışıyor</string>
     <string name="thread_connecting">Bağlanıyor</string>
     <string name="thread_done">Bitti</string>
     <string name="detail_speed">Hız</string>
+    <string name="detail_download_speed">İndirme</string>
     <string name="detail_upload_speed">Yükleme</string>
     <string name="detail_average_speed">Ortalama</string>
     <string name="detail_eta">Kalan süre</string>
@@ -551,7 +550,6 @@
     <string name="log_single_range">tek bağlantı: sunucu Range desteklemiyor</string>
     <string name="log_single_size">tek bağlantı: boyut bilinmiyor</string>
     <string name="log_single_encoded">tek bağlantı: sıkıştırılmış yanıt</string>
-    <string name="part_on_connection">Bağlantı %1$d · %2$s</string>
     <string name="parts_show_all">Tüm parçaları göster</string>
     <string name="parts_retry_in">En erken %1$s sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır.</string>
     <string name="parts_takeover">Çalışan bağlantılar bitirdikçe bu parçaları devralır.</string>
@@ -617,7 +615,6 @@
     <string name="status_seeding">Paylaşılıyor</string>
     <string name="status_moving">Taşınıyor</string>
     <string name="notif_review">%1$d parça inemedi. Kontrol edip birleştirmeyi onaylayın.</string>
-    <string name="stream_title">Akış Yönetimi</string>
     <string name="stream_video">Görüntü</string>
     <string name="stream_audio">Ses %1$d</string>
     <string name="stream_count_done">İndi</string>
@@ -629,6 +626,9 @@
     <string name="stream_running_note">%1$d parça şimdilik inemedi. İndirme bitince bu parçalar için kontrolünüz istenecek.</string>
     <string name="stream_retry_failed">Hatalıları tekrar dene</string>
     <string name="stream_retry_one">Tekrar dene</string>
+    <string name="stream_tab">Akış</string>
+    <string name="stream_total">Toplam</string>
+    <string name="stream_gap">Boşluk</string>
     <string name="stream_merge">Eksiklerle birleştir</string>
     <string name="stream_merge_confirm_title">Eksik parçalarla birleştirilsin mi?</string>
     <string name="stream_merge_confirm_text">İnemeyen %1$d parça (%2$s) atlanacak. Birleştirmeden sonra bu parçalar eklenemez.</string>
@@ -636,7 +636,6 @@
     <string name="stream_filter_failed">Hatalılar</string>
     <string name="stream_filter_downloaded">İndirilenler</string>
     <string name="stream_filter_waiting">Bekleyen</string>
-    <string name="stream_sources">Kaynak ayrıntıları</string>
     <string name="stream_sources_unavailable">Kaynak ayrıntıları, akışın parçaları inmeye başlayınca görünür.</string>
     <string name="stream_sources_note">Parçaların geldiği %1$d sunucu. Sayılar bu oturuma aittir; daha önce inen parçalar bir sunucuya yazılmaz.</string>
     <string name="stream_source_active">Kullanılıyor · şu an %1$d bağlantı</string>
@@ -656,7 +655,6 @@
     <string name="stream_status_failed">İnemedi · HTTP %1$s</string>
     <string name="stream_status_skipped">Atlandı</string>
     <string name="stream_unavailable">Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir.</string>
-    <string name="stream_open">Akış Yönetimi</string>
     <string name="log_range_throttled">Sunucu parçalı indirmeyi kısıyor (parça başına %1$s/sn, tek parça %2$s/sn); dosyanın kalanı tek bağlantıyla indiriliyor</string>
     <string name="log_slowdown">Sunucu hızı kısıyor gibi: %1$s/sn iken %2$s/sn'ye düştü</string>
     <string name="merge_title">Dosya birleştiriliyor</string>
@@ -876,6 +874,20 @@
     <string name="parts_tracks">İzler</string>
     <string name="parts_connections">Bağlantılar</string>
     <string name="parts_sources">Kaynaklar</string>
+    <plurals name="sources_count">
+        <item quantity="one">%1$d kaynak</item>
+        <item quantity="other">%1$d kaynak</item>
+    </plurals>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d iz</item>
+        <item quantity="other">%1$d iz</item>
+    </plurals>
+    <string name="source_main">Ana kaynak</string>
+    <string name="source_mirror">Ayna</string>
+    <string name="sources_edit">Kaynakları düzenle</string>
+    <string name="connection_number">Bağlantı %1$d</string>
+    <string name="part_number">Parça %1$d</string>
+    <string name="working_of">%1$d / %2$d çalışıyor</string>
     <string name="source_unused">Şimdilik kullanılmıyor</string>
     <string name="source_waiting">Bekliyor</string>
     <string name="source_limit">en fazla %1$d izin veriyor</string>
@@ -892,7 +904,6 @@
         <item quantity="one">%1$d parça indirdi</item>
         <item quantity="other">%1$d parça indirdi</item>
     </plurals>
-    <string name="parts_tracks_and_connections">İzler ve Bağlantılar</string>
     <string name="settings_section_app">Uygulama</string>
     <string name="settings_section_downloading">İndirme</string>
     <string name="settings_section_network">Ağ</string>
@@ -1321,6 +1332,7 @@
     <string name="torrent_edit_trackers_hint">Her satıra bir tane, gruplar arasında boş satır</string>
     <string name="torrent_bad_trackers">Bazı satırlar izleyici adresi değil</string>
     <string name="torrent_no_peers">Bağlı eş yok</string>
+    <string name="peers_connected">%1$d bağlı</string>
     <string name="torrent_copy_address">Adresi kopyala</string>
     <string name="torrent_ban_peer">Bu adresi yasakla</string>
     <string name="torrent_add_peers">Eş ekle</string>
@@ -1533,12 +1545,8 @@
     <string name="link_receiver_requests">İstekler</string>
     <string name="link_receiver_stop">İstek almayı kapat</string>
     <string name="figure_transfer">Aktarım</string>
-    <string name="figure_information">Bilgi</string>
     <string name="figure_limits">Sınırlar</string>
-    <string name="figure_progress">İlerleme</string>
     <string name="figure_active">Etkin süre</string>
-    <string name="figure_down_speed">İndirme hızı</string>
-    <string name="figure_up_speed">Yükleme hızı</string>
     <string name="figure_down_limit">İndirme sınırı</string>
     <string name="figure_up_limit">Yükleme sınırı</string>
     <string name="figure_popularity">Popülerlik</string>
@@ -1550,8 +1558,9 @@
     <string name="figure_complete">Son tam görülme</string>
     <string name="figure_never">Henüz görülmedi</string>
     <string name="figure_session">Bu oturum %1$s</string>
-    <string name="figure_average">Ortalama %1$s</string>
     <string name="figure_max">%1$d (en çok %2$d)</string>
+    <string name="figure_down_average">Ortalama indirme</string>
+    <string name="figure_up_average">Ortalama yükleme</string>
     <string name="figure_total">%1$d (toplam %2$d)</string>
     <string name="figure_working">%1$d çalışıyor</string>
     <string name="figure_have">%1$d var</string>
@@ -1614,6 +1623,7 @@
     <string name="sent_stop">Göndermeyi iptal et</string>
     <string name="sent_again">Yeniden gönder</string>
     <string name="sent_pick">Yeniden seç</string>
+    <string name="sent_elsewhere">Başka cihaza</string>
     <string name="filter_sent">Gönderilenler</string>
     <string name="filter_received">Alınanlar</string>
     <string name="receive_running">Alınıyor</string>
@@ -1639,7 +1649,6 @@
     <string name="send_file_not_saved">Orada kaydedilemedi</string>
     <string name="send_file_cancelled">Orada iptal edildi</string>
     <string name="send_file_lost">Okunamadı</string>
-    <string name="send_left">%1$s kaldı</string>
     <string name="send_device">Cihaz</string>
     <string name="send_device_local">%1$s · yerel ağdan, şifreli</string>
     <string name="send_stay_on_wifi">Aktarım bitene kadar bu telefon Wi-Fi'da kalmalı.</string>

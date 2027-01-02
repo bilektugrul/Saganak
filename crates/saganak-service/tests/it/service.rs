@@ -2338,6 +2338,29 @@ async fn cancelling_a_list_read_ends_it() {
     assert!(started.elapsed() < Duration::from_secs(5));
 }
 
+#[tokio::test]
+async fn cookie_files_an_earlier_run_left_go_at_the_start() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    let folder = cache.join("ytdlp").join("cookies-1767225600000-4.txt");
+    std::fs::create_dir_all(&folder).unwrap();
+    let left = cache.join("ytdlp").join("cookies-1767225600000-3.txt");
+    let kept = [
+        cache.join("ytdlp").join("cookies-mine-3.txt"),
+        cache.join("ytdlp").join("notes.txt"),
+        cache.join("cookies-1767225600000-3.txt"),
+    ];
+    for file in kept.iter().chain([&left]) {
+        std::fs::write(file, "SID").unwrap();
+    }
+    let _app = start(dir.path(), OFFLINE, |_| {});
+    assert!(!left.exists());
+    for file in &kept {
+        assert!(file.is_file(), "{}", file.display());
+    }
+    assert!(folder.is_dir());
+}
+
 fn keep(s: &mut Settings) {
     s.keep_deleted = true;
 }

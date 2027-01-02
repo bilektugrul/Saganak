@@ -1,5 +1,5 @@
-//! Running a helper: no console window, both outputs read at once, and on Windows every process it starts ends
-//! with it (a `PyInstaller` yt-dlp is a launcher with a child).
+//! Running a helper: no console window, both outputs read at once, and every process it starts ends with it (a
+//! `PyInstaller` yt-dlp is a launcher with a child).
 
 use std::ffi::OsStr;
 use std::path::Path;
@@ -69,14 +69,12 @@ where
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
     #[cfg(unix)]
-    if program.is_run_by() {
-        command.process_group(0);
-    }
+    command.process_group(0);
     let mut child = command.spawn().map_err(|e| RunError::Start(name.clone(), e))?;
     #[cfg(windows)]
     let _job = child.raw_handle().map(job::Job::holding);
     #[cfg(unix)]
-    let mut group = Group::of(program, &child);
+    let mut group = Group::of(&child);
     let mut out = child.stdout.take();
     let mut err = child.stderr.take();
     let work = async {
@@ -110,15 +108,18 @@ where
     }
 }
 
-/// The process group of a helper an interpreter runs; dropping it ends the helper and what it started.
+/// The process group of a helper; dropping it ends the helper and what it started.
 #[cfg(unix)]
 struct Group(Option<rustix::process::Pid>);
 
 #[cfg(unix)]
 impl Group {
-    fn of(program: &Program, child: &Child) -> Self {
-        let id = child.id().filter(|_| program.is_run_by());
-        Self(id.and_then(|id| rustix::process::Pid::from_raw(i32::try_from(id).ok()?)))
+    fn of(child: &Child) -> Self {
+        Self(
+            child
+                .id()
+                .and_then(|id| rustix::process::Pid::from_raw(i32::try_from(id).ok()?)),
+        )
     }
 
     /// The helper ended and was waited for; its number may belong to another process from now on.
@@ -144,7 +145,7 @@ impl Drop for Group {
 const STDERR_TAIL: usize = 16 * 1024;
 
 /// A running program read line by line: the standard output as it comes, the end of the error output on the side.
-/// Dropping it ends the program and, on Windows or when an interpreter runs it, everything it started.
+/// Dropping it ends the program and everything it started.
 pub struct Lines {
     name: String,
     child: Child,
@@ -183,14 +184,12 @@ where
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
     #[cfg(unix)]
-    if program.is_run_by() {
-        command.process_group(0);
-    }
+    command.process_group(0);
     let mut child = command.spawn().map_err(|e| RunError::Start(name.clone(), e))?;
     #[cfg(windows)]
     let job = child.raw_handle().and_then(job::Job::holding);
     #[cfg(unix)]
-    let group = Group::of(&program, &child);
+    let group = Group::of(&child);
     let out = child
         .stdout
         .take()
@@ -475,6 +474,16 @@ mod tests {
         let dir = saganak_tempdir::tempdir().unwrap();
         let program = shell_script(dir.path(), "sleep 30 &\necho $!\nwait\n");
         let mut lines = spawn_lines(&program, [""; 0], &[], Duration::from_secs(10)).unwrap();
+        let id = lines.next_line().await.unwrap().unwrap();
+        drop(lines);
+        assert!(ends_soon(&id).await);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn ending_a_program_ends_what_it_started() {
+        let args = ["-c", "sleep 30 & echo $!; wait"];
+        let mut lines = spawn_lines(which("sh"), args, &[], Duration::from_secs(10)).unwrap();
         let id = lines.next_line().await.unwrap().unwrap();
         drop(lines);
         assert!(ends_soon(&id).await);

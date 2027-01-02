@@ -256,6 +256,7 @@ pub(crate) fn stream_choice(choice: Option<&saganak_domain::request::StreamChoic
 impl DownloadService {
     /// Loads the downloads and starts what was queued. Must be called inside a Tokio runtime.
     pub fn start(config: ServiceConfig) -> Result<Self, StartError> {
+        crate::pages::clear_old_cookies(&config.platform.cache_dir());
         let settings = config.db.values().settings()?;
         let log = Logger::start(Arc::clone(&config.db), settings.verbose_log);
         let (events, _) = broadcast::channel(1024);

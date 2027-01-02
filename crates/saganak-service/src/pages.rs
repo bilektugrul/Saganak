@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use saganak_domain::download::Download;
 use saganak_domain::log::{LogCategory, LogLevel};
@@ -50,13 +50,48 @@ fn needs_browser_tls(url: &str) -> bool {
         .any(|s| host == *s || host.ends_with(&format!(".{s}")))
 }
 
-/// Removes the cookie file yt-dlp read once the read is over.
-pub(crate) struct CookieFile(pub(crate) Option<PathBuf>);
+/// Removes the cookie file yt-dlp read once the read is over. Windows refuses while a yt-dlp that was just ended
+/// still has it open, so it is tried again for a while.
+pub(crate) struct CookieFile(pub(crate) PathBuf);
 
 impl Drop for CookieFile {
     fn drop(&mut self) {
-        if let Some(file) = &self.0 {
-            let _ = std::fs::remove_file(file);
+        if is_removed(&self.0) {
+            return;
+        }
+        let file = std::mem::take(&mut self.0);
+        let _ = std::thread::Builder::new().spawn(move || {
+            for _ in 0..50 {
+                std::thread::sleep(Duration::from_millis(100));
+                if is_removed(&file) {
+                    return;
+                }
+            }
+        });
+    }
+}
+
+fn is_removed(file: &Path) -> bool {
+    match std::fs::remove_file(file) {
+        Ok(()) => true,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+fn is_cookie_file(name: &str) -> bool {
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    name.strip_prefix("cookies-")
+        .and_then(|n| n.strip_suffix(".txt"))
+        .and_then(|n| n.split_once('-'))
+        .is_some_and(|(at, n)| number(at) && number(n))
+}
+
+/// Removes the cookie files left in `cache` by runs that ended while yt-dlp was reading. No page may be being read
+/// with it.
+pub fn clear_old_cookies(cache: &Path) {
+    for entry in std::fs::read_dir(cache.join("ytdlp")).into_iter().flatten().flatten() {
+        if is_cookie_file(&entry.file_name().to_string_lossy()) && entry.file_type().is_ok_and(|t| t.is_file()) {
+            let _ = std::fs::remove_file(entry.path());
         }
     }
 }
@@ -83,14 +118,14 @@ pub fn cookie_file_text(url: &str, cookies: &str) -> Option<String> {
     Some(text)
 }
 
-pub(crate) fn write_cookie_file(cache: &std::path::Path, url: &str, cookies: &str) -> Option<PathBuf> {
+pub(crate) fn write_cookie_file(cache: &Path, url: &str, cookies: &str) -> Option<CookieFile> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let text = cookie_file_text(url, cookies)?;
     let dir = cache.join("ytdlp");
     std::fs::create_dir_all(&dir).ok()?;
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let file = dir.join(format!("cookies-{}-{n}.txt", now_ms()));
-    std::fs::write(&file, text).ok()?;
+    let file = CookieFile(dir.join(format!("cookies-{}-{n}.txt", now_ms())));
+    std::fs::write(&file.0, text).ok()?;
     Some(file)
 }
 
@@ -129,7 +164,7 @@ impl Inner {
             Helper::YtDlp => settings.ytdlp_path.clone(),
             Helper::Node => settings.node_path.clone(),
         };
-        locate::find(helper, chosen.as_deref().map(std::path::Path::new), &self.helpers_dir())
+        locate::find(helper, chosen.as_deref().map(Path::new), &self.helpers_dir())
     }
 
     fn ytdlp_program(&self, file: PathBuf) -> Result<Program, ExtractError> {
@@ -157,7 +192,7 @@ impl Inner {
         let found = self
             .find_helper(Helper::YtDlp)
             .ok_or_else(|| ExtractError::Program("yt-dlp is not installed".into()))?;
-        let cache_for = std::time::Duration::from_secs(u64::from(self.settings().ytdlp_cache_minutes) * 60);
+        let cache_for = Duration::from_secs(u64::from(self.settings().ytdlp_cache_minutes) * 60);
         let program = self.ytdlp_program(found.path)?;
         let mut slot = lock(&self.extractor);
         match slot.as_ref() {
@@ -179,7 +214,7 @@ impl Inner {
             js_runtime: self.find_helper(Helper::Node).map(|n| JsRuntime::Node(n.path)),
             use_config: settings.ytdlp_use_config,
             extra_args: saganak_ytdlp::extra_args(&settings.ytdlp_extra_args).unwrap_or_default(),
-            timeout: Some(std::time::Duration::from_secs(u64::from(
+            timeout: Some(Duration::from_secs(u64::from(
                 settings.ytdlp_timeout_secs.clamp(30, 300),
             ))),
             ..ProbeOptions::default()
@@ -256,8 +291,7 @@ impl Inner {
         }
         let (mut options, _tunnel) = self.probe_options(url, playlist).await;
         let cookie_file = write_cookie_file(&self.platform.cache_dir(), url, cookies.unwrap_or_default());
-        options.cookies.clone_from(&cookie_file);
-        let _cleanup = CookieFile(cookie_file);
+        options.cookies = cookie_file.as_ref().map(|f| f.0.clone());
         match self.timed_probe(&extractor, url, &options).await {
             Err(ExtractError::Outdated(why)) if self.may_update_ytdlp() => {
                 if matches!(self.update_ytdlp().await, Ok(Some(_))) {
@@ -518,5 +552,31 @@ mod tests {
             "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n.youtube.com\tTRUE\t/\tTRUE\t0\tPREF\tf6=8\n"
         );
         assert!(cookie_file_text("nope", "a=b").is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_cookie_file_still_open_goes_once_it_is_closed() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let cookies = write_cookie_file(dir.path(), "https://y.test/1", "SID=abc").unwrap();
+        let file = cookies.0.clone();
+        // Shared for reading and writing but not for deleting, as Python opens files.
+        let held = std::fs::OpenOptions::new()
+            .write(true)
+            .share_mode(3)
+            .open(&file)
+            .unwrap();
+        drop(cookies);
+        assert!(file.exists());
+        drop(held);
+        for _ in 0..200 {
+            if !file.exists() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("{} is still there", file.display());
     }
 }

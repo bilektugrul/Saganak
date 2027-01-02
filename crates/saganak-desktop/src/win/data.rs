@@ -13,6 +13,7 @@ pub fn settle(data: PathBuf) -> PathBuf {
     if data != home {
         // Closing the database puts what its log holds back into it.
         drop(saganak_store::Database::open(data.join(place::DATABASE)));
+        saganak_service::clear_old_cookies(&data.join("cache"));
         if place::move_data(&data, &home).is_err() {
             return data;
         }
