@@ -258,6 +258,16 @@ impl Download {
         self.url.starts_with(DEVICE_SCHEME)
     }
 
+    /// Whether its files belong to the app it was imported from and the user hasn't tried to start it.
+    pub fn is_untouched(&self) -> bool {
+        let tried = self.status == Status::Failed
+            || self
+                .torrent
+                .as_ref()
+                .is_some_and(|t| t.wait.is_some() || t.seed_stop == Some(crate::torrent::SeedStop::FilesChanged));
+        self.adopt.is_some() && !tried
+    }
+
     /// Whether it waits for the device that gives the file, rather than for a network it may use.
     pub fn waits_for_device(&self) -> bool {
         self.from_device()

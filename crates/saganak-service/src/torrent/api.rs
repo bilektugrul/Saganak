@@ -350,8 +350,8 @@ impl Inner {
     }
 
     async fn check_again(self: &Arc<Self>, id: DownloadId) {
-        let borrowed = self.repo.with(id, |d| d.adopt.is_some()) == Some(true);
-        let Some(key) = self.torrent_key(id).filter(|_| !borrowed && !self.is_held(id)) else {
+        let untouched = self.repo.with(id, Download::is_untouched) == Some(true);
+        let Some(key) = self.torrent_key(id).filter(|_| !untouched && !self.is_held(id)) else {
             return;
         };
         if self.running(id).is_some() {
@@ -373,8 +373,7 @@ impl Inner {
         if let Some(engine) = self.torrent.engine() {
             let _ = engine.call(|reply| Command::Remove(key, reply)).await;
         }
-        let session = self.platform.data_dir().join("torrent").join("session");
-        let _ = std::fs::remove_file(session.join(format!("{}.bitv", saganak_torrent::bitv::hex(&key))));
+        let _ = std::fs::remove_file(self.session_map(&saganak_torrent::bitv::hex(&key)));
         lock(&self.torrent.check_only).insert(id);
         self.repo.update(id, |d| {
             d.status = Status::Queued;

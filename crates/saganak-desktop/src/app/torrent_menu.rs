@@ -105,7 +105,7 @@ impl Presenter {
     }
 
     fn ask_recheck(&self, mut ids: Vec<DownloadId>) {
-        ids.retain(|id| self.download(*id).is_some_and(|d| d.adopt.is_none()));
+        ids.retain(|id| self.download(*id).is_some_and(|d| !d.is_untouched()));
         if ids.is_empty() {
             self.snack(&texts().get("torrent_call_borrowed", &[]), SnackAction::None);
             return;

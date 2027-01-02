@@ -18,6 +18,7 @@ use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::FileBackend;
 use saganak_torrent::{Lease, LeaseKind};
 
+use super::adopt::Takeover;
 use super::asks::ShareAnswer;
 use super::queue::caps;
 use super::run::{Placing, wanted_files};
@@ -310,6 +311,13 @@ impl Inner {
                 return Err(NotSharing::Fail(ErrorKind::MissingFiles, message));
             }
             Intact::Changed(_) => return Err(NotSharing::Stop(SeedStop::FilesChanged)),
+        }
+        if d.adopt.is_some() {
+            match self.take_over_torrent(id, &meta, &bytes, true).await.map_err(broken)? {
+                Takeover::Done => {}
+                Takeover::Stopped => return Ok(()),
+                Takeover::Waits(_) => return Err(NotSharing::Stop(SeedStop::FilesChanged)),
+            }
         }
         let engine = self.torrent_engine().clone();
         if engine.call(|r| Command::Resume(key, r)).await.is_ok() {

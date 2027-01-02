@@ -1,6 +1,7 @@
 //! Torrents in the service: the hub that owns the engine and turns its snapshots into the app's view.
 
 mod add;
+mod adopt;
 mod api;
 mod asks;
 mod checks;

@@ -22,6 +22,7 @@ pub fn wait_index(w: WaitReason) -> i32 {
         WaitReason::ForeignFiles => 9,
         WaitReason::NeedsCertificate => 10,
         WaitReason::I2pMissing => 11,
+        WaitReason::OtherAppOpen => 12,
     }
 }
 

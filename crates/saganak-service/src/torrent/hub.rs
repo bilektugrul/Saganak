@@ -110,6 +110,8 @@ pub(crate) struct TorrentHub {
     pub countries: super::countries::Countries,
     /// Torrents out of the engine while their files are renamed or moved.
     pub held: Mutex<HashMap<DownloadId, Arc<super::hold::HoldState>>>,
+    /// Held while an imported torrent's files are taken over, one torrent at a time.
+    pub adopting: Mutex<()>,
     /// Held while the public trackers are downloaded.
     pub fetching_trackers: tokio::sync::Mutex<()>,
 }
@@ -146,6 +148,7 @@ impl TorrentHub {
             opened: super::mapping::Opened::default(),
             countries: super::countries::Countries::default(),
             held: Mutex::default(),
+            adopting: Mutex::default(),
             fetching_trackers: tokio::sync::Mutex::default(),
         }
     }

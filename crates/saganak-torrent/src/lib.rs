@@ -29,6 +29,7 @@ pub mod ports;
 pub mod readd;
 mod recheck;
 pub mod relay;
+pub mod sample;
 pub mod scrape;
 pub mod snapshot;
 pub mod splitter;

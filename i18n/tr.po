@@ -11374,6 +11374,16 @@ msgid "The disk refused: { $a1 }"
 msgstr "Disk izin vermedi: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_name_taken"
+msgid "A file named { $a1 } is already there"
+msgstr "Orada { $a1 } adlı bir dosya zaten var"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_file_larger"
+msgid "{ $a1 } is larger than the torrent's file, so it stays as it is"
+msgstr "{ $a1 }, torrentteki dosyadan büyük; bu yüzden olduğu gibi bırakıldı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_call_borrowed"
 msgid "Start it once first: until then its files belong to the app it came from"
 msgstr "Önce bir kez başlatın: o zamana kadar dosyaları geldiği uygulamanındır"

@@ -222,13 +222,7 @@ impl Inner {
                 relay.forget(k);
             }
         }
-        let _ = std::fs::remove_file(
-            self.platform
-                .data_dir()
-                .join("torrent")
-                .join("session")
-                .join(format!("{key}.bitv")),
-        );
+        let _ = std::fs::remove_file(self.session_map(&key));
         let _ = std::fs::remove_dir_all(self.torrent_parts_dir(&key));
         let left = if mode == DeleteMode::Record {
             Vec::new()

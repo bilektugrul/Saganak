@@ -238,6 +238,8 @@ pub enum WaitReason {
     ForeignFiles,
     NeedsCertificate,
     I2pMissing,
+    /// The app it was imported from still has its files open.
+    OtherAppOpen,
 }
 
 /// Where a torrent's files are being moved, and what it goes back to afterwards.

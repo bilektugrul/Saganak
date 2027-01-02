@@ -271,7 +271,7 @@ impl Inner {
         }
     }
 
-    fn wait_torrent(&self, d: &Download, reason: WaitReason) {
+    pub(super) fn wait_torrent(&self, d: &Download, reason: WaitReason) {
         self.repo.update(d.id, |d| {
             d.status = Status::Paused;
             if let Some(t) = d.torrent.as_mut() {
@@ -396,6 +396,10 @@ impl Inner {
         };
         let meta = saganak_torrent::meta::read(&bytes, &self.read_limits())
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        let Some(d) = self.adopted(d, &meta, &bytes).await? else {
+            return Ok(TorrentEnd::Done);
+        };
+        let spec = d.torrent.clone().unwrap_or_default();
         let Some((placing, counters)) = self.place_torrent(&d, &meta, &spec)? else {
             return Ok(TorrentEnd::Done);
         };

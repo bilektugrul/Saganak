@@ -156,6 +156,9 @@ impl DownloadService {
             self.inner.repo.update(*id, |d| {
                 if let Some(t) = d.torrent.as_mut().filter(|t| t.wait == Some(WaitReason::ForeignFiles)) {
                     t.use_existing = true;
+                    if let Some(adopt) = d.adopt.as_mut() {
+                        adopt.accepted = true;
+                    }
                     accepted.push(*id);
                 }
             });
