@@ -607,7 +607,9 @@ impl Inner {
                 .later
                 .as_ref()
                 .map(|l| folders.here(l))
-                .filter(|l| !finished && reachable(Path::new(l)) && folder.as_ref() != Some(l))
+                .filter(|l| {
+                    !finished && reachable(Path::new(l)) && folder.as_deref().map(Path::new) != Some(Path::new(l))
+                })
                 .map(|l| StorageTarget::folder(&l)),
             ..described(meta, item, &placed)
         };
