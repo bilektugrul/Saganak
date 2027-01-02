@@ -2,6 +2,7 @@ package dev.saganak
 
 import dev.saganak.core.DownloadController
 import dev.saganak.core.LiveStats
+import dev.saganak.core.StreamConnection
 import dev.saganak.core.ThreadState
 import dev.saganak.core.ThreadStats
 import dev.saganak.core.UpdateOffer
@@ -27,7 +28,12 @@ import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiSentFile
 import dev.saganak.core.ffi.FfiSentOffer
 import dev.saganak.core.ffi.FfiShare
+import dev.saganak.core.ffi.FfiShareLimits
+import dev.saganak.core.ffi.FfiSharing
 import dev.saganak.core.ffi.FfiStatsReport
+import dev.saganak.core.ffi.FfiStreamSegment
+import dev.saganak.core.ffi.FfiStreamSource
+import dev.saganak.core.ffi.FfiStreamTrack
 import dev.saganak.core.ffi.FfiTorrentFileRow
 import dev.saganak.core.ffi.FfiTorrentGeneral
 import dev.saganak.core.ffi.FfiTorrentLive
@@ -38,6 +44,8 @@ import dev.saganak.core.ffi.FfiVersionNotes
 import dev.saganak.core.ffi.UniffiWithHandle
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
+import dev.saganak.data.ErrorKind
+import dev.saganak.engine.Hls
 import dev.saganak.engine.SegmentState
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicLong
@@ -53,6 +61,10 @@ private const val NOW = 1_798_621_200_000L
 const val ISO = 1L
 const val TORRENT = 5L
 const val SENT = 7L
+const val STREAM = 10L
+const val REVIEW = 11L
+const val RECEIVED = 12L
+const val SEEDING = 13L
 const val SENT_NAME = "tatil-videosu.mp4"
 
 /** The real core, which answers with samples where the screens ask about them. */
@@ -109,7 +121,7 @@ class SampleCore(core: Core) : Core(UniffiWithHandle, core.uniffiCloneHandle()) 
         FfiTorrentGeneral(1_900_000_000uL, 240_000_000uL, 3_000_000uL, 38, 21, 17, 100u, 412, 57, 900_000, 0, torrentPieces(id))
 
     override fun torrentPieces(id: Long) =
-        FfiPieces(ByteArray(100) { if (it < 55) -1 else if (it % 3 == 0) 0x3c else 0 }, 800u, listOf(470u, 471u, 512u))
+        FfiPieces(ByteArray(100) { if (id == SEEDING || it < 55) -1 else if (it % 3 == 0) 0x3c else 0 }, 800u, listOf(470u, 471u, 512u))
 
     override fun torrentFiles(id: Long) = listOf(
         FfiTorrentFileRow(0u, "acik-kaynak-film/film-2160p.mkv", 3_000_000_000uL, "NORMAL", false),
@@ -126,6 +138,30 @@ class SampleCore(core: Core) : Core(UniffiWithHandle, core.uniffiCloneHandle()) 
 
     override fun torrentPeers(id: Long) = List(6) {
         FfiPeer("203.0.113.${10 + it}:51413", listOf("qBittorrent 5.1", "Transmission 4.0", null)[it % 3], it % 2 == 0, (9_000_000 - it * 1_300_000).toULong(), (it * 40_000).toULong(), 210_000_000uL, 4_000_000uL, (800 - it * 60).toUInt(), listOf("DE", "TR", null)[it % 3], listOf("Almanya", "Türkiye", null)[it % 3])
+    }
+
+    override fun torrentSharing(id: Long) = FfiSharing(
+        uploaded = 240_000_000uL, ratioPercent = 13u, seedingMs = (5 * HOUR).toULong(), timeLeftMs = -1, stopped = null, choice = "GLOBAL",
+        limits = FfiShareLimits(-1, -1, -1, -1, "PAUSE", false), uploadLimit = 0uL, peerLimit = 100u, forceStart = false,
+    )
+
+    override suspend fun streamSegments(id: Long) = listOf(
+        track(audio = false) { if (id == REVIEW && it in 40..42) "FAILED" else if (id == REVIEW || it < 60) "DONE" else if (it < 64) "DOWNLOADING" else "PENDING" },
+        track(audio = true) { if (id == REVIEW || it < 72) "DONE" else "PENDING" },
+    )
+
+    private fun track(audio: Boolean, status: (Int) -> String): FfiStreamTrack {
+        val segments = List(100) {
+            val now = status(it)
+            val here = now == "DONE"
+            FfiStreamSegment(
+                it, it * 6.0, 6.0, now, if (here) 2 * MB else 0, if (now == "FAILED") "HTTP 404" else null, if (here) "cdn.example.com" else null,
+            )
+        }
+        val here = segments.count { it.status == "DONE" }
+        return FfiStreamTrack(
+            audio, null, if (audio) "tr" else null, segments, listOf(FfiStreamSource("cdn.example.com", here, here * 2 * MB, 2, 0, 0, null, 0, 6, 0)),
+        )
     }
 
     private fun offer(files: UInt, size: Int, done: Int) =
@@ -148,11 +184,12 @@ fun DownloadController.use(core: SampleCore) {
     devicesChanged()
 }
 
-/** What the core tells by itself; putting it in place again changes nothing. */
-fun DownloadController.showSamples(core: SampleCore) {
-    set("_items", items())
-    set("_live", mapOf(ISO to liveIso()))
-    set("_torrentLive", mapOf(TORRENT to liveTorrent()))
+/** What the core tells by itself, with [more] in the list; putting it in place again changes nothing. */
+fun DownloadController.showSamples(core: SampleCore, more: DownloadItem? = null) {
+    val items = items() + listOfNotNull(more)
+    set("_items", items)
+    set("_live", mapOf(ISO to liveIso(), STREAM to liveStream(), RECEIVED to liveReceived()).filterKeys { id -> items.any { it.id == id } })
+    set("_torrentLive", mapOf(TORRENT to liveTorrent(TORRENT), SEEDING to liveTorrent(SEEDING)).filterKeys { id -> items.any { it.id == id } })
     set("_requests", core.requests())
     set("_devices", core.devices())
     set("_sent", core.sent())
@@ -199,6 +236,29 @@ private fun items() = listOf(
     item(6, "sunum.pdf", 12, 0, DownloadStatus.QUEUED),
 )
 
+fun streamItem(id: Long, status: DownloadStatus) =
+    item(id, "belgesel-bolum-2.mp4", 400, if (status == DownloadStatus.REVIEW) 394 else 264, status).copy(mimeType = Hls.MIME, connections = 4)
+
+fun failedItem() = item(20, "harita-verisi.zip", 800, 300, DownloadStatus.FAILED).copy(
+    errorKind = ErrorKind.LINK_EXPIRED, errorMessage = "HTTP 403 Forbidden", segments = parts(800, 300),
+)
+
+fun finishedItem() = item(21, "ubuntu-26.04-desktop-arm64.iso", 5_200, 5_200, DownloadStatus.COMPLETED).copy(
+    finishedAt = NOW, fileRef = "/storage/emulated/0/Download/ubuntu-26.04-desktop-arm64.iso",
+)
+
+fun receivedItem() = item(RECEIVED, "sunum-kaydi-cok-uzun-bir-dosya-adi-ile-2026-12-30-tam-surum.mp4", 1_200, 480, DownloadStatus.DOWNLOADING).copy(fromDevice = "a")
+
+fun seedingItem() = item(SEEDING, "acik-kaynak-oyun", 3_000, 3_000, DownloadStatus.SEEDING).copy(torrent = summary(), finishedAt = NOW)
+
+/** Four equal parts, each with as much of it here. */
+private fun parts(total: Int, done: Int) = segments(total, done).joinToString(";") { it.encode() }
+
+private fun segments(total: Int, done: Int): List<SegmentState> {
+    val part = total * MB / 4
+    return List(4) { SegmentState(it * part, (it + 1) * part - 1, it * part + done * MB / 4) }
+}
+
 private fun item(id: Long, name: String, total: Int, done: Int, status: DownloadStatus) = DownloadItem(
     id = id, url = "https://example.com/$name", fileName = name, totalBytes = total * MB, downloadedBytes = done * MB, status = status,
     createdAt = NOW - id * 60_000, activeMs = done * 40L,
@@ -217,8 +277,24 @@ private fun liveIso(): LiveStats {
     return LiveStats(2_300 * MB, 5_800 * MB, 24 * MB, 146, 8, threads.map { it.segment }, List(60) { 20 * MB + it % 7 * MB }, threads, average = 22 * MB, activeMs = 92_000)
 }
 
-private fun liveTorrent() = FfiTorrentLive(
-    TORRENT, 38_000_000uL, 1_200_000uL, 240_000_000uL, 13u, 38u, 21u, ByteArray(64) { if (it < 38) -1 else (it * 3).toByte() }, false, null, -1,
+private fun liveReceived(): LiveStats {
+    val threads = segments(1_200, 480).mapIndexed { i, s -> ThreadStats(s, 15 * MB, ThreadState.RECEIVING, worker = i) }
+    return LiveStats(480 * MB, 1_200 * MB, 60 * MB, 12, 4, threads.map { it.segment }, List(60) { 55 * MB + it % 5 * MB }, threads, average = 58 * MB, activeMs = 8_000)
+}
+
+private fun liveStream() = LiveStats(
+    264 * MB, 400 * MB, 9 * MB, 15, 4, emptyList(), List(60) { 8 * MB + it % 4 * MB },
+    threads = listOf(
+        ThreadStats(SegmentState(0, 200 * MB - 1, 120 * MB), 9 * MB, ThreadState.RECEIVING),
+        ThreadStats(SegmentState(0, 200 * MB - 1, 144 * MB), 0, ThreadState.IDLE),
+    ),
+    average = 8 * MB, activeMs = 33_000,
+    streamConnections = List(4) { StreamConnection(0, 61 + it, 100, (it + 1) * 400_000L, 2 * MB, if (it == 3) 0 else 3 * MB, if (it == 3) ThreadState.CONNECTING else ThreadState.RECEIVING, 15) },
+    trackParts = listOf(60 to 100, 72 to 100),
+)
+
+private fun liveTorrent(id: Long) = FfiTorrentLive(
+    id, 38_000_000uL, 1_200_000uL, 240_000_000uL, 13u, 38u, 21u, ByteArray(64) { if (it < 38) -1 else (it * 3).toByte() }, false, null, -1,
 )
 
 private fun DownloadController.field(name: String) = DownloadController::class.java.getDeclaredField(name).apply { isAccessible = true }

@@ -3,12 +3,16 @@ package dev.saganak
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.saganak.MainActivity.Screen
 import dev.saganak.core.ffi.Core
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
 import dev.saganak.ui.AddRequest
 import dev.saganak.ui.FileToSend
 import dev.saganak.ui.FilesToSend
@@ -23,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val LIGHT = "tr-w360dp-h780dp-xhdpi"
 private const val DARK = "tr-w360dp-h780dp-night-xhdpi"
+private const val WIDE = "tr-w780dp-h360dp-land-xhdpi"
 private const val TALL = "tr-w360dp-h1500dp-xhdpi"
 
 /** Draws the app's own screens, on the core built for this computer, with made-up downloads. */
@@ -36,6 +41,7 @@ class ScreensTest {
 
     private val controller get() = compose.activity.app.controller
     private lateinit var core: SampleCore
+    private var more: DownloadItem? = null
 
     /** What the core read while the app was opening may come late, so the samples are put in until they stay. */
     @Before
@@ -64,7 +70,50 @@ class ScreensTest {
     fun detailsWhole() = open(Screen.Detail(ISO), "details-whole")
 
     @Test
-    fun sending() = open(Screen.Detail(-1 - SENT), "sending")
+    fun detailsTabs() {
+        open(Screen.Detail(ISO), "details-status")
+        tabs("details", "Kaynaklar" to "sources", "Bilgiler" to "info")
+    }
+
+    @Test
+    @Config(qualifiers = WIDE)
+    fun detailsWide() = open(Screen.Detail(ISO), "details-wide")
+
+    @Test
+    @Config(qualifiers = TALL, fontScale = 2f)
+    fun detailsLarge() = open(Screen.Detail(ISO), "details-large")
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun stream() {
+        open(streamItem(STREAM, DownloadStatus.DOWNLOADING), "stream")
+        tabs("stream", "Akış" to "parts", "Kaynaklar" to "sources", "Bilgiler" to "info")
+    }
+
+    @Test
+    fun streamReview() {
+        open(streamItem(REVIEW, DownloadStatus.REVIEW), "stream-review")
+        compose.onNodeWithText("Hatalıları tekrar dene").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Eksiklerle birleştir").performScrollTo().assertIsEnabled().performClick()
+        save("stream-merge")
+    }
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun failed() = open(failedItem(), "failed")
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun finished() = open(finishedItem(), "finished")
+
+    @Test
+    fun received() = open(receivedItem(), "received")
+
+    @Test
+    fun sending() {
+        open(Screen.Detail(-1 - SENT), "sending")
+        tabs("sending", "Bilgiler" to "info")
+    }
 
     @Test
     @Config(qualifiers = DARK)
@@ -73,11 +122,15 @@ class ScreensTest {
     @Test
     fun torrent() {
         open(Screen.Detail(TORRENT), "torrent-status")
-        for ((tab, name) in listOf("Dosyalar" to "files", "İzleyiciler" to "trackers", "Eşler" to "peers", "Parçalar" to "pieces")) {
-            tap(tab)
-            save("torrent-$name")
-        }
+        tabs(
+            "torrent", "Dosyalar" to "files", "Eşler" to "peers", "İzleyiciler" to "trackers", "Parçalar" to "pieces",
+            "Paylaşım" to "sharing", "Bilgiler" to "info",
+        )
     }
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun seeding() = open(seedingItem(), "torrent-seeding")
 
     @Test
     fun requests() = open(Screen.Requests(), "requests")
@@ -134,11 +187,22 @@ class ScreensTest {
         save(name)
     }
 
+    private fun open(item: DownloadItem, name: String) {
+        more = item
+        controller.showSamples(core, more)
+        open(Screen.Detail(item.id), name)
+    }
+
+    private fun tabs(page: String, vararg tabs: Pair<String, String>) = tabs.forEach { (tab, name) ->
+        tap(tab)
+        save("$page-$name")
+    }
+
     private fun tap(tab: String) =
         compose.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performScrollTo().performClick()
 
     private fun save(name: String) {
-        controller.showSamples(core)
+        controller.showSamples(core, more)
         compose.saveScreen(name)
     }
 }
