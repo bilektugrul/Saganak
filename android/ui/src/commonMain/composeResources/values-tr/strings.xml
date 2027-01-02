@@ -1341,6 +1341,7 @@
     <string name="torrent_add_peers_hint">Her satıra bir adres ve port</string>
     <string name="torrent_bad_peers">Bazı adresler eklenemedi</string>
     <string name="torrent_no_pieces">Parçalar torrent çalışırken görünür</string>
+    <string name="torrent_availability">Bulunabilirlik %1$s</string>
     <string name="torrent_pieces_line">%2$d parçadan %1$d tanesi</string>
     <string name="torrent_stop_consent">Paylaşılıp paylaşılmayacağı için yanıtınız bekleniyor</string>
     <string name="torrent_stop_declined">Paylaşım kapalı</string>

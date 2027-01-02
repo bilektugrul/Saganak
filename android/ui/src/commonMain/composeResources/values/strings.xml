@@ -1352,6 +1352,7 @@
     <string name="torrent_add_peers_hint">One address and port per line</string>
     <string name="torrent_bad_peers">Some addresses couldn't be added</string>
     <string name="torrent_no_pieces">Pieces show while the torrent runs</string>
+    <string name="torrent_availability">Availability %1$s</string>
     <string name="torrent_pieces_line">%1$d of %2$d pieces</string>
     <string name="torrent_stop_consent">Waiting for your answer whether to share it</string>
     <string name="torrent_stop_declined">Sharing is turned off</string>

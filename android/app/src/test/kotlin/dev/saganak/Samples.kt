@@ -121,7 +121,7 @@ class SampleCore(core: Core) : Core(UniffiWithHandle, core.uniffiCloneHandle()) 
         FfiTorrentGeneral(1_900_000_000uL, 240_000_000uL, 3_000_000uL, 38, 21, 17, 100u, 412, 57, 900_000, 0, torrentPieces(id))
 
     override fun torrentPieces(id: Long) =
-        FfiPieces(ByteArray(100) { if (id == SEEDING || it < 55) -1 else if (it % 3 == 0) 0x3c else 0 }, 800u, listOf(470u, 471u, 512u))
+        FfiPieces(ByteArray(100) { if (id == SEEDING || it < 55) -1 else if (it % 3 == 0) 0x3c else 0 }, 800u, listOf(470u, 471u, 512u), 342u)
 
     override fun torrentFiles(id: Long) = listOf(
         FfiTorrentFileRow(0u, "acik-kaynak-film/film-2160p.mkv", 3_000_000_000uL, "NORMAL", false),

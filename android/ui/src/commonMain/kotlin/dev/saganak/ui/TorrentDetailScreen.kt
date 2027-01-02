@@ -92,7 +92,7 @@ private const val STATUS_REFRESH_MS = 1_000L
 private const val TRACKER_REFRESH_MS = 10_000L
 
 /** How full each of the map's [cells] is, 0 to 1, and in which of them a piece is on its way. */
-internal data class PieceGrid(val done: Int, val total: Int, val cells: List<Float>, val arriving: Set<Int>)
+internal data class PieceGrid(val done: Int, val total: Int, val cells: List<Float>, val arriving: Set<Int>, val copies: UInt? = null)
 
 /** What the tabs show; kept while another tab is open. */
 @Stable
@@ -489,7 +489,7 @@ private fun pieceGrid(map: FfiPieces, cells: Int): PieceGrid {
     val total = map.total.toInt()
     return PieceGrid(
         map.have.sumOf { (it.toInt() and 0xff).countOneBits() }, total,
-        pieceCells(map.have, total, cells), arrivingCells(map.arriving, total, cells),
+        pieceCells(map.have, total, cells), arrivingCells(map.arriving, total, cells), map.availability,
     )
 }
 
@@ -499,7 +499,15 @@ internal fun PiecesPage(details: TorrentDetails, side: Dp) {
     val grid = details.pieces
     TabColumn(side) {
         DetailCard {
-            CardTitle(stringResource(Res.string.torrent_tab_pieces), grid?.let { stringResource(Res.string.torrent_pieces_line, it.done, it.total) })
+            CardTitle(
+                stringResource(Res.string.torrent_tab_pieces),
+                grid?.let {
+                    listOfNotNull(
+                        stringResource(Res.string.torrent_pieces_line, it.done, it.total),
+                        it.copies?.let { copies -> stringResource(Res.string.torrent_availability, ratioText(copies)) },
+                    ).joinToString(" · ")
+                },
+            )
             if (grid == null) Note(Res.string.torrent_no_pieces) else PieceMap(grid)
         }
     }

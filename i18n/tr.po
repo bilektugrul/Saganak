@@ -11831,6 +11831,11 @@ msgid "{ $a1 } of { $a2 } pieces · { $a3 } each"
 msgstr "{ $a2 } parçadan { $a1 } tanesi · her biri { $a3 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_pieces_availability"
+msgid "Availability { $a1 }"
+msgstr "Bulunabilirlik { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_speed_top"
 msgid "Top { $a1 }"
 msgstr "En yüksek { $a1 }"
@@ -19651,6 +19656,11 @@ msgstr "Bazı adresler eklenemedi"
 msgctxt "android:torrent_no_pieces"
 msgid "Pieces show while the torrent runs"
 msgstr "Parçalar torrent çalışırken görünür"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_availability"
+msgid "Availability %1$s"
+msgstr "Bulunabilirlik %1$s"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_pieces_line"

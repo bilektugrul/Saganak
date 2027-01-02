@@ -14,7 +14,7 @@ use saganak_domain::torrent::{
 use saganak_torrent::announce::{DropReason, Heard, refusal};
 use saganak_torrent::change::Change;
 use saganak_torrent::command::Command;
-use saganak_torrent::details::{PeerRow, PieceMap};
+use saganak_torrent::details::{PeerRow, PieceMap, copies};
 use saganak_torrent::level;
 use saganak_torrent::snapshot::Detail;
 use saganak_torrent::status::HashKey;
@@ -652,6 +652,17 @@ impl DownloadService {
         let key = self.inner.torrent_key(id)?;
         let engine = self.inner.torrent.engine()?;
         engine.call(|reply| Command::Pieces(key, reply)).await.ok()
+    }
+
+    /// How many copies of the torrent its peers have together, in hundredths; `None` while it isn't downloading.
+    pub async fn torrent_availability(&self, id: DownloadId) -> Option<u32> {
+        if self.inner.repo.with(id, |d| d.status) != Some(Status::Downloading) {
+            return None;
+        }
+        let key = self.inner.torrent_key(id)?;
+        let engine = self.inner.torrent.engine()?;
+        let counts = engine.call(|reply| Command::Availability(key, reply)).await.ok()?;
+        copies(&counts)
     }
 
     /// Reads every piece again. A paused torrent is paused again afterwards; a finished one fetches what is damaged,

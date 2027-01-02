@@ -429,6 +429,7 @@ torrent_source_private = Not used (private torrent)
 torrent_peers_line = { $a1 } peers connected
 torrent_peer_pieces = { $a1 } pieces
 torrent_pieces_line = { $a1 } of { $a2 } pieces · { $a3 } each
+torrent_pieces_availability = Availability { $a1 }
 torrent_speed_top = Top { $a1 }
 torrent_stop_consent = Waiting for your answer whether to share it
 torrent_stop_declined = Sharing is turned off

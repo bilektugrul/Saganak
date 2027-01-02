@@ -30,3 +30,25 @@ pub struct PeerRow {
     /// Not known to the engine; the service fills it in.
     pub country: Option<Country>,
 }
+
+/// How many copies of the torrent the connected peers have together, in hundredths; `counts` tells how many of them
+/// have each piece. The rest over the rarest pieces is the share of those more peers have.
+pub fn copies(counts: &[i32]) -> Option<u32> {
+    let least = *counts.iter().min()?;
+    let more = counts.iter().filter(|n| **n > least).count() * 100 / counts.len();
+    let whole = u32::try_from(least).ok()?;
+    Some(whole.saturating_mul(100).saturating_add(u32::try_from(more).ok()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_count_the_rarest_piece_and_the_share_of_the_others() {
+        assert_eq!(copies(&[3, 4, 3, 5]), Some(350));
+        assert_eq!(copies(&[0, 0, 1]), Some(33));
+        assert_eq!(copies(&[2, 2]), Some(200));
+        assert_eq!(copies(&[]), None, "a whole torrent isn't counted");
+    }
+}

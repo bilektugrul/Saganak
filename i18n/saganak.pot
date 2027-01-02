@@ -11772,6 +11772,11 @@ msgid "{ $a1 } of { $a2 } pieces · { $a3 } each"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_pieces_availability"
+msgid "Availability { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_speed_top"
 msgid "Top { $a1 }"
 msgstr ""
@@ -19553,6 +19558,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_no_pieces"
 msgid "Pieces show while the torrent runs"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_availability"
+msgid "Availability %1$s"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

@@ -56,7 +56,8 @@ mod ask {
 pub enum Figures {
     Trackers(Option<Vec<TrackerRow>>),
     Peers(Vec<PeerRow>),
-    Pieces(Option<PieceMap>),
+    /// With how many copies the peers have, in hundredths.
+    Pieces(Option<PieceMap>, Option<u32>),
     Sharing(Option<SharingState>),
     General(Option<Box<TorrentGeneral>>, Option<TorrentOriginFacts>),
 }
@@ -342,7 +343,10 @@ impl Presenter {
             let figures = match tab {
                 TRACKERS => Figures::Trackers(service.torrent_trackers(id).ok()),
                 PEERS => Figures::Peers(service.torrent_peers(id).await),
-                PIECES => Figures::Pieces(service.torrent_pieces(id).await),
+                PIECES => {
+                    let map = service.torrent_pieces(id).await;
+                    Figures::Pieces(map, service.torrent_availability(id).await)
+                }
                 GENERAL => {
                     let origin = if origin_known { None } else { service.torrent_origin(id) };
                     Figures::General(service.torrent_general(id).await.map(Box::new), origin)
@@ -366,7 +370,7 @@ impl Presenter {
         match &figures {
             Figures::Trackers(rows) => self.show_trackers(&st, id, rows.as_deref()),
             Figures::Peers(rows) => self.show_peers(&st, rows),
-            Figures::Pieces(map) => self.show_pieces(&w, id, map.as_ref()),
+            Figures::Pieces(map, copies) => self.show_pieces(&w, id, map.as_ref(), *copies),
             Figures::General(general, origin) => {
                 show_piece_bar(&w, general.as_ref().and_then(|g| g.pieces.as_ref()));
                 if origin.is_some() {
@@ -532,7 +536,7 @@ impl Presenter {
         self.tabs.borrow_mut().asking.peers = rows.iter().map(|r| r.addr.clone()).collect();
     }
 
-    fn show_pieces(&self, w: &AppWindow, id: DownloadId, map: Option<&PieceMap>) {
+    fn show_pieces(&self, w: &AppWindow, id: DownloadId, map: Option<&PieceMap>, copies: Option<u32>) {
         let Some(d) = self.download(id) else { return };
         let Some(spec) = &d.torrent else { return };
         let whole;
@@ -553,7 +557,12 @@ impl Presenter {
         self.tabs.borrow_mut().pieces = Some(map.clone());
         let st = w.global::<TorrentTabsState>();
         let size = format::bytes(u64::from(spec.piece_length), self.decimal());
-        let line = texts().get("torrent_pieces_line", &[&piece_image::count(map), &map.total, &size]);
+        let mut line = texts().get("torrent_pieces_line", &[&piece_image::count(map), &map.total, &size]);
+        if let Some(copies) = copies {
+            let copies = ratio_shown(copies, self.decimal());
+            line.push_str(" · ");
+            line.push_str(&texts().get("torrent_pieces_availability", &[&copies]));
+        }
         st.set_pieces_line(line.into());
     }
 

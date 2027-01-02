@@ -105,6 +105,8 @@ pub struct FfiPieces {
     pub total: u32,
     /// The pieces on their way, in order.
     pub arriving: Vec<u32>,
+    /// How many copies the peers have together, in hundredths; only from `torrent_pieces` and while it downloads.
+    pub availability: Option<u32>,
 }
 
 impl From<PieceMap> for FfiPieces {
@@ -113,6 +115,7 @@ impl From<PieceMap> for FfiPieces {
             have: map.have.to_vec(),
             total: map.total,
             arriving: map.arriving.to_vec(),
+            availability: None,
         }
     }
 }
@@ -446,8 +449,14 @@ impl Core {
 
     /// Blocks, so call it off the main thread.
     pub fn torrent_pieces(&self, id: i64) -> Option<FfiPieces> {
-        let map = self.rt.block_on(self.service.torrent_pieces(DownloadId(id)))?;
-        Some(map.into())
+        let id = DownloadId(id);
+        self.rt.block_on(async {
+            let map = self.service.torrent_pieces(id).await?;
+            Some(FfiPieces {
+                availability: self.service.torrent_availability(id).await,
+                ..map.into()
+            })
+        })
     }
 
     /// Blocks, so call it off the main thread.
