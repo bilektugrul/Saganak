@@ -1076,8 +1076,9 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
     save(window, "settings-bittorrent-lists.png", 1000, 2200);
     st.set_torrent_lists(crate::TorrentLists::default());
     st.set_torrent_network(plain.clone());
-    st.set_torrent_protocol(1);
-    save(window, "settings-bittorrent-utp.png", 1000, 1100);
+    st.set_torrent_encryption(1);
+    st.set_torrent_sequential(true);
+    save(window, "settings-bittorrent-encryption.png", 1000, 1300);
     st.set_category(cat::CONNECTION);
     st.set_firewall_rule(1);
     let adapters = ["Any adapter", "Ethernet", "WireGuard"].map(slint::SharedString::from);

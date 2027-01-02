@@ -1,7 +1,9 @@
 //! The Torrents and `BitTorrent` settings pages, and the `BitTorrent` group on the Connection page.
 
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::{ContentLayout, LimitAction, PeerProtocol, SessionFrom, ShareAfter, TorrentProxy};
+use saganak_domain::torrent::{
+    ContentLayout, Encryption, LimitAction, PeerProtocol, SessionFrom, ShareAfter, TorrentProxy,
+};
 #[cfg(feature = "torrent")]
 use saganak_service::torrent::PortMapping;
 #[cfg(feature = "torrent")]
@@ -19,6 +21,7 @@ const LAYOUTS: [ContentLayout; 3] = [
     ContentLayout::NoSubfolder,
 ];
 const PROTOCOLS: [PeerProtocol; 3] = [PeerProtocol::Tcp, PeerProtocol::TcpAndUtp, PeerProtocol::Utp];
+const ENCRYPTIONS: [Encryption; 3] = [Encryption::Prefer, Encryption::Require, Encryption::Off];
 
 const SHARING: [ShareAfter; 3] = [ShareAfter::Ask, ShareAfter::Always, ShareAfter::Never];
 const ENDINGS: [LimitAction; 3] = [
@@ -63,6 +66,9 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, decimal: char) {
     st.set_torrent_ipv4(s.torrent_ipv4_only);
     st.set_torrent_checking(i32::from(s.torrent_max_checking));
     st.set_torrent_protocol(index_of(&PROTOCOLS, &s.torrent_protocol));
+    st.set_torrent_encryption(index_of(&ENCRYPTIONS, &s.torrent_encryption));
+    st.set_torrent_sequential(s.torrent_sequential);
+    st.set_torrent_first_last(s.torrent_first_last);
     st.set_torrent_incoming(s.torrent_incoming);
     st.set_torrent_port(
         if s.torrent_port == 0 {
@@ -185,6 +191,8 @@ pub fn set_bool(s: &mut Settings, key: &str, v: bool) -> bool {
         "torrent-leave-magnets" => s.torrent_leave_magnets = v,
         "torrent-ignore-slow" => s.torrent_ignore_slow = v,
         "torrent-upload-auto" => s.torrent_upload_limit = if v { None } else { Some(0) },
+        "torrent-sequential" => s.torrent_sequential = v,
+        "torrent-first-last" => s.torrent_first_last = v,
         "torrent-validate-https" => s.torrent_validate_https = v,
         _ => return torrent_network::set_bool(s, key, v),
     }
@@ -201,6 +209,7 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
             s.torrent_content_layout = at(LAYOUTS.len()).map_or(ContentLayout::Subfolder, |i| LAYOUTS[i]);
         }
         "torrent-protocol" => s.torrent_protocol = at(PROTOCOLS.len()).map_or_default(|i| PROTOCOLS[i]),
+        "torrent-encryption" => s.torrent_encryption = at(ENCRYPTIONS.len()).map_or_default(|i| ENCRYPTIONS[i]),
         "torrent-queue" => {
             s.torrent_queue = usize::try_from(v - 1)
                 .ok()
@@ -422,6 +431,10 @@ mod tests {
         assert_eq!(s.torrent_max_downloads, 20);
         assert!(set_int(&mut s, "torrent-protocol", 2));
         assert_eq!(s.torrent_protocol, PeerProtocol::Utp);
+        assert!(set_int(&mut s, "torrent-encryption", 1));
+        assert_eq!(s.torrent_encryption, Encryption::Require);
+        assert!(set_int(&mut s, "torrent-encryption", 3));
+        assert_eq!(s.torrent_encryption, Encryption::Prefer);
         assert!(set_int(&mut s, "torrent-layout", 9));
         assert_eq!(s.torrent_content_layout, ContentLayout::Subfolder);
         set_port(&mut s, "51413");

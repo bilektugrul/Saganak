@@ -311,6 +311,9 @@ export global SettingsState {
     in property <bool> torrent-ipv4;
     in property <int> torrent-checking;
     in property <int> torrent-protocol;
+    in property <int> torrent-encryption;
+    in property <bool> torrent-sequential;
+    in property <bool> torrent-first-last;
     in property <bool> torrent-incoming;
     in property <string> torrent-port;
     in property <bool> torrent-upnp;
@@ -853,6 +856,9 @@ export global SettingsIndex {
         { category: Cat.bittorrent, anchor: "bittorrent-ipv4", reveal: "", title: @tr("BitTorrent" => "IPv4 only"), description: "", keywords: "ipv4 ipv6 torrent" },
         { category: Cat.bittorrent, anchor: "bittorrent-checking", reveal: "", title: @tr("BitTorrent" => "Checked at once"), description: "", keywords: "torrent check denetim aynı anda" },
         { category: Cat.bittorrent, anchor: "bittorrent-protocol", reveal: "", title: @tr("BitTorrent" => "Protocol"), description: "", keywords: "utp µtp tcp protocol protokol torrent" },
+        { category: Cat.bittorrent, anchor: "bittorrent-encryption", reveal: "", title: @tr("BitTorrent" => "Encryption"), description: "", keywords: "encrypted encrypt rc4 throttle şifreli şifrele kısıtla provider sağlayıcı" },
+        { category: Cat.bittorrent, anchor: "bittorrent-sequential", reveal: "", title: @tr("BitTorrent" => "Download in order"), description: @tr("BitTorrent" => "For new torrents. Slower when few peers have the files."), keywords: "sequential order stream watch sıralı sırayla izle" },
+        { category: Cat.bittorrent, anchor: "bittorrent-sequential", reveal: "", title: @tr("BitTorrent" => "First and last pieces first"), description: @tr("BitTorrent" => "Lets players open a video before it is complete"), keywords: "first last pieces video watch ilk son parça izle" },
         { category: Cat.bittorrent, anchor: "bittorrent-max-seeds", reveal: "", title: @tr("BitTorrent" => "Shared at once"), description: "", keywords: "seed share limit paylaş aynı anda sınır" },
         { category: Cat.bittorrent, anchor: "bittorrent-max-active", reveal: "", title: @tr("BitTorrent" => "Active at once"), description: "", keywords: "active limit etkin aynı anda sınır" },
         { category: Cat.bittorrent, anchor: "bittorrent-ignore-slow", reveal: "", title: @tr("BitTorrent" => "Don't count slow torrents"), description: "", keywords: "slow stalled queue yavaş kuyruk" },
@@ -2584,13 +2590,32 @@ component BitTorrent inherits VerticalLayout {
                 picked(i) => { SettingsState.set-int("torrent-protocol", i); }
             }
         }
-        if SettingsState.torrent-protocol > 0: PlainRow {
-            Text {
-                text: @tr("µTP is experimental and can be slower");
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                wrap: word-wrap;
+        SettingRow {
+            anchor: "bittorrent-encryption";
+            title: @tr("Encryption");
+            description: SettingsState.torrent-encryption == 0 ? @tr("Connects plainly first, and encrypted to peers that refuse that")
+                : SettingsState.torrent-encryption == 1 ? @tr("No plain connections at all, so fewer peers can be reached. Helps where the provider slows torrents down, but doesn't hide your IP address.")
+                : @tr("Encrypted connections are neither made nor accepted");
+            Dropdown {
+                width: 220px;
+                name: @tr("Encryption");
+                options: [@tr("Encryption" => "When needed"), @tr("Encryption" => "Always"), @tr("Encryption" => "Never")];
+                current: SettingsState.torrent-encryption;
+                picked(i) => { SettingsState.set-int("torrent-encryption", i); }
             }
+        }
+        ToggleRow {
+            anchor: "bittorrent-sequential";
+            title: @tr("Download in order");
+            description: @tr("For new torrents. Slower when few peers have the files.");
+            checked: SettingsState.torrent-sequential;
+            toggled(v) => { SettingsState.set-bool("torrent-sequential", v); }
+        }
+        if SettingsState.torrent-sequential: ToggleRow {
+            title: @tr("First and last pieces first");
+            description: @tr("Lets players open a video before it is complete");
+            checked: SettingsState.torrent-first-last;
+            toggled(v) => { SettingsState.set-bool("torrent-first-last", v); }
         }
         ToggleRow {
             anchor: "bittorrent-validate-https";

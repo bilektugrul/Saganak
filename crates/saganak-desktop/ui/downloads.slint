@@ -90,6 +90,8 @@ export component DownloadsPane inherits Rectangle {
     in property <bool> selection-all-files;
     /// All of them come from paired devices, so there is no link to copy or send.
     in property <bool> selection-no-links;
+    /// Whether the selected torrents are fetched in order: 2 when all are, 1 when not, 0 when none still downloads.
+    in property <int> selection-in-order;
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
     in property <bool> keep-deleted;
@@ -497,6 +499,7 @@ export component DownloadsPane inherits Rectangle {
         { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
         { id: "t-point", text: root.menu-blocked && root.menu-borrowed && !root.menu-multi ? @tr("Show folder…") : "", icon: Icons.folder-open-o },
         { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
+        { id: "t-in-order", text: root.selection-in-order > 0 ? @tr("Download in order") : "", check: root.selection-in-order },
         { id: "t-announce", text: @tr("Ask trackers now"), icon: Icons.refresh },
         { id: "t-recheck", text: @tr("Check files again…"), icon: Icons.verified-user-o },
         { id: "t-limits", text: @tr("Sharing and speed limits…"), icon: Icons.speed-o },

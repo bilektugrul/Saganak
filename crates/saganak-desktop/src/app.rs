@@ -754,6 +754,8 @@ impl Presenter {
             let whole = |d: &&Download| is_one_file(d) && !s.missing.contains(&d.id);
             w.set_selection_all_files(!deleted && !chosen.is_empty() && chosen.iter().all(whole));
             w.set_selection_no_links(!chosen.is_empty() && chosen.iter().all(|d| d.from_device()));
+            #[cfg(feature = "torrent")]
+            w.set_selection_in_order(torrent_menu::in_order(&chosen).map_or(0, |all| 1 + i32::from(all)));
             let size: u64 = chosen.iter().map(|d| d.total_bytes.unwrap_or(d.downloaded_bytes)).sum();
             w.set_selected_size(self.bytes(size).into());
             if chosen.len() < 2 {

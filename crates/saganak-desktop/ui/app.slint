@@ -176,6 +176,7 @@ export component AppWindow inherits Window {
     in property <bool> selection-all-torrents;
     in property <bool> selection-all-files;
     in property <bool> selection-no-links;
+    in property <int> selection-in-order;
     in property <string> selected-size;
     in property <string> status-count;
     in property <string> status-active;
@@ -472,6 +473,7 @@ export component AppWindow inherits Window {
                     selection-all-torrents: root.selection-all-torrents;
                     selection-all-files: root.selection-all-files;
                     selection-no-links: root.selection-no-links;
+                    selection-in-order: root.selection-in-order;
                     category-filter: root.category-filter;
                     status-filter: root.status-filter;
                     keep-deleted: root.keep-deleted;

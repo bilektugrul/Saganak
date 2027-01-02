@@ -3041,6 +3041,11 @@ msgstr "Sınırlara takılmadan başlat"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "Download in order"
+msgstr "Sırayla indir"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Ask trackers now"
 msgstr "İzleyicilere şimdi sor"
 
@@ -5392,6 +5397,31 @@ msgstr "Protokol"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
+msgid "Encryption"
+msgstr "Şifreleme"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Download in order"
+msgstr "Sırayla indir"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "For new torrents. Slower when few peers have the files."
+msgstr "Yeni torrentler için. Dosyalar az sayıda eşte varsa daha yavaştır."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "First and last pieces first"
+msgstr "Önce ilk ve son parçalar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Lets players open a video before it is complete"
+msgstr "Oynatıcılar videoyu bitmeden açabilir"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
 msgid "Shared at once"
 msgstr "Aynı anda paylaşılan"
 
@@ -6933,8 +6963,33 @@ msgstr "Aynı anda kaç torrentin dosyalarını denetleyeceği"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
-msgid "µTP is experimental and can be slower"
-msgstr "µTP deneyseldir ve daha yavaş olabilir"
+msgid "Connects plainly first, and encrypted to peers that refuse that"
+msgstr "Önce şifresiz bağlanır, bunu reddeden eşlere şifreli"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "No plain connections at all, so fewer peers can be reached. Helps where the provider slows torrents down, but doesn't hide your IP address."
+msgstr "Şifresiz bağlantı hiç kurulmaz; bu yüzden daha az eşe ulaşılır. Sağlayıcının torrentleri yavaşlattığı yerde işe yarar ama IP adresinizi gizlemez."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Encrypted connections are neither made nor accepted"
+msgstr "Şifreli bağlantı ne kurulur ne kabul edilir"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Encryption"
+msgid "When needed"
+msgstr "Gerektiğinde"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Encryption"
+msgid "Always"
+msgstr "Her zaman"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Encryption"
+msgid "Never"
+msgstr "Hiçbir zaman"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
@@ -22535,6 +22590,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:BitTorrent"
+#~ msgid "µTP is experimental and can be slower"
+#~ msgstr "µTP deneyseldir ve daha yavaş olabilir"
 
 #~ msgctxt "desktop:Connection"
 #~ msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."

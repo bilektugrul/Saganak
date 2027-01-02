@@ -2,7 +2,8 @@
 
 use std::rc::Rc;
 
-use saganak_domain::download::{Download, DownloadId, StorageTarget};
+use saganak_domain::download::{Download, DownloadId, Status, StorageTarget};
+use saganak_domain::torrent::PieceOrder;
 use saganak_i18n::texts;
 use saganak_torrent::bitv::hex_bytes;
 use slint::ComponentHandle;
@@ -41,6 +42,16 @@ fn file_name(name: &str) -> String {
     format!("{}.torrent", clean.trim_end_matches(['.', ' ']))
 }
 
+/// Whether all torrents that still download are fetched in order; `None` when none does.
+pub(super) fn in_order(downloads: &[&Download]) -> Option<bool> {
+    let unfinished = downloads
+        .iter()
+        .filter(|d| !matches!(d.status, Status::Completed | Status::Seeding));
+    let mut orders = unfinished.filter_map(|d| Some(d.torrent.as_ref()?.order)).peekable();
+    orders.peek()?;
+    Some(orders.all(|order| order != PieceOrder::Default))
+}
+
 impl Presenter {
     /// Handles the menu's `t-…` entries; the ones that aren't torrents are left out.
     pub(super) fn torrent_menu(self: &Rc<Self>, ids: &[DownloadId], action: &str) {
@@ -64,6 +75,10 @@ impl Presenter {
             "point" => self.point_torrent(ids[0]),
             "announce" => {
                 self.rt.spawn(async move { service.reannounce(&ids).await });
+            }
+            "in-order" => {
+                let on = in_order(&torrents.iter().collect::<Vec<_>>()) == Some(false);
+                self.rt.spawn(async move { service.set_in_order(&ids, on).await });
             }
             "recheck" => self.ask_recheck(ids),
             "rename" => self.ask_rename_torrent(ids[0]),
@@ -215,6 +230,28 @@ mod tests {
     fn exported_names_are_safe() {
         assert_eq!(file_name("A/B: C?"), "A_B_ C_.torrent");
         assert_eq!(file_name("Film ..."), "Film.torrent");
+    }
+
+    #[test]
+    fn the_order_is_that_of_the_torrents_still_to_come() {
+        use saganak_domain::torrent::TorrentSpec;
+        let torrent = |order, status| {
+            let mut d = Download::new("magnet:?", "Film", 0);
+            d.status = status;
+            d.torrent = Some(TorrentSpec {
+                order,
+                ..TorrentSpec::default()
+            });
+            d
+        };
+        let first = torrent(PieceOrder::Sequential { first_last: true }, Status::Queued);
+        let other = torrent(PieceOrder::Default, Status::Downloading);
+        let whole = torrent(PieceOrder::Default, Status::Completed);
+        assert_eq!(in_order(&[&first]), Some(true));
+        assert_eq!(in_order(&[&first, &other]), Some(false));
+        assert_eq!(in_order(&[&first, &whole]), Some(true));
+        assert_eq!(in_order(&[&whole]), None);
+        assert_eq!(in_order(&[]), None);
     }
 
     #[test]
