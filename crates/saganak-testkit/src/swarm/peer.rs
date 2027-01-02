@@ -1,4 +1,4 @@
-//! A small BitTorrent peer of the tests' own, so the engine is tried against code it doesn't share.
+//! A small `BitTorrent` peer of the tests' own, so the engine is tried against code it doesn't share.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::io;
@@ -106,11 +106,14 @@ pub struct Shown {
     /// Every block asked for while requests were answered, in order.
     pub requests: Vec<Block>,
     pub metadata_requests: u32,
-    /// Bytes of blocks sent.
+    /// Bytes of blocks sent or being sent.
     pub uploaded: u64,
     /// What was against the protocol.
     pub broken: Vec<String>,
 }
+
+/// Fills the buffer with the bytes from there on.
+type Read = Box<dyn Fn(u64, &mut [u8]) + Send + Sync>;
 
 /// A torrent and where its bytes come from.
 pub struct Served {
@@ -119,7 +122,7 @@ pub struct Served {
     pub piece_length: u32,
     pub total: u64,
     pub hashes: Vec<[u8; 20]>,
-    read: Box<dyn Fn(u64, &mut [u8]) + Send + Sync>,
+    read: Read,
 }
 
 impl Served {
@@ -505,9 +508,8 @@ impl Inner {
         if behaviour == (Behaviour::Corrupt { piece: block.piece }) {
             body[8..].iter_mut().for_each(|b| *b ^= 0xFF);
         }
-        to.write_all(&framed(7, &body)).await?;
         lock(&self.shown).uploaded += u64::from(block.len);
-        Ok(())
+        to.write_all(&framed(7, &body)).await
     }
 }
 
