@@ -17,9 +17,10 @@ const PATIENCE: Duration = Duration::from_secs(30);
 struct Shared {
     host: Option<SharedPtr<DiskHost>>,
     files: HashMap<u32, (u32, Vec<u8>)>,
-    /// Keeps the answers to writes back until the disk is told to stop.
+    /// Keeps the answers to writes back until the torrent is told to stop.
     late: bool,
     held: Vec<LtAnswer>,
+    stopped: bool,
     aborted: bool,
 }
 
@@ -78,7 +79,7 @@ impl Disk for Memory {
             let (piece_len, bytes) = s.files.get_mut(&storage).expect("open");
             let at = span(piece, *piece_len, start);
             bytes[at..at + data.len()].copy_from_slice(data);
-            if s.late && !s.aborted {
+            if s.late && !s.stopped {
                 s.held.push(answer(job));
                 return true;
             }
@@ -104,17 +105,18 @@ impl Disk for Memory {
         self.done(vec![answer(job)]);
     }
     fn stop(&self, job: u64, _: u32) {
-        self.done(vec![answer(job)]);
+        let mut held = self.with(|s| {
+            s.stopped = true;
+            std::mem::take(&mut s.held)
+        });
+        held.push(answer(job));
+        self.done(held);
     }
     fn clear(&self, job: u64, _: u32, _: u32) {
         self.done(vec![answer(job)]);
     }
     fn abort(&self) {
-        let held = self.with(|s| {
-            s.aborted = true;
-            std::mem::take(&mut s.held)
-        });
-        self.done(held);
+        self.with(|s| s.aborted = true);
     }
 }
 
@@ -125,6 +127,9 @@ fn settings() -> LtSettings {
         "enable_upnp",
         "enable_natpmp",
         "enable_ip_notifier",
+        // Tried first, and the peers here don't answer it.
+        "enable_outgoing_utp",
+        "enable_incoming_utp",
     ];
     LtSettings {
         ints: vec![LtInt {
