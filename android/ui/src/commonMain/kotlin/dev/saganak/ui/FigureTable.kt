@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** A labelled value with a [note] under it. [tip] says what it means and shows on a tap. */
@@ -65,9 +64,3 @@ private fun FigureCell(figure: Figure, modifier: Modifier) {
         if (explained && figure.tip != null) Text(figure.tip, style = MaterialTheme.typography.bodySmall, color = colors.primary)
     }
 }
-
-@Composable
-internal fun FigureTitle(text: String, modifier: Modifier = Modifier) = Text(
-    text, modifier.padding(top = 16.dp, bottom = 4.dp),
-    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-)
