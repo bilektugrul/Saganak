@@ -1,11 +1,13 @@
 //! The engine's session options, every field set on purpose rather than left to the engine's defaults.
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use librqbit::dht::DhtPersistenceConfig;
 use librqbit::storage::BoxStorageFactory;
 use librqbit::{
-    ConnectionOptions, DhtSessionConfig, ListenerMode, ListenerOptions, SessionOptions, SessionPersistenceConfig,
+    ConnectionOptions, DhtSessionConfig, ListenerMode, ListenerOptions, PeerConnectionOptions, SessionOptions,
+    SessionPersistenceConfig,
 };
 use saganak_domain::torrent::PeerProtocol;
 
@@ -23,6 +25,10 @@ fn peer_id(prefix: &str) -> librqbit::dht::Id20 {
     }
     librqbit_core::peer_id::generate_peer_id(&fingerprint)
 }
+
+/// A peer that is being connected to takes one of the `peer_limit` places, and in a crowded swarm most never answer.
+/// Long enough for the third try of a system that repeats after one and three seconds; proxies get librqbit's own time.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub fn session_options(c: &EngineConfig, factory: BoxStorageFactory) -> SessionOptions {
     let dir = c.data_dir.join("torrent");
@@ -59,7 +65,10 @@ pub fn session_options(c: &EngineConfig, factory: BoxStorageFactory) -> SessionO
         connect: Some(ConnectionOptions {
             proxy_url: c.proxy.clone(),
             enable_tcp: c.protocol != PeerProtocol::Utp,
-            peer_opts: None,
+            peer_opts: Some(PeerConnectionOptions {
+                connect_timeout: c.proxy.is_none().then_some(CONNECT_TIMEOUT),
+                ..PeerConnectionOptions::default()
+            }),
         }),
         default_storage_factory: Some(factory),
         cancellation_token: None,
@@ -100,6 +109,14 @@ mod tests {
         let o = session_options(&c, FilesystemStorageFactory::default().boxed());
         assert!(o.fastresume);
         assert!(o.trackers.is_empty());
+        let wait = |o: &SessionOptions| o.connect.as_ref().unwrap().peer_opts.unwrap().connect_timeout;
+        assert_eq!(wait(&o), Some(CONNECT_TIMEOUT));
+        let proxied = EngineConfig {
+            proxy: Some("socks5://127.0.0.1:1080".into()),
+            ..c.clone()
+        };
+        let o_proxied = session_options(&proxied, FilesystemStorageFactory::default().boxed());
+        assert_eq!(wait(&o_proxied), None, "a proxy takes its own time");
         let Some(SessionPersistenceConfig::Json { folder: Some(folder) }) = &o.persistence else {
             panic!("json persistence");
         };
