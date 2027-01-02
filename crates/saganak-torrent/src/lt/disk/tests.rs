@@ -543,6 +543,40 @@ fn a_check_trusts_files_that_fit() {
     assert_eq!(kit.check(true, &[0b1000_0000]).status, 1, "the file ends too early");
 }
 
+/// Too many pieces to compare each, and the damaged one is none of those picked.
+#[test]
+fn a_damaged_piece_of_an_unwanted_file_is_noticed() {
+    const PICKED_OVER: usize = 7;
+    let all = content();
+    let mut kit = Kit::new(0, 2, usize::MAX);
+    kit.register(0);
+    let layout = LtLayout {
+        hash: key(0),
+        piece_len: BLOCK,
+        total: TOTAL as u64,
+        sizes: SIZES.to_vec(),
+    };
+    kit.disk.open(0, layout);
+    let hashes = all.chunks(BLOCK as usize).flat_map(Sha1::digest).collect();
+    let expected = Expected {
+        hashes,
+        doubted_since: None,
+    };
+    kit.disk.0.expect(key(0), expected);
+    let p = kit.registry.get(&key(0)).unwrap();
+    p.wanted.write().unwrap().remove(&2);
+    std::fs::create_dir_all(kit.out(0, "")).unwrap();
+    std::fs::write(kit.out(0, "a.bin.part"), &all[..70_000]).unwrap();
+    std::fs::write(kit.out(0, "b.bin"), b"somebody else's").unwrap();
+    p.parts.write(2, 0, &all[70_000..]).unwrap();
+    let have = [0xFF, 0b1110_0000];
+    assert_eq!(kit.check(true, &have).status, 0);
+
+    let at = PICKED_OVER * BLOCK as usize + 5;
+    p.parts.write(2, (at - 70_000) as u64, &[!all[at]]).unwrap();
+    assert_eq!(kit.check(true, &have).status, 1);
+}
+
 fn cut(path: &Path, len: u64, kit: &Kit) {
     kit.disk.0.moved(&key(0));
     let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();

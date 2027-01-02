@@ -14,7 +14,7 @@ use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::{HandleBudget, Parts, PathBackend, StorageNote, StorageRegistry, TorrentPlacement};
 use saganak_torrent::{EngineHandle, LeaseKind};
 
-fn spec(swarm: &Swarm, root: &std::path::Path) -> AddSpec {
+pub(crate) fn spec(swarm: &Swarm, root: &std::path::Path) -> AddSpec {
     let names: Vec<String> = swarm.content.files.iter().map(|(n, _)| n.clone()).collect();
     let wanted: BTreeSet<u32> = (0..u32::try_from(names.len()).expect("few")).collect();
     AddSpec {
@@ -42,7 +42,7 @@ fn spec(swarm: &Swarm, root: &std::path::Path) -> AddSpec {
     }
 }
 
-fn engine(data: &std::path::Path) -> EngineHandle {
+pub(crate) fn engine(data: &std::path::Path) -> EngineHandle {
     let facts = NetFacts {
         test: true,
         ..NetFacts::default()
@@ -53,7 +53,11 @@ fn engine(data: &std::path::Path) -> EngineHandle {
     )
 }
 
-async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapshot) -> bool) -> TorrentSnapshot {
+pub(crate) async fn wait(
+    engine: &EngineHandle,
+    key: HashKey,
+    what: impl Fn(&TorrentSnapshot) -> bool,
+) -> TorrentSnapshot {
     let mut rx = engine.snapshots();
     let found = tokio::time::timeout(Duration::from_secs(30), rx.wait_for(|s| s.get(&key).is_some_and(&what)));
     let Ok(found) = found.await else {
@@ -62,7 +66,7 @@ async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapsho
     found.expect("engine alive").get(&key).cloned().expect("there")
 }
 
-async fn renamed(file: &std::path::Path) {
+pub(crate) async fn renamed(file: &std::path::Path) {
     let there = async {
         while !file.exists() {
             tokio::time::sleep(Duration::from_millis(50)).await;

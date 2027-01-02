@@ -46,6 +46,8 @@ pub enum Behaviour {
     },
     /// Shows its pieces and never unchokes.
     Refuses,
+    /// Hangs up on a plain greeting and never answers an encrypted one.
+    HatesPlain,
 }
 
 impl Behaviour {
@@ -74,6 +76,8 @@ pub struct PeerOptions {
     pub upload_bps: Option<u32>,
     /// How long each request waits for its answer.
     pub latency: Duration,
+    /// It has only so many pieces from the start; `None` for all.
+    pub pieces: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +105,8 @@ impl Block {
 #[derive(Clone, Debug, Default)]
 pub struct Shown {
     pub connections: u32,
+    /// For each greeting that came, whether it was a plain one.
+    pub plain: Vec<bool>,
     /// The ids of those that finished the handshake.
     pub ids: Vec<[u8; 20]>,
     /// Every block asked for while requests were answered, in order.
@@ -376,7 +382,21 @@ impl Inner {
             _ => {}
         }
         stream.set_nodelay(true)?;
-        let hello = shake(&mut stream, &self.served.info_hash, &self.id, true).await?;
+        let mut first = [0; HELLO.len()];
+        stream.read_exact(&mut first).await?;
+        let plain = first == *HELLO;
+        lock(&self.shown).plain.push(plain);
+        if behaviour == Behaviour::HatesPlain {
+            if !plain {
+                tokio::io::copy(&mut stream, &mut tokio::io::sink()).await?;
+            }
+            return Ok(());
+        }
+        if !plain {
+            // An encrypted handshake, which this peer doesn't speak.
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        let hello = answer_hello(&mut stream, &self.served.info_hash, &self.id).await?;
         lock(&self.shown).ids.push(hello.id);
         let (mut from, to) = stream.into_split();
         let (tx, rx) = mpsc::unbounded_channel();
@@ -420,7 +440,9 @@ impl Inner {
         mut said: mpsc::UnboundedReceiver<Said>,
         extends: bool,
     ) -> io::Result<()> {
-        to.write_all(&framed(5, &every_piece(self.served.hashes.len()))).await?;
+        let has = self.options.borrow().pieces.map_or(usize::MAX, |n| n as usize);
+        to.write_all(&framed(5, &first_pieces(has, self.served.hashes.len())))
+            .await?;
         if extends {
             let hello = format!(
                 "\0d1:md11:ut_metadatai{METADATA}ee13:metadata_sizei{}ee",
@@ -528,29 +550,43 @@ struct Hello {
     extends: bool,
 }
 
-/// Exchanges handshakes; the one that was connected to waits for the other's.
-async fn shake(stream: &mut TcpStream, info_hash: &[u8; 20], id: &[u8; 20], waits: bool) -> io::Result<Hello> {
-    let mut own = HELLO.to_vec();
-    own.extend_from_slice(&[0, 0, 0, 0, 0, if waits { 0x10 } else { 0 }, 0, 0]);
-    own.extend_from_slice(info_hash);
-    own.extend_from_slice(id);
-    if !waits {
-        stream.write_all(&own).await?;
-    }
-    let mut theirs = [0; 68];
-    stream.read_exact(&mut theirs).await?;
-    if theirs[..20] != *HELLO || theirs[28..48] != *info_hash {
-        // Also an encrypted handshake, which this peer doesn't speak.
+/// Greets the peer that was connected to.
+async fn say_hello(stream: &mut TcpStream, info_hash: &[u8; 20], id: &[u8; 20]) -> io::Result<()> {
+    stream.write_all(&hello_of(info_hash, id, false)).await?;
+    let mut first = [0; HELLO.len()];
+    stream.read_exact(&mut first).await?;
+    if first != *HELLO {
         return Err(io::ErrorKind::Unsupported.into());
     }
-    if waits {
-        stream.write_all(&own).await?;
+    rest_of_hello(stream, info_hash).await.map(drop)
+}
+
+/// Answers a plain greeting whose first part was read.
+async fn answer_hello(stream: &mut TcpStream, info_hash: &[u8; 20], id: &[u8; 20]) -> io::Result<Hello> {
+    let theirs = rest_of_hello(stream, info_hash).await?;
+    stream.write_all(&hello_of(info_hash, id, true)).await?;
+    Ok(theirs)
+}
+
+fn hello_of(info_hash: &[u8; 20], id: &[u8; 20], extends: bool) -> Vec<u8> {
+    let mut own = HELLO.to_vec();
+    own.extend_from_slice(&[0, 0, 0, 0, 0, if extends { 0x10 } else { 0 }, 0, 0]);
+    own.extend_from_slice(info_hash);
+    own.extend_from_slice(id);
+    own
+}
+
+async fn rest_of_hello(stream: &mut TcpStream, info_hash: &[u8; 20]) -> io::Result<Hello> {
+    let mut theirs = [0; 48];
+    stream.read_exact(&mut theirs).await?;
+    if theirs[8..28] != *info_hash {
+        return Err(io::ErrorKind::Unsupported.into());
     }
     let mut id = [0; 20];
-    id.copy_from_slice(&theirs[48..]);
+    id.copy_from_slice(&theirs[28..]);
     Ok(Hello {
         id,
-        extends: theirs[25] & 0x10 != 0,
+        extends: theirs[5] & 0x10 != 0,
     })
 }
 
@@ -578,10 +614,11 @@ fn framed(kind: u8, body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn every_piece(count: usize) -> Vec<u8> {
-    let mut map = vec![0xFF; count.div_ceil(8)];
-    if let (Some(last), rest @ 1..) = (map.last_mut(), count % 8) {
-        *last <<= 8 - rest;
+/// The map of a peer that has the first `has` of `count` pieces.
+fn first_pieces(has: usize, count: usize) -> Vec<u8> {
+    let mut map = vec![0; count.div_ceil(8)];
+    for piece in 0..has.min(count) {
+        map[piece / 8] |= 0x80 >> (piece % 8);
     }
     map
 }
@@ -609,7 +646,7 @@ pub async fn fetch(from: SocketAddr, content: &Served, most: Duration) -> u64 {
 async fn fetch_once(from: SocketAddr, content: &Served, left: &mut VecDeque<u32>, right: &AtomicU64) -> io::Result<()> {
     const AT_ONCE: usize = 5;
     let mut stream = TcpStream::connect(from).await?;
-    shake(&mut stream, &content.info_hash, b"-ST0001-downloading0", false).await?;
+    say_hello(&mut stream, &content.info_hash, b"-ST0001-downloading0").await?;
     let (mut read, mut write) = stream.into_split();
     write.write_all(&framed(2, &[])).await?;
     let mut has = vec![false; content.hashes.len()];
@@ -706,8 +743,9 @@ mod tests {
 
     #[test]
     fn spare_bits_of_the_map_stay_empty() {
-        assert_eq!(every_piece(8), [0xFF]);
-        assert_eq!(every_piece(11), [0xFF, 0b1110_0000]);
+        assert_eq!(first_pieces(usize::MAX, 8), [0xFF]);
+        assert_eq!(first_pieces(usize::MAX, 11), [0xFF, 0b1110_0000]);
+        assert_eq!(first_pieces(3, 11), [0b1110_0000, 0]);
     }
 
     #[tokio::test(start_paused = true)]
