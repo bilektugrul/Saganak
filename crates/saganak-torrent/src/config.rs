@@ -183,6 +183,7 @@ pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
         || old.lsd != new.lsd
         || old.upnp != new.upnp
         || old.listen != new.listen
+        || old.protocol != new.protocol
         || old.ipv4_only != new.ipv4_only
         || old.blocklist != new.blocklist
         || old.block_local != new.block_local

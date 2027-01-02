@@ -13,7 +13,7 @@ use tokio::time::Instant;
 use crate::TorrentError;
 use crate::command::Reply;
 use crate::counted::Counted;
-use crate::engine::{Actor, has_failed, id};
+use crate::engine::{Actor, Known, has_failed, id};
 use crate::status::HashKey;
 
 /// Changes made within this time are applied together.
@@ -103,6 +103,30 @@ pub(crate) struct Return {
     pub paused: bool,
 }
 
+impl Known {
+    /// It is added again soon, or when it resumes.
+    pub(crate) fn change_waits(&mut self) {
+        self.waiting.changed = true;
+        if self.paused_at.is_none() {
+            self.waiting.due.get_or_insert_with(|| Instant::now() + GATHER);
+        }
+    }
+}
+
+/// The connected peers we reached ourselves; the address of one that came to us leads nowhere.
+// The filter type librqbit takes here isn't exported, so it can't be named.
+#[allow(clippy::default_trait_access)]
+fn reached(handle: &ManagedTorrent) -> Vec<SocketAddr> {
+    handle.live().map_or_default(|live| {
+        live.per_peer_stats_snapshot(Default::default())
+            .peers
+            .into_iter()
+            .filter(|(_, peer)| peer.counters.connections > 0)
+            .filter_map(|(addr, _)| addr.parse().ok())
+            .collect()
+    })
+}
+
 impl Actor {
     pub(crate) fn change(&mut self, key: HashKey, changes: Vec<Change>, reply: Reply<Applied>) {
         let Some(known) = self.torrents.get_mut(&key) else {
@@ -117,12 +141,10 @@ impl Actor {
             let _ = reply.send(Ok(Applied::Unchanged));
             return;
         }
-        known.waiting.changed = true;
+        known.change_waits();
         known.waiting.replies.push(reply);
         if known.paused_at.is_some() {
             known.waiting.answer(Applied::AfterResume);
-        } else {
-            known.waiting.due.get_or_insert_with(|| Instant::now() + GATHER);
         }
     }
 
@@ -207,6 +229,7 @@ impl Actor {
         let known = self.torrents.get(&key).ok_or(TorrentError::NotLoaded)?;
         let placement = self.registry.get(&key).ok_or(TorrentError::NotLoaded)?;
         let wanted = placement.wanted.read().unwrap_or_else(PoisonError::into_inner).clone();
+        let reached = reached(&handle);
         if !handle.is_paused() && !has_failed(&handle) {
             session.pause(&handle).await?;
         }
@@ -223,19 +246,27 @@ impl Actor {
             // Without the resume data the files are checked again, nothing worse.
             let _ = crate::bitv::put_back(kept).await;
         }
-        self.join_session(&known.terms, known.open.as_ref().unwrap_or(&wanted), how.paused)
-            .await?;
+        let asked = known.open.as_ref().unwrap_or(&wanted);
+        self.join_session(&known.terms, reached, asked, how.paused).await?;
         Ok(())
     }
 
+    /// `met` are peers known to be there, besides those the torrent is always given.
     pub(crate) async fn join_session(
         &self,
         terms: &Terms,
+        mut met: Vec<SocketAddr>,
         wanted: &BTreeSet<u32>,
         paused: bool,
     ) -> Result<Arc<ManagedTorrent>, TorrentError> {
         let session = self.session.as_ref().ok_or(TorrentError::NotLoaded)?;
         let unused = self.config.data_dir.join("torrent").join("unused");
+        met.extend(&terms.peers);
+        let peer_limit = if terms.peer_limit > 0 {
+            terms.peer_limit
+        } else {
+            self.config.peer_limit
+        };
         let options = AddTorrentOptions {
             paused,
             only_files: Some(wanted.iter().map(|&i| i as usize).collect()),
@@ -245,8 +276,8 @@ impl Actor {
                 upload_bps: terms.up_bps,
                 download_bps: terms.down_bps,
             },
-            initial_peers: (!terms.peers.is_empty()).then(|| terms.peers.clone()),
-            peer_limit: (terms.peer_limit > 0).then_some(usize::from(terms.peer_limit)),
+            initial_peers: (!met.is_empty()).then_some(met),
+            peer_limit: Some(usize::from(peer_limit)),
             ..AddTorrentOptions::default()
         };
         let added = session

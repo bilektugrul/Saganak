@@ -22,6 +22,8 @@ pub type Reply<T> = oneshot::Sender<Result<T, TorrentError>>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reconfigured {
     Unchanged,
+    /// Running torrents follow without a restart.
+    Followed,
     Restarted,
     WhenIdle,
 }

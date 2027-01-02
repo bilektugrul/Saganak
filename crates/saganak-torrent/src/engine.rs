@@ -367,7 +367,7 @@ impl Actor {
         self.registry.register(spec.key, spec.placement);
         let asked = spec.open.as_ref().unwrap_or(&spec.wanted);
         let was_here = self.torrents.get(&spec.key).is_some_and(|k| k.open != spec.open);
-        let handle = match self.join_session(&terms, asked, spec.paused).await {
+        let handle = match self.join_session(&terms, Vec::new(), asked, spec.paused).await {
             Ok(handle) => handle,
             Err(e) => {
                 self.registry.unregister(&spec.key);
@@ -709,9 +709,35 @@ impl Actor {
         self.snapshot(true);
     }
 
+    /// What a running engine can follow by itself. Torrents without a peer limit of their own come back with the new
+    /// one.
+    fn follow(&mut self, config: &EngineConfig) {
+        self.config.idle = config.idle;
+        self.config.first_attempt = config.first_attempt;
+        if self.config.peer_limit == config.peer_limit {
+            return;
+        }
+        self.config.peer_limit = config.peer_limit;
+        for known in self.torrents.values_mut().filter(|t| t.terms.peer_limit == 0) {
+            known.change_waits();
+        }
+    }
+
     async fn reconfigure(&mut self, config: EngineConfig) -> Reconfigured {
+        let before = classify(&self.config, &config);
+        if before == ConfigChange::WhenIdle && self.session.is_some() {
+            self.follow(&config);
+        }
         match classify(&self.config, &config) {
-            ConfigChange::Unchanged => Reconfigured::Unchanged,
+            ConfigChange::Unchanged => {
+                self.pending = None;
+                self.status.send_modify(|s| s.pending_reconfigure = false);
+                if before == ConfigChange::Unchanged {
+                    Reconfigured::Unchanged
+                } else {
+                    Reconfigured::Followed
+                }
+            }
             ConfigChange::RestartNow => {
                 let was_running = self.session.is_some();
                 self.stop().await;
