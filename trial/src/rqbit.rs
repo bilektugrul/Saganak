@@ -64,7 +64,7 @@ pub async fn run(plan: &Plan, rows: &str) {
         StorageRegistry::new(HandleBudget::new(64)),
     );
     let _lease = engine.lease(LeaseKind::Create(1));
-    let snapshots = engine.snapshots();
+    let mut snapshots = engine.snapshots();
     let mut rows = Rows::new(rows);
     for (number, (path, peers)) in plan.torrents.iter().enumerate() {
         let spec = spec(path, peers, plan, number);
@@ -75,7 +75,7 @@ pub async fn run(plan: &Plan, rows: &str) {
     }
     loop {
         let (row, finished) = {
-            let all = snapshots.borrow();
+            let all = snapshots.borrow_and_update();
             let row = all.values().fold(Row::default(), |sum, t| Row {
                 have: sum.have + t.have,
                 down_bps: sum.down_bps + t.down_bps,
@@ -91,7 +91,7 @@ pub async fn run(plan: &Plan, rows: &str) {
         if rows.age().as_secs() >= plan.seconds || finished && !plan.stays {
             break;
         }
-        tokio::time::sleep(Rows::STEP).await;
+        let _ = tokio::time::timeout(Rows::LONGEST, snapshots.changed()).await;
     }
     rows.write();
     // Nothing after the measurement matters.

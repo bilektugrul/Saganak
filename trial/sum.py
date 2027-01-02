@@ -18,11 +18,11 @@ FIGURES = {
 def rates(rows, seconds):
     """The mean speed of the last seconds at every row, from what was written and checked."""
     out, first = [], 0
-    for row in rows:
-        while row["ms"] - rows[first]["ms"] > seconds * 1000:
+    for at, row in enumerate(rows):
+        while first + 1 < at and row["ms"] - rows[first + 1]["ms"] >= seconds * 1000:
             first += 1
         span = row["ms"] - rows[first]["ms"]
-        out.append((row["have"] - rows[first]["have"]) * 1000 / span if span >= seconds * 900 else 0)
+        out.append((row["have"] - rows[first]["have"]) * 1000 / span if span >= seconds * 1000 else 0)
     return out
 
 
@@ -38,6 +38,8 @@ def starved(rows, folder, born):
         peers.append((kbit[words[0].rsplit(":", 1)[0]] * 125, int(words[4])))
     total, speeds = 0, rates(rows, 2)
     for before, row, speed in zip(rows, rows[1:], speeds[1:]):
+        if row["ms"] - rows[0]["ms"] < 2000:
+            continue
         could = sum(rate for rate, shift in peers if (row["at"] - born + shift) % 60000 < 30000)
         if speed < could / 2:
             total += row["ms"] - before["ms"]

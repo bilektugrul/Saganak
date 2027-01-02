@@ -47,6 +47,7 @@ for scenario in "$plans"/*/runs.txt; do
         fi || echo "$name $as ended with an error: $(tail -n 3 "$results/$name/$as.log")"
         cut -d' ' -f2 "$work/ready" > "$results/$name/$as.born"
         if [ -n "$others" ]; then
+            echo "$as: the other side had a processor for $(awk '{ print ($14 + $15) * 10 }' "/proc/$others/stat") ms"
             kill "$others" && wait "$others" 2> /dev/null || true
             others=
         fi

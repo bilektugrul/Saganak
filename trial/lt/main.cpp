@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <thread>
@@ -127,6 +128,42 @@ long long rss()
 	return resident * 4096;
 }
 
+struct Look
+{
+	long long piece = 0, have = 0, down = 0;
+	int connected = 0, connections = 0;
+	bool finished = false;
+};
+
+// The app asks this way too: nothing waits for the network thread while it works.
+void look(lt::session& session, std::map<lt::torrent_handle, Look>& looks)
+{
+	session.post_torrent_updates({});
+	auto const until = clock_type::now() + std::chrono::milliseconds(200);
+	for (bool told = false; !told && clock_type::now() < until;)
+	{
+		session.wait_for_alert(std::chrono::milliseconds(50));
+		std::vector<lt::alert*> alerts;
+		session.pop_alerts(&alerts);
+		for (auto* const a : alerts)
+		{
+			if (a->category() & lt::alert_category::error) std::cerr << a->message() << '\n';
+			auto const* const update = lt::alert_cast<lt::state_update_alert>(a);
+			if (update == nullptr) continue;
+			told = true;
+			for (auto const& s : update->status)
+			{
+				auto& l = looks[s.handle];
+				l.have = std::min<long long>(s.num_pieces * l.piece, s.total);
+				l.down = s.download_payload_rate;
+				l.connected = s.num_peers;
+				l.connections = s.num_connections;
+				l.finished = s.is_finished;
+			}
+		}
+	}
+}
+
 void complain(lt::session& session)
 {
 	std::vector<lt::alert*> alerts;
@@ -141,32 +178,32 @@ int get(Plan const& plan, char const* path)
 	std::FILE* const rows = std::fopen(path, "w");
 	if (rows == nullptr) throw std::runtime_error("the rows can't be written");
 	auto const start = clock_type::now();
-	std::vector<lt::torrent_handle> handles;
+	std::map<lt::torrent_handle, Look> looks;
 	for (auto const& t : plan.torrents)
 	{
-		auto const folder = plan.torrents.size() == 1 ? plan.out + "/data" : plan.out + "/data/" + std::to_string(handles.size());
+		auto const folder = plan.torrents.size() == 1 ? plan.out + "/data" : plan.out + "/data/" + std::to_string(looks.size());
 		std::filesystem::create_directories(folder);
 		auto p = torrent(t.file, folder);
 		p.max_connections = plan.connections;
-		handles.push_back(session->add_torrent(std::move(p)));
-		for (auto const& peer : t.peers) handles.back().connect_peer(peer, lt::peer_info::tracker);
+		auto const piece = p.ti->piece_length();
+		auto const h = session->add_torrent(std::move(p));
+		looks[h].piece = piece;
+		for (auto const& peer : t.peers) h.connect_peer(peer, lt::peer_info::tracker);
 	}
 	for (;;)
 	{
+		look(*session, looks);
 		long long have = 0, down = 0;
 		int connected = 0, connecting = 0, encrypted = 0, utp = 0;
 		bool finished = true;
-		for (auto const& h : handles)
+		for (auto const& [h, l] : looks)
 		{
-			auto const s = h.status({});
-			auto const piece = static_cast<long long>(h.torrent_file()->piece_length());
-			have += std::min(s.num_pieces * piece, static_cast<long long>(s.total));
-			down += s.download_payload_rate;
-			connected += s.num_peers;
-			connecting += s.num_connections - s.num_peers;
-			finished = finished && s.is_finished;
-			if (plan.room > 0)
-				h.set_max_connections(plan.connections + std::min(s.num_connections - s.num_peers, plan.room));
+			have += l.have;
+			down += l.down;
+			connected += l.connected;
+			connecting += l.connections - l.connected;
+			finished = finished && l.finished;
+			if (plan.room > 0) h.set_max_connections(plan.connections + std::min(l.connections - l.connected, plan.room));
 			if (!plan.details) continue;
 			std::vector<lt::peer_info> peers;
 			h.get_peer_info(peers);
@@ -176,7 +213,6 @@ int get(Plan const& plan, char const* path)
 				utp += bool(p.flags & lt::peer_info::utp_socket);
 			}
 		}
-		complain(*session);
 		auto const ms = std::chrono::duration_cast<std::chrono::milliseconds>(clock_type::now() - start).count();
 		auto const at = std::chrono::duration_cast<std::chrono::milliseconds>(
 			std::chrono::system_clock::now().time_since_epoch()).count();

@@ -75,7 +75,7 @@ impl Plan {
     }
 }
 
-/// One line for each half second.
+/// One line for each look, about two a second.
 #[derive(Default)]
 pub struct Row {
     pub have: u64,
@@ -91,7 +91,7 @@ pub struct Rows {
 }
 
 impl Rows {
-    pub const STEP: Duration = Duration::from_millis(500);
+    pub const LONGEST: Duration = Duration::from_secs(1);
 
     pub fn new(path: &str) -> Self {
         Self {

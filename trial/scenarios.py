@@ -60,9 +60,9 @@ class Scenario:
         self.write(f"{name}.txt", [f"seconds {self.seconds}", *lines, *(" ".join(map(str, t)) for t in torrents)])
 
     def done(self, engines, twice=()):
-        """Engines take turns, so that a slower hour of the machine meets all of them."""
+        """Engines take turns, and who goes first too, so that a slower hour of the machine meets all of them."""
         for turn in range(ROUNDS * (2 if twice else 1)):
-            for engine in engines:
+            for engine in engines[::-1] if turn % 2 else engines:
                 if turn < ROUNDS or engine in twice:
                     self.runs.append(f"{engine} {engine}-{turn + 1}")
         self.write("net.tsv", ["\t".join(n) for n in self.net])
@@ -115,7 +115,7 @@ def d(folder):
 def e(folder):
     """The handshake's cost is what 50 encrypted peers take more than 50 plain ones."""
     main_size = 64 * MB
-    for name, policy, own in (("E-encrypted", 0, 1), ("E-plain", 2, 2)):
+    for name, policy in (("E-encrypted", 0), ("E-plain", 2)):
         s = Scenario(folder, name, 60)
         peers = [s.peer(n, 0, 0, 20_000, 20) for n in range(50)]
         main = s.make(main_size, MB, data=folder / name / "data" / "content")
@@ -123,7 +123,7 @@ def e(folder):
                               f"int in_enc_policy {policy}", f"int out_enc_policy {policy}", "int allowed_enc_level 2",
                               *(f"bool {n} 0" for n in [*QUIET, *TCP_ONLY])])
         s.engine("lt", [("torrent", main, *peers)],
-                 [*lt(TCP_ONLY, in_enc_policy=own, out_enc_policy=own, allowed_enc_level=3), "details"])
+                 [*lt(TCP_ONLY, in_enc_policy=policy, out_enc_policy=policy, allowed_enc_level=3), "details"])
         s.done(["lt"])
 
 
