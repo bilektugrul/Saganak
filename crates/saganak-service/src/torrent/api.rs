@@ -256,6 +256,7 @@ impl Inner {
         let mut files = self.stored_files(id);
         files.priorities.resize(parts.meta.files.len(), FilePriority::Normal);
         let before = wanted_files(&parts.meta, &files.priorities);
+        let chosen_before = files.priorities.clone();
         for (index, priority) in changes {
             if let Some(p) = files.priorities.get_mut(*index as usize) {
                 *p = *priority;
@@ -300,7 +301,27 @@ impl Inner {
                 }
             });
         }
-        self.tell_files(id, parts.key, wanted).await
+        let told = self.tell_files(id, parts.key, wanted).await;
+        if told.is_err() {
+            self.take_selection_back(&parts.d, chosen_before);
+        }
+        told
+    }
+
+    /// The engine refused a selection, so the one before it holds.
+    fn take_selection_back(&self, d: &Download, priorities: Vec<FilePriority>) {
+        if let Some(bound) = self.torrent.files_of(d.id) {
+            lock(&bound).priorities.clone_from(&priorities);
+        }
+        let mut files = self.stored_files(d.id);
+        files.priorities = priorities;
+        let _ = self.db.torrents().put_files(d.id, &files);
+        self.repo.update(d.id, |now| {
+            now.total_bytes = d.total_bytes;
+            if d.status.is_seeding() || d.status == Status::Completed {
+                now.downloaded_bytes = d.downloaded_bytes;
+            }
+        });
     }
 
     async fn tell_files(&self, id: DownloadId, key: HashKey, wanted: BTreeSet<u32>) -> Result<(), TorrentCallError> {
