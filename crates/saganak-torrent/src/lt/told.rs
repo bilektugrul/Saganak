@@ -246,6 +246,7 @@ impl Actor {
         }
         known.dirty |= known.state.pieces != state.pieces || known.state.downloaded != state.downloaded;
         known.reads_all |= !known.checked && state.state == CHECKING_FILES;
+        known.counts.take(&state);
         known.state = state;
         let Ok(lt) = lt else { return };
 

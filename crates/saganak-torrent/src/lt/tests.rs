@@ -141,21 +141,25 @@ fn a_piece_counts_for_the_files_it_is_in() {
 }
 
 #[test]
-fn what_was_wasted_is_counted_over_a_pause() {
+fn traffic_is_counted_over_a_pause() {
     let state = |downloaded, failed, redundant| LtState {
+        uploaded: 7,
         downloaded,
         failed,
         redundant,
         ..LtState::default()
     };
     let mut counts = Counts::default();
-    assert_eq!(counts.look(&state(1000, 10, 20)), (1000, 970));
-    let after = state(1500, 0, 5);
-    assert_eq!(counts.look(&after), (1500, 1465));
-    assert_eq!(counts.look(&after), (1500, 1465), "looking changes nothing");
-    counts.restart(&after);
-    assert_eq!(counts.look(&after), (0, 0));
-    assert_eq!(counts.look(&state(1600, 0, 15)), (100, 90));
+    counts.take(&state(1000, 10, 20));
+    assert_eq!((counts.downloaded(), counts.uploaded()), ((1000, 970), 7));
+    counts.take(&state(1000, 10, 20));
+    assert_eq!(counts.downloaded(), (1000, 970), "the same again changes nothing");
+    counts.take(&state(500, 0, 5));
+    assert_eq!((counts.downloaded(), counts.uploaded()), ((1500, 1465), 7));
+    counts.restart();
+    assert_eq!(counts.downloaded(), (0, 0));
+    counts.take(&state(600, 0, 15));
+    assert_eq!(counts.downloaded(), (100, 90));
 }
 
 fn known() -> Known {

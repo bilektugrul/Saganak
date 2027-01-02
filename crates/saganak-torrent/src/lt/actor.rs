@@ -591,6 +591,8 @@ impl Actor {
     async fn rest(&mut self, key: HashKey, lt: &LtSession) -> Result<(), TorrentError> {
         let known = self.torrents.get_mut(&key).ok_or(TorrentError::NotLoaded)?;
         lt.pause_torrent(known.id)?;
+        // What had come is told before the pause is.
+        lt.post_updates()?;
         known.stage = Stage::Pausing;
         // Pieces may have come since libtorrent was last asked.
         known.dirty = true;
@@ -616,6 +618,8 @@ impl Actor {
             return Ok(());
         }
         lt.resume_torrent(known.id)?;
+        // Seen at zero, the counts that begin anew can't be taken for the old ones.
+        lt.post_updates()?;
         known.stage = Stage::Running;
         if known.checked {
             self.hurry();
@@ -693,7 +697,7 @@ impl Actor {
             return Ok(());
         }
         let failed = known.failed();
-        known.counts.restart(&known.state);
+        known.counts.restart();
         (known.checked, known.dirty, known.reads_all) = (false, false, true);
         known.reconciled = None;
         self.memory().forget(&key)?;

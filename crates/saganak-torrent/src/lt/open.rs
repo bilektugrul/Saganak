@@ -315,10 +315,10 @@ impl Actor {
         self.port_is_free(Some(before))?;
         let Ok(lt) = self.lt() else { return Ok(()) };
         let other = |e: &dyn std::fmt::Display| StartError::Other(e.to_string());
-        lt.pause().map_err(|e| other(&e))?;
+        lt.pause().and_then(|()| lt.post_updates()).map_err(|e| other(&e))?;
         self.follow(before)?;
         self.listen_anew(&lt).map_err(|e| other(&e))?;
-        lt.resume().map_err(|e| other(&e))?;
+        lt.resume().and_then(|()| lt.post_updates()).map_err(|e| other(&e))?;
         self.listens().await?;
         self.note_sockets();
         Ok(())

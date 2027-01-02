@@ -138,8 +138,8 @@ LtState state(lt::torrent_status const& s)
 	o.wanted_done = s.total_wanted_done;
 	o.wanted = s.total_wanted;
 	o.total = s.total;
-	o.uploaded = s.all_time_upload;
-	o.downloaded = s.all_time_download;
+	o.uploaded = s.total_payload_upload;
+	o.downloaded = s.total_payload_download;
 	o.failed = s.total_failed_bytes;
 	o.redundant = s.total_redundant_bytes;
 	o.down_rate = s.download_payload_rate;

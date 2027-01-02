@@ -42,7 +42,7 @@ pub(super) fn of(known: &mut Known, before: Option<&TorrentSnapshot>) -> Torrent
     if let Some(before) = before.filter(|b| settles(known, &state, b)) {
         return before.clone();
     }
-    let (fetched, downloaded) = known.counts.look(&known.state);
+    let (fetched, downloaded) = known.counts.downloaded();
     let now = &known.state;
     let wanted: u64 = known
         .shape
@@ -64,7 +64,7 @@ pub(super) fn of(known: &mut Known, before: Option<&TorrentSnapshot>) -> Torrent
         selected,
         down_bps: count(now.down_rate.into()),
         up_bps: count(now.up_rate.into()),
-        uploaded_session: count(now.uploaded),
+        uploaded_session: known.counts.uploaded(),
         downloaded_session: downloaded,
         fetched_session: fetched,
         unfinished,

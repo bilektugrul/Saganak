@@ -165,34 +165,55 @@ impl Known {
     }
 }
 
-/// What came from peers since the torrent was added or last checked, and how much of it was of use.
+/// libtorrent counts from zero again each time a torrent goes on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Counts {
-    /// libtorrent counts what was wasted from zero again after a pause.
+struct Sum {
     before: i64,
     last: i64,
-    /// The sums when the count began.
+}
+
+impl Sum {
+    const fn take(&mut self, now: i64) {
+        if now < self.last {
+            self.before += self.last;
+        }
+        self.last = now;
+    }
+
+    const fn all(self) -> i64 {
+        self.before + self.last
+    }
+}
+
+/// What went to peers and came from them since the torrent was added or last checked, and how much of it was of use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Counts {
+    up: Sum,
+    down: Sum,
+    wasted: Sum,
+    /// What had come and what was wasted when the count began.
     from: (i64, i64),
 }
 
 impl Counts {
-    fn sums(&mut self, state: &LtState) -> (i64, i64) {
-        let wasted = state.failed + state.redundant;
-        if wasted < self.last {
-            self.before += self.last;
-        }
-        self.last = wasted;
-        (state.downloaded, self.before + wasted)
+    /// Has to see every state, or a count that began anew could be missed.
+    pub(super) const fn take(&mut self, state: &LtState) {
+        self.up.take(state.uploaded);
+        self.down.take(state.downloaded);
+        self.wasted.take(state.failed + state.redundant);
+    }
+
+    pub(super) fn uploaded(&self) -> u64 {
+        count(self.up.all())
     }
 
     /// Everything that came, and the part that was of use.
-    pub(super) fn look(&mut self, state: &LtState) -> (u64, u64) {
-        let (all, wasted) = self.sums(state);
-        let (all, wasted) = (all - self.from.0, wasted - self.from.1);
+    pub(super) fn downloaded(&self) -> (u64, u64) {
+        let (all, wasted) = (self.down.all() - self.from.0, self.wasted.all() - self.from.1);
         (count(all), count(all - wasted))
     }
 
-    pub(super) fn restart(&mut self, state: &LtState) {
-        self.from = self.sums(state);
+    pub(super) const fn restart(&mut self) {
+        self.from = (self.down.all(), self.wasted.all());
     }
 }
