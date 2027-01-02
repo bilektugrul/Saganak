@@ -102,16 +102,28 @@ pub fn plan(url: &str, reach: &Reach, proxy: bool, resolve: &dyn Fn(&str) -> Vec
     }
 }
 
-fn has_ip(target: &str, query: &str) -> bool {
+/// Trackers give fifty or fewer peers when they aren't told how many, and most at most this many.
+const PEERS_WANTED: &str = "numwant=200";
+
+fn names(target: &str, query: &str, parameter: &str) -> bool {
     let own = target.split_once('?').map_or("", |(_, q)| q);
-    own.split('&').chain(query.split('&')).any(|p| p.starts_with("ip="))
+    own.split('&').chain(query.split('&')).any(|p| p.starts_with(parameter))
+}
+
+/// The announce asking for as many peers as trackers give, unless it or the tracker's address says how many.
+pub fn wanting_peers(target: &str, query: &str) -> String {
+    if query.is_empty() || names(target, query, "numwant=") {
+        query.to_owned()
+    } else {
+        format!("{query}&{PEERS_WANTED}")
+    }
 }
 
 /// librqbit's announce query appended to the tracker's own address, untouched so binary values stay as sent. `ip` is
 /// told to the tracker unless its address already names one.
 pub fn forward_url(target: &str, incoming_query: &str, inject: Option<&str>, ip: Option<&str>) -> String {
     let ip = ip
-        .filter(|_| !has_ip(target, incoming_query))
+        .filter(|_| !names(target, incoming_query, "ip="))
         .map(|ip| format!("ip={ip}"));
     let target = target.split('#').next().unwrap_or(target);
     let mut out = target.to_owned();

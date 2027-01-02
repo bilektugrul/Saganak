@@ -15,7 +15,7 @@ use std::time::Duration;
 
 pub use events::{has_event, with_event};
 pub use heard::Heard;
-pub use plan::{DropReason, Reach, TrackerPlan, forward_url, host_allowed, plan};
+pub use plan::{DropReason, Reach, TrackerPlan, forward_url, host_allowed, plan, wanting_peers};
 use saganak_domain::request::RequestOptions;
 use saganak_net::{AddressFilter, ClientConfig, HttpClient};
 use tokio::net::TcpListener;
@@ -284,7 +284,12 @@ impl Relay {
     async fn forward(&self, route: &Route, query: &str) -> Option<(u16, Vec<u8>)> {
         let inject =
             (!has_event(query) && route.completed_pending.swap(false, Ordering::AcqRel)).then_some("event=completed");
-        let url = forward_url(&route.target, query, inject, self.announce_ip().as_deref());
+        let url = forward_url(
+            &route.target,
+            &wanting_peers(&route.target, query),
+            inject,
+            self.announce_ip().as_deref(),
+        );
         let answer = self.fetch(&url).await;
         let mut heard = heard::read(answer.as_ref(), saganak_engine::now_ms());
         {
