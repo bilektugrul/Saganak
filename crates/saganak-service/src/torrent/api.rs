@@ -341,7 +341,7 @@ impl Inner {
             for url in urls {
                 let dropped = match plan(&url, &reach, proxied, &anywhere) {
                     TrackerPlan::Drop(reason) => Some(reason),
-                    TrackerPlan::Relay(_) | TrackerPlan::UdpLiteral(_) => None,
+                    TrackerPlan::Relay(_) | TrackerPlan::UdpLiterals(_) => None,
                 };
                 rows.push(row_of(tier, &url, dropped, heard.get(url.trim())));
             }

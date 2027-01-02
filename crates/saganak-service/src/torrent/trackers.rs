@@ -10,7 +10,7 @@ use saganak_domain::torrent::trackers::{TrackerScheme, host, merge, scheme};
 use saganak_domain::torrent::{TorrentMeta, TorrentSpec};
 use saganak_net::{DnsConfig, FallbackResolver};
 use saganak_torrent::meta::{Rewrite, rewrite};
-use saganak_torrent::relay::{DropReason, Relay};
+use saganak_torrent::relay::{DropReason, Reach, Relay};
 use saganak_torrent::status::HashKey;
 
 use crate::service::Inner;
@@ -34,24 +34,43 @@ pub(super) fn tiers_of(meta: &TorrentMeta, spec: &TorrentSpec) -> Vec<Vec<String
     merge(&all, &[], &spec.removed_trackers, spec.private)
 }
 
+/// Leaves the IPv4 addresses that may be asked, or the IPv6 ones where there are no others; IPv4 comes first in
+/// `found`.
+fn one_family(found: &mut Vec<IpAddr>, reach: &Reach) {
+    let allowed = |ip: &IpAddr| reach.check(*ip).is_ok();
+    if found.iter().any(allowed) {
+        found.retain(allowed);
+    }
+    let six = found.first().is_some_and(IpAddr::is_ipv6);
+    found.retain(|ip| ip.is_ipv6() == six);
+}
+
 impl Inner {
+    /// The engine asks only one tracker of a private torrent, so that one is given a single address.
     pub(super) async fn plan_trackers(
         &self,
         relay: &Relay,
         key: HashKey,
         tiers: &[Vec<String>],
+        private: bool,
     ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
-        let resolver = FallbackResolver::with_config(DnsConfig::from_settings(&self.settings()));
+        let settings = self.settings();
+        let single = private || settings.torrent_ipv4_only;
+        let resolver = FallbackResolver::with_config(DnsConfig::from_settings(&settings));
         let proxied = self.udp_trackers_left_out();
+        let reach = self.relay_reach();
         let names = if proxied { BTreeSet::new() } else { udp_hosts(tiers) };
         let lookups = names.into_iter().map(|host| {
-            let resolver = &resolver;
+            let (resolver, reach) = (&resolver, &reach);
             async move {
                 let mut found = match tokio::time::timeout(RESOLVE_WAIT, resolver.lookup(&host)).await {
                     Ok(Ok(ips)) => ips,
                     _ => Vec::new(),
                 };
                 found.sort_by_key(IpAddr::is_ipv6);
+                if single {
+                    one_family(&mut found, reach);
+                }
                 (host, found)
             }
         });
@@ -69,7 +88,7 @@ impl Inner {
         let tiers: Vec<Vec<String>> = magnet.trackers.iter().map(|t| vec![t.clone()]).collect();
         let trackers = match (magnet.hash.v1, self.torrent_relay().await) {
             (Some(key), Some(relay)) if !tiers.is_empty() => self
-                .plan_trackers(&relay, key, &tiers)
+                .plan_trackers(&relay, key, &tiers, false)
                 .await
                 .0
                 .into_iter()

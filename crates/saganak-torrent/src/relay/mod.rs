@@ -173,12 +173,12 @@ impl Relay {
             .iter()
             .map(|tier| {
                 tier.iter()
-                    .filter_map(|url| match plan(url, &reach, proxy, resolve) {
-                        TrackerPlan::Relay(target) => Some(self.route(key, &target)),
-                        TrackerPlan::UdpLiteral(literal) => Some(literal),
+                    .flat_map(|url| match plan(url, &reach, proxy, resolve) {
+                        TrackerPlan::Relay(target) => vec![self.route(key, &target)],
+                        TrackerPlan::UdpLiterals(literals) => literals,
                         TrackerPlan::Drop(reason) => {
                             dropped.push((url.clone(), reason));
-                            None
+                            Vec::new()
                         }
                     })
                     .collect::<Vec<_>>()

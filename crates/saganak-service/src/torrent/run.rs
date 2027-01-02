@@ -157,7 +157,9 @@ impl Inner {
         let Some(relay) = self.torrent_relay().await else {
             return bytes.to_vec();
         };
-        let (planned, dropped) = self.plan_trackers(&relay, key, &tiers).await;
+        let (planned, dropped) = self
+            .plan_trackers(&relay, key, &tiers, spec.private || meta.private)
+            .await;
         for (url, reason) in dropped {
             self.log.say(
                 LogLevel::Info,

@@ -1,6 +1,6 @@
 //! Which trackers librqbit is given, and how: HTTP ones through the relay, UDP ones pinned to a public address.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
 use saganak_domain::torrent::trackers::{TrackerScheme, scheme};
@@ -11,7 +11,8 @@ use crate::blocklist::Ranges;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrackerPlan {
     Relay(String),
-    UdpLiteral(String),
+    /// One address of each family, since a tracker hands out peers of the family it is asked over.
+    UdpLiterals(Vec<String>),
     Drop(DropReason),
 }
 
@@ -81,22 +82,18 @@ pub fn plan(url: &str, reach: &Reach, proxy: bool, resolve: &dyn Fn(&str) -> Vec
                 return TrackerPlan::Drop(DropReason::Unsupported);
             };
             let bare = host.trim_start_matches('[').trim_end_matches(']');
-            let ip = if let Ok(ip) = bare.parse::<IpAddr>() {
-                ip
-            } else {
-                let found = resolve(bare);
-                let Some(ip) = found.iter().find(|ip| reach.check(**ip).is_ok()) else {
-                    let why = found.first().and_then(|ip| reach.check(*ip).err());
-                    return TrackerPlan::Drop(why.unwrap_or(DropReason::LocalAddress));
-                };
-                *ip
-            };
-            let address = match ip {
-                IpAddr::V4(v4) => format!("{v4}:{port}"),
-                IpAddr::V6(v6) => format!("[{v6}]:{port}"),
-            };
+            let found = bare.parse::<IpAddr>().map_or_else(|_| resolve(bare), |ip| vec![ip]);
             let query = parsed.query().map_or_else(String::new, |q| format!("?{q}"));
-            TrackerPlan::UdpLiteral(format!("udp://{address}{}{query}", parsed.path()))
+            let literals: Vec<String> = [false, true]
+                .into_iter()
+                .filter_map(|six| found.iter().find(|ip| ip.is_ipv6() == six && reach.check(**ip).is_ok()))
+                .map(|ip| format!("udp://{}{}{query}", SocketAddr::new(*ip, port), parsed.path()))
+                .collect();
+            if literals.is_empty() {
+                let why = found.first().and_then(|ip| reach.check(*ip).err());
+                return TrackerPlan::Drop(why.unwrap_or(DropReason::LocalAddress));
+            }
+            TrackerPlan::UdpLiterals(literals)
         }
         TrackerScheme::Other => TrackerPlan::Drop(DropReason::Unsupported),
     }
