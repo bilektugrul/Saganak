@@ -47,6 +47,8 @@ jobs:
           Invoke-WebRequest -UseBasicParsing https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
           Expand-Archive wix.zip -DestinationPath "$env:RUNNER_TEMP\wix"
           "WIX_BIN=$env:RUNNER_TEMP\wix" >> $env:GITHUB_ENV
+      - name: Fetch libtorrent
+        run: python scripts/libtorrent.py fetch ${{ fromJSON('{"x86_64":"x86_64","arm64":"aarch64","x86":"i686"}')[matrix.arch] }}-pc-windows-msvc
       - name: Build
         shell: pwsh
         env:

@@ -47,6 +47,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS
+      - name: Fetch libtorrent
+        run: python3 scripts/libtorrent.py fetch host
       - run: cargo fmt --all --check
       - name: Clippy
         run: /usr/bin/time -v cargo clippy --workspace --all-targets -j 1 -- -D warnings
@@ -103,6 +105,9 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
+      - name: Fetch libtorrent
+        shell: bash
+        run: $(command -v python3 || command -v python) scripts/libtorrent.py fetch host
       - name: Compile the tests
         shell: bash
         env:
@@ -153,10 +158,12 @@ jobs:
             echo "BINDGEN_EXTRA_CLANG_ARGS_armv7-linux-androideabi=--sysroot=$sysroot -isystem $sysroot/usr/include/arm-linux-androideabi"
             echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/x86_64-linux-android"
           } >> "$GITHUB_ENV"
+      - name: Fetch libtorrent
+        run: python3 scripts/libtorrent.py fetch aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       - name: Build the torrent crate for every ABI
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 build -p saganak-torrent
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 build -p saganak-torrent
       - name: Check the Android library
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 check -p saganak-ffi
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 check -p saganak-ffi
 
   deny:
     if: inputs.tests == ''
@@ -193,6 +200,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+      - name: Fetch libtorrent
+        shell: bash
+        run: $(command -v python3 || command -v python) scripts/libtorrent.py fetch host
       - name: Build with and without torrents
         shell: bash
         run: |

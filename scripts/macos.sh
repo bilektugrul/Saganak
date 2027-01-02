@@ -15,6 +15,7 @@ export SAGANAK_BUILD
 profile="${SAGANAK_RELEASE:+release}"
 profile="${profile:-quick}"
 export CARGO_PROFILE_RELEASE_LTO=thin
+export MACOSX_DEPLOYMENT_TARGET=11.0
 out="target/macos"
 bins="target/macos-bins"
 

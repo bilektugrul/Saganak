@@ -3,6 +3,8 @@
 
 python scripts/libtorrent.py fetch <target>...   downloads the library built on GitHub, into target/libtorrent
 python scripts/libtorrent.py build <target>      builds it here instead; needs CMake, Ninja and a C++17 compiler
+
+"host" stands for this computer's own target.
 """
 import hashlib
 import json
@@ -187,8 +189,13 @@ def build(target):
     print(f"{library.stat().st_size} bytes, {archive.stat().st_size} packed")
 
 
+def host():
+    said = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    return re.search(r"^host: (\S+)", said, re.M)[1]
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in ("fetch", "build"):
         sys.exit(__doc__)
     for wanted in sys.argv[2:]:
-        {"fetch": fetch, "build": build}[sys.argv[1]](wanted)
+        {"fetch": fetch, "build": build}[sys.argv[1]](host() if wanted == "host" else wanted)

@@ -56,6 +56,8 @@ jobs:
           sudo dpkg --add-architecture "$DEB"
           sudo apt-get update
           sudo apt-get install -y "crossbuild-essential-$DEB" "libfontconfig1-dev:$DEB" "libwayland-dev:$DEB"
+      - name: Fetch libtorrent
+        run: python3 scripts/libtorrent.py fetch ${{ matrix.arch }}-unknown-linux-gnu${{ matrix.arch == 'armv7' && 'eabihf' || '' }}
       - name: Build
         run: bash scripts/appimage.sh ${{ matrix.arch }}
       - name: Check that it starts

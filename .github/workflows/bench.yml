@@ -84,6 +84,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: bench
+      - name: Fetch libtorrent
+        run: python3 scripts/libtorrent.py fetch host
       - name: Measure
         shell: bash
         run: |

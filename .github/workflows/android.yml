@@ -82,6 +82,8 @@ jobs:
               test -s "android/python/out/jniLibs/$abi/libsaganak_$file.so"
             done
           done
+      - name: Fetch libtorrent
+        run: python3 scripts/libtorrent.py fetch host aarch64-linux-android ${SAGANAK_RELEASE:+armv7-linux-androideabi x86_64-linux-android}
       - name: Build
         working-directory: android
         env:

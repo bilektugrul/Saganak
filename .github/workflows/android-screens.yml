@@ -41,6 +41,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
+      - name: Fetch libtorrent
+        run: python3 scripts/libtorrent.py fetch host
       - name: Draw the screens
         working-directory: android
         run: bash ./gradlew :app:testDebugUnitTest --console=plain
