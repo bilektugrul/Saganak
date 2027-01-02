@@ -481,6 +481,16 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
+    async fn ending_a_program_ends_what_it_started() {
+        let args = ["-c", "sleep 30 & echo $!; wait"];
+        let mut lines = spawn_lines(which("sh"), args, &[], Duration::from_secs(10)).unwrap();
+        let id = lines.next_line().await.unwrap().unwrap();
+        drop(lines);
+        assert!(ends_soon(&id).await);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
     async fn a_run_helper_that_takes_too_long_ends_with_what_it_started() {
         let dir = saganak_tempdir::tempdir().unwrap();
         let program = shell_script(dir.path(), "sleep 30 &\necho $! > \"$1\"\nwait\n");

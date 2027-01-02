@@ -553,4 +553,30 @@ mod tests {
         );
         assert!(cookie_file_text("nope", "a=b").is_none());
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_cookie_file_still_open_goes_once_it_is_closed() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let cookies = write_cookie_file(dir.path(), "https://y.test/1", "SID=abc").unwrap();
+        let file = cookies.0.clone();
+        // Shared for reading and writing but not for deleting, as Python opens files.
+        let held = std::fs::OpenOptions::new()
+            .write(true)
+            .share_mode(3)
+            .open(&file)
+            .unwrap();
+        drop(cookies);
+        assert!(file.exists());
+        drop(held);
+        for _ in 0..200 {
+            if !file.exists() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("{} is still there", file.display());
+    }
 }
