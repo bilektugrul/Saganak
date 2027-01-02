@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use saganak_domain::torrent::{FileDone, FileReceipt};
 
@@ -15,6 +15,8 @@ pub(super) type Unchecked = (Arc<Geometry>, Arc<Pending>);
 pub struct StorageRegistry {
     map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
     pub(super) pending: RwLock<HashMap<HashKey, Unchecked>>,
+    /// Which files nobody wants have their data in their own place, as far as that was looked up.
+    pub(super) here: Mutex<HashMap<(HashKey, u32), bool>>,
     pub handles: HandleBudget,
     /// Finished files leave the system's memory cache.
     pub release_cache: AtomicBool,
@@ -26,6 +28,7 @@ impl StorageRegistry {
         Arc::new(Self {
             map: RwLock::new(HashMap::new()),
             pending: RwLock::new(HashMap::new()),
+            here: Mutex::default(),
             handles,
             release_cache: AtomicBool::new(false),
             notes: Notes::default(),
@@ -34,6 +37,7 @@ impl StorageRegistry {
 
     /// A second registration of the same torrent replaces the first.
     pub fn register(&self, key: HashKey, placement: TorrentPlacement) {
+        self.forget_places(&key);
         self.map
             .write()
             .unwrap_or_else(PoisonError::into_inner)
@@ -43,12 +47,21 @@ impl StorageRegistry {
     pub fn unregister(&self, key: &HashKey) {
         self.map.write().unwrap_or_else(PoisonError::into_inner).remove(key);
         self.pending.write().unwrap_or_else(PoisonError::into_inner).remove(key);
+        self.forget_places(key);
         self.handles.close(key);
+    }
+
+    fn forget_places(&self, key: &HashKey) {
+        self.here
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|(torrent, _), _| torrent != key);
     }
 
     pub(crate) fn clear(&self) {
         self.map.write().unwrap_or_else(PoisonError::into_inner).clear();
         self.pending.write().unwrap_or_else(PoisonError::into_inner).clear();
+        self.here.lock().unwrap_or_else(PoisonError::into_inner).clear();
     }
 
     /// The pieces that began to come but aren't checked yet, and the bytes they hold.

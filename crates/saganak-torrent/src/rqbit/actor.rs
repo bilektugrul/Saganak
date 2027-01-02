@@ -489,13 +489,7 @@ impl Actor {
             return Err(TorrentError::NothingSelected);
         }
         let (session, handle) = self.handle_of(key)?;
-        if let Some(p) = self.registry.placement(&key) {
-            let mut current = p.wanted.write().unwrap_or_else(PoisonError::into_inner);
-            for &file in wanted.difference(&current) {
-                self.registry.take_over_parts(key, &p, file)?;
-            }
-            current.clone_from(&wanted);
-        }
+        self.registry.select(&key, &wanted)?;
         let open = self.torrents.get(&key).and_then(|k| k.open.as_ref());
         let open: Option<BTreeSet<u32>> = open.map(|o| o & &wanted).filter(|o| !o.is_empty());
         ask_for(session, &handle, open.as_ref().unwrap_or(&wanted)).await?;
