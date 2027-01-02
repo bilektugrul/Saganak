@@ -13,7 +13,7 @@ use saganak_domain::site_rules::SiteRule;
 use saganak_domain::torrent::{FilePriority, SeedCounters, ShareChoice, StopCondition};
 use serde::Serialize;
 
-use crate::{ReadError, read};
+use crate::{ReadError, input};
 
 /// Everything one app holds. It has no `Debug`: addresses may carry keys.
 #[derive(Default)]
@@ -76,7 +76,7 @@ impl TorrentSource {
     /// The torrent file; `None` for a magnet link.
     pub fn read(&self) -> Result<Option<Cow<'_, [u8]>>, ReadError> {
         Ok(match self {
-            Self::File(path) => Some(Cow::Owned(read::bytes(path, read::MOST)?)),
+            Self::File(path) => Some(Cow::Owned(input::bytes(path, input::MOST)?)),
             Self::Bytes(bytes) => Some(Cow::Borrowed(bytes)),
             Self::Magnet(_) => None,
         })

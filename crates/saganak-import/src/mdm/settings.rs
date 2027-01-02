@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 
+use saganak_domain::download::StorageKind;
 use saganak_domain::import::{SettingKey as Key, Unsupported};
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
-use saganak_domain::settings::{DnsMode, DnsProtocol, DnsProvider, ProxyMode, StorageKind, UserAgentPreset};
+use saganak_domain::settings::{DnsMode, DnsProtocol, DnsProvider, ProxyMode, UserAgentPreset};
 use saganak_domain::site_rules::SiteRule;
 use saganak_domain::torrent::{PeerProtocol, ShareLimits};
 use serde_json::Value as Json;

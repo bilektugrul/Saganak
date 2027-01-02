@@ -7,8 +7,8 @@ use std::path::Path;
 
 use saganak_domain::import::{App, SecretKind, Unsupported};
 
-use crate::read::MOST_ENTRIES;
-use crate::{Bundle, HttpItem, ReadError, Secret, SecretItem, TorrentItem, TorrentSource, file_label, mdm, read};
+use crate::input::{self, MOST_ENTRIES};
+use crate::{Bundle, HttpItem, ReadError, Secret, SecretItem, TorrentItem, TorrentSource, file_label, mdm};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -52,7 +52,7 @@ pub fn read(path: &Path, stop: &dyn Fn() -> bool) -> Result<Bundle, ReadError> {
     if kind(&name) == Some(Kind::Json) {
         return mdm::read(path, stop);
     }
-    read_bytes(&name, read::bytes(path, read::MOST)?, stop)
+    read_bytes(&name, input::bytes(path, input::MOST)?, stop)
 }
 
 /// Reads a file by its name's ending.

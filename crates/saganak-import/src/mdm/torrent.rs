@@ -6,7 +6,8 @@ use serde_json::Value as Json;
 
 use super::list::{Places, time};
 use super::{array, flag, has, number, text};
-use crate::{Bundle, TorrentItem, TorrentSource, read};
+use crate::input;
+use crate::{Bundle, TorrentItem, TorrentSource};
 
 /// The names the user gave files and single-file torrents, by the torrents' hashes.
 pub struct Names {
@@ -18,7 +19,7 @@ impl Names {
     pub fn read(folder: Option<&Path>) -> Self {
         let of = |name: &str| {
             let path = folder?.join("torrents").join("session").join(name);
-            read::json(&path)
+            input::json(&path)
         };
         Self {
             files: of("renamed_files.json").unwrap_or_default(),
@@ -52,7 +53,7 @@ pub fn read(
     item.own_folder = true;
     item.have = kept
         .map(|t| t.join("session").join(format!("{hash}.bitv")))
-        .and_then(|map| read::bytes(&map, read::MOST).ok());
+        .and_then(|map| input::bytes(&map, input::MOST).ok());
     if let Some(files) = names.files.get(&hash).and_then(Json::as_object) {
         item.on_disk = files
             .iter()
@@ -123,7 +124,7 @@ fn priorities(torrent: &Json) -> (Vec<FilePriority>, FilePriority) {
     };
     let mut out = Vec::new();
     for i in chosen.iter().filter_map(Json::as_u64) {
-        let Some(i) = usize::try_from(i).ok().filter(|i| *i < read::MOST_ENTRIES) else {
+        let Some(i) = usize::try_from(i).ok().filter(|i| *i < input::MOST_ENTRIES) else {
             continue;
         };
         if out.len() <= i {

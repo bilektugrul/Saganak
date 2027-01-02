@@ -10,7 +10,7 @@ use saganak_domain::bencode;
 
 use super::Around;
 use super::resume::{Limit, Own, item, match_all};
-use crate::read::MOST_ENTRIES;
+use crate::input::MOST_ENTRIES;
 use crate::{Bundle, ReadError, TorrentSource, file_label};
 
 static NEXT: AtomicU32 = AtomicU32::new(0);

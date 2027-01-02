@@ -4,11 +4,12 @@ use saganak_domain::segments::{SegmentState, cover};
 use serde_json::Value as Json;
 
 use super::{array, flag, has, number, text};
-use crate::{HttpItem, HttpState, Partial, read};
+use crate::input;
+use crate::{HttpItem, HttpState, Partial};
 
 /// Takes what is known of the entry's partial file, unless it can't be gone on with as it is.
 pub fn read(item: &mut HttpItem) {
-    let Some(state) = read::json(&PathBuf::from(format!("{}.mdm.json", item.path))) else {
+    let Some(state) = input::json(&PathBuf::from(format!("{}.mdm.json", item.path))) else {
         return;
     };
     let Some(size) = number(&state, "size").filter(|n| *n > 0) else {

@@ -9,7 +9,8 @@ use serde_json::Value as Json;
 use super::ini::Ini;
 use super::resume::{action, match_all, percent};
 use super::{Profile, local};
-use crate::{Bundle, Secret, SecretItem, read};
+use crate::input;
+use crate::{Bundle, Secret, SecretItem};
 
 const SESSION: &str = "BitTorrent/Session/";
 
@@ -277,7 +278,7 @@ fn lost(ini: &Ini, session: &Session<'_>, from: &Profile<'_>, out: &mut Bundle) 
     out.leave_out(Unsupported::AltLimits, usize::from(limited || scheduled));
     let encrypted = session.int("Encryption").is_some_and(|n| n != 0);
     out.leave_out(Unsupported::Encryption, usize::from(encrypted));
-    let entries = |name: &str| match read::json(&from.state.join(name)) {
+    let entries = |name: &str| match input::json(&from.state.join(name)) {
         Some(Json::Object(all)) => all.len(),
         _ => 0,
     };

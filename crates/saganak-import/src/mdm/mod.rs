@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use saganak_domain::import::{App, Unsupported};
 use serde_json::Value as Json;
 
-use crate::{Bundle, QueueItem, ReadError, file_label, read};
+use crate::input;
+use crate::{Bundle, QueueItem, ReadError, file_label};
 
 pub const LIST: &str = "downloads.json";
 /// Its folder's name, and the one it had before.
@@ -23,7 +24,7 @@ const NEWEST: u64 = 3;
 const MOST_LIST: u64 = 512 << 20;
 
 fn parsed(path: &Path) -> Result<Json, ReadError> {
-    json(&file_label(path), &read::bytes(path, MOST_LIST)?)
+    json(&file_label(path), &input::bytes(path, MOST_LIST)?)
 }
 
 fn json(name: &str, bytes: &[u8]) -> Result<Json, ReadError> {

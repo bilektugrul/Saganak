@@ -10,7 +10,7 @@ use saganak_domain::torrent::{
 };
 
 use super::Around;
-use crate::read::{self, MOST, MOST_ENTRIES};
+use crate::input::{self, MOST, MOST_ENTRIES};
 use crate::{Bundle, ReadError, TorrentItem, TorrentSource, file_label};
 
 const DEPTH: u32 = 64;
@@ -87,7 +87,7 @@ pub fn read(folder: &Path, around: &Around<'_>, out: &mut Bundle, stop: &dyn Fn(
         let key = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let torrent = path.with_extension("torrent");
         let source = torrent.is_file().then_some(TorrentSource::File(torrent));
-        let item = read::bytes(&path, MOST).ok().and_then(|data| {
+        let item = input::bytes(&path, MOST).ok().and_then(|data| {
             let data = bencode::parse(&data, DEPTH, ITEMS).ok()?;
             let mut own = own(&data);
             own.order = own.order.or_else(|| places.get(&key).copied());
@@ -103,7 +103,7 @@ pub fn read(folder: &Path, around: &Around<'_>, out: &mut Bundle, stop: &dyn Fn(
 
 /// The order of the queue, which has a file of its own.
 fn queue_places(folder: &Path) -> HashMap<String, i64> {
-    let text = read::text(&folder.join("queue")).unwrap_or_default();
+    let text = input::text(&folder.join("queue")).unwrap_or_default();
     text.lines().map(|l| l.trim().to_lowercase()).zip(0..).collect()
 }
 

@@ -8,7 +8,7 @@ use saganak_domain::import::{SecretKind, Unsupported};
 use serde_json::Value as Json;
 
 use super::{array, flag, has, id, number, part, text, torrent};
-use crate::read::MOST_ENTRIES;
+use crate::input::MOST_ENTRIES;
 use crate::{Bundle, HttpItem, HttpState, ReadError, Secret, SecretItem};
 
 /// An entry's queue and its place there.

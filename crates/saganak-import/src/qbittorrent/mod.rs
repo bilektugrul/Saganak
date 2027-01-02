@@ -13,7 +13,8 @@ use saganak_domain::torrent::ShareLimits;
 use serde_json::Value as Json;
 
 use self::ini::Ini;
-use crate::{Bundle, QueueItem, ReadError, read};
+use crate::input;
+use crate::{Bundle, QueueItem, ReadError};
 
 pub const TORRENTS: &str = "BT_backup";
 pub const DATABASE: &str = "torrents.db";
@@ -75,15 +76,15 @@ fn settings_text(ini: &Path) -> String {
         ini.with_file_name(name)
     });
     newer
-        .and_then(|p| read::text(&p))
+        .and_then(|p| input::text(&p))
         .filter(|t| !t.trim().is_empty())
-        .or_else(|| read::text(ini))
+        .or_else(|| input::text(ini))
         .unwrap_or_default()
 }
 
 /// Each category's own folder, empty when it has none.
 fn categories(state: &Path) -> BTreeMap<String, String> {
-    let Some(Json::Object(all)) = read::json(&state.join("categories.json")) else {
+    let Some(Json::Object(all)) = input::json(&state.join("categories.json")) else {
         return BTreeMap::new();
     };
     all.into_iter()
