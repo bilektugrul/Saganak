@@ -40,7 +40,9 @@ public:
 	// this lets it do so at once. `pe_support` is set only while a plain greeting has no answer yet.
 	void on_disconnect(lt::error_code const& why) override
 	{
-		if (why != boost::asio::error::eof && why != boost::asio::error::connection_reset) return;
+		// Which one it is depends on the system and on what was under way.
+		if (why != boost::asio::error::eof && why != boost::asio::error::connection_reset
+			&& why != boost::asio::error::connection_aborted && why != boost::asio::error::broken_pipe) return;
 		auto const peer = m_peer.native_handle();
 		if (!peer || !peer->is_outgoing() || peer->is_connecting() || !peer->in_handshake()) return;
 		auto const* const known = peer->peer_info_struct();
