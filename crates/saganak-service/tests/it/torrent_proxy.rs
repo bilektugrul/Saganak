@@ -7,7 +7,7 @@ use saganak_domain::download::Status;
 use saganak_domain::settings::{ProxyMode, Settings};
 use saganak_domain::torrent::{TorrentProxy, WaitReason};
 use saganak_service::torrent::TorrentSource;
-use saganak_testkit::swarm::{Swarm, TestProxy, http_connect, socks4, socks5};
+use saganak_testkit::swarm::{Swarm, TestProxy, UdpTracker, http_connect, socks4, socks5};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
 fn through(proxy: String) -> Settings {
@@ -24,10 +24,8 @@ async fn peers_and_trackers_go_through_a_socks5_proxy() {
     let proxy = socks5().await;
     let app = open(dir.path(), Some(&through(proxy.url())), true);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
-    let tiers = [
-        vec![swarm.tracker.url()],
-        vec!["udp://tracker.example:6969/announce".into()],
-    ];
+    let udp = UdpTracker::start(&[]).await;
+    let tiers = [vec![swarm.tracker.url()], vec![udp.url()]];
     let own = Rewrite {
         trackers: &tiers,
         web_seeds: &[],
@@ -44,6 +42,7 @@ async fn peers_and_trackers_go_through_a_socks5_proxy() {
         "nobody else is asked: {seen:?}"
     );
     assert!(app.log_text().await.contains("UdpBehindProxy"));
+    assert_eq!(udp.seen().connects, 0);
     app.service.shutdown().await;
     swarm.stop();
 }

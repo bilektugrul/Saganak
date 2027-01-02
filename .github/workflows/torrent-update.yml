@@ -1,0 +1,76 @@
+name: Torrents from 0.9.0
+
+# Leaves torrents behind with version 0.9.0 itself and goes on with them in this one.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: torrent-update-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LINUX_DEPS: >-
+    pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev
+    libxkbcommon-x11-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.9.0
+          path: old
+      - name: Install the Rust toolchain
+        run: |
+          (cd old && rustup toolchain install)
+          (cd new && rustup toolchain install)
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            old
+            new
+      - name: Install build tools
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_DEPS
+      - name: Point bindgen at LLVM
+        if: runner.os == 'Windows'
+        run: echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+      - name: Choose where the torrents are
+        run: |
+          mkdir left
+          if [ "$RUNNER_OS" = Windows ]; then left="$(cygpath -m "$PWD/left")"; else left="$PWD/left"; fi
+          echo "SAGANAK_OLD=$left" >> "$GITHUB_ENV"
+      - name: Leave torrents behind with 0.9.0
+        run: |
+          cp new/crates/saganak-service/tests/update/leave_behind.rs old/crates/saganak-service/tests/it/
+          printf '\n#[cfg(feature = "torrent")]\nmod leave_behind;\n' >> old/crates/saganak-service/tests/it/main.rs
+          cd old
+          cargo test -p saganak-service --test it -- leave_behind --skip killed
+          if cargo test -p saganak-service --test it -- leave_behind::killed; then
+            echo "It was to be killed"; exit 1
+          fi
+          for case in closed paused deselected finished killed; do
+            ls -l "$SAGANAK_OLD/$case/data/torrent/session"
+          done
+      - name: Fetch libtorrent
+        run: cd new && $(command -v python3 || command -v python) scripts/libtorrent.py fetch host
+      - name: Go on with this version
+        run: cd new && cargo test -p saganak-service --test it -- torrent_update --ignored

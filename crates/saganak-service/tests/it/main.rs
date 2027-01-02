@@ -34,3 +34,5 @@ mod torrent_seeding;
 mod torrent_share;
 #[cfg(feature = "torrent")]
 mod torrent_trackers;
+#[cfg(feature = "torrent")]
+mod torrent_update;
