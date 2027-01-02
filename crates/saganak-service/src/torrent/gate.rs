@@ -196,13 +196,13 @@ impl Inner {
     /// Holds torrents while the adapter chosen for them is gone, and has the engine listen anew when it is back or
     /// this computer has another address.
     pub(crate) fn watch_torrent_adapter(self: &Arc<Self>) {
-        let inner: Weak<Self> = Arc::downgrade(self);
+        let weak: Weak<Self> = Arc::downgrade(self);
         tokio::spawn(async move {
             let mut chosen = None;
             let mut addresses: Option<BTreeSet<IpAddr>> = None;
-            while let Some(inner) = inner.upgrade() {
-                let settings = inner.settings();
-                let Ok(now) = tokio::task::spawn_blocking(move || look_at_network(&settings)).await else {
+            while let Some(settings) = weak.upgrade().map(|inner| inner.settings()) {
+                let look = tokio::task::spawn_blocking(move || look_at_network(&settings));
+                let (Ok(now), Some(inner)) = (look.await, weak.upgrade()) else {
                     break;
                 };
                 let stale = addresses.is_some_and(|before| sockets_stale(&before, &now.addresses, now.held));
