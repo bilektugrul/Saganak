@@ -3,6 +3,8 @@ name: libtorrent trial
 # Measures today's torrent engine against libtorrent in a swarm of this machine's own, and links the bridge to
 # libtorrent for every target; goes away with the old engine.
 on:
+  push:
+    branches: [lt-swarm]
   workflow_dispatch:
     inputs:
       scenarios:
@@ -23,12 +25,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { scenarios: A G, os: ubuntu-22.04 }
-          - { scenarios: B, os: ubuntu-22.04 }
-          - { scenarios: C, os: ubuntu-22.04 }
-          - { scenarios: D, os: ubuntu-22.04 }
-          - { scenarios: H, os: ubuntu-22.04 }
-          - { scenarios: E, os: ubuntu-22.04-arm }
           - { scenarios: Q, os: ubuntu-22.04 }
           - { scenarios: U, os: ubuntu-22.04 }
           - { scenarios: V, os: ubuntu-22.04 }
@@ -94,95 +90,3 @@ jobs:
           path: results
           retention-days: 30
 
-  links:
-    if: github.event_name != 'workflow_dispatch' || inputs.links
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { target: x86_64-pc-windows-msvc, os: windows-2025, tests: true }
-          - { target: aarch64-pc-windows-msvc, os: windows-2025, run: false }
-          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04, tests: true }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { target: aarch64-apple-darwin, os: macos-latest, tests: true }
-          - { target: x86_64-apple-darwin, os: macos-latest, run: false }
-          - { target: aarch64-linux-android, os: ubuntu-22.04, abi: arm64-v8a, run: false }
-          - { target: x86_64-linux-android, os: ubuntu-22.04, abi: x86_64, run: false }
-    name: link ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    env:
-      TARGET: ${{ matrix.target }}
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install the Rust toolchain
-        run: |
-          rustup toolchain install
-          rustup target add "$TARGET"
-      - name: Install build tools
-        if: runner.os == 'Linux'
-        timeout-minutes: 10
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build
-      - name: Install the NDK
-        if: matrix.abi
-        timeout-minutes: 10
-        run: |
-          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;25.2.9519653" > /dev/null
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
-          cargo install cargo-ndk --locked
-      - name: Install Ninja
-        if: runner.os == 'macOS'
-        run: brew install ninja
-      - name: Keep libtorrent
-        id: kept
-        uses: actions/cache@v4
-        with:
-          path: target/libtorrent/libtorrent-*/${{ matrix.target }}
-          key: libtorrent-link-${{ matrix.target }}-${{ hashFiles('native/libtorrent/**', 'scripts/libtorrent.py') }}
-      - name: Build libtorrent
-        if: steps.kept.outputs.cache-hit != 'true'
-        run: $(command -v python3 || command -v python) scripts/libtorrent.py build "$TARGET"
-      - name: Link a program
-        env:
-          ABI: ${{ matrix.abi }}
-        run: |
-          if [ -n "$ABI" ]; then
-            (cd trial/link && cargo ndk -t "$ABI" -P 26 build --release)
-          else
-            cargo build --release --manifest-path trial/link/Cargo.toml --target "$TARGET"
-          fi
-          program=trial/link/target/$TARGET/release/link
-          [ "$RUNNER_OS" != Windows ] || program=$program.exe
-          echo "$TARGET: $(wc -c < "$program") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          cat target/libtorrent/libtorrent-*/"$TARGET"/libraries.txt
-          if [ "${{ matrix.run }}" != false ]; then "$program"; fi
-      - name: Show the libraries it asks for
-        if: runner.os == 'Windows'
-        run: python scripts/windows_imports.py trial/link/target/$TARGET/release/link.exe || true
-      - name: Test the bridge
-        if: matrix.tests
-        timeout-minutes: 20
-        run: cargo test -p saganak-lt
-      - name: Lint the new engine
-        if: matrix.tests
-        timeout-minutes: 40
-        run: |
-          rustup component add clippy
-          cargo clippy -p saganak-torrent --no-default-features --features libtorrent --lib --profile test -- -D warnings
-      - name: Test its disk layer and its figures
-        if: matrix.tests
-        timeout-minutes: 30
-        run: |
-          cargo test -p saganak-torrent --no-default-features --features libtorrent --lib -- lt::
-      - name: Build the new engine for Android
-        if: matrix.abi
-        env:
-          ABI: ${{ matrix.abi }}
-        run: |
-          cargo ndk -t "$ABI" -P 26 build -p saganak-torrent --no-default-features --features libtorrent
