@@ -193,8 +193,8 @@ impl Kit {
     fn files_hold_the_content(&self, storage: u32) {
         let all = content();
         let read = |name| std::fs::read(self.out(storage, name)).unwrap();
-        assert!(read("a.bin.part") == all[..70_000], "a.bin");
-        assert!(read("b.bin.part") == all[70_000..], "b.bin");
+        assert_eq!(read("a.bin.part"), all[..70_000]);
+        assert_eq!(read("b.bin.part"), all[70_000..]);
     }
 
     fn write(&self, job: u64, storage: u32, piece: u32, block: (u32, usize, usize)) -> bool {
@@ -300,11 +300,11 @@ fn waiting_blocks_are_read_from_memory() {
     kit.disk.read(2, 0, 0, block.0, BLOCK);
     let read = kit.answer();
     assert_eq!(read.job, 2);
-    assert!(read.data == content()[block.1..block.2]);
+    assert_eq!(read.data, content()[block.1..block.2]);
     kit.gates[0].hold(false);
     assert_eq!(kit.answer().job, 1);
     kit.disk.read(3, 0, 0, block.0, BLOCK);
-    assert!(kit.answer().data == content()[block.1..block.2], "from the disk too");
+    assert_eq!(kit.answer().data, content()[block.1..block.2], "from the disk too");
 }
 
 #[test]
