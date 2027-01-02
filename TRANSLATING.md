@@ -46,6 +46,8 @@ Without Node, open an issue and ask for the file.
 - Buttons and menu entries have little room; prefer the short word.
 - Take no texts from other apps' translations.
 - The names of countries aren't in the file; they come from [Unicode CLDR](https://cldr.unicode.org).
+- The setup for Windows has one message that isn't in the file either: it is in English and Turkish in
+  `crates/saganak-starter`.
 
 `node scripts/i18n.mjs check` finds broken placeholders and missing forms, and the pull request runs it too.
 `node scripts/i18n.mjs stats` shows how much is translated. After a change `node scripts/i18n.mjs update` writes the

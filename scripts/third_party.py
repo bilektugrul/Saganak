@@ -7,13 +7,19 @@ import json
 import subprocess
 
 SHARED = [
+    {"name": "Boost", "version": "1.91.0", "license": "BSL-1.0", "url": "https://www.boost.org"},
     {"name": "DB-IP IP to Country Lite (shortened)", "version": "", "license": "CC-BY-4.0", "url": "https://db-ip.com/db/download/ip-to-country-lite"},
+    {"name": "ed25519", "version": "", "license": "Zlib", "url": "https://github.com/orlp/ed25519"},
     {"name": "FFmpeg", "version": "", "license": "LGPL-2.1-or-later", "url": "https://ffmpeg.org"},
+    {"name": "libtorrent", "version": "2.1.3", "license": "BSD-3-Clause", "url": "https://libtorrent.org"},
+    {"name": "puff", "version": "", "license": "Zlib", "url": "https://github.com/madler/zlib"},
+    {"name": "try_signal", "version": "", "license": "BSD-3-Clause", "url": "https://github.com/arvidn/try_signal"},
     {"name": "Unicode CLDR", "version": "49.1.0", "license": "Unicode-3.0", "url": "https://cldr.unicode.org"},
 ]
 
 DESKTOP = [
     {"name": "flag-icons", "version": "7.10.0", "license": "MIT", "url": "https://github.com/lipis/flag-icons"},
+    {"name": "Microsoft Visual C++ runtime", "version": "", "license": "Microsoft Software License Terms", "url": "https://visualstudio.microsoft.com/license-terms/"},
 ]
 
 ANDROID = [

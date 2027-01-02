@@ -294,6 +294,13 @@ Needs the Rust toolchain pinned in `rust-toolchain.toml` (MSVC on Windows). Brow
 BoringSSL, which needs CMake and `libclang`; set `LIBCLANG_PATH` if it isn't found. On Linux, the packages the
 [Linux workflow](.github/workflows/linux.yml) installs are the full list.
 
+Torrents use libtorrent, a C++ library. Fetch the built one for your target first, or build it with `build` in place of
+`fetch`:
+
+```sh
+python scripts/libtorrent.py fetch x86_64-pc-windows-msvc
+```
+
 ```sh
 cargo build -p saganak-desktop --profile quick   # fast optimised build in target/quick
 cargo build -p saganak-desktop --release         # release build with full LTO
@@ -326,7 +333,8 @@ for the packages and the tests, checks the files, puts them into the draft and o
 <summary><b>Android app</b></summary>
 
 Needs JDK 17 or later, the Android SDK (`sdk.dir` in `android/local.properties`), the NDK and `cargo-ndk`. Gradle
-builds the Rust core and generates the Kotlin bindings itself. Run it from `android/`:
+builds the Rust core and generates the Kotlin bindings itself. Fetch libtorrent for this computer and the phone first
+(`python scripts/libtorrent.py fetch host aarch64-linux-android`), then run it from `android/`:
 
 ```sh
 cd android
@@ -389,7 +397,9 @@ Storage, notifications and platform features are small traits each app implement
 | `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
 | `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
 | `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
-| `crates/saganak-torrent` | Torrents on librqbit: the engine, storage, the tracker relay, proxies and the peer block list. |
+| `crates/saganak-torrent` | Torrents on libtorrent: the engine, storage, trackers, proxies and the peer block list. |
+| `crates/saganak-lt` | The bridge to libtorrent: its session and disk layer in C++, and the calls Rust makes to them. |
+| `crates/saganak-starter` | The small program that starts the setup on Windows. |
 | `crates/saganak-ytdlp` | Reading video pages and playlists with yt-dlp: formats, subtitles and chapters. |
 | `crates/saganak-helpers` | Finding, checking and installing the helper programs videos need (yt-dlp, and Node.js on the desktop), and running them. |
 | `crates/saganak-media` | Merging and converting tracks with ffmpeg, and moving an MP4's index to the front. |
