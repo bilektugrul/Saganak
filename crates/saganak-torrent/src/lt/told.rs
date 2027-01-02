@@ -211,6 +211,9 @@ impl Actor {
                 Stage::Running
             };
         }
+        if known.stage == Stage::Running && known.checked {
+            self.hurry();
+        }
     }
 
     /// libtorrent only stops downloading over some errors and says nothing of it later, so the torrent is stopped here.

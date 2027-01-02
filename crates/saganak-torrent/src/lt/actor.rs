@@ -14,7 +14,7 @@ use super::known::{Ask, Known, Shape, Stage, Turn, Wish};
 use super::lookup::Looking;
 use super::open::Open;
 use super::resume::Memory;
-use super::settings::speed_limits;
+use super::settings::{HURRY, dialling, half_open_room, speed_limits};
 use crate::TorrentError;
 use crate::budget::{PausedBudget, to_release};
 use crate::change::{Applied, Change, Terms};
@@ -51,6 +51,8 @@ pub(crate) struct Actor {
     pub(super) met: Met,
     /// Down and up for all torrents together, in bytes per second; 0 is no limit.
     pub(super) limits: (u64, u64),
+    /// Until when connections are made in a hurry, for a torrent that just started.
+    pub(super) hurry: Option<Instant>,
     tick: u64,
     budget: PausedBudget,
     pub(super) idle_since: Option<Instant>,
@@ -92,6 +94,7 @@ impl Actor {
             lookups: Vec::new(),
             met: Met::default(),
             limits: (0, 0),
+            hurry: None,
             tick: 0,
             budget: PausedBudget::default(),
             idle_since: None,
@@ -380,7 +383,7 @@ impl Actor {
             open.pool.expect(key, expected);
         }
         let id = self.new_id();
-        let places = self.places(&wish.terms);
+        let places = self.places(&wish.terms) + half_open_room(self.config.android);
         let add = session_torrent(id, &wish, &shape, remembered, waits, places);
         let mut known = Known::new(id, wish, shape, self.tick, places);
         known.reads_all = reads_all;
@@ -419,6 +422,19 @@ impl Actor {
         peers.extend(self.met.take(&key));
         self.connect(id, &peers, true);
         self.ask_edges(id);
+    }
+
+    /// Helps a torrent that starts now to its first peers.
+    pub(super) fn hurry(&mut self) {
+        if self.hurry.replace(Instant::now() + HURRY).is_none() {
+            self.dial();
+        }
+    }
+
+    fn dial(&self) {
+        if let Ok(lt) = self.lt() {
+            let _ = lt.apply(&dialling(&self.config, self.hurry.is_some()));
+        }
     }
 
     /// How many peers the torrent may have.
@@ -601,6 +617,9 @@ impl Actor {
         }
         lt.resume_torrent(known.id)?;
         known.stage = Stage::Running;
+        if known.checked {
+            self.hurry();
+        }
         Ok(())
     }
 
@@ -791,6 +810,9 @@ impl Actor {
     /// Asks for everything the next snapshot is made of; it is made when the answers come.
     fn ask_round(&mut self) {
         self.tick += 1;
+        if self.hurry.take_if(|until| *until <= Instant::now()).is_some() {
+            self.dial();
+        }
         let Ok(lt) = self.lt() else { return };
         let _ = lt.post_updates();
         if self.tick.is_multiple_of(NETWORK_TICKS) || self.tick == 1 {

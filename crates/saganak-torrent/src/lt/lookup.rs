@@ -11,6 +11,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::actor::Actor;
+use super::settings::half_open_room;
 use crate::TorrentError;
 use crate::command::Reply;
 use crate::lookup::{DHT_AFTER, GIVE_UP_AFTER, LookupPhase, LookupProgress, PEER_RETRIES};
@@ -99,7 +100,7 @@ impl Actor {
             id: l.id,
             v1: key.to_vec(),
             listing: true,
-            connections: i32::from(self.config.peer_limit),
+            connections: i32::from(self.config.peer_limit) + half_open_room(self.config.android),
             ..LtAdd::default()
         };
         if let Err(e) = self.lt().and_then(|lt| lt.add(&add).map_err(TorrentError::from)) {
@@ -110,7 +111,9 @@ impl Actor {
     /// libtorrent has it now, so it can be told the peers the magnet names.
     pub(super) fn lookup_added(&mut self, id: u32) {
         if let Some(l) = self.lookups.iter().find(|l| l.id == id) {
-            self.connect(id, &l.named.clone(), false);
+            let named = l.named.clone();
+            self.hurry();
+            self.connect(id, &named, false);
         }
     }
 

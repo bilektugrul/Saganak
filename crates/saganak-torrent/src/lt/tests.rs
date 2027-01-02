@@ -11,7 +11,7 @@ use saganak_lt::{LtPart, LtState};
 
 use super::convert::{by_file, edges, levels};
 use super::known::{Counts, Known, Shape, Stage, Turn, Wish};
-use super::settings::{Plan, plan, settings};
+use super::settings::{Plan, dialling, plan, settings};
 use super::snapshot;
 use crate::change::Terms;
 use crate::config::{BoundDevice, EngineConfig, NetFacts, config_from};
@@ -39,7 +39,10 @@ fn libtorrent_knows_every_name() {
             android,
             ..NetFacts::default()
         });
-        let all = settings(&c, (0, 0), &[b'a'; 20]);
+        let mut all = settings(&c, (0, 0), &[b'a'; 20]);
+        let how = dialling(&c, true);
+        all.ints.extend(how.ints);
+        all.bools.extend(how.bools);
         let names = all.ints.iter().map(|s| &s.name);
         let names = names.chain(all.bools.iter().map(|s| &s.name));
         for name in names.chain(all.texts.iter().map(|s| &s.name)) {
@@ -49,6 +52,23 @@ fn libtorrent_knows_every_name() {
     for name in ["net.has_incoming_connections", "dht.dht_nodes"] {
         assert!(saganak_lt::metric(name) >= 0, "{name}");
     }
+}
+
+#[test]
+fn a_start_tries_many_addresses_over_tcp_first() {
+    let over_utp = |c: &EngineConfig, hurry| {
+        let how = dialling(c, hurry);
+        let utp = how.bools.iter().find(|b| b.name == "enable_outgoing_utp");
+        (how.ints[0].value, utp.is_some_and(|b| b.value))
+    };
+    let mut c = usual();
+    assert_eq!(over_utp(&c, true), (200, false));
+    assert_eq!(over_utp(&c, false), (30, true));
+    c.protocol = PeerProtocol::Utp;
+    assert!(over_utp(&c, true).1, "there is no TCP to wait for");
+    c.protocol = PeerProtocol::TcpAndUtp;
+    c.proxy = Some("socks5://127.0.0.1:1".into());
+    assert!(!over_utp(&c, false).1);
 }
 
 #[test]

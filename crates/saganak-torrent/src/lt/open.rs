@@ -142,6 +142,9 @@ impl Actor {
             listening: None,
             deaf: None,
         });
+        self.hurry = None;
+        lt.apply(&settings::dialling(&self.config, false))
+            .map_err(|e| other(&e))?;
         // It was made resting, so that nobody connects before the block list is there.
         lt.set_filter(&settings::blocked(&self.config)).map_err(|e| other(&e))?;
         lt.resume().map_err(|e| other(&e))?;
@@ -299,6 +302,7 @@ impl Actor {
             lt.set_filter(&settings::blocked(now)).map_err(|e| other(&e))?;
         }
         lt.apply(&settings::settings(now, self.limits, &self.identity))
+            .and_then(|()| lt.apply(&settings::dialling(now, self.hurry.is_some())))
             .map_err(|e| other(&e))
     }
 

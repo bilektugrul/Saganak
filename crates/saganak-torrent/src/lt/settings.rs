@@ -1,6 +1,7 @@
 //! What libtorrent is told: every setting that matters, by the name libtorrent has for it.
 
 use std::net::IpAddr;
+use std::time::Duration;
 
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
 use saganak_domain::torrent::{Encryption, PeerProtocol};
@@ -24,9 +25,12 @@ const BOOTSTRAP: &str = "dht.libtorrent.org:25401,router.bittorrent.com:6881,dht
 /// What one peer should get at least when uploading is limited.
 const SLOT: u64 = 12 * 1024;
 
+/// How long a torrent that starts is helped to find its first peers.
+pub(crate) const HURRY: Duration = Duration::from_secs(10);
+
 /// Places for addresses that are only being tried; most of a crowded swarm's never answer.
 pub(crate) const fn half_open_room(android: bool) -> i32 {
-    if android { 30 } else { 60 }
+    if android { 60 } else { 150 }
 }
 
 /// What may wait to be written before peers are asked to wait.
@@ -154,6 +158,26 @@ pub(crate) fn speed_limits(c: &EngineConfig, limits: (u64, u64)) -> LtSettings {
     pack.0
 }
 
+const fn goes_over_utp(c: &EngineConfig) -> bool {
+    !matches!(c.protocol, PeerProtocol::Tcp) && c.proxy.is_none()
+}
+
+/// How new connections are made. In a hurry many addresses are tried at once and only over TCP, which most peers
+/// answer sooner; those that didn't get their try over `µTP` afterwards.
+pub(crate) fn dialling(c: &EngineConfig, hurry: bool) -> LtSettings {
+    let mut pack = Pack::default();
+    let speed = match (hurry, c.android) {
+        (true, false) => 200,
+        (true, true) => 80,
+        (false, false) => 30,
+        (false, true) => 15,
+    };
+    pack.int("connection_speed", speed);
+    let only_tcp = hurry && c.protocol == PeerProtocol::TcpAndUtp;
+    pack.on("enable_outgoing_utp", goes_over_utp(c) && !only_tcp);
+    pack.0
+}
+
 fn sizes(c: &EngineConfig, pack: &mut Pack) {
     let by_device = |desktop: i32, android: i32| if c.android { android } else { desktop };
     pack.int("connections_limit", by_device(500, 200) + half_open_room(c.android));
@@ -164,7 +188,6 @@ fn sizes(c: &EngineConfig, pack: &mut Pack) {
     // With 3, three losses of one packet in a row end a µTP connection, and the other side isn't told.
     pack.int("utp_num_resends", 4);
     pack.int("min_reconnect_time", 30);
-    pack.int("connection_speed", by_device(30, 15));
     pack.int("torrent_connect_boost", by_device(60, 30));
     pack.int("choking_algorithm", 0);
     pack.int("request_queue_time", 3);
@@ -211,14 +234,12 @@ pub(crate) fn settings(c: &EngineConfig, limits: (u64, u64), peer_id: &[u8; 20])
     proxy(c, &mut pack);
 
     let direct = c.proxy.is_none();
-    let utp = c.protocol != PeerProtocol::Tcp && direct;
     pack.on("enable_dht", c.dht && direct);
     pack.on("enable_lsd", c.lsd && direct && c.bind_device.is_none());
     pack.on("enable_upnp", c.upnp);
     pack.on("enable_outgoing_tcp", c.protocol != PeerProtocol::Utp);
     pack.on("enable_incoming_tcp", incoming_tcp(c));
-    pack.on("enable_outgoing_utp", utp);
-    pack.on("enable_incoming_utp", utp && c.listen.is_some());
+    pack.on("enable_incoming_utp", goes_over_utp(c) && c.listen.is_some());
     pack.on("allow_multiple_connections_per_ip", c.test);
     for name in [
         "upnp_ignore_nonrouters",
