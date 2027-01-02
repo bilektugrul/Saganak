@@ -14,6 +14,7 @@ use librqbit_http as _;
 #[cfg(feature = "librqbit")]
 use librqbit_sha1_wrapper as _;
 
+pub mod announce;
 pub mod bitv;
 pub mod blocklist;
 pub mod blocklist_file;

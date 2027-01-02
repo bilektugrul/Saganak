@@ -3,8 +3,6 @@
 //! librqbit leaves out.
 
 mod events;
-mod heard;
-mod plan;
 mod server;
 
 use std::collections::HashMap;
@@ -14,13 +12,14 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 pub use events::{has_event, with_event};
-pub use heard::Heard;
-pub use plan::{DropReason, Reach, TrackerPlan, forward_url, host_allowed, plan, wanting_peers};
+
 use saganak_domain::request::RequestOptions;
 use saganak_net::{AddressFilter, ClientConfig, HttpClient};
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 
+use crate::announce::heard;
+pub use crate::announce::{DropReason, Heard, Reach, TrackerPlan, forward_url, host_allowed, plan, wanting_peers};
 use crate::status::HashKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

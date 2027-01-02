@@ -1,8 +1,13 @@
 //! What a tracker answered last.
 
 use saganak_domain::bencode;
+use saganak_domain::torrent::trackers::masked;
 
 const WEEK_SECS: i64 = 604_800;
+/// A tracker's words are cut here.
+const LONGEST: usize = 300;
+/// A word with this many letters and digits in a row may be somebody's key.
+const KEY_LENGTH: usize = 20;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Heard {
@@ -16,6 +21,24 @@ pub struct Heard {
     pub downloaded: Option<u32>,
     /// When the engine asks it next; Unix milliseconds.
     pub next_ms: Option<i64>,
+}
+
+/// A tracker's words as they may be shown: without the private key an address or a word in them can hold.
+pub(super) fn cleaned(text: &str) -> String {
+    let word = |w: &str| {
+        if w.contains("://") {
+            masked(w)
+        } else if w
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|run| run.len() >= KEY_LENGTH)
+        {
+            "…".to_owned()
+        } else {
+            w.to_owned()
+        }
+    };
+    let words: Vec<String> = text.split_whitespace().map(word).collect();
+    words.join(" ").chars().take(LONGEST).collect()
 }
 
 /// The engine waits this long after an answer; one without peers or an interval counts as failed there.
@@ -50,7 +73,7 @@ pub fn read(answer: Option<&(u16, Vec<u8>)>, at_ms: i64) -> Heard {
             ..heard
         };
     };
-    let text = |key| root.get(key).and_then(bencode::Value::text);
+    let text = |key| root.get(key).and_then(bencode::Value::text).map(|t| cleaned(&t));
     let count = |key| {
         root.get(key)
             .and_then(bencode::Value::int)
@@ -86,6 +109,22 @@ mod tests {
         assert_eq!(hear(503, b"<html>").failure.as_deref(), Some("HTTP 503"));
         assert_eq!(hear(200, b"<html>").failure.as_deref(), Some("unreadable answer"));
         assert_eq!(read(None, 7).failure.as_deref(), Some("no answer"));
+    }
+
+    #[test]
+    fn a_trackers_words_hold_no_key() {
+        for (said, shown) in [
+            ("not  known\n", "not known"),
+            (
+                "ask http://t.example/announce?passkey=0123456789abcdef instead",
+                "ask http://t.example/announce?passkey=01…ef instead",
+            ),
+            ("passkey=0123456789abcdef0123 is wrong", "… is wrong"),
+            ("come back in 1800 seconds", "come back in 1800 seconds"),
+        ] {
+            assert_eq!(cleaned(said), shown);
+        }
+        assert_eq!(cleaned(&"no ".repeat(400)).len(), LONGEST);
     }
 
     #[test]
