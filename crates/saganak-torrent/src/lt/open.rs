@@ -304,10 +304,26 @@ impl Actor {
         let now = &self.config;
         if (before.block_local, &before.banned, &before.filter) != (now.block_local, &now.banned, &now.filter) {
             lt.set_filter(&settings::blocked(now)).map_err(|e| other(&e))?;
+            self.connect_allowed(before);
         }
         lt.apply(&settings::settings(now, self.limits, &self.identity))
             .and_then(|()| lt.apply(&settings::dialling(now, self.hurry.is_some())))
             .map_err(|e| other(&e))
+    }
+
+    /// libtorrent forgot the peers that were blocked, and trackers name them again only much later.
+    fn connect_allowed(&self, before: &EngineConfig) {
+        let blocks = |c: &EngineConfig| {
+            let few = crate::blocklist::build(c.block_local, &c.banned, None);
+            let list = c.filter.clone();
+            move |ip| few.contains(ip) || list.as_ref().is_some_and(|l| l.contains(ip))
+        };
+        let (then, now) = (blocks(before), blocks(&self.config));
+        for known in self.torrents.values() {
+            let peers = known.terms.peers.iter().chain(&known.named).copied();
+            let allowed: Vec<_> = peers.filter(|p| then(p.ip()) && !now(p.ip())).collect();
+            self.connect(known.id, &allowed, known.shape.private);
+        }
     }
 
     /// Nothing leaves between the old sockets and the new ones.

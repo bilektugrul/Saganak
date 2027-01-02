@@ -446,7 +446,8 @@ impl Announcer {
         };
         Some(answer.map(|(said, mut peers)| {
             let own = |p: &SocketAddr| p.port() == us.port && Some(p.ip()) == status.external_ip;
-            peers.retain(|p| reached.way.reach.check(p.ip()).is_ok() && !own(p));
+            // Those that are blocked are the engine's to refuse: it remembers them in case that changes.
+            peers.retain(|p| !own(p));
             (said, peers)
         }))
     }

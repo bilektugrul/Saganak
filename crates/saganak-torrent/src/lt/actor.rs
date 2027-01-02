@@ -268,6 +268,9 @@ impl Actor {
                 let _ = reply.send(self.set_order(key, order));
             }
             Command::AddPeers { key, peers, private } => {
+                if let Some(known) = self.torrents.get_mut(&key) {
+                    known.keep_named(&peers);
+                }
                 let lookup = self.lookups.iter().find(|l| l.key == key).map(|l| l.id);
                 if let Some(id) = self.torrents.get(&key).map(|k| k.id).or(lookup) {
                     self.connect(id, &peers, private);

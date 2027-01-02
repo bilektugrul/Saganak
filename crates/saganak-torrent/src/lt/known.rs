@@ -1,6 +1,7 @@
 //! What the actor keeps of each torrent in the session.
 
 use std::collections::VecDeque;
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use saganak_domain::torrent::PieceOrder;
@@ -13,6 +14,9 @@ use crate::change::Terms;
 use crate::command::Reply;
 use crate::details::{PeerRow, PieceMap};
 use crate::snapshot::Detail;
+
+/// How many of the peers others named are kept in mind.
+const MOST_NAMED: usize = 500;
 
 pub(super) struct Shape {
     pub sizes: Vec<u64>,
@@ -76,6 +80,8 @@ pub(super) struct Wish {
 pub(super) struct Known {
     pub id: u32,
     pub terms: Terms,
+    /// Peers its trackers named, the newest last.
+    pub named: VecDeque<SocketAddr>,
     pub levels: Vec<u8>,
     pub order: PieceOrder,
     pub shape: Arc<Shape>,
@@ -112,6 +118,7 @@ impl Known {
         Self {
             id,
             terms: wish.terms,
+            named: VecDeque::new(),
             levels: wish.levels,
             order: wish.order,
             shape,
@@ -149,6 +156,16 @@ impl Known {
 
     pub(super) fn to_be_checked(&self) -> bool {
         self.turn != Turn::None || self.is_checking()
+    }
+
+    pub(super) fn keep_named(&mut self, peers: &[SocketAddr]) {
+        for peer in peers {
+            if !self.named.contains(peer) {
+                self.named.push_back(*peer);
+            }
+        }
+        let over = self.named.len().saturating_sub(MOST_NAMED);
+        self.named.drain(..over);
     }
 
     /// Asks how much of each file is here.
