@@ -3,12 +3,19 @@ import { isOurs, usableRuns } from "../latest-build/decide.mjs";
 
 const each = (names, file) => (version) => names.map((n) => file(version, n));
 
+/** The last version with an MSI too: 0.9.0 updates itself only with one. */
+const LAST_MSI = "0.10.0";
+const WINDOWS = ["x86_64", "arm64", "x86"];
+
 /** The packages a release waits for: the workflow, its artifacts and the files in them together. */
 export const PACKAGES = {
   Windows: {
     workflow: "windows.yml",
     artifacts: ["windows", "windows-arm64", "windows-x86"],
-    files: each(["x86_64", "arm64", "x86"], (v, arch) => `Saganak-Setup-${v}-${arch}.exe`),
+    files: (v) => [
+      ...WINDOWS.map((arch) => `Saganak-Setup-${v}-${arch}.exe`),
+      ...(v === LAST_MSI ? WINDOWS.map((arch) => `Saganak-${v}-${arch}.msi`) : []),
+    ],
   },
   Linux: {
     workflow: "linux.yml",

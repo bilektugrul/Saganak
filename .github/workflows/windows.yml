@@ -55,7 +55,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
-          path: target/Saganak-Setup-*.exe
+          # 0.9.0 updates itself only with an MSI, so 0.10.0 still has one.
+          path: |
+            target/Saganak-Setup-*.exe
+            target/Saganak-0.10.0-*.msi
       - name: Keep the package inside the setup for the jobs that install it
         if: github.event_name == 'release' || inputs.release || inputs.update
         uses: actions/upload-artifact@v4

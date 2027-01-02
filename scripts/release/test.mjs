@@ -38,6 +38,9 @@ assert.deepEqual(names.toSorted(), [
 assert.deepEqual(MACOS.files("0.9.0"), ["Saganak-0.9.0.dmg"]);
 for (const { workflow } of [...Object.values(PACKAGES), MACOS]) readFileSync(new URL(`../../.github/workflows/${workflow}`, import.meta.url));
 
+assert.deepEqual(PACKAGES.Windows.files("0.10.0").filter((n) => n.endsWith(".msi")), ["Saganak-0.10.0-x86_64.msi", "Saganak-0.10.0-arm64.msi", "Saganak-0.10.0-x86.msi"]);
+assert.equal(PACKAGES.Windows.files("0.10.1").some((n) => n.endsWith(".msi")), false);
+
 const wanted = PACKAGES.Windows.files("0.9.0");
 assert.equal(isWhole(wanted.toReversed(), wanted), true);
 assert.equal(isWhole(wanted.slice(1), wanted), false);
