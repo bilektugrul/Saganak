@@ -228,7 +228,7 @@ internal fun FilesPage(vm: MainViewModel, id: Long, details: TorrentDetails, sid
             details.changes++
         }
     }
-    ListCard(stringResource(Res.string.torrent_tab_files), pluralStringResource(Res.plurals.files_count, files.size, files.size), side) {
+    PageList(stringResource(Res.string.torrent_tab_files), pluralStringResource(Res.plurals.files_count, files.size, files.size), side) {
         if (files.isEmpty()) item { Note(Res.string.torrent_no_file_list) }
         if (files.size > 10) item {
             FileSearchField(search, Modifier) { search = it }
@@ -293,7 +293,7 @@ internal fun TrackersPage(torrents: CoreInterface, id: Long, asks: Boolean, deta
     var editing by rememberSaveable { mutableStateOf(false) }
     if (DetailTab.TRACKERS !in details.loaded) return Loading()
     val trackers = details.trackers
-    ListCard(
+    PageList(
         stringResource(Res.string.torrent_tab_trackers),
         if (trackers.isEmpty()) null else stringResource(Res.string.working_of, trackers.count { it.state == "WORKING" }, trackers.size),
         side,
@@ -381,7 +381,7 @@ internal fun PeersPage(torrents: CoreInterface, id: Long, pieces: Int, details: 
     var adding by rememberSaveable { mutableStateOf(false) }
     if (DetailTab.PEERS !in details.loaded) return Loading()
     val peers = details.peers
-    ListCard(stringResource(Res.string.torrent_tab_peers), stringResource(Res.string.peers_connected, peers.size), side) {
+    PageList(stringResource(Res.string.torrent_tab_peers), stringResource(Res.string.peers_connected, peers.size), side) {
         item {
             TextButton(onClick = { adding = true }) { Text(stringResource(Res.string.torrent_add_peers)) }
         }

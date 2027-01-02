@@ -261,7 +261,7 @@ internal fun NoticeCard(title: String, text: String?, failed: Boolean = true, co
 
 /** A list as long as its card, under the card's title. */
 @Composable
-internal fun ListCard(title: String, about: String?, side: Dp, content: LazyListScope.() -> Unit) =
+internal fun PageList(title: String, about: String?, side: Dp, content: LazyListScope.() -> Unit) =
     DetailCard(Modifier.padding(start = side, end = side, bottom = 16.dp)) {
         CardTitle(title, about)
         LazyColumn(content = content)
