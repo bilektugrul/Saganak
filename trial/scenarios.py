@@ -24,6 +24,8 @@ DESKTOP = {
 QUIET = ["enable_dht", "enable_lsd", "enable_upnp", "enable_natpmp", "enable_ip_notifier"]
 TCP_ONLY = ["enable_outgoing_utp", "enable_incoming_utp"]
 UTP_ONLY = ["enable_outgoing_tcp", "enable_incoming_tcp"]
+# One µTP attempt, given up after a second; otherwise TCP only has its turn after "peer_connect_timeout".
+QUICK = {"utp_connect_timeout": 1000, "utp_syn_resends": 1}
 
 
 def lt(off=(), **changes):
@@ -80,8 +82,8 @@ def a(folder):
     s.done(["rqbit", "lt"])
 
 
-def b(folder):
-    s, dice = Scenario(folder, "B", 240), random.Random(SEED)
+def b(folder, name="B", only=None):
+    s, dice = Scenario(folder, name, 240), random.Random(SEED)
     peers = [s.peer(n, 1024 * MB, MB, dice.randint(1000, 5000), dice.randint(20, 150)) for n in range(45)]
     peers += [s.peer(n, 0, 0, "drop") for n in range(45, 300)]
     dice.shuffle(peers)
@@ -92,7 +94,11 @@ def b(folder):
     s.engine("lt-3", [torrent], lt(connection_speed=15))
     # None of the peers speaks µTP, which libtorrent tries first; in a real swarm most do.
     s.engine("lt-tcp", [torrent], [*lt(TCP_ONLY), "room 60"])
-    s.done(["rqbit", "lt-1", "lt-2", "lt-3", "lt-tcp"], twice=["rqbit"])
+    s.engine("lt-quick", [torrent], [*lt(**QUICK), "room 60"])
+    if only:
+        s.done(only)
+    else:
+        s.done(["rqbit", "lt-1", "lt-2", "lt-3", "lt-tcp"], twice=["rqbit"])
 
 
 def c(folder):
@@ -140,19 +146,26 @@ def g(folder):
         s.done(["rqbit", "lt"])
 
 
-def h(folder):
-    s = Scenario(folder, "H", 90)
+def h(folder, name="H", engines=("rqbit", "lt")):
+    s = Scenario(folder, name, 90)
     torrents = [("torrent", s.make(MB, 256 << 10, SEED + n, f"idle-{n}.torrent")) for n in range(1, 1001)]
     for n in range(5):
         size, seed, name = 1024 * MB, SEED + 2000 + n, f"active-{n}.torrent"
         torrents.append(("torrent", s.make(size, MB, seed, name), s.peer(n, size, MB, 8000, 20, seed=seed)))
     s.engine("rqbit", torrents, ["stays"])
     s.engine("lt", torrents, [*lt(), "stays"])
-    s.done(["rqbit", "lt"])
+    s.engine("lt-quick", torrents, [*lt(**QUICK), "stays"])
+    s.done(list(engines))
+
+
+def q(folder):
+    """What a short wait for µTP gains."""
+    b(folder, "Q-crowded", ["lt-2", "lt-quick", "lt-tcp"])
+    h(folder, "Q-many", ("lt", "lt-quick"))
 
 
 if __name__ == "__main__":
     target = Path(sys.argv[1]).resolve()
     wanted = sys.argv[2:] or list("ABCDEGH")
     for letter in wanted:
-        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h}[letter](target)
+        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h, "Q": q}[letter](target)
