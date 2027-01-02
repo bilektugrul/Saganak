@@ -4896,6 +4896,16 @@ msgid "Save the settings, the download list and the statistics to a file, or bri
 msgstr "Ayarları, indirme listesini ve istatistikleri bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar."
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Coming from another app?"
+msgstr "Başka bir uygulamadan mı geliyorsunuz?"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Bring over your downloads, torrents and settings"
+msgstr "İndirmelerinizi, torrentlerinizi ve ayarlarınızı alın"
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
 msgid "Theme"
 msgstr "Tema"
@@ -6024,16 +6034,6 @@ msgstr "Yedeği dışa aktar…"
 msgctxt "desktop:General"
 msgid "Import backup…"
 msgstr "Yedeği içe aktar…"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Coming from another app?"
-msgstr "Başka bir uygulamadan mı geliyorsunuz?"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Bring over your downloads, torrents and settings"
-msgstr "İndirmelerinizi, torrentlerinizi ve ayarlarınızı alın"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Color"

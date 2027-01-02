@@ -781,6 +781,7 @@ export global SettingsIndex {
         { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
         { category: Cat.general, anchor: "general-keep-statistics", reveal: "", title: @tr("General" => "Keep statistics"), description: @tr("General" => "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."), keywords: "statistics record privacy history istatistik kayıt gizlilik geçmiş" },
         { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
+        { category: Cat.general, anchor: "general-import", reveal: "", title: @tr("General" => "Coming from another app?"), description: @tr("General" => "Bring over your downloads, torrents and settings"), keywords: "import içe aktar içeri aktar taşı geçiş migrate" },
         { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
         { category: Cat.appearance, anchor: "appearance-interface-size", reveal: "", title: @tr("Appearance" => "Interface size"), description: @tr("Appearance" => "Makes every window larger or smaller than the display's own scale"), keywords: "scale size zoom boyut ölçek büyüt" },
@@ -1038,6 +1039,7 @@ component General inherits VerticalLayout {
             }
         }
         LinkRow {
+            anchor: "general-import";
             icon: Icons.input;
             title: @tr("Coming from another app?");
             description: @tr("Bring over your downloads, torrents and settings");

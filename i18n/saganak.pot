@@ -4859,6 +4859,16 @@ msgid "Save the settings, the download list and the statistics to a file, or bri
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Coming from another app?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:General"
+msgid "Bring over your downloads, torrents and settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
 msgid "Theme"
 msgstr ""
@@ -5986,16 +5996,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
 msgid "Import backup…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Coming from another app?"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Bring over your downloads, torrents and settings"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
