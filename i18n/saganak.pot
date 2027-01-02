@@ -7747,7 +7747,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Sağanak is built on these libraries; click one to open its page."
+msgid "Sağanak is built on these libraries; click one to read its license."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Back"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Open page"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -14372,6 +14382,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:about_close"
 msgid "Close"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:about_open_page"
+msgid "Open page"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

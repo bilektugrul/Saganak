@@ -5803,6 +5803,7 @@ dependencies = [
  "arboard",
  "base64 0.22.1",
  "embed-resource",
+ "flate2",
  "i-slint-core",
  "jiff",
  "png 0.17.16",

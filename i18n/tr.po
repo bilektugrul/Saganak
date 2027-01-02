@@ -7791,8 +7791,18 @@ msgstr "Kapat"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Sağanak is built on these libraries; click one to open its page."
-msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
+msgid "Sağanak is built on these libraries; click one to read its license."
+msgstr "Sağanak bu kitaplıklarla yapıldı; lisansını okumak için birine tıklayın."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Back"
+msgstr "Geri"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Open page"
+msgstr "Sayfayı aç"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -14439,6 +14449,11 @@ msgstr "IP adreslerinin ülkeleri: %1$s, kısaltılmış"
 msgctxt "android:about_close"
 msgid "Close"
 msgstr "Kapat"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:about_open_page"
+msgid "Open page"
+msgstr "Sayfayı aç"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_receive_links"

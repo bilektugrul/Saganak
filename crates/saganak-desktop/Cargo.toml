@@ -36,6 +36,7 @@ sys-locale.workspace = true
 rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+flate2.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 saganak-msi.workspace = true
@@ -47,6 +48,7 @@ windows-core.workspace = true
 raw-window-handle.workspace = true
 
 [build-dependencies]
+flate2.workspace = true
 slint-build.workspace = true
 embed-resource.workspace = true
 

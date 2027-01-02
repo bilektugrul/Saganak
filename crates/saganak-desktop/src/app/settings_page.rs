@@ -15,7 +15,7 @@ use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use super::pick::{Ask, pick as ask};
 use super::{Presenter, later};
 use crate::theme::ACCENTS;
-use crate::{AgentItem, LibraryItem, SearchEntry, SettingsState};
+use crate::{AgentItem, SearchEntry, SettingsState};
 
 const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
@@ -488,30 +488,8 @@ fn fill_app(st: &SettingsState<'_>, s: &Settings) {
     st.set_close_to_tray(s.close_to_tray);
     st.set_prevent_sleep(s.prevent_sleep);
     if st.get_libraries().row_count() == 0 {
-        st.set_libraries(ModelRc::new(VecModel::from(libraries())));
+        st.set_libraries(ModelRc::new(VecModel::from(super::libraries::listed())));
     }
-}
-
-#[derive(serde::Deserialize)]
-struct Library {
-    name: String,
-    version: String,
-    license: String,
-    url: String,
-}
-
-/// The open-source libraries the app ships with, as `scripts/third_party.py` lists them.
-fn libraries() -> Vec<LibraryItem> {
-    serde_json::from_str::<Vec<Library>>(include_str!("../../assets/third-party.json"))
-        .unwrap_or_default()
-        .into_iter()
-        .map(|l| LibraryItem {
-            name: l.name.into(),
-            version: l.version.into(),
-            license: l.license.into(),
-            url: l.url.into(),
-        })
-        .collect()
 }
 
 impl Presenter {

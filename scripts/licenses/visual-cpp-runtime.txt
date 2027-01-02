@@ -1,0 +1,6 @@
+Microsoft Visual C++ runtime
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+These files of Microsoft's are distributed together with this program, unchanged, as the "Distributable Code" part of
+the Microsoft Software License Terms for Visual Studio allows. They are not open source. The terms are at
+https://visualstudio.microsoft.com/license-terms/.

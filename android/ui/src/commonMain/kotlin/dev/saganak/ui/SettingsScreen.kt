@@ -21,8 +21,10 @@ import androidx.compose.ui.platform.LocalDensity
 import dev.saganak.core.DnsMode
 import dev.saganak.core.ProxyMode
 import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.saganak.data.DownloadQueue
 import dev.saganak.resources.*
@@ -127,6 +129,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalUriHandler
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -2334,7 +2337,9 @@ private fun BrowserSection() {
 
 private const val REPOSITORY = "https://github.com/bilektugrul/Saganak"
 
-private data class Library(val name: String, val version: String, val license: String, val url: String)
+private data class Library(val name: String, val version: String, val license: String, val url: String, val texts: List<Int>) {
+    val title get() = listOf(name, version).filter { it.isNotEmpty() }.joinToString(" ")
+}
 
 @Composable
 private fun LibrariesDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
@@ -2343,21 +2348,46 @@ private fun LibrariesDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
             Json.parseToJsonElement(Res.readBytes("files/third-party.json").decodeToString()).jsonArray.map { e ->
                 val o = e.jsonObject
                 fun f(key: String) = o[key]?.jsonPrimitive?.content.orEmpty()
-                Library(f("name"), f("version"), f("license"), f("url"))
+                Library(f("name"), f("version"), f("license"), f("url"), o["texts"]?.jsonArray.orEmpty().map { it.jsonPrimitive.int })
             }
         }.getOrDefault(emptyList())
     }
+    var chosen by remember { mutableStateOf<Library?>(null) }
+    chosen?.let { LicenseDialog(it, onOpen, onDismiss = { chosen = null }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.about_libraries)) },
         text = {
             LazyColumn {
                 items(list, key = { it.name + it.version }) { l ->
-                    NavRow(listOf(l.name, l.version).filter { it.isNotEmpty() }.joinToString(" "), l.license) { onOpen(l.url) }
+                    NavRow(l.title, l.license) { chosen = l }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.about_close)) } },
+    )
+}
+
+@Composable
+private fun LicenseDialog(library: Library, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    val texts by produceState(emptyList<String>(), library) {
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                val all = Json.parseToJsonElement(Res.readBytes("files/third-party-licenses.json").decodeToString()).jsonArray
+                library.texts.map { all[it].jsonPrimitive.content }
+            }.getOrDefault(emptyList())
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(library.title) },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                items(texts) { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_back)) } },
+        dismissButton = { TextButton(onClick = { onOpen(library.url) }) { Text(stringResource(Res.string.about_open_page)) } },
     )
 }
 

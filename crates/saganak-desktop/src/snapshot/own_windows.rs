@@ -157,6 +157,23 @@ fn settings_that_go_to_the_tray_answer_no_question() {
 }
 
 #[test]
+fn a_license_goes_back_to_the_libraries() {
+    let _main = open_dark();
+    let (window, w) = open_settings(ThemeMode::Dark, fill_settings);
+    let st = w.global::<SettingsState>();
+    st.set_showing_libraries(true);
+    settle(&window, 50);
+    st.set_library_index(0);
+    settle(&window, 50);
+    press(&window, Key::Escape);
+    settle(&window, 50);
+    assert_eq!((st.get_library_index(), st.get_showing_libraries()), (-1, true));
+    press(&window, Key::Escape);
+    settle(&window, 50);
+    assert!(!st.get_showing_libraries(), "the list has the focus again");
+}
+
+#[test]
 fn the_sidebar_opens_the_windows() {
     let (window, app) = open_dark();
     let calls = Rc::new(RefCell::new(Vec::<String>::new()));

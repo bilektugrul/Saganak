@@ -42,6 +42,7 @@ mod import_offer;
 pub mod import_page;
 mod import_window;
 mod language;
+mod libraries;
 pub mod network_rules;
 pub mod own_window;
 pub mod peer_columns;
@@ -1938,6 +1939,13 @@ impl Presenter {
         bind!(se, on, on_show_libraries, |p| {
             if let Some(w) = p.settings_window() {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);
+            }
+        });
+        bind!(se, on, on_show_license, |p, library: i32| {
+            if let Some(w) = p.settings_window() {
+                let st = w.global::<crate::SettingsState>();
+                st.set_license_text(libraries::license(library).into());
+                st.set_library_index(library);
             }
         });
     }

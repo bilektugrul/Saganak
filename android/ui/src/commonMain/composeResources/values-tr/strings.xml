@@ -215,6 +215,7 @@
     <string name="about_libraries_desc">Sağanak'ın kullandığı kitaplıklar ve lisansları</string>
     <string name="about_countries">IP adreslerinin ülkeleri: %1$s, kısaltılmış</string>
     <string name="about_close">Kapat</string>
+    <string name="about_open_page">Sayfayı aç</string>
     <string name="settings_receive_links">İstek al</string>
     <string name="settings_receive_links_desc">Cihazlarınız ve tarayıcı eklentisi buraya indirme gönderebilir. Siz kabul etmeden hiçbir şey başlamaz.</string>
     <string name="link_pairing">Eklentiye girilecek bilgiler</string>

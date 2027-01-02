@@ -239,6 +239,9 @@ export global SettingsState {
     in property <bool> firefox-linked;
     in property <[LibraryItem]> libraries;
     in-out property <bool> showing-libraries;
+    /// The library whose license is shown; -1 for none.
+    in-out property <int> library-index: -1;
+    in property <string> license-text;
 
     in-out property <bool> editing-agent;
     // -1 while adding a new one.
@@ -373,6 +376,7 @@ export global SettingsState {
     callback category-opened(int);
     in property <bool> extension-offer;
     callback show-libraries();
+    callback show-license(int);
     in property <bool> check-updates;
     /// 0 releases, 1 the Latest Build.
     in property <int> update-channel;
@@ -3907,11 +3911,13 @@ export component SettingsDialogs inherits Rectangle {
 
     if SettingsState.showing-libraries: DialogBox {
         cancel => { SettingsState.showing-libraries = false; }
+        property <bool> behind: SettingsState.library-index >= 0;
+        changed behind => { if (!self.behind) { self.focus(); } }
         title: @tr("Open-source libraries");
         box-width: 640px;
         dismiss-text: @tr("Close");
         Text {
-            text: @tr("Sağanak is built on these libraries; click one to open its page.");
+            text: @tr("Sağanak is built on these libraries; click one to read its license.");
             color: Theme.on-surface-variant;
             font-size: Type.small;
             wrap: word-wrap;
@@ -3931,11 +3937,28 @@ export component SettingsDialogs inherits Rectangle {
                 index: i;
                 accessible-role: button;
                 accessible-label: lib.name + " " + lib.version + ", " + lib.license;
-                accessible-action-default => { SettingsState.open-url(lib.url); }
-                clicked => { SettingsState.open-url(lib.url); }
+                accessible-action-default => { SettingsState.show-license(i); }
+                clicked => { SettingsState.show-license(i); }
                 Cell { column: libraries.columns[0]; text: lib.version == "" ? lib.name : lib.name + " " + lib.version; tint: Theme.on-surface; }
                 Cell { column: libraries.columns[1]; text: lib.license; tint: Theme.on-surface-variant; }
             }
+        }
+    }
+
+    if SettingsState.showing-libraries && SettingsState.library-index >= 0: DialogBox {
+        property <LibraryItem> library: SettingsState.libraries[SettingsState.library-index];
+        cancel => { SettingsState.library-index = -1; }
+        title: self.library.version == "" ? self.library.name : self.library.name + " " + self.library.version;
+        box-width: 640px;
+        dismiss-text: @tr("Back");
+        extra-text: @tr("Open page");
+        extra-clicked => { SettingsState.open-url(self.library.url); }
+        Text {
+            text: SettingsState.license-text;
+            color: Theme.on-surface-variant;
+            font-size: Type.small;
+            horizontal-alignment: left;
+            wrap: word-wrap;
         }
     }
 
