@@ -150,10 +150,19 @@ async fn a_new_peer_limit_reaches_a_running_torrent() {
     let _lease = engine.lease(LeaseKind::Lookup(1));
     let key = swarm.content.info_hash;
     engine
-        .call(|r| Command::Add(Box::new(spec(&swarm, root.path())), r))
+        .call(|r| {
+            let add = AddSpec {
+                peers: vec![swarm.seeders[0].addr],
+                ..spec(&swarm, root.path())
+            };
+            Command::Add(Box::new(add), r)
+        })
         .await
         .expect("added");
-    wait(&engine, key, |s| s.have > 0 && s.peers.connected == 1).await;
+    let first = wait(&engine, key, |s| s.have > 0 && s.peers.connected == 1).await;
+    apply(&engine, key, vec![Change::AddPeers(vec![swarm.seeders[1].addr])]).await;
+    let later = wait(&engine, key, |s| s.have > first.have).await;
+    assert_eq!(later.peers.connected, 1);
 
     let more = EngineConfig {
         peer_limit: 5,
@@ -422,10 +431,9 @@ async fn rechecking_fetches_only_damaged_pieces() {
     bytes[150_000] ^= 0xff;
     std::fs::write(&file, &bytes).expect("ok");
     engine.call(|r| Command::Recheck(key, r)).await.expect("rechecked");
-    let paused = wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
-    assert!(!paused.finished, "it stays paused with a piece missing");
-    let missing = paused.total - paused.have;
-    assert_eq!(missing, u64::from(swarm.content.piece_length));
+    let missing = u64::from(swarm.content.piece_length);
+    let damaged = |s: &TorrentSnapshot| !s.finished && s.total - s.have == missing;
+    wait(&engine, key, |s| s.state == EngineTorrentState::Paused && damaged(s)).await;
 
     engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
     let done = wait(&engine, key, live).await;
