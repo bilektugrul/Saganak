@@ -7,6 +7,8 @@ mod http;
 mod plan;
 mod roots;
 mod settings;
+mod texts;
+mod undo;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
@@ -27,6 +29,8 @@ pub(crate) use self::plan::Ready;
 #[cfg(feature = "torrent")]
 pub(crate) use self::plan::{Planned, Seen, ticked};
 pub use self::settings::SettingChange;
+pub use self::texts::unsupported_text;
+pub use self::undo::UndoReport;
 use crate::DownloadService;
 
 /// What can be left out as a whole.

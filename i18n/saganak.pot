@@ -10521,6 +10521,11 @@ msgid "Imported from { $a1 } · { $a2 } added · { $a3 } left out"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_import_undone"
+msgid "Import undone · { $a1 } removed · { $a2 } kept"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_import_stopped"
 msgid "Import from { $a1 } stopped · { $a2 } added · { $a3 } left out"
 msgstr ""
@@ -11326,6 +11331,236 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_call_disk"
 msgid "The disk refused: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_resumes"
+msgid "Continues at { $a1 }%"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_some_found"
+msgid "{ $a1 } of { $a2 } files found"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_checked"
+msgid "Files are checked first"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_starts_over"
+msgid "Starts over"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_finished"
+msgid "Finished"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_record_only"
+msgid "Only its record; the file is gone"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_listed"
+msgid "Already in your list"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_in_deleted"
+msgid "In Deleted"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_same_place"
+msgid "Another download uses this place"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_larger"
+msgid "A file there is larger than the torrent's"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_no_folder"
+msgid "Its folder wasn't found"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_bad_name"
+msgid "Its name can't be used here"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_v2_only"
+msgid "Only for BitTorrent v2"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_damaged"
+msgid "Its data is damaged"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_unsupported"
+msgid "Sağanak can't download this kind"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_why_not_saved"
+msgid "It couldn't be saved"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_tags"
+msgid "Tags"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_categories"
+msgid "Categories"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_rss"
+msgid "RSS feeds"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_watch_folders"
+msgid "Watched folders"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_schedules"
+msgid "Schedules"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_alt_limits"
+msgid "Alternative speed limits"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_ordered"
+msgid "Downloading in order"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_super_seeding"
+msgid "Super seeding"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_remove_with_files"
+msgid "Deleting the files at the share limit"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_category_folders"
+msgid "Folders of categories"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_videos"
+msgid "Videos from pages"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_galleries"
+msgid "Galleries"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_packages"
+msgid "Packages and picked archive contents"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_other_links"
+msgid "Links other than HTTP"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_passwords"
+msgid "Saved passwords"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_cookies"
+msgid "The app's own cookies"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_encryption"
+msgid "Encryption setting"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_statistics"
+msgid "Statistics"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_no_accounts"
+msgid "Downloads from accounts"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_app"
+msgid "Import from { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_files"
+msgid "Import from files"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_torrents"
+msgid "Torrents"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_downloads"
+msgid "Downloads"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_queues"
+msgid "Queues"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_settings"
+msgid "Settings"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_rules"
+msgid "Site rules"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_left_out"
+msgid "Left out"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_private"
+msgid "From a private window"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_damaged"
+msgid "Couldn't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_report_unsupported"
+msgid "Can't be imported"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

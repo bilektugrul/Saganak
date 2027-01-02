@@ -70,6 +70,13 @@ impl<'a> Imports<'a> {
         Ok(())
     }
 
+    pub fn forget(&self) -> Result<()> {
+        self.db
+            .conn()
+            .execute_batch("BEGIN; DELETE FROM import_items; DELETE FROM imports; COMMIT;")?;
+        Ok(())
+    }
+
     pub fn last(&self) -> Result<Option<ImportRow>> {
         Ok(self
             .db
