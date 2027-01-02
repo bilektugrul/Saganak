@@ -173,11 +173,15 @@ mod tests {
             network: 1,
             best_bps: 1000,
             at_ms: 0,
+            settled: true,
         };
+        let growing = Measure { settled: false, ..m };
+        assert_eq!(next_probe(Some(&growing), 14_999, 20_000), ProbeAction::None);
+        assert_eq!(next_probe(Some(&growing), 15_000, 20_000), ProbeAction::Probe30s);
         assert_eq!(next_probe(None, 0, 0), ProbeAction::Probe30s);
         assert_eq!(next_probe(Some(&m), 0, 2 * HOUR_MS), ProbeAction::None);
         assert_eq!(next_probe(Some(&m), 60_000, 2 * HOUR_MS), ProbeAction::Probe30s);
-        assert_eq!(next_probe(Some(&m), 60_000, HOUR_MS / 2), ProbeAction::None);
+        assert_eq!(next_probe(Some(&m), 60_000, PROBE_GAP_MS - 1), ProbeAction::None);
         assert_eq!(next_probe(Some(&m), 0, 24 * HOUR_MS), ProbeAction::Probe30s);
         assert_eq!(
             next_probe(Some(&m), 0, -1),
@@ -192,11 +196,18 @@ mod tests {
             network,
             best_bps,
             at_ms,
+            settled: false,
         };
         let mut all = Vec::new();
         note_measure(&mut all, measure(1, 900, 0));
         note_measure(&mut all, measure(1, 500, HOUR_MS));
-        assert_eq!(all, [measure(1, 900, HOUR_MS)]);
+        let settled = Measure {
+            settled: true,
+            ..measure(1, 900, HOUR_MS)
+        };
+        assert_eq!(all, [settled]);
+        note_measure(&mut all, measure(1, 1200, 2 * HOUR_MS));
+        assert_eq!(all, [measure(1, 1200, 2 * HOUR_MS)], "there was more to find");
         note_measure(&mut all, measure(1, 500, 30 * HOUR_MS));
         assert_eq!(all, [measure(1, 500, 30 * HOUR_MS)]);
         for i in 2..20 {

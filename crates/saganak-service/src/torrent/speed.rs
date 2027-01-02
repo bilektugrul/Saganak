@@ -273,11 +273,17 @@ mod tests {
         assert_eq!(uploads.next(at(1, 20_000), &settings), (None, false));
         assert_eq!(uploads.next(at(20, 1_000_000), &settings), (None, false));
         assert_eq!(uploads.next(at(31, 900_000), &settings), (Some(800_000), true));
-        assert_eq!(uploads.next(at(95, 790_000), &settings), (Some(800_000), false));
+        assert_eq!(uploads.next(at(40, 790_000), &settings), (Some(800_000), false));
+        assert_eq!(
+            uploads.next(at(47, 790_000), &settings),
+            (None, false),
+            "the line may take more"
+        );
+        assert_eq!(uploads.next(at(78, 950_000), &settings), (Some(800_000), true));
         assert_eq!(
             uploads.next(at(160, 790_000), &settings).0,
             Some(800_000),
-            "not again within the hour"
+            "it doesn't, so not again that soon"
         );
         let elsewhere = Seen {
             network: 6,

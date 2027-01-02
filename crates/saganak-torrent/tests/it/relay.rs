@@ -95,7 +95,7 @@ async fn trackers_are_reached_through_the_relay() {
         .collect();
     assert!(
         ours.iter()
-            .any(|a| a.query.contains("info_hash=") && a.query.contains("peer_id=")),
+            .any(|a| a.query.contains("info_hash=") && a.query.contains("&numwant=200")),
         "{ours:?}"
     );
     let session = std::fs::read_to_string(data.path().join("torrent/session/session.json")).unwrap_or_default();

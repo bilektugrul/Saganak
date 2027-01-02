@@ -208,6 +208,45 @@ async fn a_magnet_brings_its_metadata_and_can_be_cancelled() {
     swarm.stop();
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_starts_with_the_peers_its_lookup_met() {
+    let swarm = Swarm::new(&[("a.bin", 60_000)], 1).await;
+    let data = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
+    let facts = NetFacts {
+        test: true,
+        ..NetFacts::default()
+    };
+    let engine = EngineHandle::spawn(
+        config_from(&Settings::default(), &facts, data.path()),
+        StorageRegistry::new(HandleBudget::new(8)),
+    );
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let mut magnet = saganak_domain::torrent::magnet::parse(&swarm.magnet()).expect("a magnet");
+    magnet.trackers.clear();
+    magnet.peers = vec![swarm.seeders[0].addr];
+    let (progress, _seen) = tokio::sync::watch::channel(saganak_torrent::lookup::LookupProgress::default());
+    let bytes = engine
+        .call(|r| Command::Lookup {
+            request: 1,
+            magnet: Box::new(magnet),
+            progress,
+            reply: r,
+        })
+        .await
+        .expect("metadata");
+
+    let add = AddSpec {
+        bytes,
+        peers: Vec::new(),
+        ..spec(&swarm, root.path(), false)
+    };
+    engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+    let done = wait(&engine, swarm.content.info_hash, |s| s.finished).await;
+    assert_eq!(done.have, 60_000, "no tracker and no peer was named");
+    swarm.stop();
+}
+
 /// A peer that hangs up on the first connection and passes the others on to `to`.
 async fn hangs_up_once(to: std::net::SocketAddr) -> std::net::SocketAddr {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");

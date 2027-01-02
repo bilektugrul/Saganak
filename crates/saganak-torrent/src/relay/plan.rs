@@ -179,7 +179,7 @@ mod tests {
         );
         assert_eq!(
             plan("udp://t.example:6969/announce", &Reach::lan(false), false, &public),
-            TrackerPlan::UdpLiteral("udp://1.2.3.4:6969/announce".into())
+            TrackerPlan::UdpLiterals(vec!["udp://1.2.3.4:6969/announce".into()])
         );
         assert_eq!(
             plan("udp://t.example:6969/announce", &Reach::lan(false), false, &local),
@@ -191,7 +191,7 @@ mod tests {
         );
         assert_eq!(
             plan("udp://t.example:6969/x", &Reach::lan(false), false, &six),
-            TrackerPlan::UdpLiteral("udp://[2606:4700::1]:6969/x".into())
+            TrackerPlan::UdpLiterals(vec!["udp://[2606:4700::1]:6969/x".into()])
         );
         assert_eq!(
             plan("wss://t.example/", &Reach::lan(false), false, &none),
@@ -218,8 +218,33 @@ mod tests {
         assert_eq!(plan("udp://t.example:80/a", &reach, false, &one), blocked);
         assert_eq!(
             plan("udp://t.example:80/a", &reach, false, &two),
-            TrackerPlan::UdpLiteral("udp://8.8.8.8:80/a".into())
+            TrackerPlan::UdpLiterals(vec!["udp://8.8.8.8:80/a".into()])
         );
+    }
+
+    #[test]
+    fn a_udp_tracker_is_asked_over_both_families() {
+        let found = |_: &str| {
+            ["2606:4700::1", "1.2.3.4", "2606:4700::2", "8.8.8.8"]
+                .iter()
+                .map(|ip| ip.parse().unwrap())
+                .collect()
+        };
+        assert_eq!(
+            plan("udp://t.example:80/a?x=1", &Reach::lan(false), false, &found),
+            TrackerPlan::UdpLiterals(vec![
+                "udp://1.2.3.4:80/a?x=1".into(),
+                "udp://[2606:4700::1]:80/a?x=1".into()
+            ])
+        );
+    }
+
+    #[test]
+    fn trackers_are_asked_for_many_peers() {
+        assert_eq!(wanting_peers("http://t/a", "left=0"), "left=0&numwant=200");
+        assert_eq!(wanting_peers("http://t/a", "left=0&numwant=5"), "left=0&numwant=5");
+        assert_eq!(wanting_peers("http://t/a?numwant=5", "left=0"), "left=0");
+        assert_eq!(wanting_peers("http://t/a", ""), "");
     }
 
     #[test]

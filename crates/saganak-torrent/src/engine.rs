@@ -1066,13 +1066,28 @@ mod tests {
             key[..4].copy_from_slice(&i.to_le_bytes());
             engine.pause_now(key);
         }
-        let quiet = EngineConfig {
+        let fewer = EngineConfig {
             peer_limit: 3,
             ..config.clone()
         };
-        let answer = engine.call(|r| Command::Reconfigure(Box::new(quiet), r)).await.unwrap();
-        assert_eq!(answer, Reconfigured::WhenIdle);
-        assert!(engine.status().borrow().pending_reconfigure);
+        let quiet = EngineConfig {
+            max_checking: 3,
+            ..fewer.clone()
+        };
+        for (next, expected) in [
+            (&fewer, Reconfigured::Followed),
+            (&quiet, Reconfigured::WhenIdle),
+            (&fewer, Reconfigured::Unchanged),
+            (&quiet, Reconfigured::WhenIdle),
+        ] {
+            let answer = engine
+                .call(|r| Command::Reconfigure(Box::new(next.clone()), r))
+                .await
+                .unwrap();
+            assert_eq!(answer, expected);
+            let pending = engine.status().borrow().pending_reconfigure;
+            assert_eq!(pending, expected == Reconfigured::WhenIdle);
+        }
         assert!(engine.pauses.is_empty());
         let loud = EngineConfig { lsd: true, ..config };
         let answer = engine.call(|r| Command::Reconfigure(Box::new(loud), r)).await.unwrap();

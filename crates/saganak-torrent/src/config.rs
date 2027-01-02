@@ -360,6 +360,10 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
+                protocol: PeerProtocol::TcpAndUtp,
+                ..base.clone()
+            },
+            EngineConfig {
                 block_local: false,
                 ..base.clone()
             },

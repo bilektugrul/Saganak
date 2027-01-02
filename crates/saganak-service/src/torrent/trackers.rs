@@ -115,6 +115,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_single_address_is_ipv4_where_there_is_one() {
+        let left = |all: &[&str]| {
+            let mut found: Vec<IpAddr> = all.iter().map(|ip| ip.parse().unwrap()).collect();
+            one_family(&mut found, &Reach::lan(false));
+            found.iter().map(ToString::to_string).collect::<Vec<_>>()
+        };
+        assert_eq!(left(&["1.2.3.4", "8.8.8.8", "2606:4700::1"]), ["1.2.3.4", "8.8.8.8"]);
+        assert_eq!(left(&["2606:4700::1"]), ["2606:4700::1"]);
+        assert_eq!(left(&["10.0.0.1", "2606:4700::1"]), ["2606:4700::1"], "not a local one");
+        assert_eq!(left(&["10.0.0.1"]), ["10.0.0.1"], "the reason it is left out stays");
+    }
+
+    #[test]
     fn only_named_udp_trackers_are_resolved() {
         let tiers = vec![
             vec!["udp://T.example:6969/announce".into(), "udp://1.2.3.4:80".into()],

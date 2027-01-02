@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
-use saganak_testkit::swarm::Swarm;
-use saganak_torrent::command::{AddSpec, Command};
-use saganak_torrent::config::{NetFacts, config_from};
+use saganak_testkit::swarm::{SeederOptions, Swarm};
+use saganak_torrent::command::{AddSpec, Command, Reconfigured};
+use saganak_torrent::config::{EngineConfig, NetFacts, config_from};
 use saganak_torrent::meta::{Rewrite, rewrite};
 use saganak_torrent::readd::{Applied, Change};
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
@@ -128,6 +128,52 @@ async fn a_new_limit_applies_without_a_check() {
         swarm.content.bytes_of(0)
     );
     engine.call(Command::Stop).await.expect("stopped");
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_new_peer_limit_reaches_a_running_torrent() {
+    let slow = SeederOptions {
+        upload_bps: Some(50_000),
+        ..SeederOptions::default()
+    };
+    let swarm = Swarm::with(&[("a.bin", 4_000_000)], 2, slow).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let facts = NetFacts {
+        test: true,
+        ..NetFacts::default()
+    };
+    let one = Settings {
+        torrent_max_peers_per_torrent: 1,
+        ..Settings::default()
+    };
+    let config = config_from(&one, &facts, data.path());
+    let engine = EngineHandle::spawn(config.clone(), StorageRegistry::new(HandleBudget::new(8)));
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    engine
+        .call(|r| Command::Add(Box::new(spec(&swarm, root.path())), r))
+        .await
+        .expect("added");
+    wait(&engine, key, |s| s.have > 0 && s.peers.connected == 1).await;
+
+    let more = EngineConfig {
+        peer_limit: 5,
+        ..config
+    };
+    let answer = engine.call(|r| Command::Reconfigure(Box::new(more), r)).await;
+    assert_eq!(answer.expect("answered"), Reconfigured::Followed);
+    let both = wait(&engine, key, |s| s.peers.connected >= 2).await;
+    assert!(both.have > 0, "what it had is still there");
+    swarm.limit(None);
+    wait(&engine, key, |s| s.finished).await;
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/a.bin")).expect("ok"),
+        swarm.content.bytes_of(0)
+    );
     swarm.stop();
 }
 
