@@ -747,3 +747,38 @@ fn what_is_sent_can_be_paused_and_removed() {
     assert_eq!(core.sent().len(), 0);
     core.rt.block_on(core.service.shutdown());
 }
+
+#[cfg(feature = "torrent")]
+#[test]
+fn a_torrent_matches_files_in_a_picked_folder() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let mut torrent = b"d4:infod5:filesl".to_vec();
+    torrent.extend_from_slice(b"d6:lengthi10e4:pathl5:a.bineed6:lengthi10e4:pathl5:b.binee");
+    torrent.extend_from_slice(b"e4:name4:Pack12:piece lengthi16384e6:pieces20:01234567890123456789ee");
+    let files = crate::import::ImportFiles::new();
+    files.add("Pack.torrent".into(), torrent);
+    let draft = core.import_torrents("FLUD".into(), files);
+    assert_eq!(draft.app(), "Flud");
+    let plan = draft.plan();
+    assert!(plan.items[0].ticked && !plan.items[0].problem, "{:?}", plan.items);
+
+    draft.set_folder("SAF".into(), "content://tree".into());
+    let plan = draft.plan();
+    assert_eq!(plan.items[0].absent, ["Pack/b.bin"]);
+    assert!(plan.items[0].problem && !plan.folder_unusable, "{:?}", plan.items);
+    draft.leave_out_missing(plan.items[0].key.clone(), true);
+    let plan = draft.plan();
+    assert!(plan.items[0].skips_absent && !plan.items[0].problem, "{:?}", plan.items);
+    assert_eq!(plan.items[0].size, 10);
+
+    draft.set_ticked(plan.items[0].key.clone(), false);
+    assert!(!draft.plan().items[0].ticked);
+    draft.set_ticked(plan.items[0].key.clone(), true);
+    let result = draft.apply().unwrap_or_else(|| panic!("another import runs"));
+    assert_eq!((result.torrents, result.unfinished.len()), (1, 1));
+    assert_eq!(core.last_import().map(|l| l.app), Some("Flud".to_owned()));
+    assert_eq!(core.undo_import().map(|u| u.removed), Some(1));
+    assert_eq!(core.downloads().len(), 0);
+}

@@ -15,3 +15,25 @@ fn named(process: &str, programs: &[&str], cut: Option<usize>) -> bool {
         process == *program || process == kept
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_is_known_by_its_name() {
+        let programs = ["qbittorrent", "misterdownloadmanager"];
+        assert!(named("qBittorrent.exe", &programs, None));
+        assert!(named("qbittorrent\n", &programs, Some(15)));
+        assert!(!named("qbittorrent-helper", &programs, None));
+        assert!(!any(&[]));
+    }
+
+    #[test]
+    fn a_cut_linux_name_is_known() {
+        let programs = ["misterdownloadmanager"];
+        assert!(named("misterdownloadm", &programs, Some(15)));
+        assert!(!named("misterdownloadm", &programs, None));
+        assert!(!named("misterdown", &programs, Some(15)));
+    }
+}

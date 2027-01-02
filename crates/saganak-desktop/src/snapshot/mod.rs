@@ -4,6 +4,7 @@
 
 mod devices;
 mod files;
+mod import;
 mod language;
 mod network_rules;
 mod own_windows;
@@ -39,8 +40,8 @@ use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
 use crate::window_state::{self, Placement, WindowState};
 use crate::{
-    AddState, AddWindow, AppWindow, DayCell, DetailState, LogsWindow, Pick, RequestsWindow, SelectionSummary,
-    SettingsState, SettingsWindow, StatsWindow, StreamState, TickRow,
+    AddState, AddWindow, AppWindow, DayCell, DetailState, ImportWindow, LogsWindow, Pick, RequestsWindow,
+    SelectionSummary, SettingsState, SettingsWindow, StatsWindow, StreamState, TickRow,
 };
 
 struct Headless(Rc<MinimalSoftwareWindow>);
@@ -341,6 +342,10 @@ fn open_requests(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, RequestsW
 
 fn open_logs(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, LogsWindow) {
     open_own!(LogsWindow, theme_mode, 1000, 640)
+}
+
+fn open_import(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, ImportWindow) {
+    open_own!(ImportWindow, theme_mode, 860, 640)
 }
 
 /// The window with these settings, as the presenter paints it.
@@ -854,7 +859,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            10, 34, 3, 3, 6, 6, 10, 5, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
+            11, 34, 3, 3, 6, 3, 6, 10, 5, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -871,10 +876,14 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert!(!st.get_confirm_reset());
     focus_search();
     press(window, Key::Tab);
-    for _ in 0..9 {
+    for _ in 0..8 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
+    // The row that leads to the import page.
+    press(window, Key::Tab);
+    press(window, Key::Tab);
+    press(window, Key::Space);
     let mut expected = vec!["language".to_owned()];
     for k in [
         "autostart",
@@ -905,6 +914,7 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
         press(window, Key::Backtab);
     }
     press(window, Key::Space);
+    press(window, Key::Backtab);
     press(window, Key::Backtab);
     press(window, Key::Space);
     assert_eq!(

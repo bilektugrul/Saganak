@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -12,12 +13,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.saganak.MainActivity.Screen
 import dev.saganak.core.ffi.Core
+import dev.saganak.core.ffi.ImportFiles
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.ui.AddRequest
 import dev.saganak.ui.FileToSend
 import dev.saganak.ui.FilesToSend
+import dev.saganak.ui.ImportStep
+import dev.saganak.ui.PickedTorrents
 import dev.saganak.ui.SettingsCategory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -184,6 +190,41 @@ class ScreensTest {
         open(Screen.SettingsPage(it), "settings-${it.name.lowercase().replace('_', '-')}")
         compose.activity.openScreen.value = Screen.Main
         compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = TALL)
+    fun importFromFlud() {
+        open(Screen.Import, "import")
+        val work = compose.activity.vm.importing
+        compose.runOnUiThread { work.askTorrents(true) }
+        save("import-flud")
+        compose.onNodeWithText("İleri").assertIsNotEnabled()
+        val files = ImportFiles()
+        files.add("acik-kaynak-film.torrent", torrentFile())
+        compose.runOnUiThread { work.picked(PickedTorrents(files, 1, 0)) }
+        save("import-flud-picked")
+        compose.onNodeWithText("İleri").assertIsEnabled().performClick()
+        compose.waitUntil(10_000) { work.step == ImportStep.LIST && !work.busy }
+        save("import-list")
+        compose.onNodeWithText("Aktar").assertIsEnabled().performClick()
+        compose.waitUntil(10_000) { work.step == ImportStep.DONE }
+        assertEquals(1u, work.result?.torrents)
+        save("import-done")
+    }
+
+    @Test
+    fun importedTorrentsAreAskedAboutOnce() {
+        val vm = compose.activity.vm
+        more = seedingItem().copy(status = DownloadStatus.PAUSED, borrowedFrom = "Flud")
+        controller.showSamples(core, more)
+        compose.waitUntil(10_000) { vm.all.value.any { it.usedOutOfSight } }
+        compose.runOnUiThread { vm.resume(listOf(SEEDING)) }
+        save("import-release")
+        compose.onNodeWithText("Bıraktı, başlat").performClick()
+        compose.runOnUiThread { vm.resume(listOf(SEEDING)) }
+        compose.waitForIdle()
+        assertNull(vm.releaseConfirm.value)
     }
 
     private fun open(screen: Screen, name: String) {
