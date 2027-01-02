@@ -49,6 +49,10 @@ export global ImportState {
     in property <bool> undoing;
     in property <string> undone;
     in-out property <bool> confirm-undo;
+    /// An app to offer importing from, over the empty list; empty when there is none.
+    in property <string> offer;
+    callback offer-accept();
+    callback offer-dismiss();
     /// The app the window imports from; empty for plain files.
     in property <string> app;
     in property <bool> running;

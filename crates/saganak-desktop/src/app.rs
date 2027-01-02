@@ -38,6 +38,7 @@ mod diagnose;
 mod extension_offer;
 mod external_ip;
 pub mod facts;
+mod import_offer;
 pub mod import_page;
 mod import_window;
 mod language;
@@ -1651,6 +1652,7 @@ impl Presenter {
             .answer_share(i));
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         Self::connect_extension(&w.global(), on);
+        Self::connect_import_offer(&w.global(), on);
         Self::connect_detail(w, &w.global::<DetailState>(), on);
     }
 
@@ -1936,6 +1938,11 @@ impl Presenter {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);
             }
         });
+    }
+
+    fn connect_import_offer(im: &crate::ImportState<'_>, on: &On) {
+        bind!(im, on, on_offer_accept, |p| p.import_offer_accepted());
+        bind!(im, on, on_offer_dismiss, |p| p.import_offered());
     }
 
     fn connect_import(im: &crate::ImportState<'_>, on: &On) {

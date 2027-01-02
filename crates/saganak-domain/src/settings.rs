@@ -381,6 +381,8 @@ pub struct Settings {
     pub update_channel: UpdateChannel,
     /// Offer the browser extension at start while no browser has it.
     pub extension_offer_at_start: bool,
+    /// Offer to import from another app on this computer while the list is empty.
+    pub import_offer: bool,
     /// The yt-dlp to use instead of Sağanak's own copy.
     pub ytdlp_path: Option<String>,
     /// The Node.js yt-dlp runs site scripts with, instead of Sağanak's own copy.
@@ -629,6 +631,7 @@ impl Default for Settings {
             check_updates: true,
             update_channel: UpdateChannel::Release,
             extension_offer_at_start: true,
+            import_offer: true,
             ytdlp_path: None,
             node_path: None,
             ytdlp_auto_update: true,

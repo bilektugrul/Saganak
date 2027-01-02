@@ -108,6 +108,7 @@ object SettingsJson {
             checkUpdates = o.bool("check_updates", d.checkUpdates),
             updateChannel = o.enum("update_channel", d.updateChannel),
             extensionOfferAtStart = o.bool("extension_offer_at_start", d.extensionOfferAtStart),
+            importOffer = o.bool("import_offer", d.importOffer),
             conflictPolicy = o.enum("conflict_policy", d.conflictPolicy),
             clipboardDetection = o.bool("clipboard_detection", d.clipboardDetection),
             notifyPerDownload = o.bool("notify_per_download", d.notifyPerDownload),
@@ -297,6 +298,7 @@ object SettingsJson {
         o["check_updates"] = JsonPrimitive(s.checkUpdates)
         o["update_channel"] = JsonPrimitive(s.updateChannel.name)
         o["extension_offer_at_start"] = JsonPrimitive(s.extensionOfferAtStart)
+        o["import_offer"] = JsonPrimitive(s.importOffer)
         o["conflict_policy"] = JsonPrimitive(s.conflictPolicy.name)
         o["clipboard_detection"] = JsonPrimitive(s.clipboardDetection)
         o["notify_per_download"] = JsonPrimitive(s.notifyPerDownload)

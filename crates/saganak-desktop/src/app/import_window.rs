@@ -731,6 +731,7 @@ impl Presenter {
             return;
         };
         self.show_import();
+        self.import_offered();
         let service = self.service.clone();
         self.rt.spawn(async move {
             let progress = |done: usize, total: usize| later(move |p| p.import_progress((done, total)));

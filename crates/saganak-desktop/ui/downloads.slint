@@ -4,6 +4,7 @@ import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, ListBar, ContextMenu, MenuEntry, Button, ButtonKind, StateLayer } from "components.slint";
 import { DevicesState } from "devices.slint";
+import { ImportState } from "import.slint";
 import { UpdateState } from "update_window.slint";
 import { Table, TableHeader } from "table.slint";
 import { DownloadRow, DownloadLine, Labels, S } from "download_row.slint";
@@ -267,6 +268,14 @@ export component DownloadsPane inherits Rectangle {
             accept-text: @tr("Download");
             dismiss => { root.clipboard-ignore(); }
             accept => { root.clipboard-download(); }
+        }
+        if ImportState.offer != "" && root.rows.length == 0 && !root.hides-some && root.status-filter != 5: OfferBar {
+            icon: Icons.input;
+            title: @tr("{} is on this computer. Bring its downloads and settings over?", ImportState.offer);
+            dismiss-text: @tr("Don't ask again");
+            accept-text: @tr("Import…");
+            dismiss => { ImportState.offer-dismiss(); }
+            accept => { ImportState.offer-accept(); }
         }
         if root.rows.length > 0 || root.hides-some: TableHeader {
             name-width: root.name-width;

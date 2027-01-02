@@ -197,6 +197,7 @@ impl Presenter {
         renew_motion();
         when_ready(&w, |p, w| p.window_ready(w));
         self.extension_window_shown();
+        self.maybe_offer_import();
         self.check_clipboard();
         self.check_missing();
         self.refresh_detail_logs(true);

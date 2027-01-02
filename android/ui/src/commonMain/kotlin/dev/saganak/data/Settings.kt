@@ -177,6 +177,8 @@ data class Settings(
     val updateChannel: UpdateChannel = UpdateChannel.RELEASE,
     /** Stored for the desktop's start-up offer; the phone has no such window. */
     val extensionOfferAtStart: Boolean = true,
+    /** Stored for the desktop's offer over the empty list. */
+    val importOffer: Boolean = true,
     val conflictPolicy: ConflictPolicy = ConflictPolicy.RENAME,
     val clipboardDetection: Boolean = true,
     val notifyPerDownload: Boolean = true,
