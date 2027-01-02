@@ -4,6 +4,11 @@ use serde::{Deserialize, Serialize};
 
 const LEAST: u64 = 32 * 1024;
 const HOUR_MS: i64 = 3_600_000;
+/// How long uploads stay at the cap before it is tried again: while the line's best isn't found, and afterwards.
+const AT_CAP_GROWING_MS: u64 = 15_000;
+const AT_CAP_MS: u64 = 60_000;
+/// The least time between two probes once the line's best is found.
+const PROBE_GAP_MS: i64 = 600_000;
 /// Networks a measurement is kept for.
 const MOST_NETWORKS: usize = 8;
 
@@ -42,6 +47,9 @@ pub struct Measure {
     pub network: u64,
     pub best_bps: u64,
     pub at_ms: i64,
+    /// A later probe found hardly more, so this is what the line takes and not what the first few peers asked for.
+    #[serde(default)]
+    pub settled: bool,
 }
 
 impl Measure {
@@ -62,11 +70,13 @@ pub enum ProbeAction {
     Probe30s,
 }
 
-/// Measures a new network, and again when uploads stay at the cap for a minute, at most once an hour.
+/// Measures a new network, and again when uploads stay at the cap: soon while every probe finds more, rarely once
+/// one didn't.
 pub fn next_probe(m: Option<&Measure>, at_cap_ms: u64, now_ms: i64) -> ProbeAction {
     match m.filter(|m| m.valid(now_ms)) {
         None => ProbeAction::Probe30s,
-        Some(m) if at_cap_ms >= 60_000 && m.age_ms(now_ms) >= HOUR_MS => ProbeAction::Probe30s,
+        Some(m) if !m.settled && at_cap_ms >= AT_CAP_GROWING_MS => ProbeAction::Probe30s,
+        Some(m) if at_cap_ms >= AT_CAP_MS && m.age_ms(now_ms) >= PROBE_GAP_MS => ProbeAction::Probe30s,
         Some(_) => ProbeAction::None,
     }
 }
@@ -74,11 +84,12 @@ pub fn next_probe(m: Option<&Measure>, at_cap_ms: u64, now_ms: i64) -> ProbeActi
 /// Notes what a probe reached. A valid earlier result is only replaced by a higher one, since a probe can be slow for
 /// lack of peers; the oldest networks go first when there are too many.
 pub fn note_measure(measures: &mut Vec<Measure>, seen: Measure) {
-    let mut kept = seen;
+    let mut kept = Measure { settled: false, ..seen };
     if let Some(i) = measures.iter().position(|m| m.network == seen.network) {
         let old = measures.swap_remove(i);
         if old.valid(seen.at_ms) {
-            kept.best_bps = kept.best_bps.max(old.best_bps);
+            kept.settled = seen.best_bps <= old.best_bps + old.best_bps / 10;
+            kept.best_bps = seen.best_bps.max(old.best_bps);
         }
     }
     measures.push(kept);

@@ -91,6 +91,7 @@ impl Uploads {
                 network: seen.network,
                 best_bps: probe.best,
                 at_ms: seen.now_ms,
+                settled: false,
             };
             note_measure(&mut self.measures, found);
             self.probe = None;
