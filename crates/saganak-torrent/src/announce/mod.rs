@@ -3,6 +3,7 @@
 pub mod heard;
 mod peers;
 mod plan;
+pub mod swarm;
 pub mod udp;
 
 pub use heard::Heard;
