@@ -34,7 +34,7 @@ internal data class Figure(val label: String, val value: String, val note: Strin
 /** Two figures in a row, or one on a narrow screen and with large text. */
 @Composable
 internal fun FigureTable(figures: List<Figure>, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val columns = if (maxWidth < 308.dp || LocalDensity.current.fontScale > 1.3f) 1 else 2
+    val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f) 1 else 2
     Column {
         figures.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

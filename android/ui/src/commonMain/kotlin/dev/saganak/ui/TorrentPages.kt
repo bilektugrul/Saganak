@@ -108,7 +108,7 @@ fun TorrentDetailScreen(
                 DetailHead(
                     categoryIcon(item.category), item.fileName,
                     listOfNotNull(
-                        if (missing) stringResource(Res.string.file_missing) else if (wrong) failureLabel(item) else statusLabel(item),
+                        if (missing) stringResource(Res.string.file_missing) else if (wrong && item.status == DownloadStatus.CONNECTING) failureLabel(item) else statusLabel(item),
                         if (files > 0) pluralStringResource(Res.plurals.files_count, files, files) else null,
                     ).joinToString(" · "),
                     failed = wrong || missing,

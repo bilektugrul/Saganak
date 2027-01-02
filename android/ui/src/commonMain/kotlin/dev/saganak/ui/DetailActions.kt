@@ -90,7 +90,7 @@ enum class DetailAction(val title: StringResource, val icon: ImageVector) {
 
     SEND_AGAIN(Res.string.sent_again, Icons.Default.Refresh),
     PICK_AGAIN(Res.string.sent_pick, Icons.Default.Refresh),
-    STOP_SENDING(Res.string.sent_stop, Icons.Default.Close),
+    STOP_SENDING(Res.string.action_cancel, Icons.Default.Close),
     SEND_ELSEWHERE(Res.string.sent_elsewhere, Icons.Outlined.Devices),
 }
 

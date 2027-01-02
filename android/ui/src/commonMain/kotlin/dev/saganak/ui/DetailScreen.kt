@@ -206,7 +206,7 @@ private fun DownloadDetailScreen(
                 DetailHead(
                     if (item.fromDevice != null) Icons.Outlined.InstallMobile else categoryIcon(item.category), item.fileName,
                     if (missing) stringResource(Res.string.file_missing)
-                    else if (item.status == DownloadStatus.FAILED || wrong) failureLabel(item)
+                    else if (wrong && item.status == DownloadStatus.CONNECTING) failureLabel(item)
                     else receivedLabel(item, sender),
                     failed = wrong || missing || review,
                 )
