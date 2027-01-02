@@ -13,6 +13,8 @@ publish = false
 saganak-domain = { path = "crates/saganak-domain" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+cxx = "1.0.206"
+cxx-build = "1.0.206"
 base64 = "0.22"
 thiserror = "2"
 jiff = "0.2"
@@ -25,6 +27,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 rusqlite = { version = "0.37", features = ["bundled"] }
 saganak-tempdir = { path = "crates/saganak-tempdir" }
 saganak-net = { path = "crates/saganak-net" }
+saganak-lt = { path = "crates/saganak-lt" }
 saganak-testkit = { path = "crates/saganak-testkit" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util", "process", "fs"] }
 roxmltree = "0.20"
