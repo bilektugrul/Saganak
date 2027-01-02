@@ -13,6 +13,7 @@ mod peer;
 mod seeder;
 mod socks;
 mod tracker;
+mod udp_tracker;
 
 pub use child::{is_child, run_child};
 pub use content::{Content, NAME, file_bytes, hex, layout, made_private, make_content};
@@ -21,6 +22,7 @@ pub use peer::{Behaviour, Block, Peer, PeerOptions, Served, Shown, fetch};
 pub use seeder::{Seeder, SeederOptions, leech, local_session};
 pub use socks::{TestProxy, http_connect, socks4, socks5};
 pub use tracker::{Announce, Tracker};
+pub use udp_tracker::{Oddity, UdpSeen, UdpTracker};
 
 /// The piece size test torrents use unless a test picks another.
 pub const PIECE: u32 = 16 * 1024;
