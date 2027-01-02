@@ -357,6 +357,12 @@ pub trait Platform: Send + Sync {
         tokio::sync::Semaphore::MAX_PERMITS
     }
 
+    /// Whether one of these programs is open on this device, named in lower case without an extension; false where
+    /// that can't be seen.
+    fn running(&self, _programs: &[&str]) -> bool {
+        false
+    }
+
     /// The platform's name ("Windows", "Android"); picks the default browser identity.
     fn name(&self) -> &str;
 

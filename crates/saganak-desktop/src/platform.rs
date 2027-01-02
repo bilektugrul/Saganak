@@ -81,6 +81,10 @@ impl Platform for DesktopPlatform {
     fn proxy_lookup(&self, pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
         crate::os::proxy::lookup(pac)
     }
+
+    fn running(&self, programs: &[&str]) -> bool {
+        crate::running::any(programs)
+    }
 }
 
 /// What the person called this computer in the system.

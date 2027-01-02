@@ -29,6 +29,7 @@ mod os;
 mod os;
 mod paint;
 mod platform;
+mod running;
 mod selection;
 #[cfg(test)]
 mod snapshot;

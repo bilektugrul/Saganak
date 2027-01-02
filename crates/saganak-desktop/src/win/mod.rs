@@ -23,6 +23,7 @@ mod own_window_test;
 pub mod power;
 pub mod proxy;
 mod registry;
+pub mod running;
 pub mod shortcuts;
 pub mod taskbar;
 mod title_bar;
