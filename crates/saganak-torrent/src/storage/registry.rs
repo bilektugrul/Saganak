@@ -1,0 +1,98 @@
+//! The torrents the app registered, and what every engine shares to reach their files.
+
+use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, PoisonError, RwLock};
+
+use saganak_domain::torrent::{FileDone, FileReceipt};
+
+use super::pending::{Geometry, Pending};
+use super::{HandleBudget, Notes, StorageNote, TorrentPlacement};
+use crate::status::HashKey;
+
+pub(super) type Unchecked = (Arc<Geometry>, Arc<Pending>);
+
+pub struct StorageRegistry {
+    map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
+    pub(super) pending: RwLock<HashMap<HashKey, Unchecked>>,
+    pub handles: HandleBudget,
+    /// Finished files leave the system's memory cache.
+    pub release_cache: AtomicBool,
+    pub notes: Notes,
+}
+
+impl StorageRegistry {
+    pub fn new(handles: HandleBudget) -> Arc<Self> {
+        Arc::new(Self {
+            map: RwLock::new(HashMap::new()),
+            pending: RwLock::new(HashMap::new()),
+            handles,
+            release_cache: AtomicBool::new(false),
+            notes: Notes::default(),
+        })
+    }
+
+    /// A second registration of the same torrent replaces the first.
+    pub fn register(&self, key: HashKey, placement: TorrentPlacement) {
+        self.map
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key, Arc::new(placement));
+    }
+
+    pub fn unregister(&self, key: &HashKey) {
+        self.map.write().unwrap_or_else(PoisonError::into_inner).remove(key);
+        self.pending.write().unwrap_or_else(PoisonError::into_inner).remove(key);
+        self.handles.close(key);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.map.write().unwrap_or_else(PoisonError::into_inner).clear();
+        self.pending.write().unwrap_or_else(PoisonError::into_inner).clear();
+    }
+
+    /// The pieces that began to come but aren't checked yet, and the bytes they hold.
+    pub(crate) fn arriving(&self, key: &HashKey) -> (Vec<u32>, u64) {
+        self.unchecked(key)
+            .map_or_default(|(geometry, pending)| pending.look(&geometry))
+    }
+
+    /// The bytes of each file that came but aren't checked yet.
+    pub(crate) fn arriving_files(&self, key: &HashKey) -> Vec<u64> {
+        self.unchecked(key)
+            .map_or_default(|(geometry, pending)| pending.by_file(&geometry))
+    }
+
+    fn unchecked(&self, key: &HashKey) -> Option<Unchecked> {
+        self.pending
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(key)
+            .cloned()
+    }
+
+    /// Moves what the parts folder kept for a file the user now wants to its place.
+    pub(crate) fn take_over_parts(&self, key: HashKey, p: &TorrentPlacement, file: u32) -> std::io::Result<()> {
+        let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
+            return Ok(());
+        };
+        let backend = p.backend.as_ref();
+        let name = super::current_name(rel, FileDone::NotDone, p.part_ext, backend);
+        if p.parts.adopt(file, backend, &name)? {
+            let receipt = FileReceipt {
+                index: file,
+                created_ms: backend.created(&name).unwrap_or(0),
+            };
+            self.notes.push(key, StorageNote::Created(receipt));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
+        self.map
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(key)
+            .cloned()
+    }
+}

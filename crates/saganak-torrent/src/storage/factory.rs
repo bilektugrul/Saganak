@@ -1,109 +1,20 @@
 //! The storage librqbit is given: it serves only torrents the app registered, at the paths the app chose.
 
 use std::any::TypeId;
-use std::collections::HashMap;
 use std::io::{self, IoSlice};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError};
 
 use librqbit::storage::filesystem::FilesystemStorageFactory;
 use librqbit::storage::{BoxStorageFactory, StorageFactory, StorageFactoryExt as _, TorrentStorage};
 use librqbit::{ManagedTorrentShared, TorrentMetadata};
 use librqbit_core::lengths::ValidPieceIndex;
-use saganak_domain::torrent::{FileDone, FileReceipt};
 
 use super::pending::{Geometry, Pending};
 use super::space::{GIVE_UP_AFTER, RETRY_EVERY, with_space};
-use super::{HandleBudget, Notes, OpenMode, StorageNote, TorrentPlacement};
+use super::{StorageRegistry, TorrentPlacement};
 use crate::status::HashKey;
-
-type Unchecked = (Arc<Geometry>, Arc<Pending>);
-
-pub struct StorageRegistry {
-    map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
-    pending: RwLock<HashMap<HashKey, Unchecked>>,
-    pub handles: HandleBudget,
-    /// Finished files leave the system's memory cache.
-    pub release_cache: AtomicBool,
-    pub notes: Notes,
-}
-
-impl StorageRegistry {
-    pub fn new(handles: HandleBudget) -> Arc<Self> {
-        Arc::new(Self {
-            map: RwLock::new(HashMap::new()),
-            pending: RwLock::new(HashMap::new()),
-            handles,
-            release_cache: AtomicBool::new(false),
-            notes: Notes::default(),
-        })
-    }
-
-    /// A second registration of the same torrent replaces the first.
-    pub fn register(&self, key: HashKey, placement: TorrentPlacement) {
-        self.map
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, Arc::new(placement));
-    }
-
-    pub fn unregister(&self, key: &HashKey) {
-        self.map.write().unwrap_or_else(PoisonError::into_inner).remove(key);
-        self.pending.write().unwrap_or_else(PoisonError::into_inner).remove(key);
-        self.handles.close(key);
-    }
-
-    pub(crate) fn clear(&self) {
-        self.map.write().unwrap_or_else(PoisonError::into_inner).clear();
-        self.pending.write().unwrap_or_else(PoisonError::into_inner).clear();
-    }
-
-    /// The pieces that began to come but aren't checked yet, and the bytes they hold.
-    pub(crate) fn arriving(&self, key: &HashKey) -> (Vec<u32>, u64) {
-        self.unchecked(key)
-            .map_or_default(|(geometry, pending)| pending.look(&geometry))
-    }
-
-    /// The bytes of each file that came but aren't checked yet.
-    pub(crate) fn arriving_files(&self, key: &HashKey) -> Vec<u64> {
-        self.unchecked(key)
-            .map_or_default(|(geometry, pending)| pending.by_file(&geometry))
-    }
-
-    fn unchecked(&self, key: &HashKey) -> Option<Unchecked> {
-        self.pending
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(key)
-            .cloned()
-    }
-
-    /// Moves what the parts folder kept for a file the user now wants to its place.
-    pub(crate) fn take_over_parts(&self, key: HashKey, p: &TorrentPlacement, file: u32) -> std::io::Result<()> {
-        let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
-            return Ok(());
-        };
-        let backend = p.backend.as_ref();
-        let name = super::current_name(rel, FileDone::NotDone, p.part_ext, backend);
-        if p.parts.adopt(file, backend, &name)? {
-            let receipt = FileReceipt {
-                index: file,
-                created_ms: backend.created(&name).unwrap_or(0),
-            };
-            self.notes.push(key, StorageNote::Created(receipt));
-        }
-        Ok(())
-    }
-
-    pub(crate) fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
-        self.map
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(key)
-            .cloned()
-    }
-}
 
 #[derive(Clone)]
 pub struct SaganakStorageFactory(pub Arc<StorageRegistry>);
@@ -172,56 +83,6 @@ impl SaganakStorage {
             Err(io::Error::other("storage was taken"))
         }
     }
-
-    fn wanted(p: &TorrentPlacement, file_id: usize) -> bool {
-        p.paths.get(file_id).is_some_and(Option::is_some)
-            && p.wanted
-                .read()
-                .unwrap_or_else(PoisonError::into_inner)
-                .contains(&Self::index(file_id))
-    }
-
-    fn finished(p: &TorrentPlacement, file_id: usize) -> bool {
-        let files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
-        files.done.get(file_id) == Some(&FileDone::Done)
-    }
-
-    /// The selected file's handle: read-only once it is finished. A finished file is written again only when a check
-    /// found it damaged.
-    fn handle(&self, p: &TorrentPlacement, file_id: usize, write: bool) -> io::Result<Arc<std::fs::File>> {
-        let Some(path) = p.paths.get(file_id).and_then(Option::as_ref) else {
-            return Err(io::Error::other("no such file"));
-        };
-        let mut finished = Self::finished(p, file_id);
-        if finished && write {
-            self.registry.reopen_file(&self.key, p, Self::index(file_id))?;
-            finished = false;
-        }
-        let mode = if finished { OpenMode::Read } else { OpenMode::Create };
-        self.registry.handles.get((self.key, file_id, !finished), || {
-            let backend = p.backend.as_ref();
-            let path = if finished || !p.part_ext {
-                path.clone()
-            } else if p.use_existing {
-                super::current_name(path, FileDone::NotDone, true, backend)
-            } else {
-                super::part_name(path)
-            };
-            let created = !backend.exists(&path);
-            let file = backend.open(&path, mode)?;
-            if created {
-                if !p.preallocate {
-                    saganak_engine::mark_sparse(&file);
-                }
-                let receipt = FileReceipt {
-                    index: Self::index(file_id),
-                    created_ms: backend.created(&path).unwrap_or(0),
-                };
-                self.registry.notes.push(self.key, StorageNote::Created(receipt));
-            }
-            Ok(file)
-        })
-    }
 }
 
 impl TorrentStorage for SaganakStorage {
@@ -235,12 +96,8 @@ impl TorrentStorage for SaganakStorage {
             return Ok(());
         }
         let p = self.current()?;
-        if Self::wanted(&p, file_id) {
-            let file = self.handle(&p, file_id, false)?;
-            p.backend.read(&file, buf, offset)?;
-        } else {
-            p.parts.read(Self::index(file_id), offset, buf);
-        }
+        self.registry
+            .read_at(&self.key, &p, Self::index(file_id), offset, buf)?;
         Ok(())
     }
 
@@ -251,12 +108,7 @@ impl TorrentStorage for SaganakStorage {
         let note = |n| self.registry.notes.push(self.key, n);
         with_space(&self.alive, note, RETRY_EVERY, GIVE_UP_AFTER, || {
             let p = self.current()?;
-            if Self::wanted(&p, file_id) {
-                let file = self.handle(&p, file_id, true)?;
-                p.backend.write(&file, buf, offset)
-            } else {
-                p.parts.write(Self::index(file_id), offset, buf)
-            }
+            self.registry.write_at(&self.key, &p, Self::index(file_id), offset, buf)
         })?;
         Ok(())
     }
@@ -289,23 +141,7 @@ impl TorrentStorage for SaganakStorage {
 
     fn ensure_file_length(&self, file_id: usize, length: u64) -> anyhow::Result<()> {
         let p = self.current()?;
-        if !Self::wanted(&p, file_id) {
-            return Ok(());
-        }
-        if Self::finished(&p, file_id) && self.handle(&p, file_id, false)?.metadata()?.len() >= length {
-            return Ok(());
-        }
-        let file = self.handle(&p, file_id, true)?;
-        if file.metadata()?.len() < length {
-            if p.preallocate {
-                use fs4::fs_std::FileExt as _;
-                if file.allocate(length).is_err() {
-                    file.set_len(length)?;
-                }
-            } else {
-                file.set_len(length)?;
-            }
-        }
+        self.registry.fit(&self.key, &p, Self::index(file_id), length)?;
         Ok(())
     }
 

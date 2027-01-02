@@ -1,6 +1,7 @@
 //! Where torrent data goes: files laid out by the app, opened through a backend (a folder, or on Android a
 //! document tree), with one shared budget of open handles.
 
+mod access;
 mod backend;
 mod factory;
 mod finish;
@@ -9,19 +10,21 @@ mod motw;
 mod notes;
 mod parts;
 mod pending;
+mod registry;
 mod space;
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 pub use backend::{FileBackend, OpenMode, PathBackend};
-pub use factory::{SaganakStorage, SaganakStorageFactory, StorageRegistry};
+pub use factory::{SaganakStorage, SaganakStorageFactory};
 pub use finish::{FinishError, current_name, part_name};
 pub use handles::HandleBudget;
 mod cache;
 pub use motw::mark_from_internet;
 pub use notes::{Notes, StorageNote};
 pub use parts::Parts;
+pub use registry::StorageRegistry;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
 pub use space::with_space;
 
