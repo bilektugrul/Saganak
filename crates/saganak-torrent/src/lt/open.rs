@@ -224,6 +224,7 @@ impl Actor {
         for known in self.torrents.values_mut() {
             if known.stage == Stage::Running && !known.failed() && lt.pause_torrent(known.id).is_ok() {
                 known.stage = Stage::Pausing;
+                known.dirty = true;
             }
         }
         let rests = |a: &Self| a.torrents.values().all(|k| k.stage != Stage::Pausing);

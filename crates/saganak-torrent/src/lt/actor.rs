@@ -539,10 +539,7 @@ impl Actor {
         } else if known.failed() {
             known.stage = Stage::Paused;
         } else if known.stage == Stage::Running {
-            lt.pause_torrent(known.id)?;
-            known.stage = Stage::Pausing;
-            let rests = |a: &Self| a.torrents.get(&key).is_none_or(|k| k.stage != Stage::Pausing);
-            self.until(PAUSES_WITHIN, rests).await;
+            self.rest(key, &lt).await?;
         }
         self.save(key).await;
         let paused: Vec<_> = self
@@ -556,6 +553,18 @@ impl Actor {
         for old in to_release(&paused, &self.budget) {
             let _ = self.release(old).await;
         }
+        Ok(())
+    }
+
+    /// Stops a running torrent and waits until its last block is on the disk.
+    async fn rest(&mut self, key: HashKey, lt: &LtSession) -> Result<(), TorrentError> {
+        let known = self.torrents.get_mut(&key).ok_or(TorrentError::NotLoaded)?;
+        lt.pause_torrent(known.id)?;
+        known.stage = Stage::Pausing;
+        // Pieces may have come since libtorrent was last asked.
+        known.dirty = true;
+        let rests = |a: &Self| a.torrents.get(&key).is_none_or(|k| k.stage != Stage::Pausing);
+        self.until(PAUSES_WITHIN, rests).await;
         Ok(())
     }
 
@@ -604,6 +613,11 @@ impl Actor {
     }
 
     async fn release(&mut self, key: HashKey) -> Result<(), TorrentError> {
+        let lt = self.lt()?;
+        let runs = |k: &Known| k.stage == Stage::Running && k.turn != Turn::Go && !k.failed();
+        if self.torrents.get(&key).is_some_and(runs) {
+            self.rest(key, &lt).await?;
+        }
         self.save(key).await;
         self.remove(key).await
     }
