@@ -390,6 +390,7 @@ fn check_spoken_peers(app: &AppWindow, window: &MinimalSoftwareWindow) {
         (text(second, Of::ItemIndex), text(second, Of::ItemSelected)),
         ("1".into(), "true".into())
     );
+    assert!(text(second, Of::Description).contains("TCP, "));
     let first = text(row("203.0.113.5:6881"), Of::Description);
     assert!(
         first.starts_with("Türkiye, ") && first.contains("qBittorrent 5.1.0") && first.contains("2.4 MB/s"),
@@ -444,6 +445,7 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         addr: addr.into(),
         client: client.into(),
         kind: "TCP".into(),
+        encrypted: incoming,
         incoming,
         selected: incoming,
         pieces: "184".into(),

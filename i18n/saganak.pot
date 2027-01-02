@@ -9390,8 +9390,18 @@ msgid "Remove tracker"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:KindCell"
+msgid "This connection is encrypted"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeerLine"
 msgid "Unknown client"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:Connection"
+msgid "encrypted"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
@@ -19458,6 +19468,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_no_trackers"
 msgid "This torrent has no trackers"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_peer_encrypted"
+msgid "%1$s, encrypted"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

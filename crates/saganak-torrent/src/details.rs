@@ -17,8 +17,9 @@ pub struct PieceMap {
 pub struct PeerRow {
     pub addr: String,
     pub client: Option<String>,
-    /// TCP or uTP.
+    /// `TCP` or `µTP`.
     pub kind: Option<String>,
+    pub encrypted: bool,
     pub incoming: bool,
     pub downloaded: u64,
     pub uploaded: u64,

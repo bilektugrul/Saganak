@@ -141,7 +141,8 @@ pub(super) fn rows(peers: Vec<LtPeer>, piece_len: u32) -> Vec<PeerRow> {
         .map(|p| PeerRow {
             addr: p.addr.addr().to_string(),
             client: Some(p.client).filter(|c| !c.is_empty()),
-            kind: Some(if p.utp { "uTP" } else { "tcp" }.into()),
+            kind: Some(if p.utp { "µTP" } else { "TCP" }.into()),
+            encrypted: p.encrypted,
             incoming: p.incoming,
             downloaded: count(p.down),
             uploaded: count(p.up),

@@ -1335,6 +1335,7 @@
     <string name="torrent_priority_high">High priority</string>
     <string name="torrent_priority_maximum">Maximum priority</string>
     <string name="torrent_no_trackers">This torrent has no trackers</string>
+    <string name="torrent_peer_encrypted">%1$s, encrypted</string>
     <string name="torrent_tracker_working">Working</string>
     <string name="torrent_tracker_failed">Failed</string>
     <string name="torrent_tracker_dropped">Not used</string>

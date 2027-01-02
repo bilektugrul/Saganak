@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
-import { Button, ButtonKind, CheckRow, ContextMenu, MenuEntry, Dropdown, Segmented, LineField } from "components.slint";
+import { Button, ButtonKind, CheckRow, ContextMenu, MenuEntry, Dropdown, Segmented, LineField, Icon } from "components.slint";
 import { Form, FormRow, NumberLine } from "form.slint";
 import { TableColumn, ColumnWidths, Table, PlainHeader, TableRow, Cell, RowKeys } from "table.slint";
 import { Section, Fact, SpeedGraph, PanelFooter, EmptyNote } from "detail_parts.slint";
@@ -34,6 +34,7 @@ export struct PeerItem {
     addr: string,
     client: string,
     kind: string,
+    encrypted: bool,
     incoming: bool,
     selected: bool,
     // How many pieces came from it.
@@ -282,6 +283,20 @@ component CountryCell inherits Cell {
     }
 }
 
+/// How the peer is connected, with a shield on an encrypted connection.
+component KindCell inherits Cell {
+    in property <bool> encrypted;
+    tint: Theme.on-surface-variant;
+    tip: root.encrypted ? @tr("This connection is encrypted") : "";
+    if root.encrypted && root.column.width >= 56px: Icon {
+        x: Locale.at(root.column.width - self.width - 4px, self.width, root.column.width);
+        y: Math.round((root.height - self.height) / 2 / 1px) * 1px;
+        size: 12px;
+        source: Icons.shield-o;
+        colorize: Theme.on-surface-variant;
+    }
+}
+
 component PeerLine inherits TableRow {
     in property <PeerItem> item;
     in property <[TableColumn]> columns;
@@ -291,6 +306,7 @@ component PeerLine inherits TableRow {
     accessible-label: root.item.addr;
     accessible-description: (root.item.country != "" ? root.item.country + ", " : "")
         + (root.item.client != "" ? root.item.client : @tr("Unknown client")) + ", " + root.item.pieces
+        + (root.item.encrypted ? ", " + root.item.kind + ", " + @tr("Connection" => "encrypted") : "")
         + (root.item.down != "" ? ", ↓ " + root.item.down : "") + (root.item.up != "" ? ", ↑ " + root.item.up : "");
     accessible-item-index: root.index;
     accessible-item-selectable: true;
@@ -299,7 +315,7 @@ component PeerLine inherits TableRow {
     CountryCell { column: root.columns[9]; name: root.item.country; flag: root.item.flag; }
     Cell { column: root.columns[0]; text: root.item.addr; }
     Cell { column: root.columns[1]; text: root.item.client != "" ? root.item.client : @tr("Unknown client"); tint: root.item.client != "" ? Theme.on-surface : Theme.on-surface-variant; }
-    Cell { column: root.columns[2]; text: root.item.kind; tint: Theme.on-surface-variant; }
+    KindCell { column: root.columns[2]; text: root.item.kind; encrypted: root.item.encrypted; }
     Cell { column: root.columns[3]; text: root.item.incoming ? @tr("They connected") : @tr("We connected"); tint: Theme.on-surface-variant; }
     Cell { column: root.columns[4]; text: root.item.pieces; }
     Cell { column: root.columns[5]; text: root.item.down; }

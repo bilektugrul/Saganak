@@ -71,6 +71,9 @@ pub struct FfiPeer {
     /// Its two letters, such as "TR".
     pub country: Option<String>,
     pub country_name: Option<String>,
+    /// `TCP` or `µTP`.
+    pub kind: Option<String>,
+    pub encrypted: bool,
 }
 
 impl From<PeerRow> for FfiPeer {
@@ -89,6 +92,8 @@ impl From<PeerRow> for FfiPeer {
             pieces: p.pieces,
             country: code.map(str::to_owned),
             country_name: country.map(|(_, name)| name.to_owned()),
+            kind: p.kind,
+            encrypted: p.encrypted,
         }
     }
 }

@@ -165,7 +165,11 @@ fn sorted_peers(rows: &[PeerRow], order: Order) -> Vec<&PeerRow> {
     let by = |a: &PeerRow, b: &PeerRow| match order.column {
         0 => compare(address(a), address(b), down),
         1 => compare(name(a.client.as_ref()), name(b.client.as_ref()), down),
-        2 => compare(name(a.kind.as_ref()), name(b.kind.as_ref()), down),
+        2 => compare(
+            name(a.kind.as_ref()).map(|kind| (kind, a.encrypted)),
+            name(b.kind.as_ref()).map(|kind| (kind, b.encrypted)),
+            down,
+        ),
         3 => compare(Some(a.incoming), Some(b.incoming), down),
         4 => compare(
             Some(a.pieces).filter(|p| *p > 0),
@@ -506,7 +510,8 @@ impl Presenter {
                 .map(|r| PeerItem {
                     addr: r.addr.as_str().into(),
                     client: r.client.as_deref().unwrap_or_default().into(),
-                    kind: r.kind.as_deref().unwrap_or_default().to_uppercase().into(),
+                    kind: r.kind.as_deref().unwrap_or_default().into(),
+                    encrypted: r.encrypted,
                     incoming: r.incoming,
                     selected: r.addr == chosen,
                     pieces: shown((r.pieces > 0).then_some(r.pieces)),
@@ -966,6 +971,8 @@ mod tests {
             client: client.map(Into::into),
             pieces,
             down_bps,
+            kind: Some("TCP".into()),
+            encrypted: pieces == 7,
             ..PeerRow::default()
         };
         let rows = [
@@ -982,6 +989,7 @@ mod tests {
         assert_eq!(order(0, false), [1, 0, 2], "by number, not by letter");
         assert_eq!(order(1, false), [2, 0, 1]);
         assert_eq!(order(1, true), [0, 2, 1], "an unknown client stays last");
+        assert_eq!(order(2, true), [1, 0, 2], "the encrypted one first");
         assert_eq!(order(4, true), [2, 1, 0]);
         assert_eq!(order(5, true), [0, 1, 2]);
         assert_eq!(order(5, false), [1, 2, 0]);

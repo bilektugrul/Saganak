@@ -436,8 +436,11 @@ private fun PeerRow(peer: FfiPeer, pieces: Int, onBan: () -> Unit) {
                     Modifier.padding(start = 10.dp), style = small, color = color,
                 )
             }
+            val kind = peer.kind?.let { if (peer.encrypted) stringResource(Res.string.torrent_peer_encrypted, it) else it }
             Text(
-                "↑ ${speedText(peer.upBps.toLong())} · ${Format.bytes(peer.downloaded.toLong())} / ${Format.bytes(peer.uploaded.toLong())}",
+                listOfNotNull(
+                    "↑ ${speedText(peer.upBps.toLong())}", "${Format.bytes(peer.downloaded.toLong())} / ${Format.bytes(peer.uploaded.toLong())}", kind,
+                ).joinToString(" · "),
                 style = small, color = color,
             )
         }

@@ -9438,9 +9438,19 @@ msgid "Remove tracker"
 msgstr "İzleyiciyi kaldır"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:KindCell"
+msgid "This connection is encrypted"
+msgstr "Bu bağlantı şifreli"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeerLine"
 msgid "Unknown client"
 msgstr "Bilinmeyen istemci"
+
+#: crates/saganak-desktop/ui/torrent_tabs.slint
+msgctxt "desktop:Connection"
+msgid "encrypted"
+msgstr "şifreli"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:PeerLine"
@@ -13349,11 +13359,9 @@ msgid "The last time a peer with everything was connected."
 msgstr "Dosyanın tamamına sahip bir eşin son bağlı olduğu an."
 
 #: crates/saganak-i18n/ftl/en.ftl
-#, fuzzy
-#| msgid "When the trackers are asked for new peers. Not known for UDP trackers."
 msgctxt "core:fact_tip_announce"
 msgid "When the trackers are asked for new peers."
-msgstr "İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez."
+msgstr "İzleyicilere yeni eşlerin sorulacağı an."
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:fact_bar"
@@ -19560,6 +19568,11 @@ msgid "This torrent has no trackers"
 msgstr "Bu torrentin izleyicisi yok"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_peer_encrypted"
+msgid "%1$s, encrypted"
+msgstr "%1$s, şifreli"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_tracker_working"
 msgid "Working"
 msgstr "Çalışıyor"
@@ -20797,11 +20810,9 @@ msgid "The last time a peer with everything was connected."
 msgstr "Dosyanın tamamına sahip bir eşin son bağlı olduğu an."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-#, fuzzy
-#| msgid "When the trackers are asked for new peers. Not known for UDP trackers."
 msgctxt "android:figure_tip_announce"
 msgid "When the trackers are asked for new peers."
-msgstr "İzleyicilere yeni eşlerin sorulacağı an. UDP izleyicilerde bilinmez."
+msgstr "İzleyicilere yeni eşlerin sorulacağı an."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_session"
