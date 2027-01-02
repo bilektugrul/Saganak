@@ -38,8 +38,18 @@ $exe = "$folder\Saganak.exe"
 $earlier = "$env:APPDATA\Saganak"
 $links = 'Desktop', 'Programs' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) "Sa$([char]0x11F)anak.lnk" }
 $installed = ''
+$runtime = 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
 
-function Install-Msi($msi, $more = @()) {
+# This machine has the Visual C++ runtime of its own, so a program starts here without the files it should bring.
+function Assert-Runtime($place, $process) {
+    foreach ($name in $runtime) { if (-not (Test-Path "$place\$name")) { throw "$place has no $name" } }
+    if (-not $process) { return }
+    $used = @($process.Modules | Where-Object ModuleName -eq 'vcruntime140.dll').FileName
+    # Only the last folder, as the one for temporary files has a short name here too.
+    if ("$used" -notlike "*\$(Split-Path $place -Leaf)\vcruntime140.dll") { throw "$($process.Path) uses '$used'" }
+}
+
+function Install-Msi($msi, $more = @(), $brings = $true) {
     $log = "$root\target\msi.log"
     $options = @('/i', "`"$msi`"", '/qn', '/l*v', "`"$log`"") + $more
     $setup = Start-Process msiexec -ArgumentList $options -Wait -PassThru
@@ -55,6 +65,7 @@ function Install-Msi($msi, $more = @()) {
     foreach ($path in @($exe, "$folder\saganak-nmhost.exe") + $links) {
         if (-not (Test-Path $path)) { throw "$path is gone" }
     }
+    if ($brings) { Assert-Runtime $folder }
 }
 
 function Get-Icons {
@@ -133,6 +144,7 @@ function Uninstall-App($keys, $name) {
     }
     $copy = Split-Path $asking.Path
     Start-Sleep 2
+    Assert-Runtime $copy $asking
     $null = $shell.AppActivate($asking.Id)
     Send-Keys $keys
     Save-Screen "$name-1"
@@ -147,17 +159,37 @@ function Uninstall-App($keys, $name) {
     if (-not $asking.WaitForExit(15000)) { Save-Screen "$name-stuck"; throw 'The window did not close' }
     $null = Wait-For 'the copy to go' 20 { -not (Test-Path $copy) }
     if (@($installer.RelatedProducts('{118c6827-548b-415d-b37f-7cf07d4f5857}')).Count) { throw 'It is still installed' }
-    foreach ($path in @($exe) + $links) { if (Test-Path $path) { throw "$path is still there" } }
+    foreach ($path in @($exe) + $links + ($runtime | ForEach-Object { "$folder\$_" })) { if (Test-Path $path) { throw "$path is still there" } }
     foreach ($key in 'Software\Classes\CLSID\{4F131E27-CA75-464B-A8CD-D09CA2E26532}', 'Software\Mozilla\NativeMessagingHosts\dev.saganak') {
         if (Test-Path "HKCU:\$key") { throw "$key is still there" }
     }
 }
 
+# The program people download only brings the real setup, which it starts from a new folder.
+function Start-Setup($options) {
+    $starter = if ($options) { Start-Process $program -ArgumentList $options -PassThru } else { Start-Process $program -PassThru }
+    # Without it Windows forgets the exit code.
+    $null = $starter.Handle
+    $starter
+}
+
+function Get-Setup($starter) {
+    Get-CimInstance Win32_Process -Filter "ParentProcessId = $($starter.Id)" |
+        ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue } | Where-Object { $_.MainWindowHandle -ne 0 }
+}
+
+function Assert-Ended($starter) {
+    if ($starter.ExitCode -ne 0) { throw "The setup ended with $($starter.ExitCode)" }
+    $left = @(Get-Item "$env:TEMP\Saganak-setup-*")
+    if ($left.Count) { throw "The setup left $left" }
+}
+
 # Goes through the setup program: $keys on its first page, then Enter there and on its last one.
 function Use-Setup($name, $keys = @()) {
-    $setup = Start-Process $program -PassThru
-    $null = Wait-For 'the setup window' 60 { $setup.Refresh(); $setup.MainWindowHandle -ne 0 }
+    $starter = Start-Setup
+    $setup = Wait-For 'the setup window' 60 { Get-Setup $starter }
     Start-Sleep 2
+    Assert-Runtime (Split-Path $setup.Path) $setup
     $null = $shell.AppActivate($setup.Id)
     Send-Keys $keys
     Save-Screen "$name-1"
@@ -173,7 +205,8 @@ function Use-Setup($name, $keys = @()) {
     if (-not (Test-Path $exe)) { throw 'The setup installed nothing' }
     $null = $shell.AppActivate($setup.Id)
     Send-Keys '{ENTER}'
-    if (-not $setup.WaitForExit(15000)) { Save-Screen "$name-stuck"; throw 'The setup did not close' }
+    if (-not $starter.WaitForExit(15000)) { Save-Screen "$name-stuck"; throw 'The setup did not close' }
+    Assert-Ended $starter
     # The box to open the app was left ticked.
     $null = Wait-For 'the app' 30 { Get-Process Saganak -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } }
     $codes = @($installer.RelatedProducts('{118c6827-548b-415d-b37f-7cf07d4f5857}'))
@@ -186,7 +219,7 @@ function Get-Marks {
 }
 
 Show-Installer $new 'install'
-Install-Msi $old
+Install-Msi $old -brings $false
 Get-Icons
 Start-App
 if (-not (Test-Path "$earlier\saganak.db")) { throw 'The old version kept no data' }
@@ -289,10 +322,11 @@ $setup = Start-Process msiexec -ArgumentList '/i', "`"$other`"", '/qn' -Wait -Pa
 if ($setup.ExitCode -ne 0) { throw "The update ended with $($setup.ExitCode)" }
 $running = Start-Process $exe -PassThru
 Start-Sleep 8
-$setup = Start-Process $program -ArgumentList '--update', 'tr', 'AMOLED' -PassThru
-$null = Wait-For 'the setup window' 60 { $setup.Refresh(); $setup.HasExited -or $setup.MainWindowHandle -ne 0 }
+$starter = Start-Setup '--update', 'tr', 'AMOLED'
+$null = Wait-For 'the setup window' 60 { $starter.HasExited -or (Get-Setup $starter) }
 foreach ($shot in 1..4) { Start-Sleep -Milliseconds 600; Save-Screen "self-update-$shot" }
-if (-not $setup.WaitForExit(120000)) { Save-Screen 'self-update-stuck'; throw 'The setup did not go by itself' }
+if (-not $starter.WaitForExit(120000)) { Save-Screen 'self-update-stuck'; throw 'The setup did not go by itself' }
+Assert-Ended $starter
 if (-not $running.HasExited) { throw 'The old copy is still running' }
 $null = Wait-For 'the app' 30 { Get-Process Saganak -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 } }
 Save-Screen 'self-update-5'

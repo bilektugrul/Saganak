@@ -110,3 +110,54 @@ fn tell(error: &io::Error) {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use saganak_tempdir::tempdir;
+
+    use super::*;
+
+    fn listed(folder: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut files: Vec<_> = std::fs::read_dir(folder)
+            .unwrap()
+            .flatten()
+            .map(|e| {
+                (
+                    e.file_name().into_string().unwrap(),
+                    std::fs::read(e.path()).unwrap_or_default(),
+                )
+            })
+            .collect();
+        files.sort();
+        files
+    }
+
+    #[test]
+    fn every_start_gets_a_folder_of_its_own() {
+        let dir = tempdir().unwrap();
+        let first = new_folder(dir.path()).unwrap();
+        let second = new_folder(dir.path()).unwrap();
+        assert_ne!(first, second);
+        assert!(first.is_dir() && second.is_dir());
+        assert!(
+            new_folder(&dir.path().join("missing")).is_err(),
+            "not tried for ever where none can be made"
+        );
+    }
+
+    #[test]
+    fn what_is_carried_comes_out_whole_and_goes_again() {
+        let dir = tempdir().unwrap();
+        let folder = new_folder(dir.path()).unwrap();
+        unpack(&folder, &[(SETUP, b"program\0"), ("a.dll", b"library"), ("b.dll", b"")]).unwrap();
+        assert_eq!(
+            listed(&folder),
+            [
+                (SETUP.to_owned(), b"program\0".to_vec()),
+                ("a.dll".to_owned(), b"library".to_vec())
+            ]
+        );
+        remove(&folder);
+        assert!(!folder.exists());
+    }
+}

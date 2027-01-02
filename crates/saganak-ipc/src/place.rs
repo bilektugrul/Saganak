@@ -266,10 +266,16 @@ mod tests {
     fn the_program_stays_where_it_is_installed() {
         let dir = saganak_tempdir::tempdir().unwrap();
         let (from, to) = (dir.path().to_path_buf(), dir.path().join(FOLDER));
-        put(&from.join("Saganak.exe"), "program");
+        let program = ["Saganak.exe"].into_iter().chain(RUNTIME);
+        for name in program.clone() {
+            put(&from.join(name), "program");
+        }
         put(&from.join(DATABASE), "data");
         move_data(&from, &to).unwrap();
-        assert!(from.join("Saganak.exe").is_file() && !from.join(DATABASE).exists());
+        for name in program {
+            assert!(from.join(name).is_file() && !to.join(name).exists(), "{name}");
+        }
+        assert!(!from.join(DATABASE).exists());
         assert_eq!(read(&to.join(DATABASE)), "data");
     }
 
