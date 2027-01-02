@@ -1,5 +1,5 @@
-# Builds the optimised Windows app and packs it into target\Saganak-<version>-<arch>.msi, and that into the setup
-# program, target\Saganak-Setup-<version>-<arch>.exe; -Quick uses the quick profile. -Arch is x86_64 (the default), arm64 or x86.
+# Builds the optimised Windows app and packs it into target\Saganak-<version>-<arch>.msi, and that into what is given
+# out, the setup program target\Saganak-Setup-<version>-<arch>.exe; -Quick uses the quick profile. -Arch is x86_64 (the default), arm64 or x86.
 # Without SAGANAK_RELEASE it is a development build, named after the commit.
 # Needs WiX Toolset 3 (candle.exe, light.exe): on PATH, or its folder in WIX_BIN.
 param([switch]$Quick, [ValidateSet('x86_64', 'arm64', 'x86')][string]$Arch = 'x86_64')

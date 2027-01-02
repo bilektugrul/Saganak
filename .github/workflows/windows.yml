@@ -55,9 +55,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
-          path: |
-            target/Saganak-*.msi
-            target/Saganak-Setup-*.exe
+          path: target/Saganak-Setup-*.exe
+      - name: Keep the package inside the setup for the jobs that install it
+        if: github.event_name == 'release' || inputs.release || inputs.update
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.arch }}
+          path: target/Saganak-*.msi
+          retention-days: 1
 
   update:
     needs: windows
@@ -69,6 +74,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: windows
+          path: target
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-x86_64
           path: target
       - name: Update from the latest release, then again
         shell: pwsh
@@ -90,15 +99,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: x86_64, os: windows-2025, artifact: windows }
-          - { arch: x86, os: windows-2025, artifact: windows-x86 }
-          - { arch: arm64, os: windows-11-arm, artifact: windows-arm64 }
+          - { arch: x86_64, os: windows-2025 }
+          - { arch: x86, os: windows-2025 }
+          - { arch: arm64, os: windows-11-arm }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: package-${{ matrix.arch }}
           path: files
       - name: Install it and start it
         shell: pwsh

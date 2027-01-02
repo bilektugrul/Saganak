@@ -16,12 +16,11 @@ const run = (changes) => ({
   ...changes,
 });
 
-// The files of 0.9.0
+// The files of a version
 const names = Object.values(PACKAGES).flatMap((p) => p.files("0.9.0"));
 assert.deepEqual(names.toSorted(), [
   "Saganak-0.9.0-aarch64.AppImage",
   "Saganak-0.9.0-arm64-v8a.apk",
-  "Saganak-0.9.0-arm64.msi",
   "Saganak-0.9.0-armeabi-v7a.apk",
   "Saganak-0.9.0-armv7.AppImage",
   "Saganak-0.9.0-i686.AppImage",
@@ -29,10 +28,8 @@ assert.deepEqual(names.toSorted(), [
   "Saganak-0.9.0-linux-armv7.tar.gz",
   "Saganak-0.9.0-linux-i686.tar.gz",
   "Saganak-0.9.0-linux-x86_64.tar.gz",
-  "Saganak-0.9.0-x86.msi",
   "Saganak-0.9.0-x86_64.AppImage",
   "Saganak-0.9.0-x86_64.apk",
-  "Saganak-0.9.0-x86_64.msi",
   "Saganak-0.9.0.apk",
   "Saganak-Setup-0.9.0-arm64.exe",
   "Saganak-Setup-0.9.0-x86.exe",
@@ -45,7 +42,7 @@ const wanted = PACKAGES.Windows.files("0.9.0");
 assert.equal(isWhole(wanted.toReversed(), wanted), true);
 assert.equal(isWhole(wanted.slice(1), wanted), false);
 assert.equal(isWhole([...wanted, wanted[0]], wanted), false, "a file twice");
-assert.equal(isWhole([...wanted.slice(1), "Saganak-dev-94ae9eb.msi"], wanted), false, "a development build");
+assert.equal(isWhole([...wanted.slice(1), "Saganak-Setup-dev-94ae9eb.exe"], wanted), false, "a development build");
 assert.deepEqual(compare([wanted[0], wanted[1], "x"], wanted), { missing: wanted.slice(2), extra: ["x"] });
 
 // Runs
@@ -58,10 +55,10 @@ assert.equal(progress([run({ status: "in_progress", conclusion: null, event: "re
 assert.equal(progress([run({ status: "in_progress", conclusion: null, head_sha: "0".repeat(40) })], where).open, false);
 
 // Files on GitHub
-const file = { name: "a.msi", size: 3, sha256: "ab" };
-const asset = { name: "a.msi", size: 3, state: "uploaded", digest: "sha256:ab" };
+const file = { name: "a.exe", size: 3, sha256: "ab" };
+const asset = { name: "a.exe", size: 3, state: "uploaded", digest: "sha256:ab" };
 assert.equal(isThere([asset], file), true);
-for (const changes of [{ name: "b.msi" }, { size: 2 }, { state: "starter" }, { digest: "sha256:cd" }, { digest: null }]) {
+for (const changes of [{ name: "b.exe" }, { size: 2 }, { state: "starter" }, { digest: "sha256:cd" }, { digest: null }]) {
   assert.equal(isThere([{ ...asset, ...changes }], file), false, JSON.stringify(changes));
 }
 

@@ -4,14 +4,13 @@
 export const NEEDS_CHECKS = true;
 const REQUIRED = ["lint", "test (windows-2025)", "test (ubuntu-22.04)", "android-check", "deny"];
 
-/** For each system the workflow that builds it, and the files of a development build with what they run on. */
+/** For each system the workflow that builds it, the files of a development build with what they run on, and the
+ * `former` ones that are only deleted. */
 export const SYSTEMS = {
   windows: {
     workflow: "windows.yml",
-    files: [
-      [/^Saganak-dev-([0-9a-f]{7,40})\.msi$/, "x86_64"],
-      [/^Saganak-Setup-dev-([0-9a-f]{7,40})\.exe$/, "x86_64"],
-    ],
+    files: [[/^Saganak-Setup-dev-([0-9a-f]{7,40})\.exe$/, "x86_64"]],
+    former: [/^Saganak-dev-[0-9a-f]{7,40}\.msi$/],
   },
   linux: {
     workflow: "linux.yml",
@@ -64,7 +63,9 @@ export function decide(published, candidate, assetNames) {
 /** The system's packages that neither the new description nor the one before it names. */
 export function toDelete(system, assets, next, previous) {
   const kept = new Set([...next.files, ...(previous?.files ?? [])].map((f) => f.name));
-  return assets.filter((a) => !kept.has(a.name) && SYSTEMS[system].files.some(([pattern]) => pattern.test(a.name)));
+  const { files, former = [] } = SYSTEMS[system];
+  const ours = [...files.map(([pattern]) => pattern), ...former];
+  return assets.filter((a) => !kept.has(a.name) && ours.some((pattern) => pattern.test(a.name)));
 }
 
 /** What an interrupted change of the description left to do: "finish" it, "drop" the new one, or nothing ("clean"). */

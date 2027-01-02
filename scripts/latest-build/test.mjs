@@ -48,33 +48,32 @@ assert.deepEqual(usableRuns([run({ id: 1 }), run({ id: 2, run_started_at: "2026-
 
 // Files
 const linux = ["Saganak-dev-d55df5d-linux-x86_64.tar.gz", "Saganak-dev-d55df5d-x86_64.AppImage"];
-const windows = ["Saganak-Setup-dev-d55df5d0.exe", "Saganak-dev-d55df5d0.msi"];
-assert.deepEqual(filesOf("windows", windows, sha), windows.toReversed().map((name) => ({ name, arch: "x86_64" })));
+const setup = "Saganak-Setup-dev-d55df5d0.exe";
+assert.deepEqual(filesOf("windows", [setup], sha), [{ name: setup, arch: "x86_64" }]);
 assert.deepEqual(filesOf("linux", linux, sha).map((f) => f.name), linux.toReversed());
 assert.deepEqual(filesOf("macos", ["Saganak-dev-d55df5d.dmg"], sha), [{ name: "Saganak-dev-d55df5d.dmg", arch: "universal" }]);
 assert.deepEqual(filesOf("android", ["Saganak-dev-d55df5d-arm64-v8a.apk"], sha), [{ name: "Saganak-dev-d55df5d-arm64-v8a.apk", arch: "arm64-v8a" }]);
 for (const [system, names] of [
   ["windows", []],
-  ["windows", [windows[1]]],
-  ["windows", [windows[0], "Saganak-0.9.0.msi"]],
-  ["windows", [windows[0], "Saganak-dev-d55df5d-dirty.msi"]],
-  ["windows", [windows[0], "Saganak-dev-1234567.msi"]],
-  ["windows", [windows[0], "../Saganak-dev-d55df5d.msi"]],
-  ["windows", ["Saganak-dev-d55df5d.msi", "Saganak-dev-d55df5d0.msi"]],
-  ["windows", ["Saganak-Setup-dev-1234567.exe", windows[1]]],
+  ["windows", ["Saganak-dev-d55df5d0.msi"]],
+  ["windows", [setup, "Saganak-dev-d55df5d0.msi"]],
+  ["windows", ["Saganak-Setup-0.9.0.exe"]],
+  ["windows", ["Saganak-Setup-dev-d55df5d-dirty.exe"]],
+  ["windows", ["Saganak-Setup-dev-1234567.exe"]],
+  ["windows", ["../Saganak-Setup-dev-d55df5d.exe"]],
   ["linux", [linux[1]]],
   ["linux", [linux[1], linux[1]]],
   ["android", ["Saganak-dev-d55df5d-arm64.apk"]],
 ]) assert.equal(filesOf(system, names, sha), null, `${system}: ${names}`);
 
 // Which build is newer
-const build = (number, commit = sha) => ({ format: 1, version: "0.8.0", number, commit, files: [{ name: `Saganak-dev-${commit.slice(0, 7)}.msi` }] });
+const build = (number, commit = sha) => ({ format: 1, version: "0.8.0", number, commit, files: [{ name: `Saganak-Setup-dev-${commit.slice(0, 7)}.exe` }] });
 const other = "0123456789".repeat(4);
 assert.equal(decide(undefined, build(5), []), "publish");
 assert.equal(decide(build(5, other), build(6), []), "publish");
 assert.equal(decide(build(6, other), build(5), []), "skip", "an old run that ended late");
 assert.equal(decide(build(5, other), build(5), []), "skip", "the same number of another commit");
-assert.equal(decide(build(5), build(5), ["Saganak-dev-d55df5d.msi"]), "skip");
+assert.equal(decide(build(5), build(5), ["Saganak-Setup-dev-d55df5d.exe"]), "skip");
 assert.equal(decide(build(5), build(5), []), "publish", "its file is gone");
 
 // The changes in the description
@@ -121,12 +120,12 @@ assert.deepEqual(changesOf(listable, "linux", 4, 2), { since: 6, released: 4, li
 assert.equal(changesOf(listable, "linux", 4, 3).since, 2);
 assert.equal(changesOf(listable, "linux", 4, 4).since, 0, "all of them fit");
 const listing = { since: 0, released: 4, list: [{ number: 5, title: "Fix it" }] };
-assert.equal(decide(build(5), { ...build(5), changes: listing }, ["Saganak-dev-d55df5d.msi"]), "skip", "the list alone publishes nothing");
+assert.equal(decide(build(5), { ...build(5), changes: listing }, ["Saganak-Setup-dev-d55df5d.exe"]), "skip", "the list alone publishes nothing");
 
 // What is deleted, and an interrupted change of the description
-const assets = ["Saganak-dev-1111111.msi", "Saganak-dev-0123456.msi", "Saganak-dev-d55df5d.msi", "Saganak-dev-1111111.dmg", "Saganak-0.8.0.msi", "windows.json", "readme.txt"].map((name) => ({ name }));
-assert.deepEqual(toDelete("windows", assets, build(6), build(5, other)).map((a) => a.name), ["Saganak-dev-1111111.msi"]);
-assert.deepEqual(toDelete("windows", assets, build(6), undefined).map((a) => a.name), ["Saganak-dev-1111111.msi", "Saganak-dev-0123456.msi"]);
+const assets = ["Saganak-Setup-dev-1111111.exe", "Saganak-dev-1111111.msi", "Saganak-Setup-dev-0123456.exe", "Saganak-Setup-dev-d55df5d.exe", "Saganak-dev-1111111.dmg", "Saganak-Setup-0.8.0.exe", "windows.json", "readme.txt"].map((name) => ({ name }));
+assert.deepEqual(toDelete("windows", assets, build(6), build(5, other)).map((a) => a.name), ["Saganak-Setup-dev-1111111.exe", "Saganak-dev-1111111.msi"]);
+assert.deepEqual(toDelete("windows", assets, build(6), undefined).map((a) => a.name), ["Saganak-Setup-dev-1111111.exe", "Saganak-dev-1111111.msi", "Saganak-Setup-dev-0123456.exe"]);
 const [json, fresh] = ["windows.json", "windows.new.json"].map((name) => ({ name, state: "uploaded" }));
 assert.equal(swapState([json], "windows"), "clean");
 assert.equal(swapState([fresh], "windows"), "finish");
