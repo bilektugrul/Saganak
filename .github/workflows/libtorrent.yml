@@ -2,7 +2,13 @@ name: libtorrent
 
 # Builds the libtorrent every target is linked with. With "publish" the archives become a prerelease of their own,
 # once all of them are built; their hashes, printed in the summary, then go into native/libtorrent/libtorrent.json.
+#
+# Every day it looks for a newer libtorrent in the pinned line and for warnings of vulnerabilities. What it finds is
+# built once with our patches and ends as a failed run, so that GitHub writes a mail. Nothing is published or changed
+# then.
 on:
+  schedule:
+    - cron: "20 5 * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -17,7 +23,32 @@ env:
   NDK_VERSION: 25.2.9519653
 
 jobs:
+  look:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      news: ${{ steps.told.outputs.cache-hit != 'true' && steps.look.outputs.news || '' }}
+      key: ${{ steps.look.outputs.key }}
+      pins: ${{ steps.told.outputs.cache-hit != 'true' && steps.look.outputs.pins || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for a newer libtorrent
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/libtorrent_news.py
+      - name: See whether it was told already
+        id: told
+        if: steps.look.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: told.txt
+          key: libtorrent-told-${{ steps.look.outputs.key }}
+
   build:
+    needs: look
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.look.outputs.pins != '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +65,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Take the newer version
+        if: needs.look.outputs.pins != ''
+        shell: bash
+        env:
+          PINS: ${{ needs.look.outputs.pins }}
+        run: printf '%s\n' "$PINS" > native/libtorrent/libtorrent.json
       - name: Install build tools
         if: runner.os == 'Linux'
         timeout-minutes: 10
@@ -68,7 +107,7 @@ jobs:
 
   publish:
     needs: build
-    if: inputs.publish
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.publish }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -91,3 +130,30 @@ jobs:
           gh release create "$tag" --prerelease --latest=false --target "$GITHUB_SHA" --title "Build files: $tag" \
             --notes "The libtorrent libraries Sağanak's builds are linked with, kept here so that each build doesn't have to make them again. This is not a version of Sağanak, and there is nothing here to install." \
             $(find files -name '*.tar.xz')
+
+  tell:
+    needs: [look, build]
+    if: ${{ !cancelled() && needs.look.outputs.news != '' }}
+    name: ${{ needs.look.outputs.news }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Remember that it was told
+        run: date -u > told.txt
+      - uses: actions/cache/save@v4
+        with:
+          path: told.txt
+          key: libtorrent-told-${{ needs.look.outputs.key }}
+      - name: Tell it
+        env:
+          NEWS: ${{ needs.look.outputs.news }}
+          BUILT: ${{ needs.build.result }}
+        run: |
+          case $BUILT in
+            success) what="It builds for every target with our patches." ;;
+            skipped) what="There is nothing to build yet." ;;
+            *) what="It doesn't build for every target with our patches; the other jobs say where." ;;
+          esac
+          echo "$NEWS. $what" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::$NEWS. $what"
+          exit 1
