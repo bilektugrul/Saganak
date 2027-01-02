@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -93,6 +94,9 @@ class ScreensTest {
     @Test
     fun streamReview() {
         open(streamItem(REVIEW, DownloadStatus.REVIEW), "stream-review")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Eksiklerle birleştir") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Hatalıları tekrar dene").performScrollTo().assertIsEnabled()
         compose.onNodeWithText("Eksiklerle birleştir").performScrollTo().assertIsEnabled().performClick()
         save("stream-merge")

@@ -155,7 +155,7 @@ class SampleCore(core: Core) : Core(UniffiWithHandle, core.uniffiCloneHandle()) 
             val now = status(it)
             val here = now == "DONE"
             FfiStreamSegment(
-                it, it * 6.0, 6.0, now, if (here) 2 * MB else 0, if (now == "FAILED") "HTTP 404" else null, if (here) "cdn.example.com" else null,
+                it, it * 6.0, 6.0, now, if (here) 2 * MB else 0, if (now == "FAILED") "404" else null, if (here) "cdn.example.com" else null,
             )
         }
         val here = segments.count { it.status == "DONE" }
