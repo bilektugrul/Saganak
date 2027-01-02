@@ -4,6 +4,7 @@ import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { KeyFrame, MenuKeys, Button, ButtonKind, CheckMark, KeyFocus, LinearProgress, SearchField, Segmented, StateLayer } from "components.slint";
 import { PageBar } from "command_bar.slint";
+import { PanelBody } from "detail_parts.slint";
 import { FormRow, FramedList, StatusRow } from "form.slint";
 import { TickTable } from "tick_table.slint";
 import { ImportDialogs, ImportSetting, ImportState } from "import.slint";
@@ -139,96 +140,103 @@ component What inherits Sheet {
     if ImportState.unsupported != "": Note { text: ImportState.unsupported; }
 }
 
-component Downloads inherits VerticalLayout {
+component Downloads inherits Rectangle {
     in property <bool> narrow;
-    padding: 16px;
-    spacing: 12px;
-    FormRow {
-        Segmented {
-            options: [
-                @tr("All") + " " + ImportState.filter-counts[0],
-                @tr("Unfinished") + " " + ImportState.filter-counts[1],
-                @tr("Finished") + " " + ImportState.filter-counts[2],
-                @tr("Problems") + " " + ImportState.filter-counts[3],
-            ];
-            selected: ImportState.filter;
-            picked(i) => { ImportState.pick-filter(i); }
-        }
-        Rectangle { horizontal-stretch: 1; }
-        if !root.narrow: SearchField {
-            width: 200px;
-            placeholder: @tr("Search names");
-            text <=> ImportState.query;
-            edited => { ImportState.search(); }
-        }
-    }
-    if root.narrow: SearchField {
-        placeholder: @tr("Search names");
-        text <=> ImportState.query;
-        edited => { ImportState.search(); }
-    }
-    if ImportState.missing.length > 0: FramedList {
-        places := ScrollView {
-            height: min(3, ImportState.missing.length) * 48px;
-            horizontal-scrollbar-policy: always-off;
-            content-width: self.visible-width;
-            content-height: ImportState.missing.length * 48px;
-            for m[i] in ImportState.missing: Rectangle {
-                y: i * 48px;
-                width: places.visible-width;
-                height: 48px;
-                if i > 0: Rectangle { y: 0; height: 1px; background: Theme.outline-variant.with-alpha(0.6); }
-                VerticalLayout {
-                    x: Locale.at(12px, self.width, parent.width);
-                    width: max(60px, parent.width - show.width - 36px);
-                    alignment: center;
-                    spacing: 1px;
-                    Text {
-                        text: @tr("{n} download is in a folder that wasn't found" | "{n} downloads are in a folder that wasn't found" % m.items);
-                        horizontal-alignment: Locale.start;
-                        color: Theme.on-surface;
-                        font-size: Type.body;
-                        overflow: elide;
-                    }
-                    Text { text: m.root; horizontal-alignment: Locale.start; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
+    PanelBody {
+        width: 100%;
+        height: 100%;
+        least: body.min-height;
+        body := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            FormRow {
+                Segmented {
+                    options: [
+                        @tr("All") + " " + ImportState.filter-counts[0],
+                        @tr("Unfinished") + " " + ImportState.filter-counts[1],
+                        @tr("Finished") + " " + ImportState.filter-counts[2],
+                        @tr("Problems") + " " + ImportState.filter-counts[3],
+                    ];
+                    selected: ImportState.filter;
+                    picked(i) => { ImportState.pick-filter(i); }
                 }
-                show := Button {
-                    x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
-                    width: self.preferred-width;
-                    kind: ButtonKind.outlined;
-                    text: @tr("Show folder…");
-                    accessible-label: self.text + " " + m.root;
-                    clicked => { ImportState.show-folder(i); }
+                Rectangle { horizontal-stretch: 1; }
+                if !root.narrow: SearchField {
+                    width: 200px;
+                    placeholder: @tr("Search names");
+                    text <=> ImportState.query;
+                    edited => { ImportState.search(); }
                 }
             }
-        }
-    }
-    table := TickTable {
-        vertical-stretch: 1;
-        name: @tr("Downloads");
-        rows: ImportState.rows;
-        text-title: @tr("Name");
-        second-title: @tr("Size");
-        second-width: 90px;
-        second-end: true;
-        third-title: @tr("What happens");
-        third-width: root.narrow ? 190px : 280px;
-        all: ImportState.all;
-        all-name: @tr("Select all");
-        all-note: @tr("{n} selected" | "{n} selected" % ImportState.chosen);
-        note: ImportState.busy ? @tr("Reading what is there…") : @tr("Nothing matches");
-        toggled(i, on, shift) => { ImportState.toggle-row(i, on, shift); }
-        toggled-all => { ImportState.toggle-all(); }
-        check-all => { ImportState.tick-all(); }
-        init => { self.focus-table(); }
-    }
-    FramedList {
-        TickLine {
-            first: true;
-            title: @tr("Check all files");
-            description: @tr("Torrents' files are read in full when they start, whatever the other app says is there");
-            checked: ImportState.check-all;
-            toggled(on) => { ImportState.set-check-all(on); }
+            if root.narrow: SearchField {
+                placeholder: @tr("Search names");
+                text <=> ImportState.query;
+                edited => { ImportState.search(); }
+            }
+            if ImportState.missing.length > 0: FramedList {
+                places := ScrollView {
+                    height: min(3, ImportState.missing.length) * 48px;
+                    horizontal-scrollbar-policy: always-off;
+                    content-width: self.visible-width;
+                    content-height: ImportState.missing.length * 48px;
+                    for m[i] in ImportState.missing: Rectangle {
+                        y: i * 48px;
+                        width: places.visible-width;
+                        height: 48px;
+                        if i > 0: Rectangle { y: 0; height: 1px; background: Theme.outline-variant.with-alpha(0.6); }
+                        VerticalLayout {
+                            x: Locale.at(12px, self.width, parent.width);
+                            width: max(60px, parent.width - show.width - 36px);
+                            alignment: center;
+                            spacing: 1px;
+                            Text {
+                                text: @tr("{n} download is in a folder that wasn't found" | "{n} downloads are in a folder that wasn't found" % m.items);
+                                horizontal-alignment: Locale.start;
+                                color: Theme.on-surface;
+                                font-size: Type.body;
+                                overflow: elide;
+                            }
+                            Text { text: m.root; horizontal-alignment: Locale.start; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
+                        }
+                        show := Button {
+                            x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
+                            width: self.preferred-width;
+                            kind: ButtonKind.outlined;
+                            text: @tr("Show folder…");
+                            accessible-label: self.text + " " + m.root;
+                            clicked => { ImportState.show-folder(i); }
+                        }
+                    }
+                }
+            }
+            table := TickTable {
+                vertical-stretch: 1;
+                name: @tr("Downloads");
+                rows: ImportState.rows;
+                text-title: @tr("Name");
+                second-title: @tr("Size");
+                second-width: 90px;
+                second-end: true;
+                third-title: @tr("What happens");
+                third-width: root.narrow ? 190px : 280px;
+                all: ImportState.all;
+                all-name: @tr("Select all");
+                all-note: @tr("{n} selected" | "{n} selected" % ImportState.chosen);
+                note: ImportState.busy ? @tr("Reading what is there…") : @tr("Nothing matches");
+                toggled(i, on, shift) => { ImportState.toggle-row(i, on, shift); }
+                toggled-all => { ImportState.toggle-all(); }
+                check-all => { ImportState.tick-all(); }
+                init => { self.focus-table(); }
+            }
+            FramedList {
+                TickLine {
+                    first: true;
+                    title: @tr("Check all files");
+                    description: @tr("Torrents' files are read in full when they start, whatever the other app says is there");
+                    checked: ImportState.check-all;
+                    toggled(on) => { ImportState.set-check-all(on); }
+                }
+            }
         }
     }
 }
