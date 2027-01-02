@@ -922,6 +922,7 @@
     <string name="settings_general">General</string>
     <string name="settings_regional">Regional</string>
     <string name="settings_updates">Updates</string>
+    <string name="settings_backup">Backup &amp; Import</string>
     <string name="settings_speed">Speed and Connections</string>
     <string name="settings_files">Files and Folders</string>
     <string name="settings_deleting">Deleting</string>
@@ -930,9 +931,10 @@
     <string name="settings_dns_title">DNS</string>
     <string name="settings_remote">Remote Control</string>
     <string name="settings_browser">Browser Extension</string>
-    <string name="settings_summary_general">Language, clipboard, statistics, backup</string>
+    <string name="settings_summary_general">Language, clipboard, statistics</string>
     <string name="settings_summary_regional">Speed units</string>
     <string name="settings_summary_updates">Checking at start, release channel</string>
+    <string name="settings_summary_backup">Backup file, lists of other apps</string>
     <string name="settings_summary_speed">Speed limit, metered and allowed connections</string>
     <string name="settings_summary_files">Location, subfolders, name conflicts</string>
     <string name="settings_summary_deleting">Default choice and the Deleted list</string>
@@ -1692,7 +1694,7 @@
     <string name="import_list">List</string>
     <string name="import_list_desc">An IDM list (.ef2) or links (.txt)</string>
     <string name="import_on_computer">Apps on the computer</string>
-    <string name="import_on_computer_desc">Import them in Sağanak on the computer, save a backup there and open it here in General › Backup. Unfinished downloads start over on the phone.</string>
+    <string name="import_on_computer_desc">Import them in Sağanak on the computer, save a backup there and open it here in Settings › Backup &amp; Import. Unfinished downloads start over on the phone.</string>
     <string name="import_last">Last import</string>
     <string name="import_undo">Undo</string>
     <string name="import_undo_title">Undo the last import?</string>

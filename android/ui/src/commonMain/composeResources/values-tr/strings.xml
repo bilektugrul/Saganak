@@ -911,6 +911,7 @@
     <string name="settings_general">Genel</string>
     <string name="settings_regional">Bölgesel</string>
     <string name="settings_updates">Güncellemeler</string>
+    <string name="settings_backup">Yedek ve İçeri Aktarma</string>
     <string name="settings_speed">Hız ve Bağlantılar</string>
     <string name="settings_files">Dosyalar ve Klasörler</string>
     <string name="settings_deleting">Silme</string>
@@ -919,9 +920,10 @@
     <string name="settings_dns_title">DNS</string>
     <string name="settings_remote">Uzaktan Kontrol</string>
     <string name="settings_browser">Tarayıcı Eklentisi</string>
-    <string name="settings_summary_general">Dil, pano, istatistikler, yedek</string>
+    <string name="settings_summary_general">Dil, pano, istatistikler</string>
     <string name="settings_summary_regional">Hız birimleri</string>
     <string name="settings_summary_updates">Açılışta denetleme, sürüm kanalı</string>
+    <string name="settings_summary_backup">Yedek dosyası, başka uygulamaların listeleri</string>
     <string name="settings_summary_speed">Hız sınırı, tarifeli ve izin verilen bağlantılar</string>
     <string name="settings_summary_files">Konum, alt klasörler, ad çakışmaları</string>
     <string name="settings_summary_deleting">Varsayılan seçenek ve Silinenler listesi</string>
@@ -1681,7 +1683,7 @@
     <string name="import_list">Liste</string>
     <string name="import_list_desc">IDM listesi (.ef2) ya da bağlantılar (.txt)</string>
     <string name="import_on_computer">Bilgisayardaki uygulamalar</string>
-    <string name="import_on_computer_desc">Önce bilgisayardaki Sağanak'a aktarın, orada yedek kaydedip burada Genel › Yedek'ten açın. Bitmemiş indirmeler telefonda baştan başlar.</string>
+    <string name="import_on_computer_desc">Önce bilgisayardaki Sağanak'a aktarın, orada yedek kaydedip burada Ayarlar › Yedek ve İçeri Aktarma'dan açın. Bitmemiş indirmeler telefonda baştan başlar.</string>
     <string name="import_last">Son aktarma</string>
     <string name="import_undo">Geri al</string>
     <string name="import_undo_title">Son aktarma geri alınsın mı?</string>

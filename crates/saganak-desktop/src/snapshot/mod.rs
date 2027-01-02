@@ -859,12 +859,13 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert_eq!(
         settings_tab_stops(w, window),
         [
-            11, 34, 3, 3, 6, 3, 6, 10, 5, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
+            8, 34, 3, 3, 6, 5, 6, 10, 5, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 12, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
 
     check_updates_page_keys(&st, window, &calls);
+    check_backup_page_keys(&st, window, &calls);
     st.set_category(cat::GENERAL);
     settle(window, 100);
     calls.borrow_mut().clear();
@@ -876,14 +877,10 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     assert!(!st.get_confirm_reset());
     focus_search();
     press(window, Key::Tab);
-    for _ in 0..8 {
+    for _ in 0..7 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
-    // The row that leads to the import page.
-    press(window, Key::Tab);
-    press(window, Key::Tab);
-    press(window, Key::Space);
     let mut expected = vec!["language".to_owned()];
     for k in [
         "autostart",
@@ -891,8 +888,6 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
         "prevent-sleep",
         "clipboard",
         "stats-record",
-        "export",
-        "import",
         "category 0",
     ] {
         expected.push(k.into());
@@ -915,11 +910,10 @@ fn check_settings_tab_order(w: &SettingsWindow, window: &MinimalSoftwareWindow) 
     }
     press(window, Key::Space);
     press(window, Key::Backtab);
-    press(window, Key::Backtab);
     press(window, Key::Space);
     assert_eq!(
         *calls.borrow(),
-        ["category 0", "import"],
+        ["category 0", "stats-record"],
         "Shift+Tab from the first category goes back into the page"
     );
     save(window, "settings-focus.png", 1132, 760);
@@ -951,6 +945,28 @@ fn check_updates_page_keys(
             "category 0"
         ],
         "every setting of the updates, then the first category"
+    );
+}
+
+fn check_backup_page_keys(
+    st: &SettingsState<'_>,
+    window: &MinimalSoftwareWindow,
+    calls: &std::cell::RefCell<Vec<String>>,
+) {
+    use slint::platform::Key;
+    st.set_category(cat::IMPORT);
+    settle(window, 100);
+    calls.borrow_mut().clear();
+    st.set_search_focus(st.get_search_focus() + 1);
+    settle(window, 50);
+    for _ in 0..2 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+    }
+    assert_eq!(
+        *calls.borrow(),
+        ["export", "import"],
+        "the backup comes before other apps"
     );
 }
 
@@ -3671,6 +3687,7 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
         (cat::GENERAL, "settings.png"),
         (cat::APPEARANCE, "settings-appearance.png"),
         (cat::UPDATES, "settings-updates.png"),
+        (cat::IMPORT, "settings-backup.png"),
         (cat::DOWNLOADS, "settings-downloads.png"),
         (cat::QUEUES, "settings-queues.png"),
         (cat::SPEED, "settings-speed.png"),

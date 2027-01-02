@@ -4849,26 +4849,6 @@ msgid "Records how much was downloaded, from which sites, and the names of finis
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Backup"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Coming from another app?"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Bring over your downloads, torrents and settings"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
 msgid "Theme"
 msgstr ""
@@ -4971,6 +4951,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Updates"
 msgid "Release channel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Backup"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5986,16 +5976,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
 msgid "Open-source libraries"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Export backup…"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Import backup…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -7340,6 +7320,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Import"
+msgid "Export backup…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Import backup…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
 msgid "Looking for other apps…"
 msgstr ""
 
@@ -7465,7 +7455,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
-msgid "Import"
+msgid "Backup & Import"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -17515,6 +17505,11 @@ msgid "Updates"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_backup"
+msgid "Backup & Import"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_speed"
 msgid "Speed and Connections"
 msgstr ""
@@ -17556,7 +17551,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_general"
-msgid "Language, clipboard, statistics, backup"
+msgid "Language, clipboard, statistics"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -17567,6 +17562,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_updates"
 msgid "Checking at start, release channel"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_summary_backup"
+msgid "Backup file, lists of other apps"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -21058,7 +21058,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:import_on_computer_desc"
-msgid "Import them in Sağanak on the computer, save a backup there and open it here in General › Backup. Unfinished downloads start over on the phone."
+msgid "Import them in Sağanak on the computer, save a backup there and open it here in Settings › Backup & Import. Unfinished downloads start over on the phone."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

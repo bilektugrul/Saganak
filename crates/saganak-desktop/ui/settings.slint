@@ -780,8 +780,6 @@ export global SettingsIndex {
         { category: Cat.general, anchor: "general-prevent-sleep", reveal: "", title: @tr("General" => "Keep the computer awake while downloading"), description: @tr("General" => "The computer doesn't go to sleep on its own while downloads are running; the screen can still turn off"), keywords: "sleep uyku awake uyanık power güç standby bekleme" },
         { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
         { category: Cat.general, anchor: "general-keep-statistics", reveal: "", title: @tr("General" => "Keep statistics"), description: @tr("General" => "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."), keywords: "statistics record privacy history istatistik kayıt gizlilik geçmiş" },
-        { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
-        { category: Cat.general, anchor: "general-import", reveal: "", title: @tr("General" => "Coming from another app?"), description: @tr("General" => "Bring over your downloads, torrents and settings"), keywords: "import içe aktar içeri aktar taşı geçiş migrate" },
         { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
         { category: Cat.appearance, anchor: "appearance-interface-size", reveal: "", title: @tr("Appearance" => "Interface size"), description: @tr("Appearance" => "Makes every window larger or smaller than the display's own scale"), keywords: "scale size zoom boyut ölçek büyüt" },
@@ -795,6 +793,7 @@ export global SettingsIndex {
         { category: Cat.notifications, anchor: "notifications-notification-per-download", reveal: "", title: @tr("Notifications" => "Notification per download"), description: @tr("Notifications" => "Show a notification when each download finishes or fails"), keywords: "notification bildirim" },
         { category: Cat.updates, anchor: "updates-check-at-start", reveal: "", title: @tr("Updates" => "Check for updates at start"), description: @tr("Updates" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
         { category: Cat.updates, anchor: "updates-release-channel", reveal: "", title: @tr("Updates" => "Release channel"), description: "", keywords: "release channel update latest build beta kanal sürüm derleme güncelleme" },
+        { category: Cat.import, anchor: "import-backup", reveal: "", title: @tr("Import" => "Backup"), description: @tr("Import" => "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
         { category: Cat.import, anchor: "import-apps", reveal: "", title: @tr("Import" => "Apps on this computer"), description: @tr("Import" => "Brings over downloads, torrents and settings. The other app's data is only read."), keywords: "import içe aktar içeri aktar taşı geçiş qbittorrent idm mdm flud transmission utorrent ef2" },
         { category: Cat.import, anchor: "import-by-hand", reveal: "", title: @tr("Import" => "Somewhere else"), description: @tr("Import" => "A portable copy, another profile, or a file you exported"), keywords: "import içe aktar içeri aktar taşı geçiş qbittorrent idm mdm flud transmission utorrent ef2" },
         { category: Cat.import, anchor: "import-last", reveal: "", title: @tr("Import" => "Last import"), description: @tr("Import" => "Takes out what it added, as long as it hasn't started here"), keywords: "import içe aktar içeri aktar taşı geçiş qbittorrent idm mdm flud transmission utorrent ef2" },
@@ -1016,38 +1015,6 @@ component General inherits VerticalLayout {
             description: @tr("Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.");
             checked: SettingsState.stats-record;
             toggled(v) => { SettingsState.set-bool("stats-record", v); }
-        }
-    }
-    Group {
-        anchor: "general-backup";
-        title: @tr("Backup");
-        description: @tr("Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
-        PlainRow {
-            HorizontalLayout {
-                alignment: start;
-                spacing: 8px;
-                Button { kind: ButtonKind.outlined; text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
-                Button { kind: ButtonKind.outlined; text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
-            }
-        }
-        if SettingsState.backup-message != "": PlainRow {
-            Text {
-                text: SettingsState.backup-message;
-                color: Theme.on-surface-variant;
-                font-size: Type.body;
-                wrap: word-wrap;
-            }
-        }
-        LinkRow {
-            anchor: "general-import";
-            icon: Icons.input;
-            title: @tr("Coming from another app?");
-            description: @tr("Bring over your downloads, torrents and settings");
-            outward: false;
-            clicked => {
-                SettingsState.category = Cat.import;
-                SettingsState.category-opened(Cat.import);
-            }
         }
     }
 }
@@ -3271,6 +3238,27 @@ component Updates inherits VerticalLayout {
 component Import inherits VerticalLayout {
     spacing: 16px;
     Group {
+        anchor: "import-backup";
+        title: @tr("Backup");
+        description: @tr("Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
+        PlainRow {
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button { kind: ButtonKind.outlined; text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
+                Button { kind: ButtonKind.outlined; text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
+            }
+        }
+        if SettingsState.backup-message != "": PlainRow {
+            Text {
+                text: SettingsState.backup-message;
+                color: Theme.on-surface-variant;
+                font-size: Type.body;
+                wrap: word-wrap;
+            }
+        }
+    }
+    Group {
         anchor: "import-apps";
         title: @tr("Apps on this computer");
         description: @tr("Brings over downloads, torrents and settings. The other app's data is only read.");
@@ -3562,7 +3550,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.regional) { return @tr("Regional"); }
         if (i == Cat.notifications) { return @tr("Notifications"); }
         if (i == Cat.updates) { return @tr("Updates"); }
-        if (i == Cat.import) { return @tr("Import"); }
+        if (i == Cat.import) { return @tr("Backup & Import"); }
         if (i == Cat.downloads) { return @tr("Downloads"); }
         if (i == Cat.queues) { return @tr("Queues"); }
         if (i == Cat.speed) { return @tr("Speed and Connections"); }

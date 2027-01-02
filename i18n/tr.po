@@ -4886,26 +4886,6 @@ msgid "Records how much was downloaded, from which sites, and the names of finis
 msgstr "Ne kadar, hangi sitelerden indirildiğini ve biten dosyaların adlarını kaydeder. Kayıtlar bu cihazda kalır."
 
 #: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Backup"
-msgstr "Yedek"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
-msgstr "Ayarları, indirme listesini ve istatistikleri bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Coming from another app?"
-msgstr "Başka bir uygulamadan mı geliyorsunuz?"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Bring over your downloads, torrents and settings"
-msgstr "İndirmelerinizi, torrentlerinizi ve ayarlarınızı alın"
-
-#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Appearance"
 msgid "Theme"
 msgstr "Tema"
@@ -5009,6 +4989,16 @@ msgstr "GitHub'da daha yeni bir Sağanak arar"
 msgctxt "desktop:Updates"
 msgid "Release channel"
 msgstr "Sürüm kanalı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Backup"
+msgstr "Yedek"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
+msgstr "Ayarları, indirme listesini ve istatistikleri bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar."
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Import"
@@ -6024,16 +6014,6 @@ msgstr "GitHub'da kayıt açın"
 msgctxt "desktop:About"
 msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Export backup…"
-msgstr "Yedeği dışa aktar…"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "Import backup…"
-msgstr "Yedeği içe aktar…"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Color"
@@ -7382,6 +7362,16 @@ msgstr "Şimdi denetle"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Import"
+msgid "Export backup…"
+msgstr "Yedeği dışa aktar…"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
+msgid "Import backup…"
+msgstr "Yedeği içe aktar…"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Import"
 msgid "Looking for other apps…"
 msgstr "Öteki uygulamalar aranıyor…"
 
@@ -7507,8 +7497,8 @@ msgstr "Güncellemeler"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
-msgid "Import"
-msgstr "İçeri Aktarma"
+msgid "Backup & Import"
+msgstr "Yedek ve İçeri Aktarma"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsPane"
@@ -17601,6 +17591,11 @@ msgid "Updates"
 msgstr "Güncellemeler"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_backup"
+msgid "Backup & Import"
+msgstr "Yedek ve İçeri Aktarma"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_speed"
 msgid "Speed and Connections"
 msgstr "Hız ve Bağlantılar"
@@ -17642,8 +17637,8 @@ msgstr "Tarayıcı Eklentisi"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_general"
-msgid "Language, clipboard, statistics, backup"
-msgstr "Dil, pano, istatistikler, yedek"
+msgid "Language, clipboard, statistics"
+msgstr "Dil, pano, istatistikler"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_regional"
@@ -17654,6 +17649,11 @@ msgstr "Hız birimleri"
 msgctxt "android:settings_summary_updates"
 msgid "Checking at start, release channel"
 msgstr "Açılışta denetleme, sürüm kanalı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_summary_backup"
+msgid "Backup file, lists of other apps"
+msgstr "Yedek dosyası, başka uygulamaların listeleri"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_summary_speed"
@@ -21166,8 +21166,8 @@ msgstr "Bilgisayardaki uygulamalar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:import_on_computer_desc"
-msgid "Import them in Sağanak on the computer, save a backup there and open it here in General › Backup. Unfinished downloads start over on the phone."
-msgstr "Önce bilgisayardaki Sağanak'a aktarın, orada yedek kaydedip burada Genel › Yedek'ten açın. Bitmemiş indirmeler telefonda baştan başlar."
+msgid "Import them in Sağanak on the computer, save a backup there and open it here in Settings › Backup & Import. Unfinished downloads start over on the phone."
+msgstr "Önce bilgisayardaki Sağanak'a aktarın, orada yedek kaydedip burada Ayarlar › Yedek ve İçeri Aktarma'dan açın. Bitmemiş indirmeler telefonda baştan başlar."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:import_last"
@@ -22540,6 +22540,14 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Coming from another app?"
+#~ msgstr "Başka bir uygulamadan mı geliyorsunuz?"
+
+#~ msgctxt "desktop:General"
+#~ msgid "Bring over your downloads, torrents and settings"
+#~ msgstr "İndirmelerinizi, torrentlerinizi ve ayarlarınızı alın"
 
 #~ msgctxt "desktop:Progress"
 #~ msgid "{} of {}"

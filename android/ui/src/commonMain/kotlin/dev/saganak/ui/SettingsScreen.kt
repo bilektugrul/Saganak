@@ -80,6 +80,7 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.HorizontalDivider
@@ -195,6 +196,7 @@ enum class SettingsCategory(val section: SettingsSection) {
     NOTIFICATIONS(SettingsSection.APP),
     PERMISSIONS(SettingsSection.APP),
     UPDATES(SettingsSection.APP),
+    BACKUP(SettingsSection.APP),
     DOWNLOADS(SettingsSection.DOWNLOADING),
     QUEUES(SettingsSection.DOWNLOADING),
     SPEED(SettingsSection.DOWNLOADING),
@@ -296,7 +298,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 receiveLinks = d.receiveLinks, acceptRequests = d.acceptRequests, acceptFiles = d.acceptFiles,
                 localSendLimit = d.localSendLimit, localReceiveLimit = d.localReceiveLimit, localOverHotspot = d.localOverHotspot,
             )
-            LOGS, QUEUES, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
+            LOGS, QUEUES, SITE_RULES, SERVERS, PERMISSIONS, BACKUP, BROWSER, ABOUT -> null
         }
     }
 
@@ -321,6 +323,7 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
     SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
     SettingsCategory.UPDATES -> Res.string.settings_updates
+    SettingsCategory.BACKUP -> Res.string.settings_backup
     SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
     SettingsCategory.QUEUES -> Res.string.settings_queues
     SettingsCategory.SPEED -> Res.string.settings_speed
@@ -349,6 +352,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
     SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
     SettingsCategory.UPDATES -> Res.string.settings_summary_updates
+    SettingsCategory.BACKUP -> Res.string.settings_summary_backup
     SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
     SettingsCategory.QUEUES -> Res.string.settings_summary_queues
     SettingsCategory.SPEED -> Res.string.settings_summary_speed
@@ -377,6 +381,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.Notifications
     SettingsCategory.PERMISSIONS -> Icons.Outlined.Shield
     SettingsCategory.UPDATES -> Icons.Outlined.Update
+    SettingsCategory.BACKUP -> Icons.Outlined.SettingsBackupRestore
     SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
     SettingsCategory.QUEUES -> Icons.Outlined.FormatListNumbered
     SettingsCategory.SPEED -> Icons.Outlined.Speed
@@ -636,7 +641,7 @@ fun SettingsCategoryScreen(
         ) {
             when (category) {
                 SettingsCategory.LOGS -> Unit
-                SettingsCategory.GENERAL -> GeneralSection(vm, s, onImport)
+                SettingsCategory.GENERAL -> GeneralSection(vm, s)
                 SettingsCategory.APPEARANCE -> {
                     AppearanceSection(s, vm::updateSettings)
                     ColorsSection(s, vm::updateSettings)
@@ -645,6 +650,10 @@ fun SettingsCategoryScreen(
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
                 SettingsCategory.UPDATES -> UpdatesSection(vm, s)
+                SettingsCategory.BACKUP -> {
+                    BackupRows(vm)
+                    NavRow(stringResource(Res.string.import_title), stringResource(Res.string.import_desc), onClick = onImport)
+                }
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
                 SettingsCategory.QUEUES -> QueuesSection(vm, s) { onOpen(SettingsCategory.DOWNLOADS) }
                 SettingsCategory.SPEED -> SpeedSection(vm, s, vm::updateSettings)
@@ -822,7 +831,7 @@ private fun UpdatesSection(vm: MainViewModel, s: Settings) {
 }
 
 @Composable
-private fun GeneralSection(vm: MainViewModel, s: Settings, onImport: () -> Unit) {
+private fun GeneralSection(vm: MainViewModel, s: Settings) {
     LanguagePicker()
     ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         vm.updateSettings { it.copy(clipboardDetection = v) }
@@ -840,8 +849,6 @@ private fun GeneralSection(vm: MainViewModel, s: Settings, onImport: () -> Unit)
             dismissButton = { TextButton(onClick = { confirmStats = false }) { Text(stringResource(Res.string.settings_stats_record_keep)) } },
         )
     }
-    BackupRows(vm)
-    NavRow(stringResource(Res.string.import_title), stringResource(Res.string.import_desc), onClick = onImport)
 }
 
 @Composable
