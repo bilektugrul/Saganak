@@ -158,6 +158,9 @@ fn sizes(c: &EngineConfig, pack: &mut Pack) {
     let by_device = |desktop: i32, android: i32| if c.android { android } else { desktop };
     pack.int("connections_limit", by_device(500, 200) + half_open_room(c.android));
     pack.int("peer_connect_timeout", if c.proxy.is_some() { 15 } else { 4 });
+    // Most addresses of a swarm don't answer over µTP, and TCP has its turn only after that.
+    pack.int("utp_connect_timeout", by_device(1000, 1500));
+    pack.int("utp_syn_resends", 1);
     pack.int("connection_speed", by_device(30, 15));
     pack.int("torrent_connect_boost", by_device(60, 30));
     pack.int("choking_algorithm", 0);
