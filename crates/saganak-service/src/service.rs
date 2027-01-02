@@ -257,7 +257,10 @@ impl DownloadService {
     /// Loads the downloads and starts what was queued. Must be called inside a Tokio runtime.
     pub fn start(config: ServiceConfig) -> Result<Self, StartError> {
         crate::pages::clear_old_cookies(&config.platform.cache_dir());
-        let settings = config.db.values().settings()?;
+        #[allow(unused_mut, reason = "only torrents have defaults to renew")]
+        let mut settings = config.db.values().settings()?;
+        #[cfg(feature = "torrent")]
+        crate::torrent::defaults::renew_once(&config.db, &mut settings)?;
         let log = Logger::start(Arc::clone(&config.db), settings.verbose_log);
         let (events, _) = broadcast::channel(1024);
         let repo = Repo::load(Arc::clone(&config.db), events.clone(), log.clone())?;

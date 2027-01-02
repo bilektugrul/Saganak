@@ -7,6 +7,7 @@ mod asks;
 mod checks;
 mod coalesce;
 mod countries;
+pub(crate) mod defaults;
 mod disk;
 mod finished;
 mod gate;
