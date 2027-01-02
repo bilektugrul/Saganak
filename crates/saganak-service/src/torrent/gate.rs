@@ -26,17 +26,17 @@ const NOWHERE: &str = "socks5h://127.0.0.1:1";
 
 /// What the system says about its network devices.
 pub struct Devices<'a> {
-    /// Connections can be held to a device; only on Linux.
+    /// Connections can be held to a device; not on Android, where the system decides.
     pub can_bind: bool,
-    pub index_when_up: &'a dyn Fn(&str) -> Option<u32>,
+    pub named: &'a dyn Fn(&str) -> Option<iface::Device>,
     pub with_address: &'a dyn Fn(IpAddr) -> Option<String>,
 }
 
 impl Devices<'static> {
     pub fn of_this_system() -> Self {
         Self {
-            can_bind: cfg!(target_os = "linux"),
-            index_when_up: &iface::index_when_up,
+            can_bind: !cfg!(target_os = "android"),
+            named: &iface::named,
             with_address: &iface::device_for_address,
         }
     }
@@ -48,7 +48,12 @@ impl Devices<'static> {
 /// # Errors
 /// They have to be held to one and can't be.
 pub fn bound_device(s: &Settings, devices: &Devices<'_>) -> Result<Option<BoundDevice>, WaitReason> {
-    let named = |name: String| (devices.index_when_up)(&name).map(|index| BoundDevice { name, index });
+    let named = |name: &str| {
+        (devices.named)(name).map(|d| BoundDevice {
+            name: d.id,
+            index: d.index,
+        })
+    };
     if let Some(name) = s
         .torrent_bind_adapter
         .as_deref()
@@ -58,7 +63,7 @@ pub fn bound_device(s: &Settings, devices: &Devices<'_>) -> Result<Option<BoundD
         if !devices.can_bind {
             return Err(WaitReason::BindUnsupported);
         }
-        return named(name.to_owned()).map(Some).ok_or(WaitReason::AdapterGone);
+        return named(name).map(Some).ok_or(WaitReason::AdapterGone);
     }
     let address = s.bind_address.trim();
     if address.is_empty() {
@@ -69,7 +74,7 @@ pub fn bound_device(s: &Settings, devices: &Devices<'_>) -> Result<Option<BoundD
         .ok()
         .filter(|_| devices.can_bind)
         .and_then(devices.with_address);
-    match holder.and_then(named) {
+    match holder.as_deref().and_then(named) {
         Some(device) => Ok(Some(device)),
         None if s.torrent_allow_direct => Ok(None),
         None => Err(WaitReason::BindUnsupported),
@@ -388,13 +393,22 @@ mod tests {
     fn the_gate_holds_torrents_behind_an_adapter_or_proxy() {
         let closed = Devices {
             can_bind: false,
-            index_when_up: &|_| None,
+            named: &|_| None,
             with_address: &|_| None,
         };
         let open = Devices {
             can_bind: true,
-            index_when_up: &|name| (name == "tun0").then_some(4),
-            with_address: &|ip| (ip.to_string() == "10.8.0.2").then(|| "tun0".to_owned()),
+            named: &|name| {
+                (name == "WireGuard").then(|| iface::Device {
+                    id: "{4B5C}".into(),
+                    name: name.to_owned(),
+                    index: 4,
+                    up: true,
+                    loopback: false,
+                    addresses: Vec::new(),
+                })
+            },
+            with_address: &|ip| (ip.to_string() == "10.8.0.2").then(|| "WireGuard".to_owned()),
         };
         let s = Settings::default();
         assert_eq!(privacy_gate(&s, ProxyKind::None, &closed), Ok(GateNote::Clear));
@@ -417,7 +431,7 @@ mod tests {
         );
         assert_eq!(privacy_gate(&bound, ProxyKind::None, &open), Ok(GateNote::Clear));
         let tunnel = BoundDevice {
-            name: "tun0".into(),
+            name: "{4B5C}".into(),
             index: 4,
         };
         assert_eq!(bound_device(&bound, &open), Ok(Some(tunnel.clone())));
@@ -427,10 +441,10 @@ mod tests {
                 torrent_allow_direct: direct,
                 ..Settings::default()
             };
-            assert_eq!(bound_device(&chosen("tun0"), &open), Ok(Some(tunnel.clone())));
+            assert_eq!(bound_device(&chosen("WireGuard"), &open), Ok(Some(tunnel.clone())));
             assert_eq!(bound_device(&chosen("wg0"), &open), Err(WaitReason::AdapterGone));
             assert_eq!(
-                bound_device(&chosen("tun0"), &closed),
+                bound_device(&chosen("WireGuard"), &closed),
                 Err(WaitReason::BindUnsupported),
                 "allowing direct connections doesn't leave an adapter chosen for torrents"
             );

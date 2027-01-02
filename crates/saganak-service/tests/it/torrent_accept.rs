@@ -398,20 +398,13 @@ async fn torrents_stay_on_the_adapter_chosen_for_them() {
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let id = app.run(&swarm).await;
     let held = app.wait_for(id, "held", |d| d.status == Status::WaitingNetwork).await;
-    let linux = cfg!(target_os = "linux");
-    let why = if linux {
-        WaitReason::AdapterGone
-    } else {
-        WaitReason::BindUnsupported
-    };
-    assert_eq!(held.torrent.unwrap().wait, Some(why));
+    assert_eq!(held.torrent.unwrap().wait, Some(WaitReason::AdapterGone));
     assert!(app.service.torrent_status().is_none(), "no engine without its adapter");
-    if linux {
-        app.service
-            .update_settings(|s| s.torrent_bind_adapter = Some("lo".into()));
-        app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
-        assert!(!swarm.tracker.announces().is_empty(), "trackers are reached too");
-    }
+    let loopback = saganak_net::iface::device_for_address([127, 0, 0, 1].into());
+    assert!(loopback.is_some());
+    app.service.update_settings(|s| s.torrent_bind_adapter = loopback);
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    assert!(!swarm.tracker.announces().is_empty(), "trackers are reached too");
     app.service.shutdown().await;
     swarm.stop();
 }

@@ -6498,11 +6498,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
-msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Connection"
 msgid "Other peers can connect to you, which finds more of them"
 msgstr ""
 

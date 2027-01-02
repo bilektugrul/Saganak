@@ -1084,7 +1084,6 @@ fn render_settings(w: &SettingsWindow, window: &MinimalSoftwareWindow) {
     st.set_torrent_adapters(adapters.as_slice().into());
     st.set_torrent_network(crate::TorrentNetwork {
         adapter: 2,
-        adapter_works: false,
         knows_public: true,
         ..plain
     });

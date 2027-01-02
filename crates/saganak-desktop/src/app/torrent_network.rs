@@ -37,7 +37,6 @@ fn network(s: &Settings) -> TorrentNetwork {
     let ip = s.torrent_announce_ip.trim();
     TorrentNetwork {
         adapter: 0,
-        adapter_works: cfg!(target_os = "linux"),
         knows_public: cfg!(windows),
         frees_cache: cfg!(target_os = "linux"),
         natpmp: s.torrent_natpmp,

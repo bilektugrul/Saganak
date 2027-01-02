@@ -6538,11 +6538,6 @@ msgstr "Bağdaştırıcı yokken torrentler bekler. İzleyicilerin adları yine 
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
-msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."
-msgstr "Bu sistem torrentleri henüz bir bağdaştırıcıya bağlı tutamıyor; bu yüzden bir bağdaştırıcı seçiliyken torrentler başlamaz."
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Connection"
 msgid "Other peers can connect to you, which finds more of them"
 msgstr "Diğer eşler size bağlanabilir, bu da daha fazla eş bulur"
 
@@ -22540,6 +22535,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Connection"
+#~ msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."
+#~ msgstr "Bu sistem torrentleri henüz bir bağdaştırıcıya bağlı tutamıyor; bu yüzden bir bağdaştırıcı seçiliyken torrentler başlamaz."
 
 #~ msgctxt "desktop:General"
 #~ msgid "Coming from another app?"

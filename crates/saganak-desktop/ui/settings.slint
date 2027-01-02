@@ -70,7 +70,6 @@ export struct TorrentMore {
 /// Torrent settings about the router, lists, trackers and limits.
 export struct TorrentNetwork {
     adapter: int,
-    adapter-works: bool,
     /// The system tells whether a network is a public one.
     knows-public: bool,
     frees-cache: bool,
@@ -1934,9 +1933,8 @@ component Connection inherits VerticalLayout {
         }
         if SettingsState.torrent-network.adapter > 0: PlainRow {
             Text {
-                text: SettingsState.torrent-network.adapter-works ? @tr("Torrents wait while it is gone. The names of trackers may still be looked up outside it.")
-                    : @tr("This system can't hold torrents to an adapter yet, so they don't start while one is chosen.");
-                color: SettingsState.torrent-network.adapter-works ? Theme.on-surface-variant : Theme.error;
+                text: @tr("Torrents wait while it is gone. The names of trackers may still be looked up outside it.");
+                color: Theme.on-surface-variant;
                 font-size: Type.small;
                 wrap: word-wrap;
             }
