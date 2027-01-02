@@ -27,6 +27,12 @@ zstd.workspace = true
 wreq = { workspace = true, optional = true }
 wreq-util = { workspace = true, optional = true }
 
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 [features]
 default = ["browser-tls"]
 browser-tls = ["dep:wreq", "dep:wreq-util"]

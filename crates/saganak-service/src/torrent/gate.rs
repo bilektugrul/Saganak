@@ -62,7 +62,12 @@ pub fn bound_device(s: &Settings, devices: &Devices<'_>) -> Result<Option<BoundD
     if address.is_empty() {
         return Ok(None);
     }
-    match address.parse().ok().and_then(devices.with_address).and_then(named) {
+    let holder = address
+        .parse()
+        .ok()
+        .filter(|_| devices.can_bind)
+        .and_then(devices.with_address);
+    match holder.and_then(named) {
         Some(device) => Ok(Some(device)),
         None if s.torrent_allow_direct => Ok(None),
         None => Err(WaitReason::BindUnsupported),
