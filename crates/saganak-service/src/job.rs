@@ -27,7 +27,7 @@ use crate::events::{ConnectionStats, LiveStats, MergeStage, SourceStats, ThreadS
 use crate::hosts::host_of;
 use crate::network_rules::{Hold, column_key, kind_of};
 use crate::run::{AbortOnDrop, Active, EndMirrorChecks, MergeTracker, Run, StreamTracks};
-use crate::service::{Inner, stream_choice};
+use crate::service::{Inner, reset, stream_choice};
 
 /// The slice asked per request from a server that serves the file only in bounded ranges.
 const BOUNDED_CHUNK: u64 = 8 << 20;
@@ -397,6 +397,9 @@ impl Inner {
         if d.from_device() {
             return self.run_device_file(run, d).await;
         }
+        if d.adopt.is_some() {
+            d = self.take_over_part(d)?;
+        }
         if !d.probed && d.page.is_none() {
             d = self.probe_download(d).await?;
         }
@@ -420,6 +423,64 @@ impl Inner {
             Some(stream) => self.run_stream(run, d, stream, sink).await,
             None => self.run_file(run, d, sink).await,
         }
+    }
+
+    /// Makes another app's partial file this download's own when it first starts. Its new name is noted before it gets
+    /// that name, so a start that was cut short goes on with the next one.
+    fn take_over_part(&self, d: Download) -> Result<Download, DownloadError> {
+        let Some((app, part)) = d.adopt.as_ref().and_then(|a| Some((a.app, a.part.clone()?))) else {
+            return Ok(self.repo.update(d.id, |d| d.adopt = None).unwrap_or(d));
+        };
+        if self.platform.running(app.programs()) {
+            return Err(DownloadError::Storage(
+                self.log.text("import_close_first", &[&app.label()]),
+            ));
+        }
+        let here = self.storage.exists(&d.storage, &part.from);
+        let to = match part.to {
+            Some(to) => to,
+            None if here => self.name_part(&d)?,
+            None => String::new(),
+        };
+        if here {
+            self.storage
+                .take_part(&d.storage, &part.from, &to)
+                .map_err(|e| storage_error(&e))?;
+        }
+        let needed = segments::decode_all(&part.segments)
+            .iter()
+            .filter(|s| s.position > s.start)
+            .map(|s| s.position)
+            .max()
+            .unwrap_or(0);
+        let length = self.storage.local_path(&to).and_then(|p| std::fs::metadata(p).ok());
+        let whole = length.is_some_and(|m| m.len() >= needed);
+        Ok(self
+            .repo
+            .update(d.id, |d| {
+                if !whole {
+                    reset(d);
+                }
+                d.part_ref = Some(to.clone()).filter(|to| !to.is_empty());
+                d.progress_state = Some(part.segments.clone()).filter(|_| whole);
+                d.adopt = None;
+            })
+            .unwrap_or(d))
+    }
+
+    /// Makes an empty partial file for the other app's one and notes its name.
+    fn name_part(&self, d: &Download) -> Result<String, DownloadError> {
+        let prepared = self
+            .storage
+            .prepare(&d.storage, &d.file_name, self.conflict_policy(d))
+            .map_err(|e| storage_error(&e))?;
+        self.repo.update(d.id, |d| {
+            d.file_name.clone_from(&prepared.name);
+            if let Some(part) = d.adopt.as_mut().and_then(|a| a.part.as_mut()) {
+                part.to = Some(prepared.file_ref.clone());
+            }
+        });
+        Ok(prepared.file_ref)
     }
 
     /// Fetches a file from the paired device that offered it; everything about it is known already.

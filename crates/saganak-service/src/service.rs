@@ -1751,7 +1751,6 @@ impl DownloadService {
     }
 }
 
-/// Forgets a download's progress and files so it can start again.
 /// What a record keeps in Deleted: what it was and where it came from, but no progress, schedule or credentials.
 fn discard(d: &mut Download, at: i64, files_kept: bool) {
     d.deleted_at = Some(at);
@@ -1773,7 +1772,8 @@ fn discard(d: &mut Download, at: i64, files_kept: bool) {
     d.options.headers.clear();
 }
 
-fn reset(d: &mut Download) {
+/// Forgets a download's progress and files so it can start again.
+pub(crate) fn reset(d: &mut Download) {
     d.downloaded_bytes = 0;
     d.progress_state = None;
     d.part_ref = None;

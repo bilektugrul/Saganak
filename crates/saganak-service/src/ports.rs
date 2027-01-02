@@ -42,6 +42,11 @@ pub trait Storage: Send + Sync {
         fs::File::open(place)
     }
 
+    /// Puts another app's partial file in the place of `part`, an empty one [`Self::prepare`] just made.
+    fn take_part(&self, _target: &StorageTarget, _from: &str, _part: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
     /// Moves the partial file to its final name.
     fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared>;
 
@@ -186,6 +191,10 @@ impl Storage for PathStorage {
 
     fn open_input(&self, _target: &StorageTarget, file_ref: &str) -> io::Result<Box<dyn Read + Send>> {
         Ok(Box::new(fs::File::open(file_ref)?))
+    }
+
+    fn take_part(&self, _target: &StorageTarget, from: &str, part: &str) -> io::Result<()> {
+        fs::rename(from, part)
     }
 
     fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared> {

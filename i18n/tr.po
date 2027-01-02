@@ -11374,6 +11374,11 @@ msgid "The disk refused: { $a1 }"
 msgstr "Disk izin vermedi: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_close_first"
+msgid "Close { $a1 } first"
+msgstr "Önce { $a1 } uygulamasını kapatın"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_name_taken"
 msgid "A file named { $a1 } is already there"
 msgstr "Orada { $a1 } adlı bir dosya zaten var"

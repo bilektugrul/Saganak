@@ -11319,6 +11319,11 @@ msgid "The disk refused: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_close_first"
+msgid "Close { $a1 } first"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_name_taken"
 msgid "A file named { $a1 } is already there"
 msgstr ""
