@@ -3,6 +3,8 @@ name: libtorrent trial
 # Measures today's torrent engine against libtorrent in a swarm of this machine's own, and links the bridge to
 # libtorrent for every target; goes away with the old engine.
 on:
+  push:
+    branches: [lt-compile]
   workflow_dispatch:
     inputs:
       scenarios:
@@ -18,77 +20,6 @@ permissions:
   contents: read
 
 jobs:
-  swarm:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { scenarios: A G, os: ubuntu-22.04 }
-          - { scenarios: B, os: ubuntu-22.04 }
-          - { scenarios: C, os: ubuntu-22.04 }
-          - { scenarios: D, os: ubuntu-22.04 }
-          - { scenarios: H, os: ubuntu-22.04 }
-          - { scenarios: E, os: ubuntu-22.04-arm }
-          - { scenarios: Q, os: ubuntu-22.04 }
-          - { scenarios: U, os: ubuntu-22.04 }
-          - { scenarios: V, os: ubuntu-22.04 }
-          - { scenarios: W, os: ubuntu-22.04 }
-          - { scenarios: X, os: ubuntu-22.04 }
-    name: swarm ${{ matrix.scenarios }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    steps:
-      - name: Choose the scenarios
-        id: choose
-        env:
-          ASKED: ${{ inputs.scenarios }}
-          HERE: ${{ matrix.scenarios }}
-        run: |
-          chosen=
-          for letter in $HERE; do
-            [ -z "$ASKED" ] || [[ " $ASKED " == *" $letter "* ]] || continue
-            chosen="$chosen $letter"
-          done
-          echo "run=${chosen# }" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: steps.choose.outputs.run != ''
-      - name: Install build tools
-        if: steps.choose.outputs.run != ''
-        timeout-minutes: 10
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build iproute2 iptables
-          sudo modprobe sch_netem || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
-          sudo modprobe -a sch_netem sch_htb cls_u32 veth
-      - name: Fetch libtorrent
-        if: steps.choose.outputs.run != ''
-        run: python3 scripts/libtorrent.py fetch "$(uname -m)-unknown-linux-gnu"
-      - name: Build the programs
-        if: steps.choose.outputs.run != ''
-        run: |
-          rustup toolchain install
-          cp Cargo.lock trial/Cargo.lock
-          cargo build --release --manifest-path trial/Cargo.toml
-          cmake -G Ninja -S trial/lt -B trial/lt/build -DCMAKE_BUILD_TYPE=Release \
-            -DLIBTORRENT="$(echo "$PWD"/target/libtorrent/libtorrent-*/"$(uname -m)"-unknown-linux-gnu)"
-          cmake --build trial/lt/build
-      - name: Measure
-        if: steps.choose.outputs.run != ''
-        env:
-          RUN: ${{ steps.choose.outputs.run }}
-        run: |
-          python3 trial/scenarios.py "$RUNNER_TEMP/plans" $RUN
-          sudo bash trial/run.sh "$RUNNER_TEMP/plans" results trial/target/release/trial trial/lt/build/lt
-      - name: Sum up
-        if: always() && steps.choose.outputs.run != ''
-        run: python3 trial/sum.py results | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.choose.outputs.run != ''
-        with:
-          name: trial ${{ matrix.scenarios }}
-          path: results
-          retention-days: 30
-
   links:
     if: github.event_name != 'workflow_dispatch' || inputs.links
     strategy:
