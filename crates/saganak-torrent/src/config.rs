@@ -6,9 +6,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::PeerProtocol;
+use saganak_domain::torrent::{Encryption, PeerProtocol};
 
 use crate::blocklist::Ranges;
+use crate::meta::ReadLimits;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
@@ -18,6 +19,7 @@ pub struct EngineConfig {
     pub listen: Option<SocketAddr>,
     pub dht_port: Option<u16>,
     pub protocol: PeerProtocol,
+    pub encryption: Encryption,
     pub upnp: bool,
     pub dht: bool,
     pub lsd: bool,
@@ -44,6 +46,11 @@ pub struct EngineConfig {
     pub idle: Duration,
     /// How long the first attempt of a lookup runs.
     pub first_attempt: Duration,
+    pub read_limits: ReadLimits,
+    pub android: bool,
+    pub test: bool,
+    /// The app didn't end properly last time, so what is remembered of the files may not hold.
+    pub doubted: bool,
 }
 
 /// A network device by name, and by the index that tells it from an earlier one of the same name.
@@ -72,6 +79,8 @@ pub struct NetFacts {
     pub no_mapping: bool,
     /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
     pub firewall_answered: bool,
+    /// The app didn't end properly last time.
+    pub doubted: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,6 +138,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             s.torrent_protocol
         },
+        encryption: Encryption::default(),
         upnp: s.torrent_upnp && open && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
         dht: s.torrent_dht && open,
         lsd: s.torrent_lsd && open,
@@ -168,6 +178,10 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             crate::lookup::FIRST_ATTEMPT
         },
+        read_limits: ReadLimits::from_settings(s),
+        android: facts.android,
+        test: facts.test,
+        doubted: facts.doubted,
     }
 }
 

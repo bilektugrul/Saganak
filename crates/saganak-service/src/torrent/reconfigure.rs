@@ -41,6 +41,7 @@ impl Inner {
             android,
             test,
             firewall_answered,
+            doubted: false,
         };
         config_from(&settings, &facts, &self.platform.data_dir())
     }

@@ -3,3 +3,4 @@
 mod check;
 mod disk;
 mod resume;
+mod settings;

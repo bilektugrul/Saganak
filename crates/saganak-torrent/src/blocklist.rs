@@ -23,6 +23,19 @@ impl Ranges {
         self.v4.len() + self.v6.len()
     }
 
+    #[cfg(feature = "libtorrent")]
+    pub(crate) fn each(&self) -> impl Iterator<Item = (IpAddr, IpAddr)> {
+        let v4 = self.v4.iter().map(|(s, e)| {
+            let of = |bits| IpAddr::V4(Ipv4Addr::from_bits(bits));
+            (of(*s), of(*e))
+        });
+        let v6 = self.v6.iter().map(|(s, e)| {
+            let of = |bits| IpAddr::V6(std::net::Ipv6Addr::from_bits(bits));
+            (of(*s), of(*e))
+        });
+        v4.chain(v6)
+    }
+
     pub fn contains(&self, ip: IpAddr) -> bool {
         match ip {
             IpAddr::V4(a) => inside(&self.v4, a.to_bits()),
