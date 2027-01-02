@@ -96,6 +96,8 @@ pub(crate) struct Inner {
     pub(crate) local_receive: Arc<Throttle>,
     pub(crate) running: Mutex<HashMap<DownloadId, Arc<Run>>>,
     pub(crate) pump_lock: Mutex<()>,
+    /// Held while downloads are imported from another app, or an import is undone.
+    pub(crate) importing: Mutex<()>,
     pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
     active_ids: watch::Sender<BTreeSet<DownloadId>>,
     pub events: broadcast::Sender<ServiceEvent>,
@@ -282,6 +284,7 @@ impl DownloadService {
             client: RwLock::new(client),
             running: Mutex::default(),
             pump_lock: Mutex::new(()),
+            importing: Mutex::new(()),
             live: watch::Sender::new(BTreeMap::new()),
             active_ids: watch::Sender::new(BTreeSet::new()),
             when_done: Mutex::new(WhenDone::Nothing),

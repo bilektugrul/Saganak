@@ -1,6 +1,7 @@
 //! Everything Sağanak keeps between runs, in one SQLite file.
 
 mod downloads;
+mod imports;
 mod legacy;
 mod logs;
 mod received;
@@ -17,6 +18,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use rusqlite::Connection;
 
 pub use downloads::Downloads;
+pub use imports::{ImportChange, ImportRow, Imports};
 pub use logs::Logs;
 pub use received::Received;
 pub use requests::{NewRequest, Requests};
@@ -64,6 +66,10 @@ impl Database {
 
     pub fn downloads(&self) -> Downloads<'_> {
         Downloads::new(self)
+    }
+
+    pub fn imports(&self) -> Imports<'_> {
+        Imports::new(self)
     }
 
     pub fn logs(&self) -> Logs<'_> {

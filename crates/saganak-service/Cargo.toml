@@ -25,6 +25,7 @@ saganak-stream.workspace = true
 saganak-media.workspace = true
 saganak-store.workspace = true
 saganak-i18n.workspace = true
+saganak-import.workspace = true
 saganak-helpers.workspace = true
 saganak-ytdlp.workspace = true
 tokio.workspace = true

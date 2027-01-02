@@ -1,0 +1,108 @@
+//! The last import from another app: what came in and which settings it changed, so that it can be undone.
+
+use rusqlite::{OptionalExtension, params};
+
+use crate::{Database, Result};
+
+pub struct Imports<'a> {
+    db: &'a Database,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportRow {
+    pub id: i64,
+    pub app: String,
+    pub place: String,
+    pub at: i64,
+    /// Off while it runs and after it was cut short.
+    pub finished: bool,
+    pub report: String,
+}
+
+/// Something an import added or changed, as JSON where that can be told.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ImportChange {
+    pub kind: String,
+    pub key: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+impl<'a> Imports<'a> {
+    pub(crate) const fn new(db: &'a Database) -> Self {
+        Self { db }
+    }
+
+    /// Notes a new import in the place of the one before it.
+    pub fn start(&self, app: &str, place: &str, at: i64) -> Result<i64> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        tx.execute_batch("DELETE FROM import_items; DELETE FROM imports;")?;
+        tx.execute(
+            "INSERT INTO imports (app, place, at) VALUES (?1, ?2, ?3)",
+            params![app, place, at],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.commit()?;
+        Ok(id)
+    }
+
+    pub fn add(&self, id: i64, changes: &[ImportChange]) -> Result<()> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut statement = tx.prepare_cached(
+                "INSERT OR REPLACE INTO import_items (import_id, kind, key, before, after) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for c in changes {
+                statement.execute(params![id, c.kind, c.key, c.before, c.after])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn end(&self, id: i64, finished: bool, report: &str) -> Result<()> {
+        self.db.conn().execute(
+            "UPDATE imports SET finished = ?2, report = ?3 WHERE id = ?1",
+            params![id, finished, report],
+        )?;
+        Ok(())
+    }
+
+    pub fn last(&self) -> Result<Option<ImportRow>> {
+        Ok(self
+            .db
+            .conn()
+            .query_row(
+                "SELECT id, app, place, at, finished, report FROM imports ORDER BY id DESC LIMIT 1",
+                [],
+                |row| {
+                    Ok(ImportRow {
+                        id: row.get(0)?,
+                        app: row.get(1)?,
+                        place: row.get(2)?,
+                        at: row.get(3)?,
+                        finished: row.get(4)?,
+                        report: row.get(5)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn changes(&self, id: i64) -> Result<Vec<ImportChange>> {
+        let conn = self.db.conn();
+        let mut statement =
+            conn.prepare("SELECT kind, key, before, after FROM import_items WHERE import_id = ?1 ORDER BY kind, key")?;
+        let rows = statement.query_map([id], |row| {
+            Ok(ImportChange {
+                kind: row.get(0)?,
+                key: row.get(1)?,
+                before: row.get(2)?,
+                after: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+}

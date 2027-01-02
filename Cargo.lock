@@ -6979,6 +6979,7 @@ dependencies = [
  "saganak-engine",
  "saganak-helpers",
  "saganak-i18n",
+ "saganak-import",
  "saganak-ipc",
  "saganak-media",
  "saganak-net",

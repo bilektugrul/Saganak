@@ -263,6 +263,8 @@ node_failed = Couldn't install Node.js: { $a1 }
 delete_mode_record_kept = Record only, kept in Deleted
 delete_mode_both_kept = Record and files, record kept in Deleted
 log_restored = Restored from Deleted
+log_import_finished = Imported from { $a1 } · { $a2 } added · { $a3 } left out
+log_import_stopped = Import from { $a1 } stopped · { $a2 } added · { $a3 } left out
 log_deleted_emptied = Emptied Deleted · { $a1 }
 
 snack_deleted = { $a1 ->

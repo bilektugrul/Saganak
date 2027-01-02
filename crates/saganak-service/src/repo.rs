@@ -107,6 +107,28 @@ impl Repo {
         saved
     }
 
+    /// Adds many at once without announcing each; the caller says so when all are in. `None` for one that couldn't be
+    /// saved.
+    pub fn insert_all(&self, downloads: Vec<Download>) -> Vec<Option<Download>> {
+        let mut items = self.items();
+        let ids: Vec<Option<DownloadId>> = match self.db.downloads().insert_all(&downloads) {
+            Ok(ids) => ids.into_iter().map(Some).collect(),
+            Err(_) => downloads
+                .iter()
+                .map(|d| self.db.downloads().insert(d).map_err(|e| self.failed(&e)).ok())
+                .collect(),
+        };
+        downloads
+            .into_iter()
+            .zip(ids)
+            .map(|(mut d, id)| {
+                d.id = id?;
+                items.insert(d.id, d.clone());
+                Some(d)
+            })
+            .collect()
+    }
+
     /// Applies `change` and saves the result when it differs; `None` when there is no such download.
     pub fn update(&self, id: DownloadId, change: impl FnOnce(&mut Download)) -> Option<Download> {
         let mut items = self.items();

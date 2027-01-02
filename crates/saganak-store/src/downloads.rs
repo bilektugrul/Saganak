@@ -64,6 +64,14 @@ pub struct Downloads<'a> {
     db: &'a Database,
 }
 
+fn insertion() -> String {
+    let placeholders = (1..=COLUMNS.len())
+        .map(|i| format!("?{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("INSERT INTO downloads ({}) VALUES ({placeholders})", COLUMNS.join(", "))
+}
+
 impl<'a> Downloads<'a> {
     pub(crate) const fn new(db: &'a Database) -> Self {
         Self { db }
@@ -71,15 +79,26 @@ impl<'a> Downloads<'a> {
 
     /// Saves a new download and returns its id; the given id is ignored.
     pub fn insert(&self, download: &Download) -> Result<DownloadId> {
-        let placeholders = (1..=COLUMNS.len())
-            .map(|i| format!("?{i}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let sql = format!("INSERT INTO downloads ({}) VALUES ({placeholders})", COLUMNS.join(", "));
         let conn = self.db.conn();
-        conn.prepare_cached(&sql)?
+        conn.prepare_cached(&insertion())?
             .execute(params_from_iter(fields(download)?))?;
         Ok(DownloadId(conn.last_insert_rowid()))
+    }
+
+    /// Adds all of them or, when one can't be added, none.
+    pub fn insert_all(&self, downloads: &[Download]) -> Result<Vec<DownloadId>> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        let mut ids = Vec::with_capacity(downloads.len());
+        {
+            let mut statement = tx.prepare_cached(&insertion())?;
+            for download in downloads {
+                statement.execute(params_from_iter(fields(download)?))?;
+                ids.push(DownloadId(tx.last_insert_rowid()));
+            }
+        }
+        tx.commit()?;
+        Ok(ids)
     }
 
     pub fn update(&self, download: &Download) -> Result<()> {

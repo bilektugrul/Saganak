@@ -700,6 +700,7 @@ fn forward(
                 Ok(ServiceEvent::RequestsChanged) => to.requests_changed(),
                 Ok(ServiceEvent::DevicesChanged) => to.devices_changed(),
                 Ok(ServiceEvent::OpenFile(_)) => {}
+                Ok(ServiceEvent::Imported) => to.reload(),
                 Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,

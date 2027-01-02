@@ -533,6 +533,7 @@ impl Presenter {
                         Ok(ServiceEvent::DevicesChanged) => later(|p| p.devices_changed()),
                         Ok(ServiceEvent::RequestsChanged) => later(|p| p.requests_changed()),
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
+                        Ok(ServiceEvent::Imported) => later(Presenter::reload),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
                         #[cfg(feature = "torrent")]
                         Ok(ServiceEvent::ShareAsk(ids)) => later(move |p| p.ask_to_share(&ids)),

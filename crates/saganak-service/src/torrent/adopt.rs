@@ -4,11 +4,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use saganak_domain::download::{Download, DownloadId, Status};
+use saganak_domain::torrent::names::{self, NameRules};
 use saganak_domain::torrent::{RelPath, TorrentMeta, WaitReason, layout};
 use saganak_net::DownloadError;
 use saganak_torrent::sample::sample;
 use saganak_torrent::storage::{FileBackend, part_name};
 
+use super::run::wanted_files;
 use crate::service::{Inner, lock};
 
 /// Where libtorrent's apps keep the files that weren't selected.
@@ -76,6 +78,7 @@ impl Inner {
         meta: &TorrentMeta,
         bytes: &Arc<Vec<u8>>,
     ) -> Result<Option<Download>, DownloadError> {
+        let d = self.with_details(d, meta)?;
         if d.adopt.is_none() {
             return Ok(Some(d));
         }
@@ -87,6 +90,33 @@ impl Inner {
                 Ok(None)
             }
         }
+    }
+
+    /// An imported magnet link's record says what is in the torrent once that is known.
+    fn with_details(&self, d: Download, meta: &TorrentMeta) -> Result<Download, DownloadError> {
+        let Some(mut spec) = d.torrent.clone().filter(|t| t.pieces == 0) else {
+            return Ok(d);
+        };
+        names::check(&meta.files, &NameRules::for_this_system())
+            .map_err(|problem| DownloadError::Torrent(format!("unsafe file name: {}", problem.path)))?;
+        spec.name.clone_from(&meta.name);
+        spec.private = meta.private;
+        spec.piece_length = meta.piece_length;
+        spec.pieces = meta.pieces;
+        spec.files = u32::try_from(meta.files.len()).unwrap_or(u32::MAX);
+        let files = self.stored_files(d.id);
+        let name = layout::content_root(meta, &spec, &files.renamed);
+        let total = wanted_files(meta, &files.priorities)
+            .iter()
+            .filter_map(|i| meta.files.get(*i as usize))
+            .map(|f| f.size)
+            .sum();
+        let changed = self.repo.update(d.id, |d| {
+            d.file_name = name.map_or_else(|| meta.name.clone(), |n| n.as_str().to_owned());
+            d.total_bytes = Some(total);
+            d.torrent = Some(spec);
+        });
+        Ok(changed.unwrap_or(d))
     }
 
     /// `sharing` a finished torrent only reads its files, so the other app may stay open.

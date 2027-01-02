@@ -3,6 +3,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use saganak_domain::download::{DEVICE_SCHEME, Download, Status, StorageKind, StorageTarget};
+use saganak_domain::import::Adopt;
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice};
 use saganak_domain::settings::Settings;
@@ -69,6 +70,9 @@ struct Item {
     output: OutputSpec,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     torrent: Option<TorrentSpec>,
+    /// Its files still belong to another app, whoever brings the record back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    adopt: Option<Box<Adopt>>,
 }
 
 impl Default for Item {
@@ -95,6 +99,7 @@ impl Default for Item {
             queue: None,
             output: OutputSpec::default(),
             torrent: None,
+            adopt: None,
         }
     }
 }
@@ -126,6 +131,7 @@ impl From<&Download> for Item {
             queue: d.queue.clone(),
             output: d.output.clone(),
             torrent: d.torrent.clone(),
+            adopt: d.adopt.clone().filter(|a| a.part.is_none()),
         }
     }
 }
@@ -161,6 +167,7 @@ impl Item {
         d.mirrors = self.mirrors;
         d.queue = self.queue;
         d.output = self.output;
+        d.adopt = self.adopt;
         d.torrent = self.torrent.map(|mut t| {
             t.wait = None;
             t.force_start = false;

@@ -10516,6 +10516,16 @@ msgid "Restored from Deleted"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_import_finished"
+msgid "Imported from { $a1 } · { $a2 } added · { $a3 } left out"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_import_stopped"
+msgid "Import from { $a1 } stopped · { $a2 } added · { $a3 } left out"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_deleted_emptied"
 msgid "Emptied Deleted · { $a1 }"
 msgstr ""

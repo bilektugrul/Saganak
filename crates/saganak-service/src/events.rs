@@ -23,6 +23,8 @@ pub enum ServiceEvent {
     RequestsChanged,
     /// The paired devices or a pairing under way changed; read them again with `devices()` and `pair_view()`.
     DevicesChanged,
+    /// Many downloads came in from another app; read the list again.
+    Imported,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

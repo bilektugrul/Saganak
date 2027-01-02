@@ -10,6 +10,7 @@ mod devices;
 mod events;
 pub mod helpers;
 mod hosts;
+pub mod import;
 mod job;
 pub mod list_picker;
 mod list_read;
