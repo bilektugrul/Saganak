@@ -213,6 +213,7 @@ impl Announcer {
         }
         if !lookup {
             member.swarm.becomes_torrent(private);
+            member.swarm.goes_on();
             member.private = private;
         }
         tiers.clone_into(&mut member.tiers);

@@ -108,6 +108,8 @@ pub struct Swarm {
     running: bool,
     /// Its trackers are being told goodbye.
     stopping: bool,
+    /// It was told to stop, though the engine may still say that it runs.
+    resting: bool,
     /// Goes up with every goodbye; what was asked before it says nothing about the time after.
     round: u32,
 }
@@ -123,6 +125,7 @@ impl Swarm {
             complete: false,
             running: false,
             stopping: false,
+            resting: false,
             round: 0,
         }
     }
@@ -166,7 +169,8 @@ impl Swarm {
     /// What to ask now; each of them counts as being asked until `answered`.
     pub fn due(&mut self, now: Instant, facts: Facts) -> Vec<Ask> {
         self.running = facts.running;
-        if !facts.running || self.stopping {
+        self.resting &= facts.running;
+        if !facts.running || self.stopping || self.resting {
             return Vec::new();
         }
         let base = self.begin(now, facts);
@@ -249,7 +253,7 @@ impl Swarm {
 
     /// When `due` has something to say again, if nothing else happens.
     pub fn next(&self, now: Instant) -> Option<Instant> {
-        if !self.running || self.stopping {
+        if !self.running || self.stopping || self.resting {
             return None;
         }
         let first = self.candidates(now).into_iter().map(|i| self.trackers[i].due).min();
@@ -334,9 +338,11 @@ impl Swarm {
         }
     }
 
-    /// Goodbye to everyone who may have heard `Started`. Nobody is asked before `stopped`.
+    /// Goodbye to everyone who may have heard `Started`. Nobody is asked before `stopped`, nor before the torrent has
+    /// stopped or `goes_on`.
     pub fn stop(&mut self, facts: Facts) -> Vec<Ask> {
         self.stopping = true;
+        self.resting = true;
         self.running = false;
         self.round += 1;
         let base = self.base.take().unwrap_or(facts);
@@ -367,6 +373,11 @@ impl Swarm {
 
     pub const fn stopped(&mut self) {
         self.stopping = false;
+    }
+
+    /// It was started again, perhaps before the engine said that it had stopped.
+    pub const fn goes_on(&mut self) {
+        self.resting = false;
     }
 
     /// The user wants the trackers asked now; whether any of them may be.
@@ -505,6 +516,12 @@ mod tests {
             "nobody is asked before the goodbye is over"
         );
         s.stopped();
+        assert!(
+            s.due(later + HOUR, done).is_empty(),
+            "the engine hasn't said yet that it stopped"
+        );
+        assert_eq!(s.next(later + HOUR), None);
+        assert!(s.due(later + HOUR, Facts::default()).is_empty());
         let asks = s.due(later + HOUR, done);
         assert_eq!(names(&asks), [("a", Event::Started), ("b", Event::Started)]);
         assert_eq!(asks[0].facts.uploaded, 0, "counted anew");
@@ -577,6 +594,8 @@ mod tests {
         assert!(s.due(later, going(5)).is_empty(), "b works, so a and c are left alone");
         assert_eq!(s.next(later), Some(now + USUAL_INTERVAL));
         assert_eq!(names(&s.stop(going(5))), [("b", Event::Stopped)]);
+        s.goes_on();
+        assert!(s.due(later, going(5)).is_empty(), "the goodbye comes first");
         s.stopped();
         assert_eq!(
             names(&s.due(later, going(5))),
@@ -609,7 +628,8 @@ mod tests {
             s.answered(&asks[0], failed(), at, 0.0);
             let next = s.next(at).unwrap();
             assert_eq!(next, at + MINUTE * minutes);
-            assert!(s.due(next - Duration::from_secs(1), going(5)).is_empty());
+            let just_before = at + Duration::from_secs(u64::from(minutes) * 60 - 1);
+            assert!(s.due(just_before, going(5)).is_empty());
             at = next;
         }
     }
@@ -673,6 +693,7 @@ mod tests {
         assert_eq!(s.stop(going(5)).len(), 1, "it may have heard the start");
         s.answered(&early[0], Ok(said(1800)), now, 0.0);
         s.stopped();
+        s.due(now, Facts::default());
         assert_eq!(names(&s.due(now, going(5))), [("a", Event::Started)]);
     }
 
