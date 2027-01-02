@@ -352,10 +352,11 @@ void LtSession::set_stop_when_ready(std::uint32_t const id, bool const on) const
 { handle(id).set_flags(on ? flags::stop_when_ready : lt::torrent_flags_t{}, flags::stop_when_ready); }
 
 void LtSession::connect_peers(std::uint32_t const id, rust::Slice<LtEndpoint const> const peers
-	, std::uint8_t const source, bool const encrypted) const
+	, std::uint8_t const source) const
 {
 	auto const h = handle(id);
-	auto const how = lt::pex_utp | lt::pex_holepunch | (encrypted ? lt::pex_encryption : lt::pex_flags_t{});
+	// Without pex_encryption a peer is greeted plainly first, unless the settings allow only encrypted connections.
+	auto const how = lt::pex_utp | lt::pex_holepunch;
 	for (auto const& e : peers) h.connect_peer(endpoint(e), lt::peer_source_flags_t(source), how);
 }
 

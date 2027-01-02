@@ -1,15 +1,20 @@
 #pragma once
 
+#include <libtorrent/aux_/torrent_peer.hpp>
 #include <libtorrent/extensions.hpp>
 #include <libtorrent/peer_connection_handle.hpp>
 #include <libtorrent/peer_info.hpp>
 #include <libtorrent/torrent_handle.hpp>
+
+#include <boost/asio/error.hpp>
 
 #include <chrono>
 #include <memory>
 
 namespace saganak_lt
 {
+// What libtorrent leaves out in its dealings with one peer.
+//
 // A µTP peer that gives a connection up doesn't say so, and whoever only waits for its data has nothing under way
 // that could time out; libtorrent itself says something after a minute. This says it after a few seconds of silence:
 // a peer that is still there confirms it, and without that the connection ends.
@@ -29,6 +34,17 @@ public:
 		if (p.last_active < std::chrono::seconds(5)) return;
 		static char const keep_alive[4] = {0, 0, 0, 0};
 		m_peer.send_buffer(keep_alive, sizeof(keep_alive));
+	}
+
+	// A peer that hangs up on a plain greeting may want an encrypted one. libtorrent tries that only after a minute,
+	// this lets it do so at once. `pe_support` is set only while a plain greeting has no answer yet.
+	void on_disconnect(lt::error_code const& why) override
+	{
+		if (why != boost::asio::error::eof && why != boost::asio::error::connection_reset) return;
+		auto const peer = m_peer.native_handle();
+		if (!peer || !peer->is_outgoing() || peer->is_connecting() || !peer->in_handshake()) return;
+		auto const* const known = peer->peer_info_struct();
+		if (known && known->pe_support) peer->fast_reconnect(true);
 	}
 
 private:

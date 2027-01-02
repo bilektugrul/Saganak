@@ -357,7 +357,7 @@ impl Actor {
         }
     }
 
-    /// Tells libtorrent of peers, in the order the settings want connections tried.
+    /// Tells libtorrent of peers.
     pub(super) fn connect(&self, id: u32, peers: &[SocketAddr], private: bool) {
         /// libtorrent's `peer_info::tracker` and `peer_info::resume_data`.
         const TRACKER: u8 = 1;
@@ -367,7 +367,6 @@ impl Actor {
             return;
         }
         let peers: Vec<_> = peers.iter().map(|p| saganak_lt::LtEndpoint::of(*p)).collect();
-        let encrypted = self.config.encryption != saganak_domain::torrent::Encryption::Off;
-        let _ = lt.connect_peers(id, &peers, if private { KNOWN } else { TRACKER }, encrypted);
+        let _ = lt.connect_peers(id, &peers, if private { KNOWN } else { TRACKER });
     }
 }

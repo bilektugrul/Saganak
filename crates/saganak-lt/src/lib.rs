@@ -377,9 +377,7 @@ mod ffi {
         fn set_connections(self: &LtSession, id: u32, most: i32) -> Result<()>;
         fn set_sequential(self: &LtSession, id: u32, on: bool) -> Result<()>;
         fn set_stop_when_ready(self: &LtSession, id: u32, on: bool) -> Result<()>;
-        /// `encrypted` tries an encrypted connection before a plain one; on its own libtorrent does it the other way
-        /// round and waits a minute in between.
-        fn connect_peers(self: &LtSession, id: u32, peers: &[LtEndpoint], source: u8, encrypted: bool) -> Result<()>;
+        fn connect_peers(self: &LtSession, id: u32, peers: &[LtEndpoint], source: u8) -> Result<()>;
         fn dht_announce(self: &LtSession, id: u32) -> Result<()>;
 
         fn post_updates(self: &LtSession) -> Result<()>;
