@@ -194,6 +194,25 @@ CREATE INDEX received_files_download ON received_files (download_id);
 ALTER TABLE sent_requests ADD COLUMN on_hold INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE sent_requests ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
 ",
+    r"
+ALTER TABLE downloads ADD COLUMN adopt TEXT;
+CREATE TABLE imports (
+    id INTEGER PRIMARY KEY,
+    app TEXT NOT NULL,
+    place TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    finished INTEGER NOT NULL DEFAULT 0,
+    report TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE import_items (
+    import_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    before TEXT,
+    after TEXT,
+    PRIMARY KEY (import_id, kind, key)
+) WITHOUT ROWID;
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

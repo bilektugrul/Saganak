@@ -7,6 +7,7 @@ pub mod dns;
 pub mod download;
 pub mod files;
 pub mod format;
+pub mod import;
 pub mod lenient;
 pub mod log;
 pub mod network;

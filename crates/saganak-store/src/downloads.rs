@@ -13,7 +13,7 @@ use crate::{Database, Result};
 /// Stands among the connection types of a download that waits on public networks. Older versions skip it.
 const NOT_PUBLIC: &str = "NOT_PUBLIC";
 
-const COLUMNS: [&str; 43] = [
+const COLUMNS: [&str; 44] = [
     "url",
     "final_url",
     "file_name",
@@ -57,6 +57,7 @@ const COLUMNS: [&str; 43] = [
     "deleted_at",
     "torrent",
     "queue_pos",
+    "adopt",
 ];
 
 pub struct Downloads<'a> {
@@ -235,6 +236,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new(d.deleted_at),
         Box::new(d.torrent.as_ref().map(serde_json::to_string).transpose()?),
         Box::new(d.queue_pos),
+        Box::new(d.adopt.as_ref().map(serde_json::to_string).transpose()?),
     ])
 }
 
@@ -310,6 +312,10 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<(Download, bool)> {
         deleted_at: row.get(41)?,
         torrent: parse_json(row, 42)?,
         queue_pos: row.get(43)?,
+        // Files marked as another app's stay so even when the mark can't be read.
+        adopt: row
+            .get::<_, Option<String>>(44)?
+            .map(|text| Box::new(serde_json::from_str(&text).unwrap_or_default())),
     };
     Ok((download, unknown_status))
 }

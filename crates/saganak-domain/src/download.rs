@@ -243,6 +243,8 @@ pub struct Download {
     pub torrent: Option<crate::torrent::TorrentSpec>,
     /// The place in its queue when the user reordered it; `None` keeps the order it was added in.
     pub queue_pos: Option<i64>,
+    /// Its files still belong to the app it was imported from; nothing here may change them.
+    pub adopt: Option<Box<crate::import::Adopt>>,
 }
 
 /// What the address of a file from a paired device starts with; the device's id comes next.
@@ -343,6 +345,7 @@ impl Download {
             deleted_at: None,
             torrent: None,
             queue_pos: None,
+            adopt: None,
         }
     }
 

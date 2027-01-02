@@ -109,6 +109,7 @@ impl Database {
                 "DELETE FROM kv WHERE substr(key, 1, 10) = 'host_rate.';
                  DELETE FROM received_files; DELETE FROM sent_files; DELETE FROM sent_requests; DELETE FROM requests;
                  DELETE FROM torrent_receipts; DELETE FROM torrent_state; DELETE FROM torrent_files;
+                 DELETE FROM import_items; DELETE FROM imports;
                  DELETE FROM files; DELETE FROM traffic; DELETE FROM downloads;",
             )?;
         }
