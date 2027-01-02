@@ -1,3 +1,5 @@
+#[cfg(feature = "torrent")]
+use std::cell::OnceCell;
 use std::path::{MAIN_SEPARATOR, Path};
 #[cfg(feature = "torrent")]
 use std::sync::Arc;
@@ -21,7 +23,7 @@ pub(crate) struct Folders<'a> {
     moved: &'a [(String, String)],
     missing: Vec<MissingFolder>,
     #[cfg(feature = "torrent")]
-    place: Option<Option<PlaceFiles>>,
+    place: OnceCell<Option<PlaceFiles>>,
 }
 
 fn same(a: char, b: char) -> bool {
@@ -52,14 +54,14 @@ impl<'a> Folders<'a> {
             moved,
             missing: Vec::new(),
             #[cfg(feature = "torrent")]
-            place: None,
+            place: OnceCell::new(),
         }
     }
 
     /// The folder the user showed for torrents without one, opened and listed once.
     #[cfg(feature = "torrent")]
-    pub fn place(&mut self, open: impl FnOnce() -> std::io::Result<Arc<dyn FileBackend>>) -> Option<&PlaceFiles> {
-        self.place.get_or_insert_with(|| PlaceFiles::open(open())).as_ref()
+    pub fn place(&self, open: impl FnOnce() -> std::io::Result<Arc<dyn FileBackend>>) -> Option<&PlaceFiles> {
+        self.place.get_or_init(|| PlaceFiles::open(open())).as_ref()
     }
 
     /// Where `path` is now, by what the user said about its folders. What was said about the new place counts too.

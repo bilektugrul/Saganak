@@ -5,14 +5,14 @@ use super::Link;
 pub(super) fn links(text: &str) -> Vec<Link> {
     let mut all = Vec::new();
     let mut open: Option<Link> = None;
-    for line in text.lines().map(str::trim) {
-        match line {
+    for row in text.lines().map(str::trim) {
+        match row {
             "<" => open = Some(Link::default()),
             ">" => all.extend(open.take().filter(|l| !l.url.is_empty())),
             "" => {}
-            line => {
+            row => {
                 if let Some(link) = &mut open {
-                    take(link, line);
+                    take(link, row);
                 }
             }
         }
@@ -20,12 +20,12 @@ pub(super) fn links(text: &str) -> Vec<Link> {
     all
 }
 
-fn take(link: &mut Link, line: &str) {
+fn take(link: &mut Link, row: &str) {
     if link.url.is_empty() {
-        line.clone_into(&mut link.url);
+        row.clone_into(&mut link.url);
         return;
     }
-    let Some((name, value)) = line.split_once(':') else {
+    let Some((name, value)) = row.split_once(':') else {
         return;
     };
     let value = value.trim();

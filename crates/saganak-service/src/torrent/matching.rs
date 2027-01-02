@@ -70,7 +70,7 @@ fn android_name(part: &str) -> String {
 /// Tries the torrent's own folder and its files without it, each with the names as they are and as libtorrent cleans
 /// them. The way most files are found counts, the first one of equals.
 fn match_files(meta: &TorrentMeta, listed: &HashMap<String, String>, size: &dyn Fn(&str) -> Option<u64>) -> OnDisk {
-    let named = |in_folder: bool, cleaned: bool| -> Vec<Option<String>> {
+    let spelled = |in_folder: bool, cleaned: bool| -> Vec<Option<String>> {
         let name = |file| {
             let name = own_name(meta, file, in_folder);
             if cleaned {
@@ -82,10 +82,10 @@ fn match_files(meta: &TorrentMeta, listed: &HashMap<String, String>, size: &dyn 
         meta.files.iter().map(|f| (!f.padding).then(|| name(f))).collect()
     };
     let real = |name: &String| listed.get(&clash_key(name));
-    let mut best = named(false, false);
+    let mut best = spelled(false, false);
     let mut most = best.iter().flatten().filter_map(real).count();
     for (in_folder, cleaned) in [(true, false), (false, true), (true, true)] {
-        let names = named(in_folder, cleaned);
+        let names = spelled(in_folder, cleaned);
         let found = names.iter().flatten().filter_map(real).count();
         if found > most {
             (best, most) = (names, found);

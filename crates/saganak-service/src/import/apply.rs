@@ -121,19 +121,19 @@ impl DownloadService {
             }
             let mut ready = Vec::with_capacity(group.len());
             for entry in group {
-                let planned = planner.plan(*entry);
-                if let Outcome::Skipped(why) = planned.item.outcome
-                    && choices.parts.contains(&planned.item.part)
-                    && !choices.skip.contains(&planned.item.key)
+                let made = planner.plan(*entry);
+                if let Outcome::Skipped(why) = made.item.outcome
+                    && choices.parts.contains(&made.item.part)
+                    && !choices.skip.contains(&made.item.key)
                 {
-                    let name = if planned.item.private {
+                    let name = if made.item.private {
                         String::new()
                     } else {
-                        planned.item.name.clone()
+                        made.item.name.clone()
                     };
                     report.left_out.push(LeftOut { name, why });
                 }
-                if let Some(mut one) = planned.ready.filter(|_| planned.item.chosen(choices)) {
+                if let Some(mut one) = made.ready.filter(|_| made.item.chosen(choices)) {
                     let theirs = import.queue_of(*entry);
                     one.download.queue = theirs.and_then(|q| queues.get(q).cloned());
                     if one.download.status == Status::Paused {
