@@ -1,5 +1,6 @@
 #include "session.h"
 #include "disk.h"
+#include "watch.h"
 #include "saganak-lt/src/lib.rs.h"
 
 #include <algorithm>
@@ -219,6 +220,7 @@ LtSession::LtSession(LtSettings const& settings, rust::Slice<std::uint8_t const>
 		{ return make_disk(ios, bridge); };
 	m_session = std::make_unique<lt::session>(std::move(params));
 	one_class_for_all(*m_session);
+	m_session->add_extension(&watch);
 	auto const bell = std::make_shared<rust::Box<Waker>>(std::move(waker));
 	m_session->set_alert_notify([bell] { (*bell)->wake(); });
 }

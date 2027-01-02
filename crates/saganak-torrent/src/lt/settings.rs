@@ -161,6 +161,9 @@ fn sizes(c: &EngineConfig, pack: &mut Pack) {
     // Most addresses of a swarm don't answer over µTP, and TCP has its turn only after that.
     pack.int("utp_connect_timeout", by_device(1000, 1500));
     pack.int("utp_syn_resends", 1);
+    // With 3, three losses of one packet in a row end a µTP connection, and the other side isn't told.
+    pack.int("utp_num_resends", 4);
+    pack.int("min_reconnect_time", 30);
     pack.int("connection_speed", by_device(30, 15));
     pack.int("torrent_connect_boost", by_device(60, 30));
     pack.int("choking_algorithm", 0);

@@ -48,7 +48,13 @@ fn main() {
         }
     }
     build.compile("saganak-lt");
-    for file in ["cpp/session.h", "cpp/session.cpp", "cpp/disk.h", "cpp/disk.cpp"] {
+    for file in [
+        "cpp/session.h",
+        "cpp/session.cpp",
+        "cpp/disk.h",
+        "cpp/disk.cpp",
+        "cpp/watch.h",
+    ] {
         println!("cargo:rerun-if-changed={file}");
     }
     println!("cargo:rustc-link-search=native={}", library.join("lib").display());
