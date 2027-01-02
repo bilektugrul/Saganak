@@ -42,6 +42,7 @@ pub(crate) fn watch_network(inner: Weak<Inner>, mut rx: tokio::sync::watch::Rece
 impl Inner {
     async fn reannounce_running(self: &Arc<Self>) {
         let Some(engine) = self.torrent.engine() else { return };
+        engine.send(Command::ReopenSockets).await;
         let snapshots = Arc::clone(&engine.snapshots().borrow());
         for key in self.torrent.bound_keys() {
             if snapshots.get(&key).is_some_and(|s| s.state == EngineTorrentState::Live) {

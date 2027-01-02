@@ -1,6 +1,7 @@
 //! Torrents connect to peers directly, so a VPN adapter or proxy set for downloads would be bypassed: they wait
 //! instead, unless the user allows direct connections. An HTTP or SOCKS proxy can carry them.
 
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Weak};
@@ -12,14 +13,15 @@ use saganak_domain::proxy::{self as domain_proxy, ProxyParts};
 use saganak_domain::settings::{ProxyMode, Settings};
 use saganak_domain::torrent::{TorrentProxy, WaitReason};
 use saganak_net::{ProxyChoice, iface};
+use saganak_torrent::command::Command;
 use saganak_torrent::config::BoundDevice;
 use saganak_torrent::splitter::{Splitter, Upstream, UpstreamKind, Way};
 
 use crate::run::StopReason;
 use crate::service::{Inner, proxy_for};
 
-/// How often a chosen adapter is looked for.
-const ADAPTER_EVERY: Duration = Duration::from_secs(5);
+/// How often a chosen adapter and this computer's addresses are looked for.
+const ADAPTER_EVERY: Duration = Duration::from_secs(if cfg!(target_os = "android") { 15 } else { 5 });
 const NOWHERE: &str = "socks5h://127.0.0.1:1";
 
 /// What the system says about its network devices.
@@ -72,6 +74,38 @@ pub fn bound_device(s: &Settings, devices: &Devices<'_>) -> Result<Option<BoundD
         None if s.torrent_allow_direct => Ok(None),
         None => Err(WaitReason::BindUnsupported),
     }
+}
+
+/// What torrents go out through, as far as the system decides it.
+struct Network {
+    /// Only when an adapter is chosen for torrents.
+    chosen: Option<Result<Option<BoundDevice>, WaitReason>>,
+    held: bool,
+    addresses: BTreeSet<IpAddr>,
+}
+
+fn look_at_network(s: &Settings) -> Network {
+    let devices = Devices::of_this_system();
+    let bound = bound_device(s, &devices);
+    let chosen = (devices.can_bind && s.torrent_bind_adapter.is_some()).then(|| bound.clone());
+    let device = bound.ok().flatten();
+    let ours = |d: &iface::Device| device.as_ref().map_or(d.up, |b| b.index == d.index);
+    Network {
+        chosen,
+        held: device.is_some(),
+        addresses: iface::list()
+            .into_iter()
+            .filter(ours)
+            .flat_map(|d| d.addresses)
+            .filter(|ip| !iface::is_link_local(*ip))
+            .collect(),
+    }
+}
+
+/// Whether sockets have to be opened anew: an address came, or one of the device they are held to went. Those IPv6
+/// makes up for a day come and go, so elsewhere one that only went doesn't matter.
+fn sockets_stale(before: &BTreeSet<IpAddr>, now: &BTreeSet<IpAddr>, held: bool) -> bool {
+    !now.is_subset(before) || (held && !before.is_subset(now))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,25 +193,27 @@ impl Inner {
             .flatten()
     }
 
-    /// Holds torrents while the adapter chosen for them is gone, and starts the engine anew when it is back.
+    /// Holds torrents while the adapter chosen for them is gone, and has the engine listen anew when it is back or
+    /// this computer has another address.
     pub(crate) fn watch_torrent_adapter(self: &Arc<Self>) {
-        if !cfg!(target_os = "linux") {
-            return;
-        }
         let inner: Weak<Self> = Arc::downgrade(self);
         tokio::spawn(async move {
-            let mut before = None;
+            let mut chosen = None;
+            let mut addresses: Option<BTreeSet<IpAddr>> = None;
             while let Some(inner) = inner.upgrade() {
                 let settings = inner.settings();
-                let now = settings
-                    .torrent_bind_adapter
-                    .is_some()
-                    .then(|| bound_device(&settings, &Devices::of_this_system()));
-                if now != before && now.is_some() {
+                let Ok(now) = tokio::task::spawn_blocking(move || look_at_network(&settings)).await else {
+                    break;
+                };
+                let stale = addresses.is_some_and(|before| sockets_stale(&before, &now.addresses, now.held));
+                if now.chosen != chosen && now.chosen.is_some() {
                     inner.recheck_torrent_gate();
                     inner.reconfigure_torrents(true);
+                } else if stale && let Some(engine) = inner.torrent.engine() {
+                    engine.send(Command::ReopenSockets).await;
                 }
-                before = now;
+                chosen = now.chosen;
+                addresses = Some(now.addresses);
                 drop(inner);
                 tokio::time::sleep(ADAPTER_EVERY).await;
             }
@@ -407,6 +443,25 @@ mod tests {
             ..bound
         };
         assert_eq!(privacy_gate(&direct, ProxyKind::Tls, &closed), Ok(GateNote::Clear));
+    }
+
+    #[test]
+    fn sockets_follow_the_addresses() {
+        let set = |ips: &[&str]| ips.iter().map(|ip| ip.parse().unwrap()).collect::<BTreeSet<IpAddr>>();
+        let (one, two, other) = (
+            set(&["10.0.0.5"]),
+            set(&["10.0.0.5", "2001:db8::5"]),
+            set(&["10.0.0.6"]),
+        );
+        for (before, now, held, expected) in [
+            (&one, &one, true, false),
+            (&one, &two, false, true),
+            (&two, &one, false, false),
+            (&two, &one, true, true),
+            (&one, &other, false, true),
+        ] {
+            assert_eq!(sockets_stale(before, now, held), expected, "{before:?} {now:?} {held}");
+        }
     }
 
     #[test]
