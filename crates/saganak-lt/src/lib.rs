@@ -17,6 +17,8 @@ pub trait Disk: Send + Sync {
     fn hash2(&self, job: u64, storage: u32, piece: u32, start: u32);
     /// `resumed` is false when the user asked for a check.
     fn check(&self, job: u64, storage: u32, resumed: bool, have: Vec<u8>);
+    /// Every read and write of the torrent has to be answered now, also one that waits for room on the disk: libtorrent
+    /// keeps the peers they came from, and only calls `abort` once those are gone.
     fn stop(&self, job: u64, storage: u32);
     fn clear(&self, job: u64, storage: u32, piece: u32);
     fn abort(&self);
@@ -123,6 +125,7 @@ mod ffi {
 
     #[derive(Clone, Debug, Default)]
     struct LtAdd {
+        /// Never 0, which stands for no torrent: what libtorrent says of one that is gone comes with it.
         id: u32,
         /// Empty for a magnet, which then has its hashes instead.
         torrent: Vec<u8>,
@@ -362,6 +365,7 @@ mod ffi {
         fn pause(self: &LtSession) -> Result<()>;
         fn resume(self: &LtSession) -> Result<()>;
 
+        /// The other calls know the torrent once its `Added` was drained.
         fn add(self: &LtSession, torrent: &LtAdd) -> Result<()>;
         fn remove(self: &LtSession, id: u32) -> Result<()>;
         fn pause_torrent(self: &LtSession, id: u32) -> Result<()>;
