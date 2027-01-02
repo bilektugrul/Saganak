@@ -31,13 +31,16 @@ impl SafBackend {
         }
     }
 
-    fn uri(&self, rel: &RelPath) -> Option<String> {
+    fn with_uris<T>(&self, look: impl FnOnce(&HashMap<String, String>) -> T) -> T {
         let mut uris = self.uris.lock().unwrap_or_else(PoisonError::into_inner);
-        if uris.is_none() {
+        look(uris.get_or_insert_with(|| {
             let listed = self.host.saf_list_tree(self.tree.clone(), None).unwrap_or_default();
-            *uris = Some(listed.into_iter().map(|e| (e.path, e.uri)).collect());
-        }
-        uris.as_ref().and_then(|m| m.get(rel.as_str()).cloned())
+            listed.into_iter().map(|e| (e.path, e.uri)).collect()
+        }))
+    }
+
+    fn uri(&self, rel: &RelPath) -> Option<String> {
+        self.with_uris(|all| all.get(rel.as_str()).cloned())
     }
 
     fn remember(&self, rel: &str, uri: Option<String>) {
@@ -80,6 +83,10 @@ impl FileBackend for SafBackend {
 
     fn exists(&self, rel: &RelPath) -> bool {
         self.uri(rel).is_some()
+    }
+
+    fn list(&self) -> Option<Vec<RelPath>> {
+        Some(self.with_uris(|all| all.keys().map(|path| RelPath::from_parts(&[path])).collect()))
     }
 
     fn len_and_modified(&self, rel: &RelPath) -> io::Result<(u64, i64)> {

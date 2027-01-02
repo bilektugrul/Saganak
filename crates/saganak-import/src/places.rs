@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use saganak_domain::import::App;
 
-use crate::mdm;
 use crate::qbittorrent::{DATABASE, TORRENTS};
+use crate::{files, mdm};
 
 /// An app that was found, and where its data is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,8 +72,9 @@ fn mister(folder: PathBuf) -> Found {
 /// What the folder or file the user picked is; `None` when it belongs to no app known here.
 pub fn recognise(path: &Path, roots: &Roots) -> Option<Found> {
     if path.is_file() {
-        return mdm::is_export(path).then(|| Found {
-            app: App::Mdm,
+        let json = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
+        return files::is_known(path).then(|| Found {
+            app: if json { App::Mdm } else { App::Files },
             place: Place::File(path.to_owned()),
         });
     }

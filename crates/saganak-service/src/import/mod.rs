@@ -16,7 +16,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use saganak_domain::download::DownloadId;
+use saganak_domain::download::{DownloadId, StorageTarget};
 use saganak_domain::import::{App, SecretKind, SettingKey, Unsupported};
 pub use saganak_import::{Bundle, Found, Place, ReadError};
 use serde::{Deserialize, Serialize};
@@ -61,6 +61,10 @@ pub struct Choices {
     pub folders: Vec<(String, String)>,
     /// Check every file before going on, whatever the app says is there.
     pub check_all: bool,
+    /// Where the files of torrents are that don't say so themselves.
+    pub place: Option<StorageTarget>,
+    /// Torrents whose files that weren't found aren't downloaded.
+    pub skip_absent: HashSet<String>,
 }
 
 /// What becomes of an entry.
@@ -105,6 +109,8 @@ pub struct PlanItem {
     /// Whether it is on at first.
     pub ticked: bool,
     pub private: bool,
+    /// Files of a torrent that aren't in its folder, the first hundred.
+    pub absent: Vec<String>,
 }
 
 impl PlanItem {
@@ -197,6 +203,15 @@ impl Import {
     }
 }
 
+/// What the user picked, read already.
+fn picked(app: App, name: String, bundle: Bundle) -> Arc<Import> {
+    let found = Found {
+        app,
+        place: Place::File(name.into()),
+    };
+    Arc::new(Import::new(found, bundle))
+}
+
 /// These read other apps' folders, which takes a while: not for the interface's thread.
 impl DownloadService {
     /// The apps on this computer whose data can be read.
@@ -213,6 +228,17 @@ impl DownloadService {
         let scratch = self.inner.platform.cache_dir();
         let bundle = saganak_import::read(found, &scratch, &|| stop.load(Ordering::Relaxed))?;
         Ok(Arc::new(Import::new(found.clone(), bundle)))
+    }
+
+    /// A list, a torrent file or an app's exported list by its name and content.
+    pub fn import_bytes(&self, name: &str, bytes: Vec<u8>) -> Result<Arc<Import>, ReadError> {
+        let bundle = saganak_import::read_bytes(name, bytes, &|| false)?;
+        Ok(picked(bundle.app, name.to_owned(), bundle))
+    }
+
+    /// Torrent files taken out of an app that keeps the rest to itself.
+    pub fn import_torrents(&self, app: App, files: Vec<(String, Vec<u8>)>) -> Arc<Import> {
+        picked(app, String::new(), saganak_import::torrents(app, files))
     }
 
     /// Whether the app is running, so that its files may still change.

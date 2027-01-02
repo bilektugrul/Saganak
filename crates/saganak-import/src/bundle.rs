@@ -97,6 +97,8 @@ pub struct TorrentItem {
     pub later: Option<String>,
     /// Names the files have now, by their place in the torrent, relative to the folder.
     pub on_disk: BTreeMap<u32, String>,
+    /// Nothing tells where its files are: they are looked for by their names in the folder the user shows.
+    pub loose: bool,
     /// The folder is the torrent's own, so its files are in it directly.
     pub own_folder: bool,
     /// Which pieces are there as the app noted it, one bit each, the first one highest.
@@ -132,6 +134,7 @@ impl TorrentItem {
             folder: None,
             later: None,
             on_disk: BTreeMap::new(),
+            loose: false,
             own_folder: false,
             have: None,
             priorities: Vec::new(),

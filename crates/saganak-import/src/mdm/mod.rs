@@ -23,9 +23,21 @@ const NEWEST: u64 = 3;
 const MOST_LIST: u64 = 512 << 20;
 
 fn parsed(path: &Path) -> Result<Json, ReadError> {
-    let bytes = read::bytes(path, MOST_LIST)?;
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
-    serde_json::from_slice(bytes).map_err(|_| ReadError::Damaged(file_label(path)))
+    json(&file_label(path), &read::bytes(path, MOST_LIST)?)
+}
+
+fn json(name: &str, bytes: &[u8]) -> Result<Json, ReadError> {
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    serde_json::from_slice(bytes).map_err(|_| ReadError::Damaged(name.to_owned()))
+}
+
+/// Reads what the app exported.
+pub fn read_bytes(name: &str, bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<Bundle, ReadError> {
+    let json = json(name, bytes)?;
+    if MARKS.iter().all(|mark| json.get(mark).is_none()) {
+        return Err(ReadError::Damaged(name.to_owned()));
+    }
+    from_json(&json, None, stop)
 }
 
 /// Whether this is a list or settings the app exported.

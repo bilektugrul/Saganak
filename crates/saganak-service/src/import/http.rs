@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use saganak_domain::download::{Download, ResumeSupport, Status, StorageTarget};
-use saganak_domain::files::sanitize;
+use saganak_domain::files::{resolve, sanitize};
 use saganak_domain::import::{Adopt, App, BorrowedPart, SecretKind};
 use saganak_domain::segments::encode_all;
 use saganak_engine::now_ms;
@@ -22,6 +22,14 @@ fn split(path: &str) -> (Option<&str>, &str) {
         folder
     };
     (Some(folder).filter(|f| !f.is_empty()), name)
+}
+
+/// The name it was given, or the one its address suggests.
+fn named(item: &HttpItem) -> String {
+    match split(&item.path) {
+        (_, "") => resolve(None, &item.url, None),
+        (_, name) => sanitize(name, "download"),
+    }
 }
 
 /// The app's partial file when everything it says it wrote is still there.
@@ -62,13 +70,10 @@ impl Inner {
             Ok((outcome, d)) => (outcome, Some(d)),
             Err(why) => (Outcome::Skipped(why), None),
         };
-        let (_, name) = split(&item.path);
         Planned {
             item: PlanItem {
                 key: item.key.clone(),
-                name: download
-                    .as_ref()
-                    .map_or_else(|| name.to_owned(), |d| d.file_name.clone()),
+                name: download.as_ref().map_or_else(|| named(item), |d| d.file_name.clone()),
                 part: match item.state {
                     HttpState::Unfinished(_) => Part::UnfinishedDownloads,
                     HttpState::Finished | HttpState::MovedAway => Part::FinishedDownloads,
@@ -77,6 +82,7 @@ impl Inner {
                 outcome,
                 ticked: ticked(outcome, false),
                 private: item.private,
+                absent: Vec::new(),
             },
             ready: download.map(|download| Ready {
                 download,
@@ -95,12 +101,20 @@ impl Inner {
     ) -> Result<(Outcome, Download), Why> {
         let (folder, name) = split(&item.path);
         let folder = folder.map(|f| folders.here(f)).filter(|f| Path::new(f).is_absolute());
-        if seen.downloads_from(&item.url, folder.as_deref().unwrap_or_default()) {
+        let settings = self.settings();
+        let storage = folder.as_ref().map_or_else(
+            || StorageTarget {
+                kind: settings.storage_kind,
+                dir_ref: settings.storage_dir.clone(),
+                ..StorageTarget::default()
+            },
+            |dir| StorageTarget::folder(dir),
+        );
+        if seen.downloads_from(&item.url, storage.dir_ref.as_deref().unwrap_or_default()) {
             return Err(Why::Listed);
         }
-        let settings = self.settings();
         let now = now_ms();
-        let named = sanitize(name, "download");
+        let named = named(item);
         let mut d = Download::new(item.url.clone(), named, item.added.unwrap_or(now));
         d.user_named = !name.is_empty();
         d.final_url.clone_from(&item.final_url);
@@ -111,14 +125,7 @@ impl Inner {
         d.mirrors.clone_from(&item.mirrors);
         d.checksum.clone_from(&item.checksum);
         d.active_ms = item.active_ms;
-        d.storage = folder.as_ref().map_or_else(
-            || StorageTarget {
-                kind: settings.storage_kind,
-                dir_ref: settings.storage_dir.clone(),
-                ..StorageTarget::default()
-            },
-            |dir| StorageTarget::folder(dir),
-        );
+        d.storage = storage;
         let HttpState::Unfinished(partial) = &item.state else {
             let file = folder.as_ref().map(|dir| Path::new(dir).join(name));
             let here = matches!(item.state, HttpState::Finished) && file.as_ref().is_some_and(|f| f.is_file());

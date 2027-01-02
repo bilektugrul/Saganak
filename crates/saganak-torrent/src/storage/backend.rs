@@ -13,6 +13,9 @@ pub enum OpenMode {
     Create,
 }
 
+/// Files listed in one folder at most.
+const MOST_LISTED: usize = 200_000;
+
 pub trait FileBackend: Send + Sync {
     /// # Errors
     /// The file can't be opened in that mode.
@@ -28,6 +31,10 @@ pub trait FileBackend: Send + Sync {
         saganak_engine::write_all_at(file, buf, offset)
     }
     fn exists(&self, rel: &RelPath) -> bool;
+    /// Every file there; `None` where that can't be told.
+    fn list(&self) -> Option<Vec<RelPath>> {
+        None
+    }
     /// # Errors
     /// The file is missing.
     fn len_and_modified(&self, rel: &RelPath) -> io::Result<(u64, i64)>;
@@ -107,6 +114,29 @@ impl FileBackend for PathBackend {
 
     fn exists(&self, rel: &RelPath) -> bool {
         self.path(rel).is_file()
+    }
+
+    fn list(&self) -> Option<Vec<RelPath>> {
+        let mut all = Vec::new();
+        let mut open = vec![(self.root.clone(), String::new())];
+        while let Some((dir, above)) = open.pop() {
+            // A folder that can't be read has nothing to offer.
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let (Ok(kind), Ok(name)) = (entry.file_type(), entry.file_name().into_string()) else {
+                    continue;
+                };
+                let path = format!("{above}{name}");
+                if kind.is_dir() {
+                    open.push((entry.path(), format!("{path}/")));
+                } else if kind.is_file() {
+                    all.push(RelPath::from_parts(&[path]));
+                }
+                if all.len() >= MOST_LISTED {
+                    return Some(all);
+                }
+            }
+        }
+        Some(all)
     }
 
     fn len_and_modified(&self, rel: &RelPath) -> io::Result<(u64, i64)> {

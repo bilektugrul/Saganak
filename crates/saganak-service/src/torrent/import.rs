@@ -24,6 +24,8 @@ use crate::service::Inner;
 const UNFINISHED: &str = ".!qB";
 /// The folder libtorrent's apps keep files in that weren't selected.
 const UNWANTED: &str = ".unwanted";
+/// Names of missing files kept for each torrent at most.
+const MOST_ABSENT: usize = 100;
 
 /// What is saved of a torrent besides its record.
 pub(crate) struct TorrentParts {
@@ -60,7 +62,7 @@ fn clean(path: &str) -> String {
 }
 
 /// The name other apps give a file whose own can't be used here.
-fn usable(path: &str) -> String {
+pub(super) fn usable(path: &str) -> String {
     let rules = NameRules::for_this_system();
     let part = |part: &str| {
         if check_component(part, &rules).is_ok() {
@@ -79,7 +81,7 @@ fn is_one_file(meta: &TorrentMeta) -> bool {
 }
 
 /// The names the torrent itself gives its files.
-fn own_name(meta: &TorrentMeta, file: &TorrentFile, in_folder: bool) -> String {
+pub(super) fn own_name(meta: &TorrentMeta, file: &TorrentFile, in_folder: bool) -> String {
     if in_folder || is_one_file(meta) {
         file.path.as_str().to_owned()
     } else {
@@ -144,30 +146,51 @@ fn place(meta: &TorrentMeta, now: &[Option<String>]) -> Option<Placed> {
 }
 
 /// What is on the disk of a torrent.
-struct OnDisk {
+pub(super) struct OnDisk {
     /// Each file's name now and its size, 0 when it isn't there.
     names: Vec<Option<String>>,
     sizes: Vec<u64>,
+    here: Vec<bool>,
     found: u32,
 }
 
+impl OnDisk {
+    pub fn with_room(files: usize) -> Self {
+        Self {
+            names: Vec::with_capacity(files),
+            sizes: Vec::with_capacity(files),
+            here: Vec::with_capacity(files),
+            found: 0,
+        }
+    }
+
+    /// The next file's name, `None` for padding, and its size when it is there.
+    pub fn add(&mut self, name: Option<String>, len: Option<u64>) {
+        self.names.push(name);
+        self.sizes.push(len.unwrap_or(0));
+        self.here.push(len.is_some());
+        self.found += u32::from(len.is_some());
+    }
+
+    fn forget(&mut self) {
+        self.here.fill(false);
+        self.sizes.fill(0);
+        self.found = 0;
+    }
+}
+
 /// Looks for each file under the name the other app noted, then with and without its ending for unfinished files.
-fn look(meta: &TorrentMeta, item: &TorrentItem, backend: &dyn FileBackend) -> OnDisk {
-    let mut out = OnDisk {
-        names: Vec::with_capacity(meta.files.len()),
-        sizes: Vec::with_capacity(meta.files.len()),
-        found: 0,
-    };
+pub(super) fn look(meta: &TorrentMeta, item: Option<&TorrentItem>, backend: &dyn FileBackend) -> OnDisk {
+    let mut out = OnDisk::with_room(meta.files.len());
+    let own_folder = item.is_some_and(|item| item.own_folder);
     for (i, file) in (0..).zip(&meta.files) {
         if file.padding {
-            out.names.push(None);
-            out.sizes.push(0);
+            out.add(None, None);
             continue;
         }
-        let noted = item.on_disk.get(&i).map_or_else(
-            || usable(&own_name(meta, file, item.own_folder)),
-            |n| n.replace('\\', "/"),
-        );
+        let noted = item
+            .and_then(|item| item.on_disk.get(&i))
+            .map_or_else(|| usable(&own_name(meta, file, own_folder)), |n| n.replace('\\', "/"));
         let other = match noted.strip_suffix(UNFINISHED) {
             Some(finished) => finished.to_owned(),
             None => format!("{noted}{UNFINISHED}"),
@@ -186,9 +209,7 @@ fn look(meta: &TorrentMeta, item: &TorrentItem, backend: &dyn FileBackend) -> On
                 None => (noted, None),
             },
         };
-        out.found += u32::from(len.is_some());
-        out.names.push(Some(name));
-        out.sizes.push(len.unwrap_or(0));
+        out.add(Some(name), len);
     }
     out
 }
@@ -270,6 +291,10 @@ struct Ask<'a> {
     index: usize,
     item: &'a TorrentItem,
     check_all: bool,
+    /// Files that weren't found aren't downloaded.
+    skip_absent: bool,
+    /// The folder the user showed for torrents that don't say where their files are.
+    place: Option<&'a StorageTarget>,
 }
 
 /// How much of a torrent is there.
@@ -302,17 +327,26 @@ impl There {
 }
 
 /// Finished is only what has every piece and every file in full, whatever the other app says.
-fn there(meta: &TorrentMeta, item: &TorrentItem, disk: &OnDisk, check_all: bool) -> Result<There, Why> {
+fn there(meta: &TorrentMeta, ask: &Ask<'_>, disk: &OnDisk) -> Result<There, Why> {
+    let item = ask.item;
     let mut priorities = item.priorities.clone();
     if !priorities.is_empty() || item.rest != FilePriority::Normal {
         priorities.resize(meta.files.len(), item.rest);
+    }
+    if ask.skip_absent && disk.found > 0 {
+        priorities.resize(meta.files.len(), FilePriority::Normal);
+        for (priority, here) in priorities.iter_mut().zip(&disk.here) {
+            if !here {
+                *priority = FilePriority::Skip;
+            }
+        }
     }
     let wanted = |i: usize| is_wanted(&priorities, i);
     let mut files = meta.files.iter().zip(&disk.sizes).enumerate();
     if disk.found > 0 && files.any(|(i, (f, size))| wanted(i) && !f.padding && *size > f.size) {
         return Err(Why::Larger);
     }
-    let have = item.have.as_deref().filter(|_| !check_all && disk.found > 0);
+    let have = item.have.as_deref().filter(|_| !ask.check_all && disk.found > 0);
     let have = pieces_there(meta, have, &disk.sizes, &wanted);
     let files = meta.files.iter().enumerate();
     let selected: u64 = files
@@ -320,15 +354,15 @@ fn there(meta: &TorrentMeta, item: &TorrentItem, disk: &OnDisk, check_all: bool)
         .map(|(_, f)| f.size)
         .sum();
     let bytes = have.as_ref().map_or(0, |h| bytes_there(meta, h, &wanted));
-    let count = meta.files.iter().filter(|f| !f.padding).count();
+    let files = (0..meta.files.len()).filter(|i| !meta.files[*i].padding && wanted(*i));
+    let (found, count) = files.fold((0_u32, 0_u32), |(found, all), i| {
+        (found + u32::from(disk.here[i]), all + 1)
+    });
     let outcome = match (&have, disk.found) {
         (Some(_), _) if bytes == selected && selected > 0 => Outcome::Finished,
         (_, 0) => Outcome::StartsOver,
         (Some(_), _) => Outcome::Resumes(percent(bytes, selected)),
-        (None, found) => Outcome::Checked {
-            found,
-            wanted: u32::try_from(count).unwrap_or(u32::MAX),
-        },
+        (None, _) => Outcome::Checked { found, wanted: count },
     };
     Ok(There {
         have,
@@ -337,6 +371,21 @@ fn there(meta: &TorrentMeta, item: &TorrentItem, disk: &OnDisk, check_all: bool)
         outcome,
         priorities,
     })
+}
+
+/// A torrent that can be imported.
+struct Known {
+    outcome: Outcome,
+    size: Option<u64>,
+    absent: Vec<String>,
+    ready: Ready,
+}
+
+/// The names of files that aren't there, as many as anybody would look through.
+fn absent(disk: &OnDisk, has_place: bool) -> Vec<String> {
+    let gone = disk.names.iter().zip(&disk.here).filter(|(_, here)| !**here);
+    let names = gone.filter_map(|(name, _)| name.clone());
+    names.take(if has_place { MOST_ABSENT } else { 0 }).collect()
 }
 
 fn described(meta: &TorrentMeta, item: &TorrentItem, placed: &Placed) -> TorrentSpec {
@@ -354,6 +403,12 @@ fn described(meta: &TorrentMeta, item: &TorrentItem, placed: &Placed) -> Torrent
     }
 }
 
+/// The folder its files are in; none where the path comes from another system.
+fn folder_of(item: &TorrentItem, folders: &Folders<'_>) -> Option<String> {
+    let folder = folders.here(item.folder.as_ref()?);
+    Path::new(&folder).is_absolute().then_some(folder)
+}
+
 fn limited(item: &TorrentItem) -> TorrentSpec {
     TorrentSpec {
         upload_limit: item.up_limit,
@@ -362,7 +417,6 @@ fn limited(item: &TorrentItem) -> TorrentSpec {
         stop_after: item.stop_after,
         comment: item.comment.clone(),
         origin: TorrentOrigin::Import,
-        use_existing: item.folder.is_some(),
         ..TorrentSpec::default()
     }
 }
@@ -385,15 +439,22 @@ impl Inner {
                     index,
                     item,
                     check_all: choices.check_all,
+                    skip_absent: choices.skip_absent.contains(&item.key),
+                    place: choices.place.as_ref().filter(|_| item.loose),
                 };
                 self.torrent_meta(import, index)
                     .and_then(|meta| self.plan_known(&ask, &meta, seen, folders))
             }
         };
-        let finished = planned.as_ref().is_ok_and(|(o, ..)| *o == Outcome::Finished);
-        let (outcome, size, ready) = match planned {
-            Ok((outcome, size, ready)) => (outcome, size, Some(ready)),
-            Err(why) => (Outcome::Skipped(why), None, None),
+        let finished = planned.as_ref().is_ok_and(|known| known.outcome == Outcome::Finished);
+        let (outcome, size, absent, ready) = match planned {
+            Ok(Known {
+                outcome,
+                size,
+                absent,
+                ready,
+            }) => (outcome, size, absent, Some(ready)),
+            Err(why) => (Outcome::Skipped(why), None, Vec::new(), None),
         };
         Planned {
             item: PlanItem {
@@ -412,6 +473,7 @@ impl Inner {
                 outcome,
                 ticked: ticked(outcome, had_something(item)),
                 private: item.private,
+                absent,
             },
             ready,
         }
@@ -438,13 +500,13 @@ impl Inner {
         link: &str,
         seen: &Seen,
         folders: &mut Folders<'_>,
-    ) -> Result<(Outcome, Option<u64>, Ready), Why> {
+    ) -> Result<Known, Why> {
         let found = magnet::parse(link).map_err(|_| Why::Damaged)?;
         if found.hash.v1.is_none() {
             return Err(Why::V2Only);
         }
         unlisted(&found.hash, seen)?;
-        let folder = item.folder.as_ref().map(|f| folders.here(f));
+        let folder = folder_of(item, folders);
         let storage = match &folder {
             Some(dir) if Path::new(dir).is_dir() || reachable(Path::new(dir)) => StorageTarget::folder(dir),
             Some(dir) => {
@@ -473,6 +535,7 @@ impl Inner {
             hash: Some(found.hash),
             name,
             web_seeds: found.web_seeds,
+            use_existing: folder.is_some(),
             layout: self.settings().torrent_content_layout,
             ..limited(item)
         });
@@ -489,7 +552,12 @@ impl Inner {
             download: d,
             torrent: Some(parts),
         };
-        Ok((Outcome::StartsOver, None, ready))
+        Ok(Known {
+            outcome: Outcome::StartsOver,
+            size: None,
+            absent: Vec::new(),
+            ready,
+        })
     }
 
     fn plan_known(
@@ -498,14 +566,16 @@ impl Inner {
         meta: &TorrentMeta,
         seen: &Seen,
         folders: &mut Folders<'_>,
-    ) -> Result<(Outcome, Option<u64>, Ready), Why> {
+    ) -> Result<Known, Why> {
         let item = ask.item;
         unlisted(&meta.hash, seen)?;
-        let folder = item.folder.as_ref().map(|f| folders.here(f));
-        let storage = match &folder {
-            Some(dir) => StorageTarget::folder(dir),
-            None => self.torrent_dir(&StorageTarget::default()).0,
+        let folder = folder_of(item, folders);
+        let storage = match (&folder, ask.place) {
+            (Some(dir), _) => StorageTarget::folder(dir),
+            (None, Some(place)) => place.clone(),
+            (None, None) => self.torrent_dir(&StorageTarget::default()).0,
         };
+        let has_place = folder.is_some() || ask.place.is_some();
         if let (Some(dir), Some(local)) = (&folder, self.storage.local_dir(&storage))
             && !local.is_dir()
             && (had_something(item) || !reachable(&local))
@@ -513,17 +583,23 @@ impl Inner {
             folders.miss(dir);
             return Err(Why::NoFolder);
         }
-        let backend = self.storage.torrent_backend(&storage).map_err(|_| Why::NoFolder)?;
-        let mut disk = look(meta, item, &*backend);
-        if folder.is_none() {
-            disk.found = 0;
+        let open = || self.storage.torrent_backend(&storage);
+        let mut disk = if ask.place.is_some() {
+            folders.place(open).ok_or(Why::NoFolder)?.find(meta)
+        } else {
+            look(meta, Some(item), &*open().map_err(|_| Why::NoFolder)?)
+        };
+        if !has_place {
+            disk.forget();
         }
         let placed = place(meta, &disk.names).ok_or(Why::BadName)?;
-        let there = there(meta, item, &disk, ask.check_all)?;
+        let there = there(meta, ask, &disk)?;
+        let absent = absent(&disk, has_place);
         let finished = there.outcome == Outcome::Finished;
         let now = now_ms();
         let spec = TorrentSpec {
-            part_ext: folder.is_some().then_some(placed.part_ext),
+            part_ext: has_place.then_some(placed.part_ext),
+            use_existing: has_place,
             files_unverified: there.have.is_none() && disk.found > 0,
             seed_stop: finished.then_some(SeedStop::User),
             moved_at: finished.then_some(now),
@@ -553,7 +629,7 @@ impl Inner {
         d.storage = storage;
         d.status = if finished { Status::Completed } else { Status::Paused };
         d.finished_at = finished.then(|| item.finished.unwrap_or(now));
-        d.adopt = folder.is_some().then(|| {
+        d.adopt = has_place.then(|| {
             Box::new(Adopt {
                 app: ask.app,
                 renames: placed.renames,
@@ -575,7 +651,12 @@ impl Inner {
             download: d,
             torrent: Some(parts),
         };
-        Ok((there.outcome, Some(there.selected), ready))
+        Ok(Known {
+            outcome: there.outcome,
+            size: Some(there.selected),
+            absent,
+            ready,
+        })
     }
 
     /// Saves the torrent file and the map of its pieces, before its record. `false` when they can't be.

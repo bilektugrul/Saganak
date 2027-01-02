@@ -1,4 +1,12 @@
 use std::path::{MAIN_SEPARATOR, Path};
+#[cfg(feature = "torrent")]
+use std::sync::Arc;
+
+#[cfg(feature = "torrent")]
+use saganak_torrent::storage::FileBackend;
+
+#[cfg(feature = "torrent")]
+use crate::torrent::matching::PlaceFiles;
 
 /// A folder that isn't there, and how many entries are in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,6 +20,8 @@ pub struct MissingFolder {
 pub(crate) struct Folders<'a> {
     moved: &'a [(String, String)],
     missing: Vec<MissingFolder>,
+    #[cfg(feature = "torrent")]
+    place: Option<Option<PlaceFiles>>,
 }
 
 fn same(a: char, b: char) -> bool {
@@ -41,7 +51,15 @@ impl<'a> Folders<'a> {
         Self {
             moved,
             missing: Vec::new(),
+            #[cfg(feature = "torrent")]
+            place: None,
         }
+    }
+
+    /// The folder the user showed for torrents without one, opened and listed once.
+    #[cfg(feature = "torrent")]
+    pub fn place(&mut self, open: impl FnOnce() -> std::io::Result<Arc<dyn FileBackend>>) -> Option<&PlaceFiles> {
+        self.place.get_or_insert_with(|| PlaceFiles::open(open())).as_ref()
     }
 
     /// Where `path` is now, by what the user said about its folders. What was said about the new place counts too.

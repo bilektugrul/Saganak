@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod bundle;
+mod files;
 mod mdm;
 mod places;
 mod qbittorrent;
@@ -14,6 +15,7 @@ use std::path::Path;
 pub use bundle::{
     Bundle, HttpItem, HttpState, Partial, QueueItem, Secret, SecretItem, SettingItem, TorrentItem, TorrentSource,
 };
+pub use files::{read_bytes, torrents};
 pub use places::{Found, Place, Roots, find, recognise};
 
 #[derive(Debug, thiserror::Error)]
@@ -44,7 +46,8 @@ pub fn read(found: &Found, scratch: &Path, stop: &dyn Fn() -> bool) -> Result<Bu
             };
             qbittorrent::read(&home, scratch, stop)
         }
-        Place::Folder(path) | Place::File(path) => mdm::read(path, stop),
+        Place::Folder(path) => mdm::read(path, stop),
+        Place::File(path) => files::read(path, stop),
     }
 }
 

@@ -202,7 +202,11 @@ impl Presenter {
 
     pub(super) fn import_pick(&self, ask: Ask) {
         let Some(w) = self.settings_window() else { return };
-        pick(w.window(), AsyncFileDialog::new(), ask, |p, path| p.import_from(&path));
+        let mut dialog = AsyncFileDialog::new();
+        if matches!(ask, Ask::File) {
+            dialog = dialog.add_filter("EF2, JSON, TXT, TORRENT", &["ef2", "json", "txt", "torrent"]);
+        }
+        pick(w.window(), dialog, ask, |p, path| p.import_from(&path));
     }
 
     pub(super) fn import_save_report(&self) {
