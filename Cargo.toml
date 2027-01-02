@@ -49,6 +49,7 @@ fs4 = "0.13"
 bitvec = "1.1"
 getrandom = "0.3"
 saganak-i18n = { path = "crates/saganak-i18n" }
+saganak-import = { path = "crates/saganak-import" }
 saganak-store = { path = "crates/saganak-store" }
 saganak-stream = { path = "crates/saganak-stream" }
 md-5 = "0.10"

@@ -6879,6 +6879,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "saganak-import"
+version = "0.9.0"
+dependencies = [
+ "jiff 0.2.46",
+ "rusqlite",
+ "saganak-domain",
+ "saganak-tempdir",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "saganak-ipc"
 version = "0.9.0"
 dependencies = [

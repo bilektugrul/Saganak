@@ -1,0 +1,213 @@
+use std::collections::BTreeMap;
+use std::fmt;
+use std::net::IpAddr;
+use std::path::PathBuf;
+
+use saganak_domain::checksum::Checksum;
+use saganak_domain::import::{App, SecretKind, SettingKey, Unsupported};
+use saganak_domain::request::RequestOptions;
+use saganak_domain::segments::SegmentState;
+use saganak_domain::site_rules::SiteRule;
+use saganak_domain::torrent::{FilePriority, SeedCounters, ShareChoice, StopCondition};
+
+/// Everything one app holds. It has no `Debug`: addresses may carry keys.
+#[derive(Default)]
+pub struct Bundle {
+    pub app: App,
+    pub torrents: Vec<TorrentItem>,
+    pub downloads: Vec<HttpItem>,
+    pub queues: Vec<QueueItem>,
+    pub settings: Vec<SettingItem>,
+    pub rules: Vec<SiteRule>,
+    pub banned: Vec<IpAddr>,
+    pub secrets: Vec<SecretItem>,
+    pub unsupported: BTreeMap<Unsupported, u32>,
+    /// Entries that couldn't be read, by file or entry name; never an address.
+    pub damaged: Vec<String>,
+}
+
+impl Bundle {
+    pub fn new(app: App) -> Self {
+        Self { app, ..Self::default() }
+    }
+}
+
+pub enum TorrentSource {
+    File(Vec<u8>),
+    Magnet(String),
+}
+
+/// Which pieces are there, as the app noted it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Have {
+    #[default]
+    Unknown,
+    Nothing,
+    /// One bit for each piece, the first one highest.
+    Pieces(Vec<u8>),
+}
+
+pub struct TorrentItem {
+    /// The app's own id for it.
+    pub key: String,
+    pub name: String,
+    pub source: TorrentSource,
+    /// The trackers it has now; `None` for the ones in its file.
+    pub trackers: Option<Vec<Vec<String>>>,
+    pub web_seeds: Vec<String>,
+    /// The folder its files are in now.
+    pub folder: Option<String>,
+    /// The folder they go to once finished, when that is another one.
+    pub later: Option<String>,
+    /// Names the files have now, by their place in the torrent, relative to the folder.
+    pub on_disk: BTreeMap<u32, String>,
+    /// The folder is the torrent's own, so its files are in it directly.
+    pub own_folder: bool,
+    pub have: Have,
+    pub priorities: Vec<FilePriority>,
+    pub counters: SeedCounters,
+    /// Bytes per second; 0 for no limit.
+    pub down_limit: u64,
+    pub up_limit: u64,
+    pub peer_limit: u16,
+    pub share: ShareChoice,
+    pub stop_after: StopCondition,
+    pub comment: Option<String>,
+    /// Unix milliseconds.
+    pub added: Option<i64>,
+    pub finished: Option<i64>,
+    pub order: Option<i64>,
+    pub queue: Option<String>,
+}
+
+impl TorrentItem {
+    pub fn new(key: String, name: String, source: TorrentSource) -> Self {
+        Self {
+            key,
+            name,
+            source,
+            trackers: None,
+            web_seeds: Vec::new(),
+            folder: None,
+            later: None,
+            on_disk: BTreeMap::new(),
+            own_folder: false,
+            have: Have::Unknown,
+            priorities: Vec::new(),
+            counters: SeedCounters::default(),
+            down_limit: 0,
+            up_limit: 0,
+            peer_limit: 0,
+            share: ShareChoice::Global,
+            stop_after: StopCondition::Nothing,
+            comment: None,
+            added: None,
+            finished: None,
+            order: None,
+            queue: None,
+        }
+    }
+}
+
+pub enum HttpState {
+    Finished,
+    /// Finished, but the user moved the file away.
+    MovedAway,
+    Unfinished(Option<Partial>),
+}
+
+pub struct Partial {
+    pub file: PathBuf,
+    pub segments: Vec<SegmentState>,
+}
+
+pub struct HttpItem {
+    pub key: String,
+    pub url: String,
+    pub final_url: Option<String>,
+    /// Where the finished file is or will be; only a name when the app's folder isn't known.
+    pub path: String,
+    pub size: Option<u64>,
+    pub state: HttpState,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    /// Without cookies and credentials, which are among the secrets.
+    pub options: RequestOptions,
+    pub connections: Option<u16>,
+    pub speed_limit: u64,
+    pub mirrors: Vec<String>,
+    pub checksum: Option<Checksum>,
+    pub added: Option<i64>,
+    pub finished: Option<i64>,
+    pub active_ms: u64,
+    pub order: Option<i64>,
+    pub queue: Option<String>,
+    /// From a private window; its name stays out of reports.
+    pub private: bool,
+}
+
+impl HttpItem {
+    pub fn new(key: String, url: String, path: String) -> Self {
+        Self {
+            key,
+            url,
+            final_url: None,
+            path,
+            size: None,
+            state: HttpState::Unfinished(None),
+            etag: None,
+            last_modified: None,
+            options: RequestOptions::default(),
+            connections: None,
+            speed_limit: 0,
+            mirrors: Vec::new(),
+            checksum: None,
+            added: None,
+            finished: None,
+            active_ms: 0,
+            order: None,
+            queue: None,
+            private: false,
+        }
+    }
+}
+
+pub struct QueueItem {
+    pub name: String,
+    pub max: Option<u8>,
+    /// Made from a category rather than a queue.
+    pub from_category: bool,
+}
+
+/// New values for a setting's fields, under their names in the settings.
+pub struct SettingItem {
+    pub key: SettingKey,
+    pub fields: serde_json::Map<String, serde_json::Value>,
+}
+
+/// A password or cookies; never printed or stored with the import's records.
+#[derive(Clone)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    pub fn reveal(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("***")
+    }
+}
+
+pub struct SecretItem {
+    pub kind: SecretKind,
+    /// The download's key for cookies, the user name for a proxy.
+    pub of: String,
+    pub value: Secret,
+}

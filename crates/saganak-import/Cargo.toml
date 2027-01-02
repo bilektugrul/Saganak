@@ -1,0 +1,22 @@
+[package]
+name = "saganak-import"
+description = "Reads what other download managers keep: their downloads, torrents and settings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+saganak-domain.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+saganak-tempdir.workspace = true
