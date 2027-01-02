@@ -160,7 +160,7 @@ jobs:
         timeout-minutes: 40
         run: |
           rustup component add clippy
-          cargo clippy -p saganak-torrent --no-default-features --features libtorrent --lib --profile test -- -D warnings
+          cargo clippy -p saganak-torrent --no-default-features --features libtorrent --lib --profile test --keep-going -- -D warnings
       - name: Test its disk layer and its figures
         if: matrix.tests
         timeout-minutes: 30
