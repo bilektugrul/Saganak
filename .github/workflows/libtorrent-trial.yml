@@ -32,6 +32,8 @@ jobs:
           - { scenarios: Q, os: ubuntu-22.04 }
           - { scenarios: U, os: ubuntu-22.04 }
           - { scenarios: V, os: ubuntu-22.04 }
+          - { scenarios: W, os: ubuntu-22.04 }
+          - { scenarios: X, os: ubuntu-22.04 }
     name: swarm ${{ matrix.scenarios }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120

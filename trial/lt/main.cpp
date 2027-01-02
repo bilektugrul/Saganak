@@ -40,6 +40,11 @@ struct Plan
 	int room = 0;
 	bool details = false;
 	bool watch = false;
+	// Peers are greeted without encryption first.
+	bool plain = false;
+	// Settings that change after so many seconds.
+	int later = 0;
+	lt::settings_pack changes;
 	lt::settings_pack settings;
 	std::vector<Torrent> torrents;
 	std::vector<std::string> listen;
@@ -75,6 +80,10 @@ Plan read(char const* path)
 		else if (key == "room") words >> plan.room;
 		else if (key == "details") plan.details = true;
 		else if (key == "watch") plan.watch = true;
+		else if (key == "plain") plan.plain = true;
+		else if (key == "later") words >> plan.later;
+		else if (key == "then-int") { int n; words >> name >> n; plan.changes.set_int(setting(name), n); }
+		else if (key == "then-bool") { int n; words >> name >> n; plan.changes.set_bool(setting(name), n != 0); }
 		else if (key == "listen") { words >> name; plan.listen.push_back(name); }
 		else if (key == "int") { int n; words >> name >> n; plan.settings.set_int(setting(name), n); }
 		else if (key == "bool") { int n; words >> name >> n; plan.settings.set_bool(setting(name), n != 0); }
@@ -201,10 +210,17 @@ int get(Plan const& plan, char const* path)
 		auto const piece = p.ti->piece_length();
 		auto const h = session->add_torrent(std::move(p));
 		looks[h].piece = piece;
-		for (auto const& peer : t.peers) h.connect_peer(peer, lt::peer_info::tracker);
+		auto const how = lt::pex_utp | lt::pex_holepunch | (plan.plain ? lt::pex_flags_t{} : lt::pex_encryption);
+		for (auto const& peer : t.peers) h.connect_peer(peer, lt::peer_info::tracker, how);
 	}
+	bool changed = plan.later == 0;
 	for (;;)
 	{
+		if (!changed && clock_type::now() - start >= std::chrono::seconds(plan.later))
+		{
+			session->apply_settings(plan.changes);
+			changed = true;
+		}
 		look(*session, looks);
 		long long have = 0, down = 0;
 		int connected = 0, connecting = 0, encrypted = 0, utp = 0;

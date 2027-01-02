@@ -103,6 +103,40 @@ def b(folder, name="B", only=None):
         s.done(["rqbit", "lt-1", "lt-2", "lt-3", "lt-tcp"], twice=["rqbit"])
 
 
+def start(folder, name, modern):
+    """How soon a crowd is at work. The modern one speaks µTP and encrypts as most clients do, the other neither."""
+    s, dice = Scenario(folder, name, 240), random.Random(SEED)
+    size = 0 if modern else 1024 * MB
+    living = [s.peer(n, size, MB, dice.randint(1000, 5000), dice.randint(20, 150)) for n in range(45)]
+    peers = living + [s.peer(n, 0, 0, "drop") for n in range(45, 300)]
+    dice.shuffle(peers)
+    if modern:
+        main = s.make(1024 * MB, MB, data=folder / name / "data" / "content")
+        s.write("seeds.txt", [f"out {folder / name / 'data'}", *(f"listen {p}" for p in living), f"torrent {main}",
+                              *(f"bool {n} 0" for n in QUIET)])
+    else:
+        main = s.make(1024 * MB, MB)
+    torrent = ("torrent", main, *peers)
+    # Everybody is tried within two seconds; once the crowd is at work, new addresses are tried as slowly as before.
+    fast = ["connections 350", "plain", "later 10", "then-int connection_speed 30"]
+    s.engine("rqbit", [torrent])
+    s.engine("lt-quick", [torrent], [*lt(**QUICK), "room 60"])
+    s.engine("lt-fast", [torrent], [*lt(connection_speed=200, **QUICK), *fast])
+    # TCP has the first try, and µTP those who didn't answer.
+    s.engine("lt-late", [torrent],
+             [*lt(["enable_outgoing_utp"], connection_speed=200, **QUICK), *fast, "then-bool enable_outgoing_utp 1"])
+    s.engine("lt-fast-tcp", [torrent], [*lt(TCP_ONLY, connection_speed=200), *fast])
+    s.done(["rqbit", "lt-quick", "lt-fast", "lt-late", "lt-fast-tcp"])
+
+
+def w(folder):
+    start(folder, "W", modern=False)
+
+
+def x(folder):
+    start(folder, "X", modern=True)
+
+
 def c(folder):
     s, dice = Scenario(folder, "C", 300), random.Random(SEED)
     peers = [s.peer(n, 1024 * MB, MB, 4000, 40, shift=dice.randrange(60000)) for n in range(30)]
@@ -192,4 +226,4 @@ if __name__ == "__main__":
     target = Path(sys.argv[1]).resolve()
     wanted = sys.argv[2:] or list("ABCDEGH")
     for letter in wanted:
-        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h, "Q": q, "U": u, "V": v}[letter](target)
+        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h, "Q": q, "U": u, "V": v, "W": w, "X": x}[letter](target)
