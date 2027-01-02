@@ -135,6 +135,9 @@ async fn relay5(mut client: TcpStream, seen: &Mutex<Vec<String>>) -> std::io::Re
     client.write_all(&[5, 0]).await?;
     let mut request = [0u8; 4];
     client.read_exact(&mut request).await?;
+    if request[1] != 1 {
+        return client.write_all(&[5, 7, 0, 1, 0, 0, 0, 0, 0, 0]).await;
+    }
     let host = match request[3] {
         1 => {
             let mut ip = [0u8; 4];
