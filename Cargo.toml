@@ -55,9 +55,9 @@ saganak-i18n = { path = "crates/saganak-i18n" }
 saganak-import = { path = "crates/saganak-import" }
 saganak-store = { path = "crates/saganak-store" }
 saganak-stream = { path = "crates/saganak-stream" }
-md-5 = "0.10"
-sha1 = "0.10"
-sha2 = "0.10"
+md-5 = "0.11"
+sha1 = "0.11"
+sha2 = "0.11"
 saganak-service = { path = "crates/saganak-service", default-features = false }
 saganak-ipc = { path = "crates/saganak-ipc" }
 saganak-msi = { path = "crates/saganak-msi" }
