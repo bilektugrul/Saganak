@@ -4,6 +4,7 @@
 // lt get <plan> <rows> | lt seed <plan>
 
 #include "deps.h"
+#include "watch.h"
 #include <libtorrent/pread_disk_io.hpp>
 
 #include <algorithm>
@@ -38,6 +39,7 @@ struct Plan
 	// How many more connections a torrent may have while addresses are only being tried.
 	int room = 0;
 	bool details = false;
+	bool watch = false;
 	lt::settings_pack settings;
 	std::vector<Torrent> torrents;
 	std::vector<std::string> listen;
@@ -72,6 +74,7 @@ Plan read(char const* path)
 		else if (key == "connections") words >> plan.connections;
 		else if (key == "room") words >> plan.room;
 		else if (key == "details") plan.details = true;
+		else if (key == "watch") plan.watch = true;
 		else if (key == "listen") { words >> name; plan.listen.push_back(name); }
 		else if (key == "int") { int n; words >> name >> n; plan.settings.set_int(setting(name), n); }
 		else if (key == "bool") { int n; words >> name >> n; plan.settings.set_bool(setting(name), n != 0); }
@@ -135,6 +138,16 @@ struct Look
 	bool finished = false;
 };
 
+// Which side ended a connection, when and why; the time is the "at" of the rows.
+void tell(lt::alert* const a)
+{
+	if (a->category() & lt::alert_category::error) std::cerr << a->message() << '\n';
+	if (lt::alert_cast<lt::peer_disconnected_alert>(a) == nullptr && lt::alert_cast<lt::peer_error_alert>(a) == nullptr
+		&& lt::alert_cast<lt::peer_connect_alert>(a) == nullptr) return;
+	std::cerr << std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::system_clock::now().time_since_epoch()).count() << ' ' << a->message() << '\n';
+}
+
 // The app asks this way too: nothing waits for the network thread while it works.
 void look(lt::session& session, std::map<lt::torrent_handle, Look>& looks)
 {
@@ -147,7 +160,7 @@ void look(lt::session& session, std::map<lt::torrent_handle, Look>& looks)
 		session.pop_alerts(&alerts);
 		for (auto* const a : alerts)
 		{
-			if (a->category() & lt::alert_category::error) std::cerr << a->message() << '\n';
+			tell(a);
 			auto const* const update = lt::alert_cast<lt::state_update_alert>(a);
 			if (update == nullptr) continue;
 			told = true;
@@ -168,13 +181,13 @@ void complain(lt::session& session)
 {
 	std::vector<lt::alert*> alerts;
 	session.pop_alerts(&alerts);
-	for (auto* const a : alerts)
-		if (a->category() & lt::alert_category::error) std::cerr << a->message() << '\n';
+	for (auto* const a : alerts) tell(a);
 }
 
 int get(Plan const& plan, char const* path)
 {
 	auto const session = open(plan.settings);
+	if (plan.watch) session->add_extension(&saganak_lt::watch);
 	std::FILE* const rows = std::fopen(path, "w");
 	if (rows == nullptr) throw std::runtime_error("the rows can't be written");
 	auto const start = clock_type::now();

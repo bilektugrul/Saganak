@@ -26,7 +26,7 @@ for scenario in "$plans"/*/runs.txt; do
             ip netns exec swarm "$trial" peers "$plan/peers.txt" > "$work/ready" &
             others=$!
         elif [ -e "$plan/seeds.txt" ]; then
-            ip netns exec swarm "$lt" seed "$plan/seeds.txt" > "$work/ready" &
+            ip netns exec swarm "$lt" seed "$plan/seeds.txt" > "$work/ready" 2> "$results/$name/$as.seed.log" &
             others=$!
         fi
         if [ -n "$others" ]; then

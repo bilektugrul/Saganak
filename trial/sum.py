@@ -10,6 +10,7 @@ from pathlib import Path
 # The unit, and how many digits after the point.
 FIGURES = {
     "first_piece_s": ("s", 1), "to_90_s": ("s", 1), "done_s": ("s", 1), "mean_mbit": ("Mbit/s", 1), "starved_s": ("s", 1),
+    "stalled_s": ("s", 1),
     "connected": ("", 0), "connecting": ("", 0), "encrypted": ("", 0), "utp": ("", 0),
     "cpu_ms_per_mib": ("ms", 2), "cpu_ms": ("ms", 0), "rss_mib": ("MiB", 0),
 }
@@ -61,6 +62,12 @@ def figures(path):
         speeds = rates(rows, 5)
         if max(speeds) > 0:
             found["to_90_s"] = next(r["ms"] for r, s in zip(rows, speeds) if s >= max(speeds) * 0.9) / 1000
+    if path.parent.name[0] in "DUV":
+        longest = since = 0
+        for before, row in zip(rows, rows[1:]):
+            since = row["ms"] if row["have"] > before["have"] else since
+            longest = max(longest, row["ms"] - since)
+        found["stalled_s"] = longest / 1000
     if path.parent.name == "C":
         found["starved_s"] = starved(rows, path.parent, int(path.with_suffix(".born").read_text()))
     return found

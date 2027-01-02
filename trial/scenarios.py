@@ -24,6 +24,8 @@ DESKTOP = {
 QUIET = ["enable_dht", "enable_lsd", "enable_upnp", "enable_natpmp", "enable_ip_notifier"]
 TCP_ONLY = ["enable_outgoing_utp", "enable_incoming_utp"]
 UTP_ONLY = ["enable_outgoing_tcp", "enable_incoming_tcp"]
+# Errors, peers, connections and states.
+TELLING = 1 | 2 | 32 | 64
 # One µTP attempt, given up after a second; otherwise TCP only has its turn after "peer_connect_timeout".
 QUICK = {"utp_connect_timeout": 1000, "utp_syn_resends": 1}
 
@@ -61,11 +63,11 @@ class Scenario:
     def engine(self, name, torrents, lines=()):
         self.write(f"{name}.txt", [f"seconds {self.seconds}", *lines, *(" ".join(map(str, t)) for t in torrents)])
 
-    def done(self, engines, twice=()):
+    def done(self, engines, twice=(), rounds=ROUNDS):
         """Engines take turns, and who goes first too, so that a slower hour of the machine meets all of them."""
-        for turn in range(ROUNDS * (2 if twice else 1)):
+        for turn in range(rounds * (2 if twice else 1)):
             for engine in engines[::-1] if turn % 2 else engines:
-                if turn < ROUNDS or engine in twice:
+                if turn < rounds or engine in twice:
                     self.runs.append(f"{engine} {engine}-{turn + 1}")
         self.write("net.tsv", ["\t".join(n) for n in self.net])
         self.write("make.txt", self.made)
@@ -121,6 +123,28 @@ def d(folder):
     s.done(["lt-tcp", "lt-utp", "lt-both"])
 
 
+def silent(folder, name, seconds, loss, engines, rounds, resends=3):
+    """One µTP peer behind a line that loses packets: how often the connection dies, and how long nobody notices."""
+    s = Scenario(folder, name, seconds)
+    peer = s.peer(0, 0, 0, 200_000, 50, loss)
+    main = s.make(512 * MB, MB, data=folder / name / "data" / "content")
+    s.write("seeds.txt", [f"out {folder / name / 'data'}", f"listen {peer}", f"torrent {main}",
+                          f"int alert_mask {TELLING}", f"int utp_num_resends {resends}", *(f"bool {n} 0" for n in QUIET)])
+    s.engine("lt", [("torrent", main, peer)], [*lt(UTP_ONLY, alert_mask=TELLING), "details"])
+    s.engine("lt-watch", [("torrent", main, peer)],
+             [*lt(UTP_ONLY, alert_mask=TELLING, utp_num_resends=4, min_reconnect_time=30), "details", "watch"])
+    s.done(engines, rounds=rounds)
+
+
+def u(folder):
+    silent(folder, "U", 90, 1, ["lt"], 20)
+
+
+def v(folder):
+    silent(folder, "V-lossy", 180, 5, ["lt", "lt-watch"], 6)
+    silent(folder, "V-patient", 180, 5, ["lt-watch"], 6, resends=4)
+
+
 def e(folder):
     """The handshake's cost is what 50 encrypted peers take more than 50 plain ones."""
     main_size = 64 * MB
@@ -168,4 +192,4 @@ if __name__ == "__main__":
     target = Path(sys.argv[1]).resolve()
     wanted = sys.argv[2:] or list("ABCDEGH")
     for letter in wanted:
-        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h, "Q": q}[letter](target)
+        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h, "Q": q, "U": u, "V": v}[letter](target)
