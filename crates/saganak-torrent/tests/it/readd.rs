@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
 use saganak_testkit::swarm::{SeederOptions, Swarm};
+use saganak_torrent::change::{Applied, Change};
 use saganak_torrent::command::{AddSpec, Command, Reconfigured};
 use saganak_torrent::config::{EngineConfig, NetFacts, config_from};
 use saganak_torrent::meta::{Rewrite, rewrite};
-use saganak_torrent::readd::{Applied, Change};
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::{

@@ -7,9 +7,9 @@ use std::time::Duration;
 use librqbit::{ManagedTorrent, ManagedTorrentState, Session};
 use tokio::time::Instant;
 
+use super::actor::{Actor, fetched};
+use super::readd::Return;
 use crate::TorrentError;
-use crate::engine::{Actor, fetched};
-use crate::readd::Return;
 use crate::status::HashKey;
 
 const ANNOUNCE_GAP: Duration = Duration::from_secs(60);

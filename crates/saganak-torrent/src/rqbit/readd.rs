@@ -3,17 +3,17 @@
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
-use std::num::NonZeroU32;
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, ManagedTorrentState};
 use tokio::time::Instant;
 
+use super::actor::{Actor, Known, has_failed, id};
+use super::counted::Counted;
 use crate::TorrentError;
+use crate::change::{Applied, Change, Terms};
 use crate::command::Reply;
-use crate::counted::Counted;
-use crate::engine::{Actor, Known, has_failed, id};
 use crate::status::HashKey;
 
 /// Changes made within this time are applied together.
@@ -21,62 +21,6 @@ const GATHER: Duration = Duration::from_secs(2);
 const RETRY: Duration = Duration::from_millis(500);
 /// How long the list keeps showing a torrent as before while it comes back.
 const SETTLES: Duration = Duration::from_secs(3);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Change {
-    Limits {
-        down: Option<NonZeroU32>,
-        up: Option<NonZeroU32>,
-    },
-    /// 0 follows the settings.
-    PeerLimit(u16),
-    AddPeers(Vec<SocketAddr>),
-    /// The `.torrent` rewritten with other trackers or web seeds.
-    SetTorrent(Arc<Vec<u8>>),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Applied {
-    Unchanged,
-    Readded,
-    /// The files are being checked; it follows by itself afterwards.
-    Deferred,
-    /// The torrent is paused and takes the change along when it resumes.
-    AfterResume,
-}
-
-/// What a torrent is added with, kept so it can be added again.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Terms {
-    pub bytes: Arc<Vec<u8>>,
-    pub peers: Vec<SocketAddr>,
-    pub down_bps: Option<NonZeroU32>,
-    pub up_bps: Option<NonZeroU32>,
-    pub peer_limit: u16,
-}
-
-impl Terms {
-    /// Whether anything changed.
-    fn take(&mut self, change: Change) -> bool {
-        let before = self.clone();
-        match change {
-            Change::Limits { down, up } => {
-                self.down_bps = down;
-                self.up_bps = up;
-            }
-            Change::PeerLimit(limit) => self.peer_limit = limit,
-            Change::AddPeers(peers) => {
-                for peer in peers {
-                    if !self.peers.contains(&peer) {
-                        self.peers.push(peer);
-                    }
-                }
-            }
-            Change::SetTorrent(bytes) => self.bytes = bytes,
-        }
-        *self != before
-    }
-}
 
 /// Changes a torrent in the session doesn't follow yet.
 #[derive(Default)]
@@ -287,37 +231,11 @@ impl Actor {
             AddTorrentResponse::Added(_, handle) => Ok(handle),
             AddTorrentResponse::AlreadyManaged(_, handle) => {
                 if !paused && handle.is_paused() {
-                    crate::recheck::unpause(session, &handle).await?;
+                    super::recheck::unpause(session, &handle).await?;
                 }
                 Ok(handle)
             }
             AddTorrentResponse::ListOnly(_) => Err(TorrentError::Engine("listed only".into())),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn terms_note_real_changes_only() {
-        let peer = |port| SocketAddr::from(([192, 0, 2, 1], port));
-        let mut terms = Terms {
-            bytes: Arc::new(vec![1]),
-            peers: vec![peer(1)],
-            down_bps: None,
-            up_bps: None,
-            peer_limit: 0,
-        };
-        assert!(!terms.take(Change::AddPeers(vec![peer(1)])));
-        assert!(terms.take(Change::AddPeers(vec![peer(1), peer(2), peer(2)])));
-        assert_eq!(terms.peers, [peer(1), peer(2)]);
-        assert!(!terms.take(Change::SetTorrent(Arc::new(vec![1]))));
-        assert!(terms.take(Change::SetTorrent(Arc::new(vec![2]))));
-        assert!(!terms.take(Change::PeerLimit(0)));
-        let down = NonZeroU32::new(5);
-        assert!(terms.take(Change::Limits { down, up: None }));
-        assert!(!terms.take(Change::Limits { down, up: None }));
     }
 }

@@ -9,10 +9,10 @@ use saganak_domain::torrent::magnet::Magnet;
 use tokio::sync::{oneshot, watch};
 
 use crate::TorrentError;
+use crate::change::{Applied, Change};
 use crate::config::EngineConfig;
 use crate::details::{PeerRow, PieceMap};
 use crate::lookup::LookupProgress;
-use crate::readd::{Applied, Change};
 use crate::snapshot::Detail;
 use crate::status::HashKey;
 use crate::storage::TorrentPlacement;

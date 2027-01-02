@@ -11,9 +11,9 @@ use saganak_domain::torrent::trackers::{BadLine, TrackerScheme, parse_text, sche
 use saganak_domain::torrent::{
     FileDone, FilePriority, SeedStop, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
+use saganak_torrent::change::Change;
 use saganak_torrent::command::Command;
 use saganak_torrent::details::{PeerRow, PieceMap};
-use saganak_torrent::readd::Change;
 use saganak_torrent::relay::{DropReason, Heard, TrackerPlan, plan};
 use saganak_torrent::snapshot::Detail;
 use saganak_torrent::status::HashKey;
