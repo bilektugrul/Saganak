@@ -11,9 +11,9 @@
     "sha256": "de5e6b0e4913395c6bdfa90537febd9028ea4c0735d2cdb0cd9b45d5f51264f5"
   },
   "libraries": {
-    "x86_64-pc-windows-msvc": "", "aarch64-pc-windows-msvc": "",
-    "x86_64-unknown-linux-gnu": "", "aarch64-unknown-linux-gnu": "",
-    "aarch64-apple-darwin": "", "x86_64-apple-darwin": "",
-    "aarch64-linux-android": "", "x86_64-linux-android": ""
+    "x86_64-pc-windows-msvc": "2fa9cc247a4973a6f80d16aa92fc4108de30c07f70703de74e6e5264e7cfdfb2", "aarch64-pc-windows-msvc": "a07b9d80d6e4f40fcb5522582a60b41bd8d5f5e7f125e16f93ba773352d50191",
+    "x86_64-unknown-linux-gnu": "8f1239095138d51d6a8c0d51959ce7ce32f7842b4e516e962ae77fc97c943e5b", "aarch64-unknown-linux-gnu": "03936363d2b1ac470af1d67c53c908e40a98435ec9bb10cc451853e4067c1e4c",
+    "aarch64-apple-darwin": "57acaef260986a2cde25a74bc5d58e4c6f5d63bc1b7ea441020af21232093c03", "x86_64-apple-darwin": "dcc0cdca8609f9ae2a601698bb373edd45298ae5d863d6c2621656490637103d",
+    "aarch64-linux-android": "0b6713295ac6f92d5056d585b2f16b709b6a3b64fd8fd1a8f018f35b7ff065a7", "x86_64-linux-android": "c4b0623b53a2ca2d1ddebd621ea0bc4d0442802935069d2d54bd56507c15929a"
   }
 }

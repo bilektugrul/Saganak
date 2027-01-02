@@ -58,16 +58,9 @@ jobs:
           sudo apt-get install -y cmake ninja-build iproute2 iptables
           sudo modprobe sch_netem || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
           sudo modprobe -a sch_netem sch_htb cls_u32 veth
-      - name: Keep libtorrent
+      - name: Fetch libtorrent
         if: steps.choose.outputs.run != ''
-        id: kept
-        uses: actions/cache@v4
-        with:
-          path: target/libtorrent/libtorrent-*/*-unknown-linux-gnu
-          key: libtorrent-${{ runner.arch }}-${{ hashFiles('native/libtorrent/**', 'scripts/libtorrent.py') }}
-      - name: Build libtorrent
-        if: steps.choose.outputs.run != '' && steps.kept.outputs.cache-hit != 'true'
-        run: python3 scripts/libtorrent.py build "$(uname -m)-unknown-linux-gnu"
+        run: python3 scripts/libtorrent.py fetch "$(uname -m)-unknown-linux-gnu"
       - name: Build the programs
         if: steps.choose.outputs.run != ''
         run: |
@@ -139,15 +132,8 @@ jobs:
       - name: Install Ninja
         if: runner.os == 'macOS'
         run: brew install ninja
-      - name: Keep libtorrent
-        id: kept
-        uses: actions/cache@v4
-        with:
-          path: target/libtorrent/libtorrent-*/${{ matrix.target }}
-          key: libtorrent-link-${{ matrix.target }}-${{ hashFiles('native/libtorrent/**', 'scripts/libtorrent.py') }}
-      - name: Build libtorrent
-        if: steps.kept.outputs.cache-hit != 'true'
-        run: $(command -v python3 || command -v python) scripts/libtorrent.py build "$TARGET"
+      - name: Fetch libtorrent
+        run: $(command -v python3 || command -v python) scripts/libtorrent.py fetch "$TARGET"
       - name: Link a program
         env:
           ABI: ${{ matrix.abi }}
