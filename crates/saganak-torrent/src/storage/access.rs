@@ -63,6 +63,7 @@ impl StorageRegistry {
     }
 
     /// Whether the file's own place is where its data belongs, and not the parts folder.
+    #[cfg(feature = "libtorrent")]
     fn at_home(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
         self.is_home(key, p, &selection(p), file)
     }
