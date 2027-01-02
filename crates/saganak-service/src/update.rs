@@ -1136,7 +1136,7 @@ mod tests {
         assert_eq!(build("a.exe", "arm64-v8a"), Some(Latest::Missing));
         assert_eq!(build("a.tar.gz", "x86_64"), Some(Latest::Missing));
         assert!(offered(build("a.exe", "universal")));
-        assert!(offered(build("A.MSI", "x86_64")));
+        assert!(offered(build("A.EXE", "x86_64")));
         let names = [".exe", ".appimage", ".dmg", ".apk", ".zip"].map(manifest_name);
         assert_eq!(
             names,

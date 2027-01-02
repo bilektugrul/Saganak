@@ -771,7 +771,7 @@ impl DownloadService {
         inner.pump();
     }
 
-    /// What is newer than `installed` on the chosen channel, with an installer ending in `extension` (".msi", ".apk").
+    /// What is newer than `installed` on the chosen channel, with an installer ending in `extension` (".exe", ".apk").
     pub async fn check_update(
         &self,
         installed: &crate::Installed,
