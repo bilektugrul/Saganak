@@ -551,6 +551,7 @@ impl Presenter {
     }
 
     /// Puts everything on the window.
+    #[allow(clippy::unused_self)]
     pub(super) fn show_import(&self) {
         if own_window::unseen::<ImportWindow>() {
             return;
@@ -618,6 +619,7 @@ impl Presenter {
         self.show_import();
     }
 
+    #[allow(clippy::unused_self)]
     fn import_show_folder(&self, row: i32) {
         let Some(w) = own::<ImportWindow>() else { return };
         let root = with_page(|p| {
@@ -740,6 +742,7 @@ impl Presenter {
         });
     }
 
+    #[allow(clippy::unused_self)]
     fn import_progress(&self, done: (usize, usize)) {
         with_page(|p| p.done = done);
         if own_window::unseen::<ImportWindow>() {
@@ -758,12 +761,11 @@ impl Presenter {
             PAGE.set(None);
             return;
         }
-        self.import_changed(|p| match report {
-            Some(report) => {
+        self.import_changed(|p| {
+            if let Some(report) = report {
                 p.step = DONE;
                 p.report = Some(report);
-            }
-            None => {
+            } else {
                 p.step = WHAT;
                 p.problem = texts().get("import_err_busy", &[]);
             }
@@ -808,6 +810,7 @@ impl Presenter {
         });
     }
 
+    #[allow(clippy::unused_self)]
     fn close_import(&self) {
         let Some(w) = own::<ImportWindow>() else { return };
         let_go(w);

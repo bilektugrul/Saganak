@@ -17,7 +17,7 @@ pub type Places = HashMap<String, (String, i64)>;
 pub fn read(
     json: &Json,
     folder: Option<&Path>,
-    general: Option<String>,
+    general: Option<&str>,
     out: &mut Bundle,
     stop: &dyn Fn() -> bool,
 ) -> Result<(), ReadError> {
@@ -43,7 +43,7 @@ pub fn read(
                 Some(item) => out.torrents.push(item),
                 None => out.damaged.push(open_name(entry).unwrap_or(key)),
             }
-        } else if let Some(item) = http(&key, entry, folder.is_some(), general.as_deref(), &places, out) {
+        } else if let Some(item) = http(&key, entry, folder.is_some(), general, &places, out) {
             out.downloads.push(item);
         } else {
             out.leave_out(Unsupported::OtherLinks, 1);

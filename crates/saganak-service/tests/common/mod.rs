@@ -210,7 +210,7 @@ pub struct App {
     pub told: Arc<Told>,
     pub out: PathBuf,
     /// Whether the app an import came from is open.
-    pub other_app: Arc<AtomicBool>,
+    pub open_elsewhere: Arc<AtomicBool>,
     _network: watch::Sender<NetworkState>,
 }
 
@@ -293,7 +293,7 @@ pub fn open_behind(dir: &Path, settings: Option<&Settings>, loopback: bool, rout
         disk,
         told,
         out: dir.join("torrents"),
-        other_app,
+        open_elsewhere: other_app,
         _network: network,
     }
 }

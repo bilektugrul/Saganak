@@ -241,7 +241,7 @@ async fn a_running_source_app_holds_the_start() {
     bring(&app, &read(&app, &profile.base), everything()).await;
     let before = all_of(&theirs.dir);
     let id = only(&app).id;
-    app.other_app.store(true, Ordering::SeqCst);
+    app.open_elsewhere.store(true, Ordering::SeqCst);
     app.service.resume(&[id]);
     app.wait_for(id, "the other app", |d| {
         d.torrent.as_ref().and_then(|t| t.wait) == Some(WaitReason::OtherAppOpen)
@@ -249,7 +249,7 @@ async fn a_running_source_app_holds_the_start() {
     .await;
     assert_eq!(all_of(&theirs.dir), before);
 
-    app.other_app.store(false, Ordering::SeqCst);
+    app.open_elsewhere.store(false, Ordering::SeqCst);
     app.service.resume(&[id]);
     app.wait_for(id, "the end", |d| d.status == Status::Completed).await;
     swarm.stop();
@@ -332,7 +332,7 @@ async fn sharing_renames_nothing_while_the_other_app_is_open() {
     assert_eq!((d.status, d.downloaded_bytes), (Status::Completed, 100_000));
 
     let before = all_of(&theirs.dir);
-    app.other_app.store(true, Ordering::SeqCst);
+    app.open_elsewhere.store(true, Ordering::SeqCst);
     app.service.resume(&[d.id]);
     let stop = |d: &Download| d.torrent.as_ref().and_then(|t| t.seed_stop);
     let d = app
@@ -342,7 +342,7 @@ async fn sharing_renames_nothing_while_the_other_app_is_open() {
     assert!(d.adopt.is_some());
     assert_eq!(all_of(&theirs.dir), before);
 
-    app.other_app.store(false, Ordering::SeqCst);
+    app.open_elsewhere.store(false, Ordering::SeqCst);
     app.service.resume(&[d.id]);
     let d = app
         .wait_for(d.id, "sharing", |d| {

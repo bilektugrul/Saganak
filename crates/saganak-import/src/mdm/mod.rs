@@ -79,13 +79,13 @@ fn from_json(json: &Json, folder: Option<PathBuf>, stop: &dyn Fn() -> bool) -> R
     let has_settings = json.get("mdm_settings").is_some();
     let settings = json
         .get("settings")
-        .or_else(|| Some(json).filter(|_| has_settings))
+        .or_else(|| has_settings.then_some(json))
         .unwrap_or(&Json::Null);
     queues(json, version, &mut out);
     list::read(
         json,
         folder.as_deref(),
-        settings::general_folder(settings),
+        settings::general_folder(settings).as_deref(),
         &mut out,
         stop,
     )?;
@@ -119,7 +119,12 @@ fn text(of: &Json, key: &str) -> Option<String> {
 
 fn number(of: &Json, key: &str) -> Option<u64> {
     let value = of.get(key)?;
-    let whole = |n: f64| (n >= 0.0 && n < 9e15).then(|| format!("{n:.0}").parse().ok()).flatten();
+    let whole = |n: f64| {
+        (0.0..9e15)
+            .contains(&n)
+            .then(|| format!("{n:.0}").parse().ok())
+            .flatten()
+    };
     value.as_u64().or_else(|| value.as_f64().and_then(whole))
 }
 

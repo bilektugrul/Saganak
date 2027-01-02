@@ -462,7 +462,7 @@ impl Inner {
                     reset(d);
                 }
                 d.part_ref = Some(to.clone()).filter(|to| !to.is_empty());
-                d.progress_state = Some(part.segments.clone()).filter(|_| whole);
+                d.progress_state = whole.then_some(part.segments.clone());
                 d.adopt = None;
             })
             .unwrap_or(d))

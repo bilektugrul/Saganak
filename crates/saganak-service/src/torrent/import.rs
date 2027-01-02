@@ -365,11 +365,11 @@ fn there(meta: &TorrentMeta, ask: &Ask<'_>, disk: &OnDisk) -> Result<There, Why>
         (None, _) => Outcome::Checked { found, wanted: count },
     };
     Ok(There {
+        priorities,
         have,
         selected,
         bytes,
         outcome,
-        priorities,
     })
 }
 
@@ -431,20 +431,19 @@ impl Inner {
         folders: &mut Folders<'_>,
     ) -> Planned {
         let item = &import.bundle.torrents[index];
-        let planned = match &item.source {
-            TorrentSource::Magnet(link) => self.plan_magnet(import.app(), item, link, seen, folders),
-            _ => {
-                let ask = Ask {
-                    app: import.app(),
-                    index,
-                    item,
-                    check_all: choices.check_all,
-                    skip_absent: choices.skip_absent.contains(&item.key),
-                    place: choices.place.as_ref().filter(|_| item.loose),
-                };
-                self.torrent_meta(import, index)
-                    .and_then(|meta| self.plan_known(&ask, &meta, seen, folders))
-            }
+        let planned = if let TorrentSource::Magnet(link) = &item.source {
+            self.plan_magnet(import.app(), item, link, seen, folders)
+        } else {
+            let ask = Ask {
+                app: import.app(),
+                index,
+                item,
+                check_all: choices.check_all,
+                skip_absent: choices.skip_absent.contains(&item.key),
+                place: choices.place.as_ref().filter(|_| item.loose),
+            };
+            self.torrent_meta(import, index)
+                .and_then(|meta| self.plan_known(&ask, &meta, seen, folders))
         };
         let finished = planned.as_ref().is_ok_and(|known| known.outcome == Outcome::Finished);
         let (outcome, size, absent, ready) = match planned {
