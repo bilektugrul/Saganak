@@ -1,0 +1,14 @@
+[package]
+name = "link"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+saganak-lt = { path = "../../crates/saganak-lt" }
+
+[profile.release]
+panic = "abort"
+strip = "symbols"
+
+[workspace]
