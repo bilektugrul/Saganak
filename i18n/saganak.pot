@@ -2387,6 +2387,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "Another app still has it open"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "Files changed on disk"
 msgstr ""
 
@@ -2438,11 +2443,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
 msgid "Needs a certificate"
-msgstr ""
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:Labels"
-msgid "Another app still has it open"
 msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
@@ -2728,6 +2728,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "{} is open; close it first"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Moving {}%"
 msgstr ""
 
@@ -2744,11 +2749,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
 msgid "Waiting to check"
-msgstr ""
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
-msgid "{} is open; close it first"
 msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
@@ -11764,6 +11764,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_stop_waiting"
 msgid "Waiting for the connection"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_stop_other_app"
+msgid "Another app still has it open"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

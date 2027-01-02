@@ -108,6 +108,7 @@ export global Labels {
         if (s == 6) { return @tr("Waiting for network"); }
         if (s == 7) { return @tr("Sharing paused in the background"); }
         if (s == 8) { return @tr("Waiting to share"); }
+        if (s == 10) { return @tr("Another app still has it open"); }
         return @tr("Files changed on disk");
     }
     pure public function wait(w: int) -> string {
@@ -445,6 +446,7 @@ export component DownloadLine inherits TableRow {
     property <string> reason: Labels.sending-reason(root.item.send-state, root.item.send-error);
     property <string> torrent-state: {
         if (root.finished && root.item.hold != "") { return @tr("Sharing waits: {}", root.item.hold); }
+        if (root.finished && root.item.share-stop == 10 && root.item.from-app != "") { return @tr("{} is open; close it first", root.item.from-app); }
         if (root.finished) { return root.item.share-stop < 0 ? "" : Labels.share-stop(root.item.share-stop); }
         if (root.item.checking >= 0 && root.item.status == 14) { return @tr("Moving {}%", floor(root.item.checking / 10)); }
         if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }

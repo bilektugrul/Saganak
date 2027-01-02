@@ -176,7 +176,7 @@ impl Inner {
         Ok(changed.unwrap_or(d))
     }
 
-    /// `sharing` a finished torrent only reads its files, so the other app may stay open.
+    /// `sharing` a finished torrent only reads its files, so the other app may stay open unless some get new names.
     pub(super) async fn take_over_torrent(
         self: &Arc<Self>,
         id: DownloadId,
@@ -205,7 +205,7 @@ impl Inner {
         let Some(adopt) = d.adopt.as_deref() else {
             return Ok(Takeover::Done);
         };
-        if !sharing && self.still_used(adopt) {
+        if (!sharing || !adopt.renames.is_empty()) && self.still_used(adopt) {
             return Ok(Takeover::Waits(WaitReason::OtherAppOpen));
         }
         let spec = d.torrent.clone().unwrap_or_default();

@@ -541,6 +541,7 @@ private fun stopLabel(stop: String) = when (stop) {
     "METERED" -> Res.string.torrent_stop_metered
     "BACKGROUND" -> Res.string.torrent_stop_background
     "WAITING" -> Res.string.torrent_stop_waiting
+    "OTHER_APP_OPEN" -> Res.string.torrent_wait_other_app
     else -> Res.string.torrent_stop_user
 }
 

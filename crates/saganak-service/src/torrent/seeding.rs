@@ -10,7 +10,7 @@ use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
 use saganak_domain::torrent::{
-    LimitAction, SeedCounters, SeedStop, ShareAfter, ShareChoice, TorrentOrigin, TorrentSpec, layout,
+    LimitAction, SeedCounters, SeedStop, ShareAfter, ShareChoice, TorrentOrigin, TorrentSpec, WaitReason, layout,
 };
 use saganak_torrent::command::Command;
 use saganak_torrent::snapshot::EngineTorrentState;
@@ -316,6 +316,7 @@ impl Inner {
             match self.take_over_torrent(id, &meta, &bytes, true).await.map_err(broken)? {
                 Takeover::Done => {}
                 Takeover::Stopped => return Ok(()),
+                Takeover::Waits(WaitReason::OtherAppOpen) => return Err(NotSharing::Stop(SeedStop::OtherAppOpen)),
                 Takeover::Waits(_) => return Err(NotSharing::Stop(SeedStop::FilesChanged)),
             }
         }

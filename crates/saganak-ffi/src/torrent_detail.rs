@@ -239,6 +239,7 @@ fn stop_name(stop: SeedStop) -> &'static str {
         SeedStop::Background => "BACKGROUND",
         SeedStop::Waiting => "WAITING",
         SeedStop::FilesChanged => "FILES_CHANGED",
+        SeedStop::OtherAppOpen => "OTHER_APP_OPEN",
     }
 }
 

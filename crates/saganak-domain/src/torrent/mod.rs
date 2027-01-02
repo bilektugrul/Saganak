@@ -213,6 +213,8 @@ pub enum SeedStop {
     Background,
     Waiting,
     FilesChanged,
+    /// The app it was imported from is open, and its files would get new names.
+    OtherAppOpen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

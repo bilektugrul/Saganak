@@ -118,6 +118,7 @@ const fn stop_text(stop: SeedStop) -> &'static str {
         SeedStop::Metered => "torrent_stop_metered",
         SeedStop::Background => "torrent_stop_background",
         SeedStop::Waiting => "torrent_stop_waiting",
+        SeedStop::OtherAppOpen => "torrent_stop_other_app",
     }
 }
 

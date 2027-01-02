@@ -438,6 +438,7 @@ torrent_stop_limit = It reached its share limit
 torrent_stop_metered = The network rule
 torrent_stop_background = Sharing in the background is off
 torrent_stop_waiting = Waiting for the connection
+torrent_stop_other_app = Another app still has it open
 torrent_bad_tracker = This isn't a tracker address: { $a1 }
 torrent_bad_peer = Not an IP address with a port: { $a1 }
 torrent_refused_peer = Banned, or a local address while those are off: { $a1 }

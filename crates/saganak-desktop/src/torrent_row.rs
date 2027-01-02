@@ -41,6 +41,7 @@ pub fn stop_index(d: &Download) -> i32 {
         Some(SeedStop::Background) => 7,
         Some(SeedStop::Waiting) => 8,
         Some(SeedStop::FilesChanged) => 9,
+        Some(SeedStop::OtherAppOpen) => 10,
     }
 }
 

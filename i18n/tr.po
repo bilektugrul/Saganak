@@ -2410,6 +2410,11 @@ msgstr "Paylaşmak için bekliyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "Another app still has it open"
+msgstr "Başka bir uygulamada hâlâ açık"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "Files changed on disk"
 msgstr "Dosyalar diskte değişmiş"
 
@@ -2462,11 +2467,6 @@ msgstr "Başka dosyalar engel oluyor"
 msgctxt "desktop:Labels"
 msgid "Needs a certificate"
 msgstr "Sertifika gerekiyor"
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:Labels"
-msgid "Another app still has it open"
-msgstr "Başka bir uygulamada hâlâ açık"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
@@ -2752,6 +2752,11 @@ msgstr "Paylaşım bekliyor: {}"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "{} is open; close it first"
+msgstr "{} açık; önce onu kapatın"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Moving {}%"
 msgstr "Taşınıyor %{}"
 
@@ -2769,11 +2774,6 @@ msgstr "{} eş"
 msgctxt "desktop:DownloadLine"
 msgid "Waiting to check"
 msgstr "Denetlenmeyi bekliyor"
-
-#: crates/saganak-desktop/ui/download_row.slint
-msgctxt "desktop:DownloadLine"
-msgid "{} is open; close it first"
-msgstr "{} açık; önce onu kapatın"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
@@ -11824,6 +11824,11 @@ msgstr "Arka planda paylaşım kapalı"
 msgctxt "core:torrent_stop_waiting"
 msgid "Waiting for the connection"
 msgstr "Bağlantı bekleniyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_stop_other_app"
+msgid "Another app still has it open"
+msgstr "Başka bir uygulamada hâlâ açık"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_bad_tracker"
