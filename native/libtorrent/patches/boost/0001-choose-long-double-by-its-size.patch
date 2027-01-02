@@ -1,0 +1,14 @@
+diff --git a/boost/math/special_functions/detail/fp_traits.hpp b/boost/math/special_functions/detail/fp_traits.hpp
+--- a/boost/math/special_functions/detail/fp_traits.hpp
++++ b/boost/math/special_functions/detail/fp_traits.hpp
+@@ -305,9 +305,7 @@
+ 
+ // long double (>64 bits), x86 and x64 -----------------------------------------
+ 
+-#elif defined(__i386) || defined(__i386__) || defined(_M_IX86) \
+-    || defined(__amd64) || defined(__amd64__)  || defined(_M_AMD64) \
+-    || defined(__x86_64) || defined(__x86_64__) || defined(_M_X64)
++#elif LDBL_MANT_DIG == 64
+ 
+ // Intel extended double precision format (80 bits)
+ 

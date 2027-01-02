@@ -80,20 +80,24 @@ def fetch(target):
     print(f"{target}: {folder}")
 
 
+def patch(folder, patches):
+    # Without a repository of its own git would look at the patched paths from this one's root and skip them.
+    subprocess.run(["git", "init", "-q"], cwd=folder, check=True)
+    for path in sorted(patches.glob("*.patch")):
+        subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", str(path)], cwd=folder, check=True)
+
+
 def sources(work):
     lt, boost = PINS["libtorrent"], PINS["boost"]
     source = work / f"libtorrent-rasterbar-{lt['version']}"
     if not source.exists():
         unpack(download(lt["url"], lt["sha256"], work), work)
-        # Without a repository of its own git would look at the patched paths from this one's root and skip them.
-        subprocess.run(["git", "init", "-q"], cwd=source, check=True)
-        for patch in sorted((NATIVE / "patches").glob("*.patch")):
-            subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", str(patch)],
-                           cwd=source, check=True)
+        patch(source, NATIVE / "patches")
     headers = work / f"boost_{boost['version'].replace('.', '_')}"
     if not headers.exists():
         part = re.compile(r"^[^/]+/(boost/|LICENSE_1_0\.txt$)")
         unpack(download(boost["url"], boost["sha256"], work), work, lambda name: bool(part.match(name)))
+        patch(headers, NATIVE / "patches" / "boost")
     return source, headers
 
 
