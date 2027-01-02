@@ -223,7 +223,12 @@ impl Inner {
                 return Err(refused("import_file_larger", path));
             }
         }
-        if !adopt.accepted {
+        if adopt.accepted {
+            // What the other app said is there doesn't count for these files: all of them are checked.
+            if let Some(hash) = spec.hash {
+                let _ = std::fs::remove_file(self.session_map(&hash.key()));
+            }
+        } else {
             let have = spec.hash.and_then(|h| std::fs::read(self.session_map(&h.key())).ok());
             let compared = sample(bytes, meta, &now, have.as_deref(), &*backend)
                 .map_err(|e| DownloadError::Torrent(e.to_string()))?;
