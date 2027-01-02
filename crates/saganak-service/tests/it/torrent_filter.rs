@@ -50,6 +50,11 @@ async fn listed_trackers_are_left_out_only_when_asked() {
     settings.torrent_ip_filter_trackers = true;
     let app = open(dir.path(), Some(&settings), true);
     app.service.refresh_ip_filter().await;
+    app.service.shutdown().await;
+    drop(app);
+    // After a restart the copy counts, whatever became of the list.
+    std::fs::remove_file(&list).unwrap();
+    let app = open(dir.path(), None, true);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
     app.run(&swarm).await;
     for _ in 0..100 {

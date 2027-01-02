@@ -3,6 +3,7 @@
 
 use std::io::Read as _;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::path::Path;
 
 use crate::blocklist::Ranges;
 
@@ -54,6 +55,26 @@ pub fn parse(bytes: &[u8]) -> Result<(Ranges, ParseReport), ListError> {
         return Err(ListError::Empty);
     }
     Ok((ranges, ParseReport { bad }))
+}
+
+/// Writes the ranges so that `parse` reads them; the file is never half written.
+///
+/// # Errors
+/// The file couldn't be written.
+pub fn write(path: &Path, ranges: &Ranges) -> std::io::Result<()> {
+    use std::fmt::Write as _;
+    use std::io::Write as _;
+
+    let mut text = String::with_capacity(ranges.len() * 40);
+    for (first, last) in ranges.each() {
+        let _ = writeln!(text, "blocked:{first}-{last}");
+    }
+    let temp = path.with_extension("tmp");
+    let mut file = std::fs::File::create(&temp)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&temp, path)
 }
 
 fn unpack(reader: impl std::io::Read) -> Result<Vec<u8>, ListError> {
@@ -250,6 +271,21 @@ mod tests {
     use std::io::Write as _;
 
     use super::*;
+
+    #[test]
+    fn a_written_list_is_read_back_the_same() {
+        let list = b"a:1.0.0.0-1.0.0.20\n9.9.9.9\n::1\n2001:db8::/32\nfe80::1-fe80::ff\n";
+        let (ranges, _) = parse(list).unwrap();
+        assert_eq!(ranges.len(), 5);
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let path = dir.path().join("ipfilter.p2p");
+        for _ in 0..2 {
+            write(&path, &ranges).unwrap();
+            let (back, report) = parse(&std::fs::read(&path).unwrap()).unwrap();
+            assert_eq!((back, report.bad), (ranges.clone(), 0));
+        }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
 
     fn blocks(r: &Ranges, ip: &str) -> bool {
         r.contains(ip.parse().unwrap())

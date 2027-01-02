@@ -9,7 +9,7 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::settings::Settings;
 use saganak_engine::now_ms;
 use saganak_store::keys;
-use saganak_torrent::blocklist::{self, Ranges};
+use saganak_torrent::blocklist::Ranges;
 use saganak_torrent::blocklist_file::{self, ListError, MAX_BYTES};
 use serde::{Deserialize, Serialize};
 
@@ -205,7 +205,7 @@ impl Inner {
             if let Some(dir) = copy.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
-            let _ = blocklist::write(&copy, &all);
+            let _ = blocklist_file::write(&copy, &all);
             Ok::<_, ListError>((all, bad))
         });
         work.await
