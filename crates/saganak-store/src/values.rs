@@ -8,7 +8,6 @@ const SETTINGS: &str = "settings";
 /// Torrent engine state that belongs to this machine; never part of a backup.
 pub mod keys {
     pub const TORRENT_PORT: &str = "torrent.port";
-    pub const TORRENT_DHT_PORT: &str = "torrent.dht_port";
     pub const TORRENT_LAST_LAYOUT: &str = "torrent.last_layout";
     pub const TORRENT_CLEAN_EXIT: &str = "torrent.clean_exit";
     pub const TORRENT_FIREWALL_ASKED: &str = "torrent.firewall_asked";
