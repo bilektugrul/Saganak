@@ -19,5 +19,8 @@ saganak-tempdir.workspace = true
 librqbit-core.workspace = true
 librqbit-sha1-wrapper.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
 [target.'cfg(windows)'.dependencies]
 aws-lc-sys.workspace = true
