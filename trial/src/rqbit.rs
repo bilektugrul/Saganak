@@ -38,6 +38,8 @@ fn spec(path: &str, peers: &[String], plan: &Plan, number: usize) -> AddSpec {
         },
         wanted,
         open: None,
+        priorities: Vec::new(),
+        order: saganak_domain::torrent::PieceOrder::Default,
         paused: false,
         peers: peers.iter().map(|p| p.parse().expect("an address")).collect(),
         down_bps: None,
