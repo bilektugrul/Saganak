@@ -11,8 +11,15 @@ use saganak_testkit::swarm::Swarm;
 use tokio::net::UdpSocket;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-/// A router that knows NAT-PMP and gives `shift` more than the port asked for; tells which ports it opened and closed.
-async fn router(shift: u16) -> (Router, UnboundedReceiver<(u16, bool)>) {
+#[derive(Debug, PartialEq, Eq)]
+struct Asked {
+    port: u16,
+    udp: bool,
+    opens: bool,
+}
+
+/// A router that knows NAT-PMP and gives `shift` more than the port asked for; tells what it was asked.
+async fn router(shift: u16) -> (Router, UnboundedReceiver<Asked>) {
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let mapper = Some(socket.local_addr().unwrap());
     let (tx, rx) = unbounded_channel();
@@ -22,7 +29,11 @@ async fn router(shift: u16) -> (Router, UnboundedReceiver<(u16, bool)>) {
             let mut answer = vec![0, 0x80 | buf[1], 0, 1, 0, 0, 0, 1];
             if buf[0] == 0 {
                 let port = u16::from_be_bytes([buf[4], buf[5]]);
-                let _ = tx.send((port, buf[8..12] != [0; 4]));
+                let _ = tx.send(Asked {
+                    port,
+                    udp: buf[1] == 1,
+                    opens: buf[8..12] != [0; 4],
+                });
                 answer[3] = 0;
                 answer.extend(port.to_be_bytes());
                 answer.extend(port.wrapping_add(shift).to_be_bytes());
@@ -65,9 +76,20 @@ async fn the_router_opens_the_port_and_closes_it_at_the_end() {
     let status = app.service.torrent_status().unwrap();
     let port = status.listen.unwrap().port();
     assert_eq!(status.port_mapped, Some(true));
-    assert_eq!(asked.recv().await, Some((port, true)));
+    for udp in [false, true] {
+        assert_eq!(asked.recv().await, Some(Asked { port, udp, opens: true }));
+    }
     app.service.shutdown().await;
-    assert_eq!(asked.recv().await, Some((port, false)));
+    for udp in [false, true] {
+        assert_eq!(
+            asked.recv().await,
+            Some(Asked {
+                port,
+                udp,
+                opens: false
+            })
+        );
+    }
     swarm.stop();
 }
 
@@ -77,8 +99,8 @@ async fn another_port_than_asked_for_is_given_back() {
     let (router, mut asked) = router(1).await;
     let (app, swarm) = started(dir.path(), router).await;
     becomes(&app, PortMapping::Failed).await;
-    assert!(asked.recv().await.unwrap().1);
-    assert!(!asked.recv().await.unwrap().1);
+    assert!(asked.recv().await.unwrap().opens);
+    assert!(!asked.recv().await.unwrap().opens);
     app.service.shutdown().await;
     swarm.stop();
 }
