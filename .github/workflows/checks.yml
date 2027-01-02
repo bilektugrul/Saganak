@@ -155,15 +155,14 @@ jobs:
           {
             echo "ANDROID_NDK_HOME=$ndk"
             echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/aarch64-linux-android"
-            echo "BINDGEN_EXTRA_CLANG_ARGS_armv7-linux-androideabi=--sysroot=$sysroot -isystem $sysroot/usr/include/arm-linux-androideabi"
             echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/x86_64-linux-android"
           } >> "$GITHUB_ENV"
       - name: Fetch libtorrent
-        run: python3 scripts/libtorrent.py fetch aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+        run: python3 scripts/libtorrent.py fetch aarch64-linux-android x86_64-linux-android
       - name: Build the torrent crate for every ABI
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 build -p saganak-torrent
+        run: cargo ndk -t arm64-v8a -t x86_64 -P 26 build -p saganak-torrent
       - name: Check the Android library
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 check -p saganak-ffi
+        run: cargo ndk -t arm64-v8a -t x86_64 -P 26 check -p saganak-ffi
 
   deny:
     if: inputs.tests == ''

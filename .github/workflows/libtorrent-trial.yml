@@ -99,15 +99,11 @@ jobs:
         include:
           - { target: x86_64-pc-windows-msvc, os: windows-2025, tests: true }
           - { target: aarch64-pc-windows-msvc, os: windows-2025, run: false }
-          - { target: i686-pc-windows-msvc, os: windows-2025 }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04, tests: true }
-          - { target: i686-unknown-linux-gnu, os: ubuntu-22.04, cross: i386, gcc: i686-linux-gnu, run: false }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04-arm, cross: armhf, gcc: arm-linux-gnueabihf, run: false }
           - { target: aarch64-apple-darwin, os: macos-latest, tests: true }
           - { target: x86_64-apple-darwin, os: macos-latest, run: false }
           - { target: aarch64-linux-android, os: ubuntu-22.04, abi: arm64-v8a, run: false }
-          - { target: armv7-linux-androideabi, os: ubuntu-22.04, abi: armeabi-v7a, run: false }
           - { target: x86_64-linux-android, os: ubuntu-22.04, abi: x86_64, run: false }
     name: link ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
@@ -127,21 +123,9 @@ jobs:
       - name: Install build tools
         if: runner.os == 'Linux'
         timeout-minutes: 10
-        env:
-          CROSS: ${{ matrix.cross }}
-          GCC: ${{ matrix.gcc }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build ${CROSS:+crossbuild-essential-$CROSS}
-          if [ -n "$GCC" ]; then
-            name=${TARGET//-/_}
-            {
-              echo "CC_$name=$GCC-gcc"
-              echo "CXX_$name=$GCC-g++"
-              echo "AR_$name=$GCC-ar"
-              echo "CARGO_TARGET_${name^^}_LINKER=$GCC-gcc"
-            } >> "$GITHUB_ENV"
-          fi
+          sudo apt-get install -y cmake ninja-build
       - name: Install the NDK
         if: matrix.abi
         timeout-minutes: 10

@@ -13,7 +13,7 @@ LAME_SHA256="${LAME_SHA256:-9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9d
 OPUS_VERSION="${OPUS_VERSION:-1.6.1}"
 OPUS_SHA256="${OPUS_SHA256:-6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1}"
 API="${API:-26}"
-ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64}"
+ABIS="${ABIS:-arm64-v8a x86_64}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$HERE/work"
 OUT="$HERE/out"
@@ -65,7 +65,6 @@ library() {
 for ABI in $ABIS; do
   case "$ABI" in
     arm64-v8a) ARCH=aarch64; TARGET=aarch64-linux-android; HOST_TRIPLE=aarch64-linux-android ;;
-    armeabi-v7a) ARCH=arm; TARGET=armv7a-linux-androideabi; HOST_TRIPLE=arm-linux-androideabi ;;
     x86_64) ARCH=x86_64; TARGET=x86_64-linux-android; HOST_TRIPLE=x86_64-linux-android ;;
     *) echo "Unknown ABI $ABI" >&2; exit 1 ;;
   esac

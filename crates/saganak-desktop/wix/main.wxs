@@ -62,9 +62,7 @@
         <RegistryValue Root="HKCU" Key="Software\Saganak" Name="Runtime" Type="integer" Value="1" KeyPath="yes" />
         <File Id="Msvcp140" Name="msvcp140.dll" Source="$(var.BinDir)\msvcp140.dll" />
         <File Id="Vcruntime140" Name="vcruntime140.dll" Source="$(var.BinDir)\vcruntime140.dll" />
-        <?ifdef Runtime1 ?>
-          <File Id="Vcruntime1401" Name="vcruntime140_1.dll" Source="$(var.BinDir)\vcruntime140_1.dll" />
-        <?endif ?>
+        <File Id="Vcruntime1401" Name="vcruntime140_1.dll" Source="$(var.BinDir)\vcruntime140_1.dll" />
       </Component>
       <!-- The programs of an install that goes into another folder now; the app brings the data along. -->
       <Component Id="Moved" Guid="0B7F3C52-6C0D-4C0B-9B0E-6E1D3E3B8A47">

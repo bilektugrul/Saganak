@@ -37,12 +37,8 @@ OPTIONS = """
 
 GUARDED = "-fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ffunction-sections -fdata-sections"
 LINUX = GUARDED + " -D_GLIBCXX_ASSERTIONS"
-ANDROID = {"aarch64-linux-android": "arm64-v8a", "armv7-linux-androideabi": "armeabi-v7a", "x86_64-linux-android": "x86_64"}
-WINDOWS = {"x86_64-pc-windows-msvc": "x64", "aarch64-pc-windows-msvc": "x64_arm64", "i686-pc-windows-msvc": "x64_x86"}
-CROSS = {
-    "i686-unknown-linux-gnu": ("i686-linux-gnu", "i686", LINUX + " -msse2"),
-    "armv7-unknown-linux-gnueabihf": ("arm-linux-gnueabihf", "armv7l", LINUX),
-}
+ANDROID = {"aarch64-linux-android": "arm64-v8a", "x86_64-linux-android": "x86_64"}
+WINDOWS = {"x86_64-pc-windows-msvc": "x64", "aarch64-pc-windows-msvc": "x64_arm64"}
 
 
 def download(url, digest, folder):
@@ -116,15 +112,11 @@ def toolchain(target):
         env.update((name.upper(), value) for name, _, value in (line.partition("=") for line in said.stdout.splitlines()) if name)
         return ["-DCMAKE_CXX_FLAGS=/EHsc /guard:cf /Gy", "-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl"] + (
             [] if target.startswith("x86_64") else
-            ["-DCMAKE_SYSTEM_NAME=Windows", f"-DCMAKE_SYSTEM_PROCESSOR={'ARM64' if 'aarch64' in target else 'x86'}"]), env
+            ["-DCMAKE_SYSTEM_NAME=Windows", "-DCMAKE_SYSTEM_PROCESSOR=ARM64"]), env
     if target in ANDROID:
         ndk = Path(os.environ["ANDROID_NDK_HOME"])
         return [f"-DCMAKE_TOOLCHAIN_FILE={ndk / 'build/cmake/android.toolchain.cmake'}", f"-DANDROID_ABI={ANDROID[target]}",
                 "-DANDROID_PLATFORM=android-26", "-DANDROID_STL=c++_shared", f"-DCMAKE_CXX_FLAGS={GUARDED} -g0"], env  # the NDK asks for -g
-    if target in CROSS:
-        gcc, processor, flags = CROSS[target]
-        return [f"-DCMAKE_C_COMPILER={gcc}-gcc", f"-DCMAKE_CXX_COMPILER={gcc}-g++", "-DCMAKE_SYSTEM_NAME=Linux",
-                f"-DCMAKE_SYSTEM_PROCESSOR={processor}", f"-DCMAKE_CXX_FLAGS={flags}"], env
     if target.endswith("-apple-darwin"):
         arch = "arm64" if target.startswith("aarch64") else "x86_64"
         return [f"-DCMAKE_OSX_ARCHITECTURES={arch}", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", f"-DCMAKE_CXX_FLAGS={GUARDED}"], env

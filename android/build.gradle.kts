@@ -14,7 +14,7 @@ val rustRoot = rootDir.parentFile
 val rustOut = layout.buildDirectory.dir("rust")
 /** `-Psaganak.release` builds the fully optimized core for every ABI; everything else a quick one for arm64 phones. */
 val releaseBuild = providers.gradleProperty("saganak.release").isPresent
-val abis = if (releaseBuild) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a")
+val abis = if (releaseBuild) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a")
 val rustAndroidProfile = if (releaseBuild) "android" else "android-quick"
 
 fun ndkDir(): String? {

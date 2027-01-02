@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON((github.event_name == 'release' || inputs.release) && '["x86_64", "arm64", "x86"]' || '["x86_64"]') }}
+        arch: ${{ fromJSON((github.event_name == 'release' || inputs.release) && '["x86_64", "arm64"]' || '["x86_64"]') }}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -36,7 +36,7 @@ jobs:
       - name: Install the Rust toolchain
         run: |
           rustup toolchain install
-          rustup target add aarch64-pc-windows-msvc i686-pc-windows-msvc
+          rustup target add aarch64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.arch }}
@@ -48,7 +48,7 @@ jobs:
           Expand-Archive wix.zip -DestinationPath "$env:RUNNER_TEMP\wix"
           "WIX_BIN=$env:RUNNER_TEMP\wix" >> $env:GITHUB_ENV
       - name: Fetch libtorrent
-        run: python scripts/libtorrent.py fetch ${{ fromJSON('{"x86_64":"x86_64","arm64":"aarch64","x86":"i686"}')[matrix.arch] }}-pc-windows-msvc
+        run: python scripts/libtorrent.py fetch ${{ fromJSON('{"x86_64":"x86_64","arm64":"aarch64"}')[matrix.arch] }}-pc-windows-msvc
       - name: Build
         shell: pwsh
         env:
@@ -108,7 +108,6 @@ jobs:
       matrix:
         include:
           - { arch: x86_64, os: windows-2025 }
-          - { arch: x86, os: windows-2025 }
           - { arch: arm64, os: windows-11-arm }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10

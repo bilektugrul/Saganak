@@ -17,7 +17,7 @@ fn main() {
     carry();
 }
 
-/// Names the files to carry; without one, as in tests and for a library x86 doesn't have, an empty file stands in for it.
+/// Names the files to carry; without one, as in tests, an empty file stands in for it.
 fn carry() {
     let empty = format!("{}/none", std::env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
     std::fs::write(&empty, "").expect("OUT_DIR is writable");

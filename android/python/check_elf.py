@@ -48,8 +48,6 @@ def main():
             if library not in NEEDED:
                 print(f"::error::{abi}/{name} needs {library}")
                 failed = True
-        if abi not in ("arm64-v8a", "x86_64"):
-            continue
         for problem, official_may in problems(readelf, file):
             warns = official_may and not name.startswith("libsaganak_")
             print(f"::{'warning' if warns else 'error'}::{abi}/{name}: {problem}")

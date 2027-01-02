@@ -49,7 +49,6 @@ jobs:
           {
             echo "ANDROID_NDK_HOME=$ndk"
             echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/aarch64-linux-android"
-            echo "BINDGEN_EXTRA_CLANG_ARGS_armv7-linux-androideabi=--sysroot=$sysroot -isystem $sysroot/usr/include/arm-linux-androideabi"
             echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/x86_64-linux-android"
           } >> "$GITHUB_ENV"
       - name: Prepare the signing key
@@ -77,13 +76,13 @@ jobs:
       - name: Check that Python and QuickJS are there
         run: |
           test -s android/python/out/assets/python/stdlib.bin
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a x86_64; do
             for file in python qjs; do
               test -s "android/python/out/jniLibs/$abi/libsaganak_$file.so"
             done
           done
       - name: Fetch libtorrent
-        run: python3 scripts/libtorrent.py fetch host aarch64-linux-android ${SAGANAK_RELEASE:+armv7-linux-androideabi x86_64-linux-android}
+        run: python3 scripts/libtorrent.py fetch host aarch64-linux-android ${SAGANAK_RELEASE:+x86_64-linux-android}
       - name: Build
         working-directory: android
         env:
@@ -100,7 +99,6 @@ jobs:
           if [ -n "$SAGANAK_RELEASE" ]; then
             cp "$out/app-universal-release.apk" "target/apk/Saganak-$version.apk"
             cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64-v8a.apk"
-            cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armeabi-v7a.apk"
             cp "$out/app-x86_64-release.apk" "target/apk/Saganak-$version-x86_64.apk"
           else
             cp "$out/app-release.apk" "target/apk/Saganak-$version-arm64-v8a.apk"

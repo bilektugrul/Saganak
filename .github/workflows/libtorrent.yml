@@ -24,15 +24,11 @@ jobs:
         include:
           - { target: x86_64-pc-windows-msvc, os: windows-2025 }
           - { target: aarch64-pc-windows-msvc, os: windows-2025 }
-          - { target: i686-pc-windows-msvc, os: windows-2025 }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: i686-unknown-linux-gnu, os: ubuntu-22.04, cross: i386 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04-arm, cross: armhf }
           - { target: aarch64-apple-darwin, os: macos-latest }
           - { target: x86_64-apple-darwin, os: macos-latest }
           - { target: aarch64-linux-android, os: ubuntu-22.04 }
-          - { target: armv7-linux-androideabi, os: ubuntu-22.04 }
           - { target: x86_64-linux-android, os: ubuntu-22.04 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -41,13 +37,11 @@ jobs:
       - name: Install build tools
         if: runner.os == 'Linux'
         timeout-minutes: 10
-        env:
-          CROSS: ${{ matrix.cross }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build ${CROSS:+crossbuild-essential-$CROSS}
+          sudo apt-get install -y cmake ninja-build
       - name: Install the NDK
-        if: endsWith(matrix.target, 'android') || endsWith(matrix.target, 'androideabi')
+        if: endsWith(matrix.target, 'android')
         timeout-minutes: 10
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
@@ -92,7 +86,7 @@ jobs:
         run: |
           tag=$(python3 -c 'import json; print(json.load(open("native/libtorrent/libtorrent.json"))["release"])')
           count=$(find files -name '*.tar.xz' | wc -l)
-          [ "$count" = 12 ] || { echo "$count libraries instead of 12"; exit 1; }
+          [ "$count" = 8 ] || { echo "$count libraries instead of 8"; exit 1; }
           { echo '```'; find files -name '*.tar.xz' -exec sha256sum {} + | sort -k2; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           gh release create "$tag" --prerelease --latest=false --target "$GITHUB_SHA" --title "Build files: $tag" \
             --notes "The libtorrent libraries Sağanak's builds are linked with, kept here so that each build doesn't have to make them again. This is not a version of Sağanak, and there is nothing here to install." \

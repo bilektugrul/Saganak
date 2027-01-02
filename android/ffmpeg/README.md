@@ -5,7 +5,7 @@ build. It copies streams into MP4, MKV, WebM and M4A files with chapters and sub
 FLAC and AAC. It has no video encoders and no network access.
 
 - `build.sh` downloads ffmpeg 7.1.1, LAME 4.1 and Opus 1.6.1 from their own sites, checks their SHA-256 and builds
-  `libffmpeg.so` for arm64-v8a, armeabi-v7a and x86_64 with the Android NDK. It needs Linux or macOS.
+  `libffmpeg.so` for arm64-v8a and x86_64 with the Android NDK. It needs Linux or macOS.
 - The **Android ffmpeg** GitHub Actions workflow runs it on GitHub; its artifact holds the binaries.
 - The binaries are copied to `android/app/src/main/jniLibs/<abi>/libffmpeg.so`. The app runs the file as a separate process.
 

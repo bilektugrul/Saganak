@@ -1,8 +1,8 @@
 # Builds the optimised Windows app and packs it into target\Saganak-<version>-<arch>.msi, and that into what is given
-# out, the setup program target\Saganak-Setup-<version>-<arch>.exe; -Quick uses the quick profile. -Arch is x86_64 (the default), arm64 or x86.
+# out, the setup program target\Saganak-Setup-<version>-<arch>.exe; -Quick uses the quick profile. -Arch is x86_64 (the default) or arm64.
 # Without SAGANAK_RELEASE it is a development build, named after the commit.
 # Needs WiX Toolset 3 (candle.exe, light.exe): on PATH, or its folder in WIX_BIN.
-param([switch]$Quick, [ValidateSet('x86_64', 'arm64', 'x86')][string]$Arch = 'x86_64')
+param([switch]$Quick, [ValidateSet('x86_64', 'arm64')][string]$Arch = 'x86_64')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
@@ -20,21 +20,19 @@ if (-not $env:SAGANAK_RELEASE) {
 $env:SAGANAK_VERSION = $name
 $env:SAGANAK_BUILD = if ((git rev-parse --is-shallow-repository) -eq 'false') { git rev-list --count HEAD } else { '' }
 $profileName = if ($Quick) { 'quick' } else { 'release' }
-$target = @{ x86_64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc'; x86 = 'i686-pc-windows-msvc' }[$Arch]
+$target = @{ x86_64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Arch]
 $output = if ($Arch -eq 'x86_64') { "$root\target\$profileName" } else { "$root\target\$target\$profileName" }
 $cross = if ($Arch -eq 'x86_64') { @() } else { @('--target', $target) }
 cargo build --profile $profileName @cross -p saganak-desktop -p saganak-nmhost
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-# What the programs need of the Visual C++ runtime goes beside them; x86 has no vcruntime140_1.dll.
+# What the programs need of the Visual C++ runtime goes beside them.
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$redist = @{ x86_64 = 'x64'; arm64 = 'arm64'; x86 = 'x86' }[$Arch]
+$redist = @{ x86_64 = 'x64'; arm64 = 'arm64' }[$Arch]
 $found = & $vswhere -latest -products '*' -find "VC\Redist\MSVC\*\$redist\Microsoft.VC*.CRT\msvcp140.dll" |
     Where-Object { $_ -match '\\MSVC\\\d[\d.]+\\' } |
     Sort-Object { [version]([regex]::Match($_, '\\MSVC\\([\d.]+)\\').Groups[1].Value) } | Select-Object -Last 1
 if (-not $found) { throw "The Visual C++ runtime for $redist isn't here" }
-$runtime = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' |
-    ForEach-Object { Join-Path (Split-Path $found -Parent) $_ } | Where-Object { Test-Path $_ })
-if ($runtime.Count -eq 3) { $marks += '-dRuntime1=1' }
+$runtime = 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' | ForEach-Object { Join-Path (Split-Path $found -Parent) $_ }
 $package = Join-Path $root 'target\package'
 $carried = Join-Path $root 'target\package-setup'
 foreach ($folder in $package, $carried) {

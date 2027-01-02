@@ -21,24 +21,18 @@ const names = Object.values(PACKAGES).flatMap((p) => p.files("0.9.0"));
 assert.deepEqual(names.toSorted(), [
   "Saganak-0.9.0-aarch64.AppImage",
   "Saganak-0.9.0-arm64-v8a.apk",
-  "Saganak-0.9.0-armeabi-v7a.apk",
-  "Saganak-0.9.0-armv7.AppImage",
-  "Saganak-0.9.0-i686.AppImage",
   "Saganak-0.9.0-linux-aarch64.tar.gz",
-  "Saganak-0.9.0-linux-armv7.tar.gz",
-  "Saganak-0.9.0-linux-i686.tar.gz",
   "Saganak-0.9.0-linux-x86_64.tar.gz",
   "Saganak-0.9.0-x86_64.AppImage",
   "Saganak-0.9.0-x86_64.apk",
   "Saganak-0.9.0.apk",
   "Saganak-Setup-0.9.0-arm64.exe",
-  "Saganak-Setup-0.9.0-x86.exe",
   "Saganak-Setup-0.9.0-x86_64.exe",
 ].toSorted());
 assert.deepEqual(MACOS.files("0.9.0"), ["Saganak-0.9.0.dmg"]);
 for (const { workflow } of [...Object.values(PACKAGES), MACOS]) readFileSync(new URL(`../../.github/workflows/${workflow}`, import.meta.url));
 
-assert.deepEqual(PACKAGES.Windows.files("0.10.0").filter((n) => n.endsWith(".msi")), ["Saganak-0.10.0-x86_64.msi", "Saganak-0.10.0-arm64.msi", "Saganak-0.10.0-x86.msi"]);
+assert.deepEqual(PACKAGES.Windows.files("0.10.0").filter((n) => n.endsWith(".msi")), ["Saganak-0.10.0-x86_64.msi", "Saganak-0.10.0-arm64.msi"]);
 assert.equal(PACKAGES.Windows.files("0.10.1").some((n) => n.endsWith(".msi")), false);
 
 const wanted = PACKAGES.Windows.files("0.9.0");

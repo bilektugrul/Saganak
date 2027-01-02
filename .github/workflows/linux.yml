@@ -22,20 +22,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON((github.event_name == 'release' || inputs.release) && '["x86_64", "aarch64", "i686", "armv7"]' || '["x86_64"]') }}
-    runs-on: ${{ contains(fromJSON('["aarch64", "armv7"]'), matrix.arch) && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+        arch: ${{ fromJSON((github.event_name == 'release' || inputs.release) && '["x86_64", "aarch64"]' || '["x86_64"]') }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Install the Rust toolchain
-        run: |
-          rustup toolchain install
-          case "${{ matrix.arch }}" in
-            i686) rustup target add i686-unknown-linux-gnu ;;
-            armv7) rustup target add armv7-unknown-linux-gnueabihf ;;
-          esac
+        run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.arch }}
@@ -47,21 +42,11 @@ jobs:
           sudo apt-get install -y pkg-config librsvg2-bin libfuse2 \
             libfontconfig1-dev libfreetype-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
-      - name: Install the 32-bit compiler and libraries
-        if: matrix.arch == 'i686' || matrix.arch == 'armv7'
-        timeout-minutes: 15
-        env:
-          DEB: ${{ matrix.arch == 'i686' && 'i386' || 'armhf' }}
-        run: |
-          sudo dpkg --add-architecture "$DEB"
-          sudo apt-get update
-          sudo apt-get install -y "crossbuild-essential-$DEB" "libfontconfig1-dev:$DEB" "libwayland-dev:$DEB"
       - name: Fetch libtorrent
-        run: python3 scripts/libtorrent.py fetch ${{ matrix.arch }}-unknown-linux-gnu${{ matrix.arch == 'armv7' && 'eabihf' || '' }}
+        run: python3 scripts/libtorrent.py fetch ${{ matrix.arch }}-unknown-linux-gnu
       - name: Build
         run: bash scripts/appimage.sh ${{ matrix.arch }}
       - name: Check that it starts
-        if: matrix.arch != 'armv7'
         run: |
           mkdir -p target/start && tar -C target/start -xzf target/Saganak-*-linux-*.tar.gz
           target/start/saganak help
