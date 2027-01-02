@@ -36,8 +36,11 @@ $runtime = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' |
     ForEach-Object { Join-Path (Split-Path $found -Parent) $_ } | Where-Object { Test-Path $_ })
 if ($runtime.Count -eq 3) { $marks += '-dRuntime1=1' }
 $package = Join-Path $root 'target\package'
-if (Test-Path $package) { Remove-Item -Recurse -Force $package }
-New-Item -ItemType Directory -Force $package | Out-Null
+$carried = Join-Path $root 'target\package-setup'
+foreach ($folder in $package, $carried) {
+    if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
+    New-Item -ItemType Directory -Force $folder | Out-Null
+}
 Copy-Item "$output\saganak.exe", "$output\saganak-nmhost.exe" $package
 Copy-Item $runtime $package
 $wix = if ($env:WIX_BIN) { $env:WIX_BIN } else { Split-Path (Get-Command candle.exe).Source -Parent }
@@ -62,5 +65,15 @@ $null = $view.Close()
 foreach ($object in $row, $view, $database, $installer) { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($object) }
 cargo build --profile $profileName @cross -p saganak-setup
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Copy-Item "$output\saganak-setup.exe" "target\Saganak-Setup-$file.exe" -Force
+Copy-Item "$output\saganak-setup.exe" $carried
+Copy-Item $runtime $carried
+$env:SAGANAK_CARRY_SETUP = "$carried\saganak-setup.exe"
+foreach ($library in $runtime) {
+    $key = [IO.Path]::GetFileNameWithoutExtension($library).ToUpperInvariant()
+    Set-Item "env:SAGANAK_CARRY_$key" "$carried\$(Split-Path $library -Leaf)"
+}
+# The program around it has the runtime inside, so it starts on every computer.
+cargo rustc --profile $profileName @cross -p saganak-starter --bin saganak-starter -- -C target-feature=+crt-static
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Copy-Item "$output\saganak-starter.exe" "target\Saganak-Setup-$file.exe" -Force
 Get-Item "target\Saganak-$file.msi", "target\Saganak-Setup-$file.exe"
