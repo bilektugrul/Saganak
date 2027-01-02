@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use jiff::civil::DateTime;
@@ -23,14 +23,19 @@ pub fn read(
 ) -> Result<(), ReadError> {
     let places = places(json);
     let names = torrent::Names::read(folder);
-    for entry in array(json, "items").iter().take(MOST_ENTRIES) {
+    let mut seen = HashSet::new();
+    for (index, entry) in array(json, "items").iter().take(MOST_ENTRIES).enumerate() {
         if stop() {
             return Err(ReadError::Stopped);
         }
-        let Some(key) = entry.get("id").and_then(id) else {
+        let Some(mut key) = entry.get("id").and_then(id) else {
             out.damaged.push(open_name(entry).unwrap_or_default());
             continue;
         };
+        // A damaged list may have an id twice; choices are kept by key.
+        while !seen.insert(key.clone()) {
+            key = format!("{key} #{index}");
+        }
         if let Some(what) = other_kind(entry) {
             out.leave_out(what, 1);
         } else if has(entry, "torrent") {
