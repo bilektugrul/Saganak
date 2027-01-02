@@ -310,12 +310,12 @@ mod tests {
             p.parts.write(0, 4, b"efgh").unwrap();
             p.parts.write(1, 0, b"other").unwrap();
             let registry = StorageRegistry::new(HandleBudget::new(8));
-            let wanted = BTreeSet::from_iter(wanted.iter().copied());
+            let wanted: BTreeSet<u32> = wanted.iter().copied().collect();
             assert!(registry.torn(&KEY, &p, &wanted));
             registry.gather(&KEY, &p, &wanted).unwrap();
             assert_eq!(std::fs::read(&place).unwrap(), b"abcdefghijkl");
             assert_eq!(std::fs::read(dir.path().join("out/b.bin.part")).unwrap(), b"other");
-            assert!(p.parts.kept().is_empty());
+            assert_eq!(p.parts.kept().len(), 0);
             assert!(!registry.torn(&KEY, &p, &wanted));
         }
     }

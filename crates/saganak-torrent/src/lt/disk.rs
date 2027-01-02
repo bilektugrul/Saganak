@@ -355,7 +355,7 @@ impl Desk {
         if let Some(p) = store.pieces.get_mut(&piece)
             && !p.busy
             && !p.queued
-            && !(stuck && !p.blocks.is_empty())
+            && (!stuck || p.blocks.is_empty())
         {
             p.queued = true;
             self.push(Work::Piece { store: id, piece });

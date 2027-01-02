@@ -7,9 +7,9 @@ use super::{Event, Heard};
 use crate::scrape::ScrapeRow;
 
 const MINUTE: Duration = Duration::from_secs(60);
-const DAY: Duration = Duration::from_secs(86_400);
+const DAY: Duration = Duration::from_hours(24);
 /// When a tracker doesn't say how long to wait.
-const USUAL_INTERVAL: Duration = Duration::from_secs(1800);
+const USUAL_INTERVAL: Duration = Duration::from_mins(30);
 /// How soon a tracker that failed may be asked again by hand.
 const AFTER_FAILURE: Duration = Duration::from_secs(15);
 const PEERS_WANTED: i32 = 200;
@@ -188,8 +188,8 @@ impl Swarm {
 
     /// The counts to tell from. They go back to zero when the torrent was out of the engine meanwhile.
     fn begin(&mut self, now: Instant, facts: Facts) -> Facts {
-        let base = match self.base {
-            Some(base) => Facts {
+        let base = if let Some(base) = self.base {
+            Facts {
                 uploaded: if facts.uploaded < base.uploaded {
                     0
                 } else {
@@ -201,15 +201,14 @@ impl Swarm {
                     base.downloaded
                 },
                 ..base
-            },
-            None => {
-                self.complete = facts.left == 0;
-                for t in self.trackers.iter_mut().filter(|t| !t.started) {
-                    t.pending = Some(Event::Started);
-                    t.due = now;
-                }
-                facts
             }
+        } else {
+            self.complete = facts.left == 0;
+            for t in self.trackers.iter_mut().filter(|t| !t.started) {
+                t.pending = Some(Event::Started);
+                t.due = now;
+            }
+            facts
         };
         self.base = Some(base);
         base
@@ -493,7 +492,7 @@ mod tests {
             s.answered(ask, Ok(said(1800)), now, 0.0);
         }
         let later = now + Duration::from_secs(1799);
-        assert!(s.due(later, began).is_empty());
+        assert_eq!(s.due(later, began).len(), 0);
         let done = Facts {
             uploaded: 130,
             downloaded: 60,
@@ -521,7 +520,7 @@ mod tests {
             "the engine hasn't said yet that it stopped"
         );
         assert_eq!(s.next(later + HOUR), None);
-        assert!(s.due(later + HOUR, Facts::default()).is_empty());
+        assert_eq!(s.due(later + HOUR, Facts::default()).len(), 0);
         let asks = s.due(later + HOUR, done);
         assert_eq!(names(&asks), [("a", Event::Started), ("b", Event::Started)]);
         assert_eq!(asks[0].facts.uploaded, 0, "counted anew");
@@ -541,7 +540,7 @@ mod tests {
         let mut s = swarm(&[&["a"]], false, now);
         round(&mut s, now, going(5));
         let asks = s.due(now + HOUR, going(5));
-        assert!(s.due(now + HOUR, going(0)).is_empty());
+        assert_eq!(s.due(now + HOUR, going(0)).len(), 0);
         s.answered(&asks[0], Ok(said(1800)), now + HOUR, 0.0);
         assert_eq!(names(&s.due(now + HOUR, going(0))), [("a", Event::Completed)]);
     }
@@ -551,13 +550,13 @@ mod tests {
         let now = Instant::now();
         let mut s = swarm(&[&["a"]], false, now);
         let asks = s.due(now, going(5));
-        assert!(s.due(now, going(0)).is_empty());
+        assert_eq!(s.due(now, going(0)).len(), 0);
         s.answered(&asks[0], Ok(said(1800)), now, 0.0);
         assert_eq!(names(&s.due(now, going(0))), [("a", Event::Completed)]);
 
         let mut s = swarm(&[&["a"]], false, now);
         let asks = s.due(now, going(5));
-        assert!(s.due(now, going(0)).is_empty());
+        assert_eq!(s.due(now, going(0)).len(), 0);
         s.answered(&asks[0], failed(), now, 0.0);
         let asks = s.due(now + MINUTE, going(0));
         assert_eq!(names(&asks), [("a", Event::Started)]);
@@ -574,7 +573,7 @@ mod tests {
         let mut s = swarm(&[&["a"]], false, now);
         let asks = s.due(now, going(5));
         s.put_off(&asks[0], now + MINUTE);
-        assert!(s.due(now, going(5)).is_empty());
+        assert_eq!(s.due(now, going(5)).len(), 0);
         assert_eq!(s.next(now), Some(now + MINUTE));
         assert_eq!(names(&s.due(now + MINUTE, going(5))), [("a", Event::Started)]);
     }
@@ -629,7 +628,7 @@ mod tests {
             let next = s.next(at).unwrap();
             assert_eq!(next, at + MINUTE * minutes);
             let just_before = at + Duration::from_secs(u64::from(minutes) * 60 - 1);
-            assert!(s.due(just_before, going(5)).is_empty());
+            assert_eq!(s.due(just_before, going(5)).len(), 0);
             at = next;
         }
     }
@@ -666,11 +665,11 @@ mod tests {
         s.moved(now);
         assert_eq!(
             s.next(now),
-            Some(now + Duration::from_secs(900)),
+            Some(now + Duration::from_mins(15)),
             "a new address is told then"
         );
-        assert!(s.again(now + Duration::from_secs(900)));
-        assert_eq!(s.due(now + Duration::from_secs(900), going(5)).len(), 1);
+        assert!(s.again(now + Duration::from_mins(15)));
+        assert_eq!(s.due(now + Duration::from_mins(15), going(5)).len(), 1);
     }
 
     #[test]

@@ -73,12 +73,12 @@ mod tests {
         six.extend_from_slice(&"2606:4700::1".parse::<Ipv6Addr>().unwrap().octets());
         six.extend_from_slice(b"\x1a\xe1e");
         assert_eq!(peers(&six), ["[2606:4700::1]:6881"]);
-        assert!(peers(b"d5:peersi1ee").is_empty());
+        assert_eq!(peers(b"d5:peersi1ee").len(), 0);
     }
 
     #[test]
     fn a_long_answer_is_cut() {
         assert_eq!(compact(&[1; (MOST + 5) * V4 + 3], false).len(), MOST);
-        assert!(compact(&[1; V4 - 1], false).is_empty());
+        assert_eq!(compact(&[1; V4 - 1], false).len(), 0);
     }
 }
