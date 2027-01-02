@@ -127,6 +127,8 @@ impl Actor {
                 if let Ok(lt) = self.lt()
                     && self.lookups.iter().any(|l| l.id == id)
                 {
+                    // Who sent it is asked for the files first.
+                    let _ = lt.post_peers(id);
                     let _ = lt.save_resume(id, true, false);
                 }
             }
