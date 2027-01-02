@@ -127,6 +127,9 @@ impl Inner {
         wanted: &BTreeSet<u32>,
         backend: &dyn FileBackend,
     ) -> Vec<FileReceipt> {
+        if d.adopt.is_some() {
+            return Vec::new();
+        }
         let mut own = self.db.torrents().receipts(d.id).unwrap_or_default();
         let accepted = d.torrent.as_ref().is_some_and(|t| t.use_existing);
         if !accepted && (!own.is_empty() || d.downloaded_bytes == 0) {
@@ -264,26 +267,30 @@ impl Inner {
 }
 
 impl crate::DownloadService {
-    /// The torrents' files on disk that deleting leaves, because Sağanak neither created nor used them.
+    /// The torrents' files on disk that deleting leaves, because Sağanak neither created nor used them or another app
+    /// still owns them.
     pub fn torrent_files_spared(&self, ids: &[saganak_domain::download::DownloadId]) -> Vec<String> {
         let mut spared = Vec::new();
         for d in ids.iter().filter_map(|id| self.inner.repo.get(*id)) {
             let Some((paths, wanted)) = self.inner.torrent_layout(&d) else {
                 continue;
             };
-            let Some(dir) = self.inner.storage.local_dir(&d.storage) else {
+            if d.adopt.is_none() && self.inner.storage.local_dir(&d.storage).is_none() {
                 continue;
-            };
+            }
             let Ok(backend) = self.inner.storage.torrent_backend(&d.storage) else {
                 continue;
             };
             let own = self.inner.own_files(&d, &paths, &wanted, &*backend);
             let ours: BTreeSet<u32> = own.iter().map(|r| r.index).collect();
             let files = (0u32..).zip(&paths).filter(|(i, _)| !ours.contains(i));
+            let working = d.adopt.iter().flat_map(|a| &a.renames);
+            let working: Vec<RelPath> = working.map(|(now, _)| RelPath::from_parts(&[now.as_str()])).collect();
             spared.extend(
                 files
                     .filter_map(|(_, p)| p.as_ref())
-                    .filter(|p| full_path(&dir, p).is_file())
+                    .chain(&working)
+                    .filter(|p| backend.exists(p))
                     .map(|p| p.as_str().to_owned()),
             );
         }

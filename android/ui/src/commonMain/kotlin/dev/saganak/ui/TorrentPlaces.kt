@@ -24,6 +24,7 @@ private fun callErrorText(e: FfiTorrentCallException): String = when (e) {
         "NO_METADATA" -> str(Res.string.torrent_no_file_list)
         "TAKEN" -> str(Res.string.torrent_error_taken)
         "NO_SPACE" -> str(Res.string.torrent_error_move_space)
+        "BORROWED" -> str(Res.string.torrent_error_borrowed)
         else -> e.detail
     }
 }

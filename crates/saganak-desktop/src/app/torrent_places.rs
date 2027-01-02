@@ -19,6 +19,7 @@ fn error_text(e: &TorrentCallError, decimal: char) -> String {
         TorrentCallError::BadName => t.get("torrent_bad_name", &[]),
         TorrentCallError::NoFolder => t.get("torrent_call_no_folder", &[]),
         TorrentCallError::NoMetadata => t.get("torrent_call_no_list", &[]),
+        TorrentCallError::Borrowed => t.get("torrent_call_borrowed", &[]),
         TorrentCallError::Taken(name) => t.get("torrent_call_taken", &[name]),
         TorrentCallError::Disk(why) => t.get("torrent_call_disk", &[why]),
         TorrentCallError::NoSpace { needed, free } => t.get(

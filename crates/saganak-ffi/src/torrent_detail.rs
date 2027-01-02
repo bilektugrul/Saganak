@@ -269,7 +269,8 @@ pub struct FfiAddPeers {
 pub enum FfiTorrentCallError {
     #[error("{detail}")]
     Failed {
-        /// `NOT_TORRENT`, `NO_METADATA`, `BAD_TRACKERS`, `BUSY`, `BAD_NAME`, `NO_FOLDER`, `TAKEN`, `NO_SPACE`, `DISK` or `ENGINE`.
+        /// `NOT_TORRENT`, `NO_METADATA`, `BAD_TRACKERS`, `BUSY`, `BAD_NAME`, `NO_FOLDER`, `TAKEN`, `NO_SPACE`, `BORROWED`,
+        /// `DISK` or `ENGINE`.
         kind: String,
         detail: String,
     },
@@ -287,6 +288,7 @@ impl From<TorrentCallError> for FfiTorrentCallError {
             TorrentCallError::Taken(_) => "TAKEN",
             TorrentCallError::Disk(_) => "DISK",
             TorrentCallError::NoSpace { .. } => "NO_SPACE",
+            TorrentCallError::Borrowed => "BORROWED",
             TorrentCallError::Engine(_) => "ENGINE",
         };
         Self::Failed {

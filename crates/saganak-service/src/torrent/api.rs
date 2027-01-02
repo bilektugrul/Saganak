@@ -47,6 +47,8 @@ pub enum TorrentCallError {
     Disk(String),
     #[error("not enough free space")]
     NoSpace { needed: u64, free: u64 },
+    #[error("start it once first: until then its files belong to the app it came from")]
+    Borrowed,
     #[error("{0}")]
     Engine(String),
 }
@@ -348,7 +350,8 @@ impl Inner {
     }
 
     async fn check_again(self: &Arc<Self>, id: DownloadId) {
-        let Some(key) = self.torrent_key(id).filter(|_| !self.is_held(id)) else {
+        let borrowed = self.repo.with(id, |d| d.adopt.is_some()) == Some(true);
+        let Some(key) = self.torrent_key(id).filter(|_| !borrowed && !self.is_held(id)) else {
             return;
         };
         if self.running(id).is_some() {
@@ -601,7 +604,8 @@ impl DownloadService {
         engine.call(|reply| Command::Pieces(key, reply)).await.ok()
     }
 
-    /// Reads every piece again. A paused torrent is paused again afterwards; a finished one fetches what is damaged.
+    /// Reads every piece again. A paused torrent is paused again afterwards; a finished one fetches what is damaged,
+    /// so one whose files still belong to another app is left alone.
     pub async fn recheck_torrents(&self, ids: &[DownloadId]) {
         for &id in ids {
             self.inner.check_again(id).await;

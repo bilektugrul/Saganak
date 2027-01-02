@@ -758,6 +758,9 @@ impl DownloadService {
             inner.repo.update(id, |d| {
                 reset(d);
                 d.status = Status::Queued;
+                if d.torrent.is_none() {
+                    d.adopt = None;
+                }
             });
             inner.notifier.cancel(id);
         }
@@ -1346,7 +1349,7 @@ impl DownloadService {
                 }
             }
             inner.tell_files_left(&d, left);
-            if mode == DeleteMode::Files {
+            if mode == DeleteMode::Files && d.adopt.is_none() {
                 inner.repo.update(id, |d| {
                     reset(d);
                     d.status = Status::Paused;
@@ -1390,7 +1393,7 @@ impl DownloadService {
                 _ => false,
             };
             let Some(d) = inner.repo.restore(d.id, |d| {
-                if !kept {
+                if !kept && (d.adopt.is_none() || d.status == Status::Completed) {
                     reset(d);
                     d.status = Status::Paused;
                 }
@@ -1752,11 +1755,14 @@ impl DownloadService {
 /// What a record keeps in Deleted: what it was and where it came from, but no progress, schedule or credentials.
 fn discard(d: &mut Download, at: i64, files_kept: bool) {
     d.deleted_at = Some(at);
+    let borrowed = d.adopt.is_some();
     if d.status != Status::Completed {
-        reset(d);
+        if !borrowed {
+            reset(d);
+        }
         d.status = Status::Paused;
     }
-    if !files_kept {
+    if !files_kept && !borrowed {
         d.file_ref = None;
     }
     d.part_ref = None;
@@ -2114,8 +2120,11 @@ impl Inner {
         self.pump();
     }
 
-    /// Deletes a download's files; returns those still there afterwards.
+    /// Deletes a download's files, unless they still belong to another app; returns those still there afterwards.
     fn delete_files(&self, d: &Download) -> Vec<String> {
+        if d.adopt.is_some() {
+            return Vec::new();
+        }
         [d.part_ref.as_ref(), d.file_ref.as_ref()]
             .into_iter()
             .flatten()

@@ -9,7 +9,9 @@ use saganak_domain::network::TransferKind;
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
-use saganak_domain::torrent::{LimitAction, SeedCounters, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
+use saganak_domain::torrent::{
+    LimitAction, SeedCounters, SeedStop, ShareAfter, ShareChoice, TorrentOrigin, TorrentSpec, layout,
+};
 use saganak_torrent::command::Command;
 use saganak_torrent::snapshot::EngineTorrentState;
 use saganak_torrent::status::HashKey;
@@ -376,7 +378,10 @@ impl Inner {
             self.notifier.seeding_done(d);
         }
         let global = settings.torrent_share_limits;
+        // Its ratio may have been past the limit before it came here.
+        let imported = d.torrent.as_ref().is_some_and(|t| t.origin == TorrentOrigin::Import);
         let mode = match effective_limits(&choice, &global).map(|l| l.action) {
+            Some(LimitAction::RemoveWithFiles) if imported => DeleteMode::Record,
             Some(LimitAction::Remove) => DeleteMode::Record,
             Some(LimitAction::RemoveWithFiles) => DeleteMode::RecordAndFiles,
             Some(LimitAction::StopSeeding | LimitAction::SuperSeed) | None => return,

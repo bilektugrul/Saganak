@@ -1217,6 +1217,7 @@
     <string name="torrent_error_no_folder">This torrent has no folder of its own; its files can be renamed in its Files tab</string>
     <string name="torrent_error_taken">There is already something with that name</string>
     <string name="torrent_error_move_space">There isn't enough free space in that folder</string>
+    <string name="torrent_error_borrowed">Start it once first: until then its files belong to the app it came from</string>
     <string name="torrent_checking">Checking %1$d%</string>
     <string name="torrent_stalled">Stalled</string>
     <string name="torrent_ratio">ratio %1$s</string>

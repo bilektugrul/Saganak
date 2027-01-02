@@ -457,6 +457,7 @@ torrent_call_no_folder = This torrent has no folder of its own; its files can be
 torrent_call_no_list = Its file list isn't known yet
 torrent_call_taken = There is already something named { $a1 }
 torrent_call_disk = The disk refused: { $a1 }
+torrent_call_borrowed = Start it once first: until then its files belong to the app it came from
 torrent_err_other = { $a1 }
 torrent_filter_all = All torrents
 torrent_filter_sharing = Sharing

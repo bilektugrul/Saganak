@@ -11319,6 +11319,11 @@ msgid "The disk refused: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_borrowed"
+msgid "Start it once first: until then its files belong to the app it came from"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_err_other"
 msgid "{ $a1 }"
 msgstr ""
@@ -17890,6 +17895,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_error_move_space"
 msgid "There isn't enough free space in that folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_borrowed"
+msgid "Start it once first: until then its files belong to the app it came from"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

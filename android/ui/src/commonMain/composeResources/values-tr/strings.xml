@@ -1206,6 +1206,7 @@
     <string name="torrent_error_no_folder">Bu torrentin kendi klasörü yok; dosyalarının adı Dosyalar sekmesinde değiştirilebilir</string>
     <string name="torrent_error_taken">Bu adda bir şey zaten var</string>
     <string name="torrent_error_move_space">O klasörde yeterli boş yer yok</string>
+    <string name="torrent_error_borrowed">Önce bir kez başlatın: o zamana kadar dosyaları geldiği uygulamanındır</string>
     <string name="torrent_checking">Denetleniyor %%1$d</string>
     <string name="torrent_stalled">Takıldı</string>
     <string name="torrent_ratio">oran %1$s</string>

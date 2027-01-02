@@ -290,6 +290,9 @@ impl Inner {
             .as_ref()
             .and_then(|t| t.hash)
             .ok_or(TorrentCallError::NotTorrent)?;
+        if d.adopt.is_some() {
+            return Err(TorrentCallError::Borrowed);
+        }
         let (to, dir) = self.torrent_dir(to);
         if to == d.storage || (dir.is_some() && dir == self.storage.local_dir(&d.storage)) {
             return Ok(());

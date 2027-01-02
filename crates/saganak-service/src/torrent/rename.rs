@@ -206,6 +206,9 @@ impl Inner {
         path: Option<&str>,
         name: &str,
     ) -> Result<(), TorrentCallError> {
+        if self.repo.with(id, |d| d.adopt.is_some()) == Some(true) {
+            return Err(TorrentCallError::Borrowed);
+        }
         let Some(plan) = self.plan_rename(id, path, name)? else {
             return Ok(());
         };
