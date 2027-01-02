@@ -205,10 +205,16 @@ class ScreensTest {
         compose.runOnUiThread { work.picked(PickedTorrents(files, 1, 0)) }
         save("import-flud-picked")
         compose.onNodeWithText("İleri").assertIsEnabled().performClick()
-        compose.waitUntil(10_000) { work.step == ImportStep.LIST && !work.busy }
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            work.step == ImportStep.LIST && !work.busy
+        }
         save("import-list")
         compose.onNodeWithText("Aktar").assertIsEnabled().performClick()
-        compose.waitUntil(10_000) { work.step == ImportStep.DONE }
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            work.step == ImportStep.DONE
+        }
         assertEquals(1u, work.result?.torrents)
         save("import-done")
     }

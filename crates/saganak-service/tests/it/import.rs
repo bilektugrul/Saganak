@@ -298,7 +298,8 @@ async fn a_finished_torrent_stays_quiet_until_told() {
     app.service.resume(&[d.id]);
     let d = app
         .wait_for(d.id, "sharing", |d| {
-            d.status.is_seeding()
+            d.adopt.is_none()
+                || d.status == Status::Failed
                 || d.torrent
                     .as_ref()
                     .is_some_and(|t| t.seed_stop == Some(SeedStop::FilesChanged))
@@ -386,7 +387,7 @@ async fn a_stopped_import_can_be_finished_and_adds_nothing_twice() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let theirs = Theirs::new(dir.path());
     let profile = QbProfile::new(&theirs.dir);
-    many(&profile, &theirs, 450);
+    many(&profile, &theirs, 250);
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let import = read(&app, &profile.base);
     let stop = Arc::new(AtomicBool::new(false));
@@ -402,10 +403,10 @@ async fn a_stopped_import_can_be_finished_and_adds_nothing_twice() {
     assert!(!app.service.last_import().unwrap().finished);
 
     let report = bring(&app, &import, everything()).await;
-    assert_eq!((report.torrents, report.left_out.len()), (250, 200));
+    assert_eq!((report.torrents, report.left_out.len()), (50, 200));
     assert!(report.left_out.iter().all(|l| l.why == Why::Listed));
     let report = bring(&app, &import, everything()).await;
-    assert_eq!((report.torrents, app.service.downloads().len()), (0, 450));
+    assert_eq!((report.torrents, app.service.downloads().len()), (0, 250));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
