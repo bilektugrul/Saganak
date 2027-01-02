@@ -225,6 +225,15 @@ impl Actor {
                 let result = self.recheck(key).await;
                 self.finish(reply, result);
             }
+            Command::SetFiles {
+                key,
+                wanted,
+                priorities,
+                reply,
+            } => {
+                let result = self.set_files(key, &wanted, &priorities).await;
+                let _ = reply.send(result);
+            }
             Command::ReopenSockets => self.refresh_sockets().await,
             Command::Lookup {
                 request,
@@ -254,15 +263,6 @@ impl Actor {
             Command::Availability(key, reply) => self.ask(key, Ask::Availability(reply)),
             Command::Apply { key, changes, reply } => {
                 let _ = reply.send(self.change(key, changes));
-            }
-            Command::SetFiles {
-                key,
-                wanted,
-                priorities,
-                reply,
-            } => {
-                let result = self.set_files(key, &wanted, &priorities).await;
-                let _ = reply.send(result);
             }
             Command::SetOrder { key, order, reply } => {
                 let _ = reply.send(self.set_order(key, order));
