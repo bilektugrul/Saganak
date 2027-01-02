@@ -495,17 +495,14 @@ async fn trackers_hear_again_when_the_network_changes() {
     item.start = true;
     let id = service.add_torrent(item).await.unwrap().id;
     wait_for(&service, id, "downloading", |d| d.status == Status::Downloading).await;
-    let starts = || {
-        let all = swarm.tracker.announces();
-        all.iter().filter(|a| a.event.as_deref() == Some("started")).count()
-    };
+    let announces = || swarm.tracker.announces().len();
     let heard = async |more_than: usize| {
-        while starts() <= more_than {
+        while announces() <= more_than {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
     tokio::time::timeout(Duration::from_secs(10), heard(0)).await.unwrap();
-    let before = starts();
+    let before = announces();
     network.send_modify(|n| n.kind = Some(NetType::Wifi));
     tokio::time::timeout(Duration::from_secs(10), heard(before))
         .await

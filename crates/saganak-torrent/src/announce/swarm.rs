@@ -391,10 +391,10 @@ impl Swarm {
         any && self.running
     }
 
-    /// Our address changed: everyone hears of it as soon as they allow.
+    /// Our address changed: everyone hears of it at once, as they do when a torrent is stopped and started.
     pub fn moved(&mut self, now: Instant) {
         for t in self.trackers.iter_mut().filter(|t| t.started) {
-            t.due = t.due.min(t.earliest.max(now));
+            t.due = now;
         }
     }
 
@@ -662,14 +662,19 @@ mod tests {
         let mut s = swarm(&[&["a"]], false, now);
         round(&mut s, now, going(5));
         assert!(!s.again(now + Duration::from_secs(899)));
-        s.moved(now);
-        assert_eq!(
-            s.next(now),
-            Some(now + Duration::from_mins(15)),
-            "a new address is told then"
-        );
         assert!(s.again(now + Duration::from_mins(15)));
         assert_eq!(s.due(now + Duration::from_mins(15), going(5)).len(), 1);
+    }
+
+    #[test]
+    fn a_new_address_is_told_at_once() {
+        let now = Instant::now();
+        let mut s = swarm(&[&["a"]], false, now);
+        round(&mut s, now, going(5));
+        let soon = now + Duration::from_secs(1);
+        assert_eq!(s.due(soon, going(5)), []);
+        s.moved(soon);
+        assert_eq!(names(&s.due(soon, going(5))), [("a", Event::None)]);
     }
 
     #[test]
