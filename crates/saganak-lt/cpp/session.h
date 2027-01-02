@@ -40,7 +40,7 @@ public:
 	void set_connections(std::uint32_t id, std::int32_t most) const;
 	void set_sequential(std::uint32_t id, bool on) const;
 	void set_stop_when_ready(std::uint32_t id, bool on) const;
-	void connect_peers(std::uint32_t id, rust::Slice<LtEndpoint const> peers, std::uint8_t source) const;
+	void connect_peers(std::uint32_t id, rust::Slice<LtEndpoint const> peers, std::uint8_t source, bool encrypted) const;
 	void dht_announce(std::uint32_t id) const;
 
 	void post_updates() const;

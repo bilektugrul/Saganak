@@ -51,5 +51,7 @@ private:
 	bool m_aborted = false;
 };
 
+std::int64_t buffers_out();
+
 std::unique_ptr<lt::disk_interface> make_disk(lt::io_context& ios, std::shared_ptr<rust::Box<DiskBridge>> bridge);
 }

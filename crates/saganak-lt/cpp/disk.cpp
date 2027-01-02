@@ -2,12 +2,15 @@
 #include "saganak-lt/src/lib.rs.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 
 namespace saganak_lt
 {
 namespace
 {
+std::atomic<std::int64_t> out{0};
+
 lt::error_code code_of(LtProblem const& p)
 {
 	namespace errc = boost::system::errc;
@@ -76,6 +79,7 @@ public:
 			if (a.problem.kind != LtDiskError::None)
 				return h(lt::disk_buffer_holder(), problem(a.problem, lt::operation_t::file_read));
 			auto* const buffer = new char[std::max<std::size_t>(a.data.size(), lt::default_block_size)];
+			++out;
 			std::memcpy(buffer, a.data.data(), a.data.size());
 			h(lt::disk_buffer_holder(*this, buffer), lt::storage_error());
 		});
@@ -187,10 +191,14 @@ public:
 	}
 
 private:
-	void free_disk_buffer(char* b) override { delete[] b; }
+	void free_disk_buffer(char* b) override
+	{
+		delete[] b;
+		--out;
+	}
 	void free_multiple_buffers(lt::span<char*> buffers) override
 	{
-		for (auto* const b : buffers) delete[] b;
+		for (auto* const b : buffers) free_disk_buffer(b);
 	}
 
 	DiskBridge const& pool() const { return **m_bridge; }
@@ -220,6 +228,8 @@ private:
 	std::vector<bool> m_used;
 };
 }
+
+std::int64_t buffers_out() { return out; }
 
 DiskHost::DiskHost(lt::io_context& ios)
 	: m_ios(&ios)

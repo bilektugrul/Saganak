@@ -349,10 +349,12 @@ void LtSession::set_sequential(std::uint32_t const id, bool const on) const
 void LtSession::set_stop_when_ready(std::uint32_t const id, bool const on) const
 { handle(id).set_flags(on ? flags::stop_when_ready : lt::torrent_flags_t{}, flags::stop_when_ready); }
 
-void LtSession::connect_peers(std::uint32_t const id, rust::Slice<LtEndpoint const> const peers, std::uint8_t const source) const
+void LtSession::connect_peers(std::uint32_t const id, rust::Slice<LtEndpoint const> const peers
+	, std::uint8_t const source, bool const encrypted) const
 {
 	auto const h = handle(id);
-	for (auto const& e : peers) h.connect_peer(endpoint(e), lt::peer_source_flags_t(source));
+	auto const how = lt::pex_utp | lt::pex_holepunch | (encrypted ? lt::pex_encryption : lt::pex_flags_t{});
+	for (auto const& e : peers) h.connect_peer(endpoint(e), lt::peer_source_flags_t(source), how);
 }
 
 void LtSession::save_resume(std::uint32_t const id, bool const with_info, bool const only_if_changed) const
