@@ -233,6 +233,17 @@ class ScreensTest {
         assertNull(vm.releaseConfirm.value)
     }
 
+    @Test
+    fun settingsOfARestoredBackupStay() {
+        val vm = compose.activity.vm
+        vm.updateSettings { it.copy(maxConcurrent = 7) }
+        val backup = vm.exportBackup()
+        vm.updateSettings { it.copy(maxConcurrent = 2) }
+        vm.importBackup(backup).getOrThrow()
+        vm.updateSettings { it.copy(notifyPerDownload = !it.notifyPerDownload) }
+        assertEquals(7, vm.settings.value.maxConcurrent)
+    }
+
     private fun open(screen: Screen, name: String) {
         compose.activity.openScreen.value = screen
         save(name)
