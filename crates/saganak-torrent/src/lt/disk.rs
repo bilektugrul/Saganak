@@ -266,7 +266,6 @@ struct Taken {
 
 /// Everything that waits or is being done. Its methods only keep the books: what is to be said is put aside and sent
 /// by `Shared::with`, in order, before anybody else gets the desk.
-#[derive(Default)]
 struct Desk {
     /// Which store a storage number means now; libtorrent uses the numbers again.
     open: HashMap<u32, u64>,
@@ -283,9 +282,30 @@ struct Desk {
     /// Torrents without work, and whether they left for good.
     rested: Vec<(HashKey, bool)>,
     woken: usize,
+    /// How long after a write that found no room the next is tried, and when it is given up.
+    again: Duration,
+    give_up: Duration,
 }
 
 impl Desk {
+    fn new(again: Duration, give_up: Duration) -> Self {
+        Self {
+            open: HashMap::new(),
+            stores: HashMap::new(),
+            next: 0,
+            queue: VecDeque::new(),
+            queued: 0,
+            owed: false,
+            closing: false,
+            answers: Vec::new(),
+            drained: false,
+            rested: Vec::new(),
+            woken: 0,
+            again,
+            give_up,
+        }
+    }
+
     fn open(&mut self, storage: u32, layout: LtLayout) {
         self.next += 1;
         self.open.insert(storage, self.next);
@@ -580,7 +600,7 @@ impl Desk {
                 continue;
             };
             if stuck.next <= now {
-                stuck.next = now + RETRY_EVERY;
+                stuck.next = now + self.again;
                 let mut pieces = store.pieces.iter_mut();
                 if let Some((piece, p)) = pieces.find(|(_, p)| !p.busy && !p.queued && !p.blocks.is_empty()) {
                     p.queued = true;
@@ -694,7 +714,7 @@ impl Desk {
         let store = self.stores.get_mut(&id)?;
         let note = space_problem(&error.1);
         let held = cfg!(windows) && matches!(error.1.raw_os_error(), Some(32 | 33));
-        let limit = if held { LOCKED_FOR } else { GIVE_UP_AFTER };
+        let limit = if held { LOCKED_FOR } else { self.give_up };
         let expired = store
             .stuck
             .as_ref()
@@ -709,7 +729,7 @@ impl Desk {
             if new {
                 store.stuck = Some(Stuck {
                     since: now,
-                    next: now + RETRY_EVERY,
+                    next: now + self.again,
                     limit,
                 });
                 self.queued -= store.bytes;
@@ -1080,6 +1100,16 @@ impl Pool {
         most: usize,
         left: mpsc::UnboundedSender<HashKey>,
     ) -> io::Result<Arc<Self>> {
+        Self::with_waits(registry, threads, most, left, (RETRY_EVERY, GIVE_UP_AFTER))
+    }
+
+    fn with_waits(
+        registry: Arc<StorageRegistry>,
+        threads: usize,
+        most: usize,
+        left: mpsc::UnboundedSender<HashKey>,
+        (again, give_up): (Duration, Duration),
+    ) -> io::Result<Arc<Self>> {
         let threads = threads.max(1);
         let pool = Arc::new(Self {
             shared: Arc::new(Shared {
@@ -1089,7 +1119,7 @@ impl Pool {
                 expected: Mutex::default(),
                 most,
                 threads,
-                desk: Mutex::default(),
+                desk: Mutex::new(Desk::new(again, give_up)),
                 ready: Condvar::new(),
             }),
         });
@@ -1209,3 +1239,6 @@ impl saganak_lt::Disk for Served {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;
