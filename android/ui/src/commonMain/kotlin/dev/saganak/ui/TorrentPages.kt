@@ -155,13 +155,18 @@ private fun waitLabel(wait: String): StringResource = when (wait) {
     "DiskGone" -> Res.string.torrent_wait_disk_gone
     "NoFilesSelected" -> Res.string.torrent_wait_no_files
     "ForeignFiles" -> Res.string.torrent_wait_other_files
+    "OtherAppOpen" -> Res.string.torrent_wait_other_app
     else -> Res.string.status_waiting_network
 }
 
 @Composable
 private fun WaitCard(item: DownloadItem, onUseExisting: () -> Unit) {
     val wait = item.torrent?.wait?.takeIf { item.status == DownloadStatus.WAITING_NETWORK || item.status == DownloadStatus.PAUSED } ?: return
-    NoticeCard(stringResource(waitLabel(wait)), null) {
+    val borrowed = item.borrowedFrom != null && wait == "ForeignFiles"
+    NoticeCard(
+        stringResource(if (borrowed) Res.string.torrent_wait_not_its_files else waitLabel(wait)),
+        if (borrowed) stringResource(Res.string.torrent_wait_not_its_files_text) else null,
+    ) {
         if (wait == "ForeignFiles") FilledTonalButton(onClick = onUseExisting) { Text(stringResource(Res.string.torrent_error_use_existing)) }
     }
 }

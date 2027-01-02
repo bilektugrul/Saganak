@@ -50,6 +50,7 @@ mod ask {
     pub const CHECK_AGAIN: i32 = 6;
     pub const RENAME: i32 = 7;
     pub const MOVE: i32 = 8;
+    pub const USE_FILES: i32 = 9;
 }
 
 pub enum Figures {
@@ -627,6 +628,13 @@ impl Presenter {
         }
     }
 
+    pub(super) fn open_use_files_dialog(&self, ids: Vec<DownloadId>, names: &str) {
+        self.open_torrent_dialog(ids, ask::USE_FILES, "");
+        if let Some(w) = self.window() {
+            w.global::<TorrentDialogState>().set_detail(names.into());
+        }
+    }
+
     pub(super) fn open_rename_dialog(&self, id: DownloadId, name: &str) {
         self.open_torrent_dialog(vec![id], ask::RENAME, name);
     }
@@ -706,6 +714,7 @@ impl Presenter {
         let st = w.global::<TorrentDialogState>();
         match st.get_kind() {
             ask::CHECK_AGAIN => return self.recheck_asked(),
+            ask::USE_FILES => return self.use_files_asked(),
             ask::RENAME => return self.rename_asked(st.get_text().into()),
             ask::MOVE => return self.move_asked(&st.get_text()),
             _ => {}

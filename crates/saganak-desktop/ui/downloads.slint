@@ -188,6 +188,7 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-links;
     property <bool> menu-no-links;
     property <bool> menu-blocked;
+    property <bool> menu-borrowed;
     property <bool> menu-by-keys;
     // Files sent to a device, how that stands, and whether they are several.
     property <bool> menu-sends;
@@ -485,6 +486,7 @@ export component DownloadsPane inherits Rectangle {
         || (Locale.rtl && root.menu-x >= root.submenu-room);
     property <[MenuEntry]> torrent-entries: [
         { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
+        { id: "t-point", text: root.menu-blocked && root.menu-borrowed && !root.menu-multi ? @tr("Show folder…") : "", icon: Icons.folder-open-o },
         { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
         { id: "t-announce", text: @tr("Ask trackers now"), icon: Icons.refresh },
         { id: "t-recheck", text: @tr("Check files again…"), icon: Icons.verified-user-o },
@@ -525,6 +527,7 @@ export component DownloadsPane inherits Rectangle {
         root.menu-multi = root.selected-count > 1;
         root.menu-row = row.id;
         root.menu-blocked = row.wait == 9;
+        root.menu-borrowed = row.borrowed;
         root.menu-finished = row.status == S.completed;
         root.menu-sharing = row.status == 13;
         root.menu-missing = row.file-missing;

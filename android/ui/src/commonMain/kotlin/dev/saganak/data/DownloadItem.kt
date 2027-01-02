@@ -99,6 +99,8 @@ data class DownloadItem(
     val waitsForDevice: Boolean = false,
     /** Why the device no longer gives the file. */
     val offerEnded: String? = null,
+    /** The app it was imported from while its files are still that app's; empty for one without a name. */
+    val borrowedFrom: String? = null,
 ) {
     val isTorrent: Boolean get() = torrent != null
     /** Whole on the disk and not a folder of files. */

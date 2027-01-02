@@ -355,6 +355,8 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         peers: 0,
         seeds: 0,
         wait: -1,
+        from_app: d.adopt.as_ref().map_or("", |a| a.app.label()).into(),
+        borrowed: d.adopt.is_some(),
         checking: -1,
         stalled: false,
         ratio: SharedString::new(),

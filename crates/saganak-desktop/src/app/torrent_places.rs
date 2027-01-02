@@ -12,7 +12,7 @@ use super::undo::SnackAction;
 use super::{Presenter, later};
 use crate::{TorrentDetailState, TorrentDialogState};
 
-fn error_text(e: &TorrentCallError, decimal: char) -> String {
+pub(super) fn error_text(e: &TorrentCallError, decimal: char) -> String {
     let t = texts();
     match e {
         TorrentCallError::Busy => t.get("torrent_call_busy", &[]),

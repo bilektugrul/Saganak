@@ -2442,6 +2442,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "Another app still has it open"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "I2P isn't running"
 msgstr ""
 
@@ -2743,6 +2748,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "{} is open; close it first"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "These files don't look like this torrent's"
+msgstr ""
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Stalled"
 msgstr ""
 
@@ -2971,6 +2986,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Use the existing files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Show folder…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -9006,6 +9026,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Use these files?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
 msgstr ""
 
@@ -9032,6 +9057,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "Move"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Use them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
@@ -9072,6 +9102,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "None of the pieces that were tried match. If you use them anyway, the parts that don't match are written over."
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
@@ -19848,6 +19883,21 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_wait_other_files"
 msgid "Other files are in the way"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_wait_other_app"
+msgid "Another app still has it open"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_wait_not_its_files"
+msgid "These files don't look like this torrent's"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_wait_not_its_files_text"
+msgid "None of the pieces that were tried match. If you use them anyway, the parts that don't match are written over."
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

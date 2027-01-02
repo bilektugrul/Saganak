@@ -49,6 +49,9 @@ export struct DownloadRow {
     for-device: bool,
     // Why a torrent waits, as `Labels.wait` numbers it; -1 when it doesn't.
     wait: int,
+    // The app it was imported from while its files are still that app's; empty otherwise or when the app has no name.
+    from-app: string,
+    borrowed: bool,
     // Checking progress in thousandths; -1 when not checking.
     checking: int,
     stalled: bool,
@@ -119,6 +122,7 @@ export global Labels {
         if (w == 8) { return @tr("No files are selected"); }
         if (w == 9) { return @tr("Other files are in the way"); }
         if (w == 10) { return @tr("Needs a certificate"); }
+        if (w == 12) { return @tr("Another app still has it open"); }
         return @tr("I2P isn't running");
     }
 
@@ -446,6 +450,8 @@ export component DownloadLine inherits TableRow {
         if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }
         if (root.item.status == 11) { return Labels.status(11) + " · " + @tr("{} peers", root.item.peers); }
         if (root.item.status == 12) { return @tr("Waiting to check"); }
+        if (root.item.wait == 12 && root.item.from-app != "") { return @tr("{} is open; close it first", root.item.from-app); }
+        if (root.item.wait == 9 && root.item.borrowed) { return @tr("These files don't look like this torrent's"); }
         if (root.item.wait >= 0) { return Labels.wait(root.item.wait); }
         if (root.item.status == S.downloading && root.item.stalled) {
             return @tr("Stalled") + " · " + @tr("{} peers", root.item.peers);

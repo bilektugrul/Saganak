@@ -1431,6 +1431,9 @@
     <string name="torrent_wait_disk_gone">The storage isn't connected</string>
     <string name="torrent_wait_no_files">No files are selected</string>
     <string name="torrent_wait_other_files">Other files are in the way</string>
+    <string name="torrent_wait_other_app">Another app still has it open</string>
+    <string name="torrent_wait_not_its_files">These files don't look like this torrent's</string>
+    <string name="torrent_wait_not_its_files_text">None of the pieces that were tried match. If you use them anyway, the parts that don't match are written over.</string>
     <string name="torrent_no_match">No files match</string>
     <string name="torrent_change_priority">Change priority</string>
     <string name="torrent_tracker_heard">last answer %1$s</string>

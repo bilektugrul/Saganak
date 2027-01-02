@@ -2465,6 +2465,11 @@ msgstr "Sertifika gerekiyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:Labels"
+msgid "Another app still has it open"
+msgstr "Başka bir uygulamada hâlâ açık"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:Labels"
 msgid "I2P isn't running"
 msgstr "I2P çalışmıyor"
 
@@ -2767,6 +2772,16 @@ msgstr "Denetlenmeyi bekliyor"
 
 #: crates/saganak-desktop/ui/download_row.slint
 msgctxt "desktop:DownloadLine"
+msgid "{} is open; close it first"
+msgstr "{} açık; önce onu kapatın"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
+msgid "These files don't look like this torrent's"
+msgstr "Bu dosyalar bu torrentin değil gibi görünüyor"
+
+#: crates/saganak-desktop/ui/download_row.slint
+msgctxt "desktop:DownloadLine"
 msgid "Stalled"
 msgstr "Takıldı"
 
@@ -2998,6 +3013,11 @@ msgstr "İndirmeler"
 msgctxt "desktop:DownloadsPane"
 msgid "Use the existing files"
 msgstr "Var olan dosyaları kullan"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Show folder…"
+msgstr "Klasörü göster…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -3869,7 +3889,7 @@ msgstr "İleri"
 #: crates/saganak-desktop/ui/import_window.slint
 msgctxt "desktop:ImportWindow"
 msgid "Cancel"
-msgstr "Vazgeç"
+msgstr "İptal"
 
 #: crates/saganak-desktop/ui/import_window.slint
 msgctxt "desktop:ImportWindow"
@@ -9054,6 +9074,11 @@ msgstr "Dosyalar taşınsın mı?"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Use these files?"
+msgstr "Bu dosyalar kullanılsın mı?"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
 msgstr "Dosyalar yeniden denetlensin mi?"
 
@@ -9081,6 +9106,11 @@ msgstr "Yeniden adlandır"
 msgctxt "desktop:TorrentDialog"
 msgid "Move"
 msgstr "Taşı"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Use them"
+msgstr "Kullan"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
@@ -9121,6 +9151,11 @@ msgstr "Diskteki klasörü de bu adı alır; tek dosyası varsa o dosya."
 msgctxt "desktop:TorrentDialog"
 msgid "They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back."
 msgstr "{} klasörüne giderler. Torrent bu sırada durur ve oradan devam eder; duraklatırsanız dosyalar geri getirilir."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "None of the pieces that were tried match. If you use them anyway, the parts that don't match are written over."
+msgstr "Denenen parçaların hiçbiri tutmadı. Yine de kullanırsanız tutmayan yerlerin üzerine yazılır."
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
@@ -19946,6 +19981,21 @@ msgstr "Hiçbir dosya seçili değil"
 msgctxt "android:torrent_wait_other_files"
 msgid "Other files are in the way"
 msgstr "Başka dosyalar engel oluyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_wait_other_app"
+msgid "Another app still has it open"
+msgstr "Başka bir uygulamada hâlâ açık"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_wait_not_its_files"
+msgid "These files don't look like this torrent's"
+msgstr "Bu dosyalar bu torrentin değil gibi görünüyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_wait_not_its_files_text"
+msgid "None of the pieces that were tried match. If you use them anyway, the parts that don't match are written over."
+msgstr "Denenen parçaların hiçbiri tutmadı. Yine de kullanırsanız tutmayan yerlerin üzerine yazılır."
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_no_match"

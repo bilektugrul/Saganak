@@ -169,10 +169,10 @@ export component TorrentDialog inherits DialogBox {
     accept => { TorrentDialogState.apply(); }
     title: root.kind == 1 ? @tr("Edit trackers") : root.kind == 2 ? @tr("Add trackers") : root.kind == 3 ? @tr("Add peers")
         : root.kind == 4 ? @tr("Remove this tracker?") : root.kind == 5 ? @tr("Ban this peer?")
-        : root.renames ? @tr("Rename the torrent") : root.kind == 8 ? @tr("Move the files?") : @tr("Check the files again?");
+        : root.renames ? @tr("Rename the torrent") : root.kind == 8 ? @tr("Move the files?") : root.kind == 9 ? @tr("Use these files?") : @tr("Check the files again?");
     box-width: root.asks || root.renames ? 440px : 600px;
-    confirm-text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 6 ? @tr("Check") : root.renames ? @tr("Rename") : root.kind == 8 ? @tr("Move") : root.kind == 1 ? @tr("Apply") : @tr("Add");
-    danger: root.kind == 4 || root.kind == 5;
+    confirm-text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 6 ? @tr("Check") : root.renames ? @tr("Rename") : root.kind == 8 ? @tr("Move") : root.kind == 9 ? @tr("Use them") : root.kind == 1 ? @tr("Apply") : @tr("Add");
+    danger: root.kind == 4 || root.kind == 5 || root.kind == 9;
     if root.asks: Text { text: TorrentDialogState.detail; color: Theme.on-surface; font-size: Type.body; wrap: char-wrap; }
     Text {
         text: root.kind == 1 ? @tr("One address per line. An empty line starts the next tier, which is asked when the one before doesn't answer. Private keys are shown here.")
@@ -181,6 +181,7 @@ export component TorrentDialog inherits DialogBox {
             : root.kind == 4 ? @tr("The torrent no longer asks it for peers. You can add it again later.")
             : root.renames ? @tr("Its folder on the disk gets this name too, or its file when it has only one.")
             : root.kind == 8 ? @tr("They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back.", TorrentDialogState.text)
+            : root.kind == 9 ? @tr("None of the pieces that were tried match. If you use them anyway, the parts that don't match are written over.")
             : root.kind == 6 ? @tr("Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while.")
             : @tr("Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings.");
         color: Theme.on-surface-variant;

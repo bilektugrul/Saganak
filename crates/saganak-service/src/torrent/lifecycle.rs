@@ -266,6 +266,10 @@ impl crate::DownloadService {
     pub fn torrent_files_spared(&self, ids: &[saganak_domain::download::DownloadId]) -> Vec<String> {
         let mut spared = Vec::new();
         for d in ids.iter().filter_map(|id| self.inner.repo.get(*id)) {
+            if let Some(adopt) = d.adopt.as_ref().filter(|_| d.torrent.is_none()) {
+                spared.push(adopt.part.as_ref().map_or(d.file_name, |part| part.from.clone()));
+                continue;
+            }
             let Some((paths, wanted)) = self.inner.torrent_layout(&d) else {
                 continue;
             };

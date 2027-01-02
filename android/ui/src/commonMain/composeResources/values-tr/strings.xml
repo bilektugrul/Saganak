@@ -1420,6 +1420,9 @@
     <string name="torrent_wait_disk_gone">Depolama bağlı değil</string>
     <string name="torrent_wait_no_files">Hiçbir dosya seçili değil</string>
     <string name="torrent_wait_other_files">Başka dosyalar engel oluyor</string>
+    <string name="torrent_wait_other_app">Başka bir uygulamada hâlâ açık</string>
+    <string name="torrent_wait_not_its_files">Bu dosyalar bu torrentin değil gibi görünüyor</string>
+    <string name="torrent_wait_not_its_files_text">Denenen parçaların hiçbiri tutmadı. Yine de kullanırsanız tutmayan yerlerin üzerine yazılır.</string>
     <string name="torrent_no_match">Eşleşen dosya yok</string>
     <string name="torrent_change_priority">Önceliği değiştir</string>
     <string name="torrent_tracker_heard">son yanıt %1$s</string>

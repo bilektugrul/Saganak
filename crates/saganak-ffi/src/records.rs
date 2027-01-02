@@ -268,6 +268,8 @@ pub struct FfiDownload {
     pub waits_for_device: bool,
     /// Why the device no longer gives the file.
     pub offer_ended: Option<String>,
+    /// The app it was imported from while its files are still that app's, empty for one without a name; only told.
+    pub borrowed_from: Option<String>,
 }
 
 /// One step of a connection check.
@@ -426,6 +428,7 @@ impl From<&Download> for FfiDownload {
             from_device: d.device_id().map(str::to_owned),
             waits_for_device: d.waits_for_device(),
             offer_ended: saganak_service::offer_ended_text(d),
+            borrowed_from: d.adopt.as_ref().map(|a| a.app.label().to_owned()),
         }
     }
 }

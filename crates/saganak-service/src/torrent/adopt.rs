@@ -3,14 +3,17 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use saganak_domain::download::{Download, DownloadId, Status};
+use saganak_domain::download::{Download, DownloadId, Status, StorageTarget};
 use saganak_domain::torrent::names::{self, NameRules};
 use saganak_domain::torrent::{RelPath, TorrentMeta, WaitReason, layout};
 use saganak_net::DownloadError;
 use saganak_torrent::sample::sample;
 use saganak_torrent::storage::{FileBackend, part_name};
 
+use super::TorrentCallError;
+use super::checks::claimed;
 use super::run::wanted_files;
+use crate::DownloadService;
 use crate::service::{Inner, lock};
 
 /// Where libtorrent's apps keep the files that weren't selected.
@@ -67,6 +70,39 @@ fn rename_all(backend: &dyn FileBackend, renames: &[(String, String)]) -> Result
 
 fn refused(key: &str, path: &RelPath) -> DownloadError {
     DownloadError::Storage(saganak_i18n::texts().get(key, &[&path.as_str()]))
+}
+
+impl DownloadService {
+    /// Says where an imported torrent's files are when the ones that were found aren't its own, and starts it. Nothing
+    /// is moved.
+    pub fn point_import(&self, id: DownloadId, to: &StorageTarget) -> Result<(), TorrentCallError> {
+        let inner = &self.inner;
+        let d = inner.repo.get(id).ok_or(TorrentCallError::NotTorrent)?;
+        if d.adopt.is_none() || d.torrent.is_none() {
+            return Err(TorrentCallError::NotTorrent);
+        }
+        if d.status.is_running() {
+            return Err(TorrentCallError::Busy);
+        }
+        let (to, _) = inner.torrent_dir(to);
+        let paths = inner.torrent_layout(&d).ok_or(TorrentCallError::NoMetadata)?.0;
+        let others: Vec<Download> = inner.repo.all().into_iter().filter(|d| d.id != id).collect();
+        if let Some(taken) = to.dir_ref.as_deref().and_then(|dir| claimed(&others, dir, &paths)) {
+            return Err(TorrentCallError::Taken(taken));
+        }
+        inner.repo.update(id, |d| {
+            d.storage = to;
+            if let Some(t) = d.torrent.as_mut() {
+                t.wait = None;
+                t.use_existing = false;
+            }
+            if let Some(adopt) = d.adopt.as_mut() {
+                adopt.accepted = false;
+            }
+        });
+        self.resume(&[id]);
+        Ok(())
+    }
 }
 
 impl Inner {

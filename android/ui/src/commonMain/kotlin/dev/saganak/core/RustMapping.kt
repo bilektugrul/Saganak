@@ -94,6 +94,7 @@ fun FfiDownload.toItem() = DownloadItem(
     fromDevice = fromDevice,
     waitsForDevice = waitsForDevice,
     offerEnded = offerEnded,
+    borrowedFrom = borrowedFrom,
 )
 
 fun FfiOutput.toSpec() = OutputSpec(
@@ -166,6 +167,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     fromDevice = fromDevice,
     waitsForDevice = waitsForDevice,
     offerEnded = offerEnded,
+    borrowedFrom = borrowedFrom,
 )
 
 private fun FfiSegment.toSegment() = SegmentState(start, end, position)

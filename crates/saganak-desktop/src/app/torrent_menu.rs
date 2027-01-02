@@ -2,13 +2,14 @@
 
 use std::rc::Rc;
 
-use saganak_domain::download::{Download, DownloadId};
+use saganak_domain::download::{Download, DownloadId, StorageTarget};
 use saganak_i18n::texts;
 use saganak_torrent::bitv::hex_bytes;
 use slint::ComponentHandle;
 
 use super::Presenter;
 use super::pick::{Ask, pick};
+use super::torrent_places::error_text;
 use super::undo::SnackAction;
 use crate::{TorrentDialogState, TorrentTabsState};
 
@@ -55,7 +56,12 @@ impl Presenter {
         let service = self.service.clone();
         match action {
             "force" => service.force_torrents(&ids),
+            "use-existing" if torrents.iter().any(|d| d.adopt.is_some()) => {
+                let names: Vec<String> = torrents.into_iter().map(|d| d.file_name).collect();
+                self.open_use_files_dialog(ids, &names.join("\n"));
+            }
             "use-existing" => service.use_existing_files(&ids),
+            "point" => self.point_torrent(ids[0]),
             "announce" => {
                 self.rt.spawn(async move { service.reannounce(&ids).await });
             }
@@ -169,6 +175,25 @@ impl Presenter {
                     w.set_delete_spared(files.join("\n").into());
                 }
             });
+        });
+    }
+
+    pub(super) fn use_files_asked(&self) {
+        let ids = std::mem::take(&mut self.state.borrow_mut().asked.ids);
+        if let Some(w) = self.window() {
+            w.global::<TorrentDialogState>().set_kind(0);
+        }
+        self.service.use_existing_files(&ids);
+    }
+
+    /// Asks where an imported torrent's files are, as the ones that were found aren't its own.
+    fn point_torrent(&self, id: DownloadId) {
+        let Some(w) = self.window() else { return };
+        pick(w.window(), rfd::AsyncFileDialog::new(), Ask::Folder, move |p, dir| {
+            let to = StorageTarget::folder(&dir.to_string_lossy());
+            if let Err(e) = p.service.point_import(id, &to) {
+                p.snack(&error_text(&e, p.decimal()), SnackAction::None);
+            }
         });
     }
 
