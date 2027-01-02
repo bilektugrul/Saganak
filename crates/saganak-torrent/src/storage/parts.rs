@@ -174,6 +174,16 @@ mod tests {
         parts.write(3, 2, b"cd\0\0g").unwrap();
         assert!(!parts.adopt(3, &backend, &rel).unwrap());
         assert_eq!(std::fs::read(dir.path().join("out/Pack/c.bin")).unwrap(), b"abcdefghij");
+
+        std::fs::write(dir.path().join("out/Pack/c.bin"), b"0123\0\0\0\089").unwrap();
+        parts.write(3, 4, b"abcd").unwrap();
+        parts.write(3, 10, b"ef").unwrap();
+        assert!(!parts.adopt(3, &backend, &rel).unwrap());
+        assert_eq!(
+            std::fs::read(dir.path().join("out/Pack/c.bin")).unwrap(),
+            b"0123abcd89ef"
+        );
+        assert!(!dir.path().join("parts/3").exists());
         parts.write(4, 0, b"x").unwrap();
         parts.clear();
         assert!(!dir.path().join("parts").exists());

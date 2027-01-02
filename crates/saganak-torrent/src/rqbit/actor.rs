@@ -284,9 +284,6 @@ impl Actor {
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&spec.wanted);
-        for &file in &spec.wanted {
-            self.registry.take_over_parts(spec.key, &spec.placement, file)?;
-        }
         let terms = Terms {
             bytes: spec.bytes,
             peers: spec.peers,
@@ -296,6 +293,9 @@ impl Actor {
         };
         if self.outdated(&spec.key, &terms, &spec.placement.paths, &spec.wanted) {
             self.release(spec.key).await?;
+        }
+        for &file in &spec.wanted {
+            self.registry.take_over_parts(spec.key, &spec.placement, file)?;
         }
         self.registry.register(spec.key, spec.placement);
         let asked = spec.open.as_ref().unwrap_or(&spec.wanted);
@@ -472,7 +472,7 @@ impl Actor {
 
     async fn release(&mut self, key: HashKey) -> Result<(), TorrentError> {
         let dir = self.config.data_dir.join("torrent").join("session");
-        let kept = crate::bitv::keep(&dir, &key)?;
+        let kept = crate::bitv::keep(&dir, &key, self.pieces(key).ok().as_ref().map(|p| &*p.have))?;
         self.remove(key).await?;
         if let Some(kept) = kept {
             crate::bitv::put_back(kept).await?;

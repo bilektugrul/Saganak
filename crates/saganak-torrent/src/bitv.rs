@@ -38,17 +38,23 @@ pub struct Kept {
     to: PathBuf,
 }
 
-/// Copies the resume data aside before the torrent leaves the session.
+/// Puts the resume data aside before the torrent leaves the session: the pieces it has `now`, if known, as librqbit
+/// writes its own file only once in a while.
 ///
 /// # Errors
 /// Copying failed.
-pub fn keep(dir: &Path, key: &HashKey) -> io::Result<Option<Kept>> {
+pub fn keep(dir: &Path, key: &HashKey, now: Option<&[u8]>) -> io::Result<Option<Kept>> {
     let to = bitv(dir, key);
     if !to.exists() {
         return Ok(None);
     }
     let from = to.with_extension("bitv.keep");
-    std::fs::copy(&to, &from)?;
+    match now {
+        Some(have) => std::fs::write(&from, have)?,
+        None => {
+            std::fs::copy(&to, &from)?;
+        }
+    }
     Ok(Some(Kept { from, to }))
 }
 
@@ -109,17 +115,22 @@ mod tests {
         std::fs::write(bitv(dir.path(), &key), b"bits").unwrap();
         reset_session(dir.path()).unwrap();
         assert!(bitv(dir.path(), &key).exists());
-        let kept = keep(dir.path(), &key).unwrap().unwrap();
+        let kept = keep(dir.path(), &key, None).unwrap().unwrap();
         std::fs::remove_file(bitv(dir.path(), &key)).unwrap();
         put_back(kept).await.unwrap();
         assert_eq!(std::fs::read(bitv(dir.path(), &key)).unwrap(), b"bits");
+
+        let kept = keep(dir.path(), &key, Some(b"more")).unwrap().unwrap();
+        std::fs::remove_file(bitv(dir.path(), &key)).unwrap();
+        put_back(kept).await.unwrap();
+        assert_eq!(std::fs::read(bitv(dir.path(), &key)).unwrap(), b"more");
 
         let other = [8; 20];
         std::fs::write(dir.path().join(format!("{}.bitv.keep", hex(&other))), b"x").unwrap();
         std::fs::write(dir.path().join(format!("{}.bitv.keep", hex(&key))), b"stale").unwrap();
         assert_eq!(recover_kept(dir.path()).unwrap(), 1);
         assert!(bitv(dir.path(), &other).exists());
-        assert_eq!(std::fs::read(bitv(dir.path(), &key)).unwrap(), b"bits");
+        assert_eq!(std::fs::read(bitv(dir.path(), &key)).unwrap(), b"more");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 3);
     }
 }

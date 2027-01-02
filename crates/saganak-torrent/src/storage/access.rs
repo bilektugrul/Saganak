@@ -410,4 +410,19 @@ mod tests {
         assert_eq!(read.unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!dir.path().join("out/a.bin.part").exists());
     }
+
+    #[test]
+    fn kept_pieces_never_go_into_somebody_elses_file() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("b.bin"), b"mine").unwrap();
+        let p = placement(dir.path(), &[]);
+        p.parts.write(1, 0, b"abcd").unwrap();
+        let registry = StorageRegistry::new(HandleBudget::new(8));
+        registry.take_over_parts(KEY, &p, 1).unwrap();
+        assert_eq!(std::fs::read(out.join("b.bin")).unwrap(), b"mine");
+        assert_eq!(std::fs::read(out.join("b.bin.part")).unwrap(), b"abcd");
+        assert!(!dir.path().join("parts/1").exists());
+    }
 }

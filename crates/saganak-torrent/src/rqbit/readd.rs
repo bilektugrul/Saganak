@@ -179,7 +179,7 @@ impl Actor {
         }
         let dir = self.config.data_dir.join("torrent").join("session");
         let kept = if how.trust_resume_data {
-            crate::bitv::keep(&dir, &key)?
+            crate::bitv::keep(&dir, &key, self.pieces(key).ok().as_ref().map(|p| &*p.have))?
         } else {
             None
         };
