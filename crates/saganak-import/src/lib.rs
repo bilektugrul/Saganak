@@ -4,12 +4,14 @@
 
 mod bundle;
 mod places;
+mod qbittorrent;
+mod read;
 
 use std::io;
 use std::path::Path;
 
 pub use bundle::{
-    Bundle, Have, HttpItem, HttpState, Partial, QueueItem, Secret, SecretItem, SettingItem, TorrentItem, TorrentSource,
+    Bundle, HttpItem, HttpState, Partial, QueueItem, Secret, SecretItem, SettingItem, TorrentItem, TorrentSource,
 };
 pub use places::{Found, Place, Roots, find, recognise};
 
@@ -31,6 +33,23 @@ pub enum ReadError {
 /// Reads everything a found app holds. `scratch` is a folder of Sağanak's own for databases, which are read from a
 /// copy; `stop` ends it early.
 pub fn read(found: &Found, scratch: &Path, stop: &dyn Fn() -> bool) -> Result<Bundle, ReadError> {
-    let _ = (scratch, stop);
-    Err(ReadError::Damaged(found.place.shown()))
+    match &found.place {
+        Place::QBittorrent { ini, state, data, base } => {
+            let home = qbittorrent::Profile {
+                ini,
+                state,
+                data,
+                base: base.as_deref(),
+            };
+            qbittorrent::read(&home, scratch, stop)
+        }
+        Place::Folder(path) | Place::File(path) => Err(ReadError::Damaged(file_label(path))),
+    }
+}
+
+fn file_label(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }

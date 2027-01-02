@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::net::IpAddr;
@@ -7,8 +8,12 @@ use saganak_domain::checksum::Checksum;
 use saganak_domain::import::{App, SecretKind, SettingKey, Unsupported};
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
+use saganak_domain::settings::Settings;
 use saganak_domain::site_rules::SiteRule;
 use saganak_domain::torrent::{FilePriority, SeedCounters, ShareChoice, StopCondition};
+use serde::Serialize;
+
+use crate::{ReadError, read};
 
 /// Everything one app holds. It has no `Debug`: addresses may carry keys.
 #[derive(Default)]
@@ -30,21 +35,52 @@ impl Bundle {
     pub fn new(app: App) -> Self {
         Self { app, ..Self::default() }
     }
+
+    pub(crate) fn leave_out(&mut self, what: Unsupported, count: usize) {
+        if count > 0 {
+            let sum = self.unsupported.entry(what).or_default();
+            *sum = sum.saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
+        }
+    }
+
+    /// Adds a setting whose only field gets `value`.
+    pub(crate) fn set(&mut self, key: SettingKey, value: impl Serialize) {
+        if let (Some(field), Ok(value)) = (key.fields().first(), serde_json::to_value(value)) {
+            self.settings.push(SettingItem {
+                key,
+                fields: [((*field).to_owned(), value)].into_iter().collect(),
+            });
+        }
+    }
+
+    /// Adds a setting of several fields, with what `change` makes of the defaults.
+    pub(crate) fn set_with(&mut self, key: SettingKey, change: impl FnOnce(&mut Settings)) {
+        let mut settings = Settings::default();
+        change(&mut settings);
+        let Ok(serde_json::Value::Object(mut all)) = serde_json::to_value(&settings) else {
+            return;
+        };
+        all.retain(|name, _| key.fields().contains(&name.as_str()));
+        self.settings.push(SettingItem { key, fields: all });
+    }
 }
 
 pub enum TorrentSource {
-    File(Vec<u8>),
+    /// A file of the app's, read when it is needed: thousands of them would fill the memory.
+    File(PathBuf),
+    Bytes(Vec<u8>),
     Magnet(String),
 }
 
-/// Which pieces are there, as the app noted it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Have {
-    #[default]
-    Unknown,
-    Nothing,
-    /// One bit for each piece, the first one highest.
-    Pieces(Vec<u8>),
+impl TorrentSource {
+    /// The torrent file; `None` for a magnet link.
+    pub fn read(&self) -> Result<Option<Cow<'_, [u8]>>, ReadError> {
+        Ok(match self {
+            Self::File(path) => Some(Cow::Owned(read::bytes(path, read::MOST)?)),
+            Self::Bytes(bytes) => Some(Cow::Borrowed(bytes)),
+            Self::Magnet(_) => None,
+        })
+    }
 }
 
 pub struct TorrentItem {
@@ -63,7 +99,8 @@ pub struct TorrentItem {
     pub on_disk: BTreeMap<u32, String>,
     /// The folder is the torrent's own, so its files are in it directly.
     pub own_folder: bool,
-    pub have: Have,
+    /// Which pieces are there as the app noted it, one bit each, the first one highest.
+    pub have: Option<Vec<u8>>,
     pub priorities: Vec<FilePriority>,
     pub counters: SeedCounters,
     /// Bytes per second; 0 for no limit.
@@ -92,7 +129,7 @@ impl TorrentItem {
             later: None,
             on_disk: BTreeMap::new(),
             own_folder: false,
-            have: Have::Unknown,
+            have: None,
             priorities: Vec::new(),
             counters: SeedCounters::default(),
             down_limit: 0,
@@ -179,7 +216,7 @@ pub struct QueueItem {
     pub from_category: bool,
 }
 
-/// New values for a setting's fields, under their names in the settings.
+/// New values for a setting's fields, under their names in [`Settings`].
 pub struct SettingItem {
     pub key: SettingKey,
     pub fields: serde_json::Map<String, serde_json::Value>,
