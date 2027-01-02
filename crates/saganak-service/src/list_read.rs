@@ -9,7 +9,7 @@ use saganak_ytdlp::{ExtractError, ListEvent, PlaylistEntry, VideoInfo};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::pages::{CookieFile, write_cookie_file};
+use crate::pages::write_cookie_file;
 use crate::ports::HelperKind;
 use crate::service::{DownloadService, Inner};
 
@@ -132,8 +132,7 @@ async fn read_once(
     };
     let (mut options, _tunnel) = inner.probe_options(url, true).await;
     let cookie_file = cookies.and_then(|c| write_cookie_file(&inner.platform.cache_dir(), url, c));
-    options.cookies.clone_from(&cookie_file);
-    let _cleanup = CookieFile(cookie_file);
+    options.cookies = cookie_file.as_ref().map(|f| f.0.clone());
     let last = first + LIST_STEP;
     let started = Instant::now();
     let mut stream = match extractor.stream_list(url, &options, first, last) {
