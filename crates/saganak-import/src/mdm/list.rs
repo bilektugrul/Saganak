@@ -28,8 +28,7 @@ pub fn read(
             return Err(ReadError::Stopped);
         }
         let Some(key) = entry.get("id").and_then(id) else {
-            let name = text(entry, "file_name").filter(|_| flag(entry, "private_window") != Some(true));
-            out.damaged.push(name.unwrap_or_default());
+            out.damaged.push(open_name(entry).unwrap_or_default());
             continue;
         };
         if let Some(what) = other_kind(entry) {
@@ -37,7 +36,7 @@ pub fn read(
         } else if has(entry, "torrent") {
             match torrent::read(&key, entry, folder, &names, &places, out) {
                 Some(item) => out.torrents.push(item),
-                None => out.damaged.push(text(entry, "file_name").unwrap_or(key)),
+                None => out.damaged.push(open_name(entry).unwrap_or(key)),
             }
         } else if let Some(item) = http(&key, entry, folder.is_some(), general.as_deref(), &places, out) {
             out.downloads.push(item);
@@ -46,6 +45,11 @@ pub fn read(
         }
     }
     Ok(())
+}
+
+/// The entry's name, unless it comes from a private window.
+fn open_name(entry: &Json) -> Option<String> {
+    text(entry, "file_name").filter(|_| flag(entry, "private_window") != Some(true))
 }
 
 /// Kinds of entries Sağanak can't go on with.

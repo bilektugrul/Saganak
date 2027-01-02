@@ -101,6 +101,11 @@ impl ImportReport {
         if !self.damaged.is_empty() {
             let _ = writeln!(out, "\n{}", t.get("import_report_damaged", &[]));
             for name in &self.damaged {
+                let name = if name.is_empty() {
+                    t.get("import_report_private", &[])
+                } else {
+                    name.clone()
+                };
                 let _ = writeln!(out, "- {name}");
             }
         }
