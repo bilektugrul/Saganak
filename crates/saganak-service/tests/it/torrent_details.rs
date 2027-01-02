@@ -13,7 +13,7 @@ use saganak_service::ServiceEvent;
 use saganak_service::torrent::{
     DetailTab, SessionTotals, TorrentCallError, TorrentGeneral, TorrentSource, TrackerState,
 };
-use saganak_testkit::swarm::{PeerOptions, Swarm};
+use saganak_testkit::swarm::{Behaviour, PIECE, PeerOptions, Swarm};
 use saganak_torrent::meta::{Rewrite, rewrite};
 
 const SKIP: FilePriority = FilePriority::Skip;
@@ -137,21 +137,24 @@ async fn a_piece_counts_while_it_comes_and_nothing_is_wasted() {
     swarm.stop();
 }
 
-/// The engine gives a slow peer's piece to a faster one, which downloads all of it again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn what_a_faster_peer_downloads_again_is_wasted() {
-    const SIZE: u64 = 8 << 20;
+async fn a_damaged_piece_is_wasted() {
+    const SIZE: u64 = 500_000;
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
-    let mut swarm = Swarm::in_pieces(&[("a.bin", SIZE)], 1 << 20).await;
-    swarm.limit(Some(2_000_000));
-    swarm.add_seeder(slow(32_768)).await;
+    let damages = PeerOptions {
+        behaviour: Behaviour::Corrupt { piece: 3 },
+        ..PeerOptions::default()
+    };
+    let mut swarm = Swarm::with(&[("a.bin", SIZE)], 1, damages).await;
     let id = app.run(&swarm).await;
+    general(&app, id, "the damage is noticed", |g| g.session.wasted > 0).await;
+    swarm.add_seeder(PeerOptions::default()).await;
+    let honest = [swarm.seeders[1].addr.to_string()];
+    assert_eq!(app.service.add_peers(id, &honest).await.unwrap().added, 1);
     finished(&app, id).await;
-    let g = general(&app, id, "something is wasted", |g| {
-        g.session.down == SIZE && g.session.wasted > 0
-    })
-    .await;
+    let g = general(&app, id, "all of it is counted", |g| g.session.down == SIZE).await;
+    assert!(g.session.wasted >= PIECE.into());
     until("the seeders sent all of it", || {
         swarm.seeders.iter().map(|s| s.shown().uploaded).sum::<u64>() >= SIZE + g.session.wasted
     })

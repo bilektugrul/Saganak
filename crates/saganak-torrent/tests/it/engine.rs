@@ -51,7 +51,7 @@ async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapsho
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn add_pause_leave_and_come_back_without_a_check() {
+async fn add_pause_leave_and_come_back() {
     let swarm = Swarm::new(&[("a.bin", 120_000), ("b.bin", 40_000)], 1).await;
     let data = saganak_tempdir::tempdir().expect("ok");
     let root = saganak_tempdir::tempdir().expect("ok");
@@ -102,10 +102,8 @@ async fn add_pause_leave_and_come_back_without_a_check() {
         .await
         .expect("back");
     let back = wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
-    assert_eq!(
-        back.have, 160_000,
-        "the resume data was trusted, nothing was read again"
-    );
+    let whole = u64::from(swarm.content.piece_length) * 7;
+    assert_eq!(back.have, whole, "what was overwritten meanwhile is noticed");
 
     engine.call(|r| Command::Remove(key, r)).await.expect("removed");
     assert!(!bitv.exists(), "removing forgets the resume data");
