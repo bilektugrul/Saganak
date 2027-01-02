@@ -90,7 +90,9 @@ def b(folder):
     s.engine("lt-1", [torrent], lt())
     s.engine("lt-2", [torrent], [*lt(), "room 60"])
     s.engine("lt-3", [torrent], lt(connection_speed=15))
-    s.done(["rqbit", "lt-1", "lt-2", "lt-3"], twice=["rqbit"])
+    # None of the peers speaks µTP, which libtorrent tries first; in a real swarm most do.
+    s.engine("lt-tcp", [torrent], [*lt(TCP_ONLY), "room 60"])
+    s.done(["rqbit", "lt-1", "lt-2", "lt-3", "lt-tcp"], twice=["rqbit"])
 
 
 def c(folder):
@@ -99,7 +101,8 @@ def c(folder):
     torrent = ("torrent", s.make(1024 * MB, MB), *peers)
     s.engine("rqbit", [torrent])
     s.engine("lt", [torrent], [*lt(), "room 60"])
-    s.done(["rqbit", "lt"], twice=["rqbit"])
+    s.engine("lt-tcp", [torrent], [*lt(TCP_ONLY), "room 60"])
+    s.done(["rqbit", "lt", "lt-tcp"], twice=["rqbit"])
 
 
 def d(folder):

@@ -180,4 +180,5 @@ jobs:
         run: python scripts/windows_imports.py trial/link/target/$TARGET/release/link.exe || true
       - name: Test the bridge
         if: matrix.tests
+        timeout-minutes: 20
         run: cargo test -p saganak-lt
