@@ -57,9 +57,9 @@ impl Behaviour {
                 let round = (open + closed).as_nanos().max(1);
                 let at = Duration::from_nanos(u64::try_from((age + shift).as_nanos() % round).unwrap_or(0));
                 if at < open {
-                    (true, open - at)
+                    (true, open.saturating_sub(at))
                 } else {
-                    (false, open + closed - at)
+                    (false, (open + closed).saturating_sub(at))
                 }
             }
             _ => (true, Duration::MAX),
