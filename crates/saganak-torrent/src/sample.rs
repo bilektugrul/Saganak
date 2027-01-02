@@ -197,3 +197,99 @@ pub fn sample(
     }
     Ok(sample)
 }
+
+#[cfg(test)]
+mod tests {
+    use saganak_testkit::swarm::{Content, PIECE, make_content};
+
+    use super::*;
+    use crate::meta::{ReadLimits, read};
+    use crate::storage::PathBackend;
+
+    struct Case {
+        content: Content,
+        meta: TorrentMeta,
+        backend: PathBackend,
+    }
+
+    /// Ten whole pieces in two files.
+    fn case() -> Case {
+        let content = make_content(
+            &[
+                ("a.bin", 6 * u64::from(PIECE) + 100),
+                ("b.bin", 4 * u64::from(PIECE) - 100),
+            ],
+            PIECE,
+            &[],
+        );
+        let meta = read(&content.torrent, &ReadLimits::default()).unwrap();
+        let backend = PathBackend::new(content.path("a.bin").parent().unwrap().to_owned());
+        Case { content, meta, backend }
+    }
+
+    impl Case {
+        fn sample(&self, have: Option<&[u8]>) -> Sample {
+            let now: Vec<Option<RelPath>> = self.meta.files.iter().map(|f| Some(f.path.clone())).collect();
+            sample(&self.content.torrent, &self.meta, &now, have, &self.backend).unwrap()
+        }
+
+        /// Puts zeros in the place of what comes after the first `kept` bytes of a file.
+        fn clear(&self, index: usize, kept: usize) {
+            let mut bytes = self.content.bytes_of(index);
+            bytes[kept..].fill(0);
+            std::fs::write(self.content.path(&self.content.files[index].0), bytes).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_torrents_own_files_match() {
+        let case = case();
+        let all = Sample { tried: 10, matched: 10 };
+        assert_eq!(case.sample(None), all);
+        assert_eq!(case.sample(Some(&[0xff, 0xc0])), all);
+        assert!(all.fits(true) && all.fits(false));
+    }
+
+    #[test]
+    fn other_files_dont_match() {
+        let case = case();
+        for (name, _) in &case.content.files {
+            let len = std::fs::metadata(case.content.path(name)).unwrap().len();
+            std::fs::write(case.content.path(name), vec![7_u8; usize::try_from(len).unwrap()]).unwrap();
+        }
+        for have in [None, Some([0xff, 0xc0].as_slice())] {
+            let found = case.sample(have);
+            assert_eq!(found, Sample { tried: 10, matched: 0 });
+            assert!(!found.fits(have.is_some()));
+        }
+    }
+
+    #[test]
+    fn only_pieces_said_to_be_there_are_compared() {
+        let case = case();
+        case.clear(0, 3 * PIECE as usize);
+        case.clear(1, 0);
+        assert_eq!(case.sample(Some(&[0b1110_0000, 0])), Sample { tried: 3, matched: 3 });
+    }
+
+    #[test]
+    fn empty_pieces_say_nothing_without_a_map() {
+        let case = case();
+        case.clear(0, 3 * PIECE as usize);
+        case.clear(1, 0);
+        assert_eq!(case.sample(None), Sample { tried: 3, matched: 3 });
+        case.clear(0, 0);
+        assert_eq!(case.sample(None), Sample::default());
+        assert!(Sample::default().fits(false));
+    }
+
+    #[test]
+    fn a_missing_file_fails_only_the_pieces_it_should_have() {
+        let case = case();
+        std::fs::remove_file(case.content.path("b.bin")).unwrap();
+        assert_eq!(case.sample(None), Sample { tried: 6, matched: 6 });
+        let mapped = case.sample(Some(&[0xff, 0xc0]));
+        assert_eq!(mapped, Sample { tried: 10, matched: 6 });
+        assert!(mapped.fits(true));
+    }
+}

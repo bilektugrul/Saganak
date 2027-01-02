@@ -26,6 +26,7 @@ struct TestPlatform {
     data: PathBuf,
     loopback: bool,
     router: Router,
+    other_app: Arc<AtomicBool>,
 }
 
 impl Platform for TestPlatform {
@@ -47,6 +48,10 @@ impl Platform for TestPlatform {
 
     fn router(&self) -> Router {
         self.router
+    }
+
+    fn running(&self, programs: &[&str]) -> bool {
+        !programs.is_empty() && self.other_app.load(Ordering::SeqCst)
     }
 }
 
@@ -108,6 +113,10 @@ impl FileBackend for TestBackend {
         self.files.exists(rel)
     }
 
+    fn list(&self) -> Option<Vec<RelPath>> {
+        self.files.list()
+    }
+
     fn len_and_modified(&self, rel: &RelPath) -> io::Result<(u64, i64)> {
         self.files.len_and_modified(rel)
     }
@@ -166,6 +175,10 @@ impl Storage for TestStorage {
         self.files.finish(target, part, name, policy)
     }
 
+    fn take_part(&self, target: &StorageTarget, from: &str, part: &str) -> io::Result<()> {
+        self.files.take_part(target, from, part)
+    }
+
     fn delete(&self, target: &StorageTarget, file_ref: &str) -> io::Result<()> {
         self.files.delete(target, file_ref)
     }
@@ -196,6 +209,8 @@ pub struct App {
     pub disk: Arc<Disk>,
     pub told: Arc<Told>,
     pub out: PathBuf,
+    /// Whether the app an import came from is open.
+    pub other_app: Arc<AtomicBool>,
     _network: watch::Sender<NetworkState>,
 }
 
@@ -255,6 +270,7 @@ pub fn open_behind(dir: &Path, settings: Option<&Settings>, loopback: bool, rout
     });
     let disk = Disk::new();
     let told = Arc::new(Told::default());
+    let other_app = Arc::new(AtomicBool::new(false));
     let service = DownloadService::start(ServiceConfig {
         db: Arc::clone(&db),
         storage: Arc::new(TestStorage {
@@ -266,6 +282,7 @@ pub fn open_behind(dir: &Path, settings: Option<&Settings>, loopback: bool, rout
             data: dir.join("data"),
             loopback,
             router,
+            other_app: Arc::clone(&other_app),
         }),
         network: rx,
     })
@@ -276,6 +293,7 @@ pub fn open_behind(dir: &Path, settings: Option<&Settings>, loopback: bool, rout
         disk,
         told,
         out: dir.join("torrents"),
+        other_app,
         _network: network,
     }
 }

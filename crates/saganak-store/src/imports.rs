@@ -113,3 +113,75 @@ impl<'a> Imports<'a> {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::download::{Download, Status};
+
+    use super::*;
+
+    fn change(key: &str) -> ImportChange {
+        ImportChange {
+            kind: "setting".into(),
+            key: key.into(),
+            before: Some("1".into()),
+            after: None,
+        }
+    }
+
+    #[test]
+    fn only_the_last_import_is_kept() {
+        let db = Database::open_in_memory().unwrap();
+        let first = db.imports().start("MDM", "there", 5).unwrap();
+        db.imports().add(first, &[change("a")]).unwrap();
+        let second = db.imports().start("FLUD", "", 9).unwrap();
+        db.imports().add(second, &[change("b"), change("c")]).unwrap();
+        db.imports().end(second, true, "{}").unwrap();
+        let last = db.imports().last().unwrap().unwrap();
+        assert_eq!(
+            (last.id, last.app.as_str(), last.at, last.finished),
+            (second, "FLUD", 9, true)
+        );
+        assert_eq!(db.imports().changes(second).unwrap(), [change("b"), change("c")]);
+        db.imports().forget().unwrap();
+        assert_eq!(db.imports().last().unwrap(), None);
+        assert_eq!(db.imports().changes(second).unwrap().len(), 0);
+    }
+
+    #[test]
+    fn an_unreadable_loan_still_protects_the_files() {
+        let db = Database::open_in_memory().unwrap();
+        let id = db
+            .downloads()
+            .insert(&Download::new("https://files.example/a", "a", 1))
+            .unwrap();
+        db.conn()
+            .execute("UPDATE downloads SET adopt = '{\"app\":' WHERE id = ?1", [id.0])
+            .unwrap();
+        assert!(db.downloads().get(id).unwrap().unwrap().adopt.is_some());
+    }
+
+    #[test]
+    fn a_group_goes_in_as_a_whole() {
+        let db = Database::open_in_memory().unwrap();
+        let of = |name: &str| Download {
+            status: Status::Paused,
+            ..Download::new("https://files.example/a", name, 1)
+        };
+        let ids = db.downloads().insert_all(&[of("a"), of("b")]).unwrap();
+        let names = ids.iter().map(|id| db.downloads().get(*id).unwrap().unwrap().file_name);
+        assert_eq!(names.collect::<Vec<_>>(), ["a", "b"]);
+        db.conn()
+            .execute_batch(
+                "CREATE TRIGGER refuse BEFORE INSERT ON downloads WHEN NEW.file_name = 'd'
+                 BEGIN SELECT RAISE(ABORT, 'no'); END;",
+            )
+            .unwrap();
+        assert!(db.downloads().insert_all(&[of("c"), of("d")]).is_err());
+        let all: i64 = db
+            .conn()
+            .query_row("SELECT COUNT(*) FROM downloads", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(all, 2);
+    }
+}

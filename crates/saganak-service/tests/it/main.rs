@@ -4,6 +4,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod helpers;
+#[cfg(feature = "torrent")]
+mod import;
 mod network_rules;
 mod receiver;
 mod requests;

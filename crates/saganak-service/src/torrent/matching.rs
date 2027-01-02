@@ -99,3 +99,75 @@ fn match_files(meta: &TorrentMeta, listed: &HashMap<String, String>, size: &dyn 
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn meta(name: &str, files: &[&str]) -> TorrentMeta {
+        let content = saganak_testkit::swarm::make_content(&[("a", 1)], 16_384, &[]);
+        let read =
+            saganak_torrent::meta::read(&content.torrent, &saganak_torrent::meta::ReadLimits::default()).unwrap();
+        let file = read.files[0].clone();
+        TorrentMeta {
+            name: name.to_owned(),
+            files: files
+                .iter()
+                .map(|path| saganak_domain::torrent::TorrentFile {
+                    path: RelPath::from_parts(&[path]),
+                    ..file.clone()
+                })
+                .collect(),
+            ..read
+        }
+    }
+
+    fn found(meta: &TorrentMeta, there: &[&str]) -> OnDisk {
+        let listed: HashMap<String, String> = there.iter().map(|n| (clash_key(n), (*n).to_owned())).collect();
+        match_files(meta, &listed, &|_| Some(1))
+    }
+
+    fn names(of: &OnDisk) -> Vec<&str> {
+        of.names.iter().flatten().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn files_match_by_their_cleaned_names() {
+        let pack = meta("Ders: 1", &["a?.bin", "şarkı.mp3", "c.bin"]);
+        let disk = found(
+            &pack,
+            &["Ders_ 1/a_.bin", "Ders_ 1/ŞARKI\u{307}.mp3", "Ders_ 1/other.txt"],
+        );
+        assert_eq!(disk.found, 1, "the dotted letter is another name");
+        let disk = found(
+            &pack,
+            &["Ders_ 1/a_.bin", "Ders_ 1/s\u{327}arkı.mp3", "Ders_ 1/other.txt"],
+        );
+        assert_eq!(disk.found, 2);
+        assert_eq!(names(&disk)[..2], ["Ders_ 1/a_.bin", "Ders_ 1/s\u{327}arkı.mp3"]);
+        assert_eq!(disk.sizes, [1, 1, 0]);
+    }
+
+    #[test]
+    fn the_torrents_own_folder_can_be_shown() {
+        let pack = meta("Pack", &["a.bin", "sub/b.bin"]);
+        let disk = found(&pack, &["a.bin", "sub/b.bin"]);
+        assert_eq!((disk.found, names(&disk)), (2, vec!["a.bin", "sub/b.bin"]));
+        let disk = found(&pack, &["Pack/a.bin", "Pack/sub/b.bin", "a.bin"]);
+        assert_eq!((disk.found, names(&disk)), (2, vec!["Pack/a.bin", "Pack/sub/b.bin"]));
+    }
+
+    #[test]
+    fn nothing_found_keeps_the_torrents_names() {
+        let pack = meta("Pack", &["a.bin"]);
+        let disk = found(&pack, &["other.bin"]);
+        assert_eq!((disk.found, names(&disk)), (0, vec!["Pack/a.bin"]));
+    }
+
+    #[test]
+    fn long_names_are_cut_before_their_ending() {
+        let name = android_name(&format!("{}.mkv", "ş".repeat(200)));
+        assert_eq!(name, format!("{}.mkv", "ş".repeat(118)));
+        assert_eq!(android_name("a\u{202e}b:c"), "ab_c");
+    }
+}

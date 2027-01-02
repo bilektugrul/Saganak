@@ -723,3 +723,122 @@ fn unlisted(hash: &saganak_domain::torrent::InfoHash, seen: &Seen) -> Result<(),
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn meta(name: &str, files: &[(&str, u64)]) -> TorrentMeta {
+        let mut offset = 0;
+        let files: Vec<TorrentFile> = files
+            .iter()
+            .map(|(path, size)| {
+                let file = TorrentFile {
+                    path: RelPath::from_parts(&[path]),
+                    size: *size,
+                    offset,
+                    padding: false,
+                    attr: None,
+                };
+                offset += size;
+                file
+            })
+            .collect();
+        TorrentMeta {
+            hash: saganak_domain::torrent::InfoHash {
+                v1: Some([1; 20]),
+                v2: None,
+            },
+            name: name.to_owned(),
+            total: offset,
+            piece_length: 100,
+            pieces: u32::try_from(offset.div_ceil(100)).unwrap(),
+            private: false,
+            files,
+            trackers: Vec::new(),
+            web_seeds: Vec::new(),
+            comment: None,
+            created_by: None,
+            creation_date: None,
+            source: None,
+        }
+    }
+
+    fn placed(meta: &TorrentMeta, now: &[&str]) -> Placed {
+        let now: Vec<Option<String>> = now.iter().map(|n| Some((*n).to_owned())).collect();
+        place(meta, &now).unwrap()
+    }
+
+    fn pairs(all: &[(&str, &str)]) -> Vec<(String, String)> {
+        all.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect()
+    }
+
+    #[test]
+    fn the_layout_is_told_from_the_names_on_the_disk() {
+        let pack = meta("Pack", &[("a.bin", 10), ("sub/b.bin", 10)]);
+
+        let plain = placed(&pack, &["Pack/a.bin", "Pack/sub/b.bin"]);
+        assert_eq!(plain.layout, ContentLayout::Original);
+        assert_eq!(plain.root_name.as_deref(), Some("Pack"));
+        assert_eq!((plain.renamed.len(), plain.renames.len()), (0, 0));
+        assert!(!plain.part_ext);
+
+        let unfinished = placed(&pack, &["Pack/a.bin.!qB", "Pack/.unwanted/b.bin"]);
+        assert!(unfinished.part_ext);
+        assert_eq!(unfinished.renamed, BTreeMap::from([(1, "b.bin".to_owned())]));
+        assert_eq!(
+            unfinished.renames,
+            pairs(&[
+                ("Pack/a.bin.!qB", "Pack/a.bin.part"),
+                ("Pack/.unwanted/b.bin", "Pack/b.bin")
+            ])
+        );
+
+        let renamed = placed(&pack, &["Arşiv/a.bin", "Arşiv/sub/c.bin"]);
+        assert_eq!(renamed.root_name.as_deref(), Some("Arşiv"));
+        assert_eq!(renamed.renamed, BTreeMap::from([(1, "sub/c.bin".to_owned())]));
+        assert_eq!(renamed.renames.len(), 0, "the names on the disk stay");
+
+        let flat = placed(&pack, &["a.bin", "sub/b.bin"]);
+        assert_eq!((flat.layout, flat.root_name), (ContentLayout::NoSubfolder, None));
+
+        let one = meta("film.mkv", &[("film.mkv", 10)]);
+        let bare = placed(&one, &["film.mkv"]);
+        assert_eq!((bare.layout, bare.root_name), (ContentLayout::NoSubfolder, None));
+        let inside = placed(&one, &["Film/film.mkv"]);
+        assert_eq!(inside.layout, ContentLayout::Subfolder);
+        assert_eq!(inside.root_name.as_deref(), Some("Film"));
+    }
+
+    #[test]
+    fn names_that_lead_out_of_the_folder_are_refused() {
+        let one = meta("film.mkv", &[("film.mkv", 10)]);
+        assert_eq!(place(&one, &[Some("../film.mkv".to_owned())]), None);
+    }
+
+    #[test]
+    fn pieces_of_files_that_are_gone_dont_count() {
+        // Pieces 0 to 2 are in the first file, piece 2 also in the second one, which goes on to piece 4.
+        let pack = meta("Pack", &[("a.bin", 250), ("b.bin", 250)]);
+        let all = [0b1111_1111];
+        let everything = |_: usize| true;
+        assert_eq!(
+            pieces_there(&pack, Some(&all), &[250, 250], &everything),
+            Some(vec![0b1111_1000]),
+            "only the torrent's own pieces"
+        );
+        assert_eq!(
+            pieces_there(&pack, Some(&all), &[250, 0], &everything),
+            Some(vec![0b1100_0000])
+        );
+        assert_eq!(
+            pieces_there(&pack, Some(&all), &[120, 250], &everything),
+            Some(vec![0b1001_1000])
+        );
+        let only_first = |i: usize| i == 0;
+        let first = pieces_there(&pack, Some(&all), &[250, 0], &only_first).unwrap();
+        assert_eq!(first, [0b1110_0000], "the app keeps the shared piece elsewhere");
+        assert_eq!(bytes_there(&pack, &first, &only_first), 250);
+        assert_eq!(pieces_there(&pack, Some(&[0; 2]), &[250, 250], &everything), None);
+    }
+}
