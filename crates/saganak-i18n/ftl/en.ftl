@@ -506,10 +506,32 @@ import_report_left_out = Left out
 import_report_private = From a private window
 import_report_damaged = Couldn't be read
 import_report_unsupported = Can't be imported
+import_value_none = None
+import_value_auto = Automatic
+import_value_entries = { $a1 ->
+    [one] { $a1 } entry
+   *[other] { $a1 } entries
+}
+import_value_layout_original = As in the torrent
+import_value_layout_folder = Always in a folder
+import_value_layout_flat = Never in a folder
+import_value_ratio = Ratio { $a1 }
+import_value_minutes = { $a1 } min
+import_value_idle = { $a1 } min idle
+import_value_seeds = { $a1 } other seeds
+import_value_then_stop = Stop sharing
+import_value_then_remove = Remove from the list
+import_value_then_delete = Remove with its files
+import_value_system = System
+import_value_pac = PAC script
+import_set_share = Share limits
+import_set_proxy = Proxy
+import_set_dns = DNS
 import_err_damaged = { $a1 } is damaged and can't be read
 import_err_too_new = This comes from a newer version of { $a1 }
 import_err_too_large = { $a1 } is too large to be read
 import_err_stopped = Reading was stopped
+import_err_busy = Another import or an undo is still running
 import_err_unknown = This isn't the data of an app Sağanak knows
 import_count_torrents = { $a1 ->
     [one] { $a1 } torrent

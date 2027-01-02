@@ -1,6 +1,7 @@
 //! The import page of the settings: the apps on this computer and the last import.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -9,6 +10,7 @@ use saganak_i18n::texts;
 use saganak_service::import::{Found, Import, LastImport, UndoReport, read_error_text};
 use slint::{ComponentHandle, Global, ModelRc, VecModel};
 
+use super::import_window::importing;
 use super::pick::{Ask, pick};
 use super::{Presenter, later};
 use crate::{ImportSource, ImportState, calendar};
@@ -171,7 +173,7 @@ impl Presenter {
             s.set_last_broken(broken);
             s.set_undone(p.undone.as_str().into());
             s.set_undoing(p.undoing);
-            s.set_can_undo(true);
+            s.set_can_undo(!importing());
         });
     }
 
@@ -185,6 +187,22 @@ impl Presenter {
                 p.show_import_page();
             });
         });
+    }
+
+    pub(super) fn import_open(self: &Rc<Self>, row: i32) {
+        let source = PAGE.with_borrow(|p| {
+            let source = p.sources.get(usize::try_from(row).ok()?)?;
+            let import = source.read.as_ref()?.as_ref().ok()?;
+            Some((source.found.clone(), Arc::clone(import)))
+        });
+        if let Some((found, import)) = source {
+            self.open_import(found, Some(import));
+        }
+    }
+
+    pub(super) fn import_pick(&self, ask: Ask) {
+        let Some(w) = self.settings_window() else { return };
+        pick(w.window(), AsyncFileDialog::new(), ask, |p, path| p.import_from(&path));
     }
 
     pub(super) fn import_save_report(&self) {
@@ -201,6 +219,7 @@ impl Presenter {
             .add_filter("TXT", &["txt"]);
         pick(over, dialog, Ask::Save, move |p, path| {
             if let Err(e) = std::fs::write(&path, text) {
+                p.import_problem(&e.to_string());
                 p.import_says(e.to_string());
             }
         });
@@ -215,14 +234,17 @@ impl Presenter {
     pub(super) fn import_undo(&self) {
         PAGE.with_borrow_mut(|p| p.undoing = true);
         self.show_import_page();
+        self.import_undoing(None);
         let service = self.service.clone();
         self.rt.spawn(async move {
             let report = service.undo_import().await;
             later(move |p| {
+                let text = report.as_ref().map_or_default(undone);
                 PAGE.with_borrow_mut(|page| {
                     page.undoing = false;
-                    page.undone = report.as_ref().map_or_default(undone);
+                    page.undone.clone_from(&text);
                 });
+                p.import_undoing(Some(text));
                 p.refresh_last_import();
             });
         });

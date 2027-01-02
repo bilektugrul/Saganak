@@ -95,6 +95,20 @@ pub(super) enum Entry {
 }
 
 impl Import {
+    /// Known once the torrents were planned, which reads them.
+    fn has_private_trackers(&self) -> bool {
+        #[cfg(feature = "torrent")]
+        {
+            self.metas
+                .iter()
+                .any(|m| matches!(m.get(), Some(Ok(meta)) if meta.private))
+        }
+        #[cfg(not(feature = "torrent"))]
+        {
+            false
+        }
+    }
+
     /// The other app's queue an entry is in.
     pub(super) fn queue_of(&self, entry: Entry) -> Option<&String> {
         match entry {
@@ -122,7 +136,9 @@ pub(super) fn entries(import: &Import) -> Vec<Entry> {
         sorted(torrents).map(Entry::Torrent).chain(downloads).collect()
     }
     #[cfg(not(feature = "torrent"))]
-    downloads.collect()
+    {
+        downloads.collect()
+    }
 }
 
 /// Plans one entry after the other, each against the ones before it.
@@ -168,6 +184,7 @@ impl DownloadService {
             items,
             missing: planner.folders.missing(),
             settings: settings::changes(&self.inner.settings(), &import.bundle),
+            private_trackers: import.has_private_trackers(),
         }
     }
 }

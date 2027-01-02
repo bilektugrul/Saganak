@@ -17,6 +17,7 @@ pub const MAIN: &str = "desktop.window";
 pub const SETTINGS: &str = "desktop.settings";
 pub const STATS: &str = "desktop.stats";
 pub const LOGS: &str = "desktop.logs";
+pub const IMPORT: &str = "desktop.import";
 pub const REQUESTS: &str = "desktop.requests";
 pub const MINI: &str = "desktop.mini";
 

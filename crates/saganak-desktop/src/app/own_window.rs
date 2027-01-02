@@ -13,8 +13,10 @@ use super::desktop::{minimized, rescale, when_ready};
 use super::window_places::raise;
 use super::{Presenter, later};
 use crate::add_window::Rect;
-use crate::window_state::{self, LOGS, Placement, REQUESTS, SETTINGS, STATS, WindowState, put_back};
-use crate::{LogsWindow, MenuKeys, RequestsWindow, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow};
+use crate::window_state::{self, IMPORT, LOGS, Placement, REQUESTS, SETTINGS, STATS, WindowState, put_back};
+use crate::{
+    ImportWindow, LogsWindow, MenuKeys, RequestsWindow, SettingsWindow, ShareWindow, StatsWindow, UpdateWindow,
+};
 
 /// Whether a window goes with the main one to the tray and back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,6 +77,7 @@ pub(super) struct Windows {
     stats: Slot<StatsWindow>,
     logs: Slot<LogsWindow>,
     requests: Slot<RequestsWindow>,
+    import: Slot<ImportWindow>,
     share: Slot<ShareWindow>,
     update: Slot<UpdateWindow>,
 }
@@ -164,6 +167,12 @@ kept!(LogsWindow, logs, Some(LOGS), {
 kept!(RequestsWindow, requests, Some(REQUESTS), {
     fn dress(&self, p: &Presenter) {
         p.dress_requests_window(self);
+    }
+});
+
+kept!(ImportWindow, import, Some(IMPORT), {
+    fn dress(&self, p: &Presenter) {
+        p.dress_import_window(self);
     }
 });
 
@@ -258,6 +267,7 @@ pub fn remember_all() {
     one::<StatsWindow>();
     one::<LogsWindow>();
     one::<RequestsWindow>();
+    one::<ImportWindow>();
 }
 
 pub(super) fn stay<W: Kept>() -> Stay {
@@ -308,6 +318,7 @@ pub(super) fn open_ones() -> Vec<Box<dyn Frame>> {
     add::<StatsWindow>(&mut list);
     add::<LogsWindow>(&mut list);
     add::<RequestsWindow>(&mut list);
+    add::<ImportWindow>(&mut list);
     add::<ShareWindow>(&mut list);
     add::<UpdateWindow>(&mut list);
     list
@@ -329,6 +340,7 @@ pub(super) fn forget_places() {
         forget::<StatsWindow>(all);
         forget::<LogsWindow>(all);
         forget::<RequestsWindow>(all);
+        forget::<ImportWindow>(all);
         forget::<ShareWindow>(all);
         forget::<UpdateWindow>(all);
     });
@@ -352,6 +364,7 @@ pub(super) fn note_first_places() {
     one::<StatsWindow>();
     one::<LogsWindow>();
     one::<RequestsWindow>();
+    one::<ImportWindow>();
 }
 
 impl Presenter {
@@ -392,6 +405,7 @@ impl Presenter {
         take_away::<StatsWindow>();
         take_away::<LogsWindow>();
         take_away::<RequestsWindow>();
+        take_away::<ImportWindow>();
         take_away::<ShareWindow>();
         take_away::<UpdateWindow>();
     }
@@ -402,6 +416,7 @@ impl Presenter {
         finish_leaving::<StatsWindow>();
         finish_leaving::<LogsWindow>();
         finish_leaving::<RequestsWindow>();
+        finish_leaving::<ImportWindow>();
         finish_leaving::<ShareWindow>();
         finish_leaving::<UpdateWindow>();
         self.leave_answered();
@@ -413,6 +428,7 @@ impl Presenter {
         self.bring_back::<StatsWindow>();
         self.bring_back::<LogsWindow>();
         self.bring_back::<RequestsWindow>();
+        self.bring_back::<ImportWindow>();
         self.bring_back::<ShareWindow>();
         self.bring_back::<UpdateWindow>();
     }

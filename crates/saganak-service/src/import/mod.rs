@@ -9,6 +9,7 @@ mod roots;
 mod settings;
 mod texts;
 mod undo;
+mod values;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
@@ -125,6 +126,8 @@ pub struct ImportPlan {
     pub missing: Vec<MissingFolder>,
     /// Settings that would change.
     pub settings: Vec<SettingChange>,
+    /// Some torrents belong to private trackers.
+    pub private_trackers: bool,
 }
 
 /// An entry that stayed behind.

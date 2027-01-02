@@ -1,6 +1,7 @@
 import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { DialogBox } from "components.slint";
+import { TickRow } from "tick_table.slint";
 
 export struct ImportSource {
     name: string,
@@ -9,6 +10,30 @@ export struct ImportSource {
     // It was read, so it can be opened.
     ready: bool,
     wrong: bool,
+}
+
+/// Something that comes in or stays out as a whole; import_window.rs numbers the kinds.
+export struct ImportPart {
+    kind: int,
+    detail: string,
+    on: bool,
+}
+
+export struct ImportMissing {
+    root: string,
+    items: int,
+}
+
+export struct ImportSetting {
+    title: string,
+    now: string,
+    next: string,
+    on: bool,
+}
+
+export struct ImportLeft {
+    why: string,
+    names: string,
 }
 
 /// Importing from other apps: the page in the settings and the window for it each have a copy.
@@ -24,6 +49,54 @@ export global ImportState {
     in property <bool> undoing;
     in property <string> undone;
     in-out property <bool> confirm-undo;
+    /// The app the window imports from; empty for plain files.
+    in property <string> app;
+    in property <bool> running;
+    /// 0 what, 1 the downloads, 2 the settings, 3 while it goes on, 4 what came of it.
+    in property <int> step;
+    /// Another app's data is being read or looked through.
+    in property <bool> busy;
+    in property <string> problem;
+    in property <[ImportPart]> parts;
+    in property <string> unsupported;
+    in property <bool> private-trackers;
+    in property <bool> check-all;
+    in property <[ImportMissing]> missing;
+    in property <[TickRow]> rows;
+    in property <[int]> filter-counts;
+    in property <int> filter;
+    in-out property <string> query;
+    /// The box over the rows, as in TickTable.
+    in property <int> all;
+    in property <int> chosen;
+    in property <string> chosen-size;
+    in property <[ImportSetting]> settings;
+    in property <[ImportSetting]> careful;
+    in property <bool> can-next;
+    /// The next step is the import itself.
+    in property <bool> imports-next;
+    in property <int> done;
+    in property <int> total;
+    in property <bool> stopped;
+    in property <int> added;
+    in property <int> changed;
+    in property <int> left-out;
+    in property <[ImportLeft]> left;
+    in property <int> unfinished;
+    in property <bool> has-torrents;
+    callback toggle-part(int, bool);
+    callback set-check-all(bool);
+    callback show-folder(int);
+    callback toggle-row(int, bool, bool);
+    callback toggle-all();
+    callback tick-all();
+    callback pick-filter(int);
+    callback search();
+    callback toggle-setting(bool, int, bool);
+    callback next();
+    callback back();
+    callback stop();
+    callback start-unfinished();
     callback open(int);
     callback pick-folder();
     callback pick-file();

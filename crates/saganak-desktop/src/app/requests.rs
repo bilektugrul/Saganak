@@ -24,7 +24,9 @@ use crate::calendar::{self, Names};
 use crate::order::{Order, compare};
 use crate::os::is_active;
 use crate::selection::{Move, Pick, Selection};
-use crate::{AnsweredRow, LogsWindow, RequestRow, RequestsState, RequestsWindow, SettingsWindow, StatsWindow, list};
+use crate::{
+    AnsweredRow, ImportWindow, LogsWindow, RequestRow, RequestsState, RequestsWindow, SettingsWindow, StatsWindow, list,
+};
 
 /// How many links of a request are named before and after it is unfolded.
 const FOLDED: usize = 3;
@@ -667,6 +669,7 @@ impl Presenter {
             || own::<SettingsWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
             || own::<StatsWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
             || own::<LogsWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
+            || own::<ImportWindow>().is_some_and(|w| is_active(w.window()) && w.get_boxed())
             || self.adding.window().is_some_and(|w| is_active(w.window()))
     }
 

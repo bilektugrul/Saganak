@@ -43,7 +43,7 @@ pub(super) fn put(s: &mut Settings, fields: Fields) -> bool {
     true
 }
 
-fn text<'a>(fields: &'a Fields, name: &str) -> &'a str {
+pub(super) fn text<'a>(fields: &'a Fields, name: &str) -> &'a str {
     fields.get(name).and_then(Value::as_str).unwrap_or_default()
 }
 

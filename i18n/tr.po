@@ -3504,6 +3504,398 @@ msgctxt "desktop:ImportDialogs"
 msgid "Downloads that haven't started here leave the list, and settings go back unless you changed them since. No file is deleted."
 msgstr "Burada başlamamış indirmeler listeden çıkar. Ayarlar, sonradan değiştirmediyseniz eski hâline döner. Hiçbir dosya silinmez."
 
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Unfinished torrents"
+msgstr "Bitmemiş torrentler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Finished torrents"
+msgstr "Bitmiş torrentler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Unfinished downloads"
+msgstr "Bitmemiş indirmeler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Finished downloads"
+msgstr "Bitmiş indirmeler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Queues"
+msgstr "Kuyruklar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Make queues from categories"
+msgstr "Kategorilerden kuyruk oluştur"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Site rules"
+msgstr "Site kuralları"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Banned peers"
+msgstr "Yasaklı eşler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Saved proxy password"
+msgstr "Kayıtlı vekil parolası"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Cookies of unfinished downloads"
+msgstr "Bitmemiş indirmelerin çerezleri"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "They go on where they are; no file is copied"
+msgstr "Bulundukları yerde sürerler; dosya kopyalanmaz"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "With what they have shared so far"
+msgstr "Şimdiye kadar paylaştıkları miktarla birlikte"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Sağanak's own categories follow the type of the file"
+msgstr "Sağanak'ın kendi kategorileri dosya türüne göredir"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "You see each one before it changes"
+msgstr "Her birini değişmeden önce görürsünüz"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "{} keeps it unencrypted, and so would Sağanak's settings"
+msgstr "{} bunu şifrelemeden saklar; Sağanak'ın ayarlarında da öyle durur"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Whoever has them can use the accounts they belong to"
+msgstr "Bunları ele geçiren, ait oldukları hesapları kullanabilir"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "{} is open now"
+msgstr "{} şu anda açık"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "You can look through everything now. Close {} before you start these downloads here, so that two apps don't write to the same file."
+msgstr "Şimdi her şeyi inceleyebilirsiniz. Bu indirmeleri burada başlatmadan önce {} uygulamasını kapatın; iki uygulama aynı dosyaya yazmasın."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Reading what is there…"
+msgstr "Neler olduğu okunuyor…"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "There is nothing to import"
+msgstr "Aktarılacak bir şey yok"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Some torrents are private. Their trackers may only accept certain apps."
+msgstr "Bazı torrentler özel. İzleyicileri yalnız belirli uygulamaları kabul edebilir."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Can't be imported"
+msgstr "Alınamayanlar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "All"
+msgstr "Tümü"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Unfinished"
+msgstr "Bitmemiş"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Finished"
+msgstr "Bitmiş"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Problems"
+msgstr "Sorunlu"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Search names"
+msgstr "Adlarda ara"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "{n} download is in a folder that wasn't found"
+msgid_plural "{n} downloads are in a folder that wasn't found"
+msgstr[0] "{n} indirmenin klasörü bulunamadı"
+msgstr[1] "{n} indirmenin klasörü bulunamadı"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Show folder…"
+msgstr "Klasörü göster…"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Name"
+msgstr "Ad"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "What happens"
+msgstr "Ne olacak"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Select all"
+msgstr "Tümünü seç"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} seçili"
+msgstr[1] "{n} seçili"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Reading what is there…"
+msgstr "Neler olduğu okunuyor…"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Nothing matches"
+msgstr "Eşleşen yok"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Check all files"
+msgstr "Bütün dosyaları denetle"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Torrents' files are read in full when they start, whatever the other app says is there"
+msgstr "Öteki uygulama ne derse desin, torrentler başlarken dosyaları baştan sona okunur"
+
+#: crates/saganak-desktop/ui/import_window.slint
+#| msgid "Now: {} · New: {}"
+msgctxt "desktop:SettingLines"
+msgid "Now: {0} · New: {1}"
+msgstr "Şimdi: {0} · Yeni: {1}"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Settings"
+msgid "Careful with these"
+msgstr "Bunlara dikkat edin"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Settings"
+msgid "They can cut connections off or make them less safe. Take them only if you know you need them."
+msgstr "Bağlantıları kesebilir ya da daha az güvenli yapabilirler. Yalnız gerektiğini biliyorsanız alın."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Progress"
+msgid "{0} of {1}"
+msgstr "{0} / {1}"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Progress"
+msgid "Importing…"
+msgstr "Aktarılıyor…"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Progress"
+msgid "You can close this window; the import goes on."
+msgstr "Bu pencereyi kapatabilirsiniz; aktarma sürer."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "downloads imported"
+msgstr "indirme alındı"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "settings changed"
+msgstr "ayar değişti"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "downloads left out"
+msgstr "indirme alınmadı"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Nothing has started. Files stay untouched until you start a download."
+msgstr "Hiçbiri başlamadı. Siz bir indirmeyi başlatana kadar dosyalara dokunulmaz."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Close {} before you start these downloads"
+msgstr "Bu indirmeleri başlatmadan önce {} uygulamasını kapatın"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Remove these torrents from {}, but don't delete their files."
+msgstr "Bu torrentleri {} listesinden kaldırın ama dosyalarını silmeyin."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Left out"
+msgstr "Alınmayanlar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "What to import"
+msgstr "Neler alınsın"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "Import"
+msgstr "Aktar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Import from files"
+msgstr "Dosyalardan aktar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Import from {}"
+msgstr "{} uygulamasından aktar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "What to import"
+msgstr "Neler alınsın"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Importing…"
+msgstr "Aktarılıyor…"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "The import was stopped"
+msgstr "Aktarma durduruldu"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "The import is finished"
+msgstr "Aktarma bitti"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Nothing has changed yet."
+msgstr "Hiçbir şey henüz değişmedi."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} seçili"
+msgstr[1] "{n} seçili"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "They come in paused."
+msgstr "Duraklatılmış olarak gelirler."
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Back"
+msgstr "Geri"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Import"
+msgstr "Aktar"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Next"
+msgstr "İleri"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Cancel"
+msgstr "Vazgeç"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Stop"
+msgstr "Durdur"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Start unfinished"
+msgstr "Bitmemişleri başlat"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Save report…"
+msgstr "Raporu kaydet…"
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Undo import"
+msgstr "Aktarmayı geri al"
+
 #: crates/saganak-desktop/ui/install_parts.slint
 msgctxt "desktop:InstallProgress"
 msgid "Checking the disk space"
@@ -9123,7 +9515,7 @@ msgstr "Listeden kaldır"
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:ShareLimitFields"
 msgid "Remove with its files"
-msgstr "Dosyalarıyla kaldır"
+msgstr "Dosyalarıyla birlikte kaldır"
 
 #: crates/saganak-desktop/ui/torrent_tabs.slint
 msgctxt "desktop:ShareLimitFields"
@@ -11724,6 +12116,99 @@ msgid "Can't be imported"
 msgstr "Alınamayanlar"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_none"
+msgid "None"
+msgstr "Yok"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_auto"
+msgid "Automatic"
+msgstr "Otomatik"
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_entries"
+msgid "{ $a1 } entry"
+msgid_plural "{ $a1 } entries"
+msgstr[0] "{ $a1 } girdi"
+msgstr[1] "{ $a1 } girdi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_layout_original"
+msgid "As in the torrent"
+msgstr "Torrentteki gibi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_layout_folder"
+msgid "Always in a folder"
+msgstr "Her zaman bir klasörde"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_layout_flat"
+msgid "Never in a folder"
+msgstr "Hiçbir zaman klasörde değil"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_ratio"
+msgid "Ratio { $a1 }"
+msgstr "Oran { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_minutes"
+msgid "{ $a1 } min"
+msgstr "{ $a1 } dk"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_idle"
+msgid "{ $a1 } min idle"
+msgstr "{ $a1 } dk boşta"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_seeds"
+msgid "{ $a1 } other seeds"
+msgstr "{ $a1 } başka kaynak"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_then_stop"
+msgid "Stop sharing"
+msgstr "Paylaşımı durdur"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_then_remove"
+msgid "Remove from the list"
+msgstr "Listeden kaldır"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_then_delete"
+msgid "Remove with its files"
+msgstr "Dosyalarıyla birlikte kaldır"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_system"
+msgid "System"
+msgstr "Sistem"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_pac"
+msgid "PAC script"
+msgstr "PAC betiği"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_set_share"
+msgid "Share limits"
+msgstr "Paylaşım sınırları"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_set_proxy"
+msgid "Proxy"
+msgstr "Vekil sunucu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_set_dns"
+msgid "DNS"
+msgstr "DNS"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_err_damaged"
 msgid "{ $a1 } is damaged and can't be read"
 msgstr "{ $a1 } bozuk, okunamıyor"
@@ -11742,6 +12227,11 @@ msgstr "{ $a1 } okunamayacak kadar büyük"
 msgctxt "core:import_err_stopped"
 msgid "Reading was stopped"
 msgstr "Okuma durduruldu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_busy"
+msgid "Another import or an undo is still running"
+msgstr "Başka bir aktarma ya da geri alma hâlâ sürüyor"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_err_unknown"
@@ -21608,6 +22098,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:Progress"
+#~ msgid "{} of {}"
+#~ msgstr "{} / {}"
 
 #~ msgctxt "android:detail_segments"
 #~ msgid "Parts"

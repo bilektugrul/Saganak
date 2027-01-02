@@ -44,20 +44,26 @@ impl<'a> Folders<'a> {
         }
     }
 
-    /// Where `path` is now, by what the user said about its folders.
+    /// Where `path` is now, by what the user said about its folders. What was said about the new place counts too.
     pub fn here(&self, path: &str) -> String {
-        let found = self
-            .moved
-            .iter()
-            .filter_map(|(there, here)| Some((there.len(), here, after(path, there)?)))
-            .max_by_key(|(len, ..)| *len);
-        match found {
-            Some((_, here, "")) => here.clone(),
-            Some((_, here, rest)) => {
+        let mut left: Vec<&(String, String)> = self.moved.iter().collect();
+        let mut path = path.to_owned();
+        loop {
+            let found = left
+                .iter()
+                .enumerate()
+                .filter_map(|(i, (there, here))| Some((there.len(), i, here, after(&path, there)?)))
+                .max_by_key(|(len, ..)| *len);
+            let Some((_, i, here, rest)) = found else {
+                return path;
+            };
+            path = if rest.is_empty() {
+                here.clone()
+            } else {
                 let rest = rest.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR);
                 format!("{}{MAIN_SEPARATOR}{rest}", here.trim_end_matches(['/', '\\']))
-            }
-            None => path.to_owned(),
+            };
+            left.swap_remove(i);
         }
     }
 

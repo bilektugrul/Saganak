@@ -3478,6 +3478,394 @@ msgctxt "desktop:ImportDialogs"
 msgid "Downloads that haven't started here leave the list, and settings go back unless you changed them since. No file is deleted."
 msgstr ""
 
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Unfinished torrents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Finished torrents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Unfinished downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Finished downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Queues"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Make queues from categories"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Site rules"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Banned peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Saved proxy password"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Cookies of unfinished downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "They go on where they are; no file is copied"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "With what they have shared so far"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Sağanak's own categories follow the type of the file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "You see each one before it changes"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "{} keeps it unencrypted, and so would Sağanak's settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Whoever has them can use the accounts they belong to"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "{} is open now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "You can look through everything now. Close {} before you start these downloads here, so that two apps don't write to the same file."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Reading what is there…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "There is nothing to import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Some torrents are private. Their trackers may only accept certain apps."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:What"
+msgid "Can't be imported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "All"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Unfinished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Problems"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Search names"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "{n} download is in a folder that wasn't found"
+msgid_plural "{n} downloads are in a folder that wasn't found"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Show folder…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Name"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Size"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "What happens"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Select all"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Reading what is there…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Nothing matches"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Check all files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Downloads"
+msgid "Torrents' files are read in full when they start, whatever the other app says is there"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:SettingLines"
+msgid "Now: {0} · New: {1}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Settings"
+msgid "Careful with these"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Settings"
+msgid "They can cut connections off or make them less safe. Take them only if you know you need them."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Progress"
+msgid "{0} of {1}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Progress"
+msgid "Importing…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Progress"
+msgid "You can close this window; the import goes on."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "downloads imported"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "settings changed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "downloads left out"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Nothing has started. Files stay untouched until you start a download."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Close {} before you start these downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Remove these torrents from {}, but don't delete their files."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Result"
+msgid "Left out"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "What to import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "Downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "Settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:Steps"
+msgid "Import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Import from files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Import from {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "What to import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Settings"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Importing…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "The import was stopped"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "The import is finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Nothing has changed yet."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "They come in paused."
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Back"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Import"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Next"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Stop"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Start unfinished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Save report…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/import_window.slint
+msgctxt "desktop:ImportWindow"
+msgid "Undo import"
+msgstr ""
+
 #: crates/saganak-desktop/ui/install_parts.slint
 msgctxt "desktop:InstallProgress"
 msgid "Checking the disk space"
@@ -11669,6 +12057,98 @@ msgid "Can't be imported"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_none"
+msgid "None"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_auto"
+msgid "Automatic"
+msgstr ""
+
+#. The number is { $a1 }.
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_entries"
+msgid "{ $a1 } entry"
+msgid_plural "{ $a1 } entries"
+msgstr[0] ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_layout_original"
+msgid "As in the torrent"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_layout_folder"
+msgid "Always in a folder"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_layout_flat"
+msgid "Never in a folder"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_ratio"
+msgid "Ratio { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_minutes"
+msgid "{ $a1 } min"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_idle"
+msgid "{ $a1 } min idle"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_seeds"
+msgid "{ $a1 } other seeds"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_then_stop"
+msgid "Stop sharing"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_then_remove"
+msgid "Remove from the list"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_then_delete"
+msgid "Remove with its files"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_system"
+msgid "System"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_value_pac"
+msgid "PAC script"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_set_share"
+msgid "Share limits"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_set_proxy"
+msgid "Proxy"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_set_dns"
+msgid "DNS"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_err_damaged"
 msgid "{ $a1 } is damaged and can't be read"
 msgstr ""
@@ -11686,6 +12166,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:import_err_stopped"
 msgid "Reading was stopped"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:import_err_busy"
+msgid "Another import or an undo is still running"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

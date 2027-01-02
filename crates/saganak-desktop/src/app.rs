@@ -39,6 +39,7 @@ mod extension_offer;
 mod external_ip;
 pub mod facts;
 pub mod import_page;
+mod import_window;
 mod language;
 pub mod network_rules;
 pub mod own_window;
@@ -1938,6 +1939,9 @@ impl Presenter {
     fn connect_import(im: &crate::ImportState<'_>, on: &On) {
         bind!(im, on, on_save_report, |p| p.import_save_report());
         bind!(im, on, on_undo, |p| p.import_undo());
+        bind!(im, on, on_open, |p, row: i32| p.import_open(row));
+        bind!(im, on, on_pick_folder, |p| p.import_pick(Ask::Folder));
+        bind!(im, on, on_pick_file, |p| p.import_pick(Ask::File));
     }
 
     fn connect_stats(ss: &crate::StatsState<'_>, on: &On) {
