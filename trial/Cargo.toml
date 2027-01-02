@@ -1,0 +1,16 @@
+[package]
+name = "trial"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+saganak-domain = { path = "../crates/saganak-domain" }
+saganak-testkit = { path = "../crates/saganak-testkit" }
+saganak-torrent = { path = "../crates/saganak-torrent" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+
+[profile.release]
+codegen-units = 16
+
+[workspace]

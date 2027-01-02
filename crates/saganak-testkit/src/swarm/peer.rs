@@ -185,6 +185,17 @@ impl Served {
         [b"d4:info".as_slice(), &self.info, b"e"].concat()
     }
 
+    /// Writes its bytes out.
+    pub fn write(&self, out: &mut impl io::Write) -> io::Result<()> {
+        let mut buffer = vec![0; 1 << 20];
+        for at in (0..self.total).step_by(buffer.len()) {
+            let part = &mut buffer[..size((self.total - at).min(1 << 20))];
+            (self.read)(at, part);
+            out.write_all(part)?;
+        }
+        Ok(())
+    }
+
     fn piece_size(&self, piece: u32) -> u32 {
         let left = self
             .total

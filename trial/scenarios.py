@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Writes what the trial runs: scenarios.py <folder> [names]. The same numbers come out every time.
+
+<folder>/<scenario>/net.tsv      for net.sh
+<folder>/<scenario>/peers.txt    for "trial peers", or seeds.txt for "lt seed"
+<folder>/<scenario>/<engine>.txt what each engine does
+<folder>/<scenario>/make.txt     the torrents to make: bytes, piece, seed, torrent, and a data file when one is needed
+<folder>/<scenario>/runs.txt     the engines in the order they run, and under which name the result is kept
+"""
+import random
+import sys
+from pathlib import Path
+
+SEED = 20270102
+MB = 1 << 20
+ROUNDS = 5
+
+# What the app is going to give libtorrent on a computer.
+DESKTOP = {
+    "connections_limit": 560, "peer_connect_timeout": 4, "connection_speed": 30, "torrent_connect_boost": 60,
+    "choking_algorithm": 0, "unchoke_slots_limit": 8, "request_queue_time": 3, "max_out_request_queue": 1500,
+    "max_queued_disk_bytes": 64 * MB, "hashing_threads": 4, "checking_mem_usage": 1024,
+}
+QUIET = ["enable_dht", "enable_lsd", "enable_upnp", "enable_natpmp", "enable_ip_notifier"]
+TCP_ONLY = ["enable_outgoing_utp", "enable_incoming_utp"]
+UTP_ONLY = ["enable_outgoing_tcp", "enable_incoming_tcp"]
+
+
+def lt(off=(), **changes):
+    return ([f"int {name} {value}" for name, value in {**DESKTOP, **changes}.items()]
+            + [f"bool {name} 0" for name in [*QUIET, *off]] + ["bool no_connect_privileged_ports 1"])
+
+
+def address(n):
+    return f"10.77.{1 + n // 250}.{1 + n % 250}"
+
+
+class Scenario:
+    def __init__(self, folder, name, seconds):
+        self.folder = folder / name
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.seconds, self.net, self.peers, self.made, self.runs = seconds, [], [], [], []
+
+    def write(self, name, lines):
+        (self.folder / name).write_text("".join(f"{line}\n" for line in lines), "utf-8")
+
+    def make(self, total, piece, seed=SEED, name="main.torrent", data=""):
+        self.made.append(f"{total} {piece} {seed} {self.folder / name} {data}".rstrip())
+        return self.folder / name
+
+    def peer(self, n, total, piece, kbit=0, delay=0, loss=0, shift="", seed=SEED, port=6881):
+        line = (address(n), str(kbit), str(delay), str(loss))
+        if line not in self.net:
+            self.net.append(line)
+        if kbit != "drop" and total:
+            self.peers.append(f"{address(n)}:{port} {total} {piece} {seed} {shift}".rstrip())
+        return f"{address(n)}:{port}"
+
+    def engine(self, name, torrents, lines=()):
+        self.write(f"{name}.txt", [f"seconds {self.seconds}", *lines, *(" ".join(map(str, t)) for t in torrents)])
+
+    def done(self, engines, twice=()):
+        """Engines take turns, so that a slower hour of the machine meets all of them."""
+        for turn in range(ROUNDS * (2 if twice else 1)):
+            for engine in engines:
+                if turn < ROUNDS or engine in twice:
+                    self.runs.append(f"{engine} {engine}-{turn + 1}")
+        self.write("net.tsv", ["\t".join(n) for n in self.net])
+        self.write("make.txt", self.made)
+        self.write("runs.txt", self.runs)
+        if self.peers:
+            self.write("peers.txt", self.peers)
+
+
+def a(folder):
+    s = Scenario(folder, "A", 180)
+    torrent = ("torrent", s.make(2048 * MB, MB), s.peer(0, 2048 * MB, MB))
+    s.engine("rqbit", [torrent])
+    s.engine("lt", [torrent], lt(TCP_ONLY))
+    s.done(["rqbit", "lt"])
+
+
+def b(folder):
+    s, dice = Scenario(folder, "B", 240), random.Random(SEED)
+    peers = [s.peer(n, 1024 * MB, MB, dice.randint(1000, 5000), dice.randint(20, 150)) for n in range(45)]
+    peers += [s.peer(n, 0, 0, "drop") for n in range(45, 300)]
+    dice.shuffle(peers)
+    torrent = ("torrent", s.make(1024 * MB, MB), *peers)
+    s.engine("rqbit", [torrent])
+    s.engine("lt-1", [torrent], lt())
+    s.engine("lt-2", [torrent], [*lt(), "room 60"])
+    s.engine("lt-3", [torrent], lt(connection_speed=15))
+    s.done(["rqbit", "lt-1", "lt-2", "lt-3"], twice=["rqbit"])
+
+
+def c(folder):
+    s, dice = Scenario(folder, "C", 300), random.Random(SEED)
+    peers = [s.peer(n, 1024 * MB, MB, 4000, 40, shift=dice.randrange(60000)) for n in range(30)]
+    torrent = ("torrent", s.make(1024 * MB, MB), *peers)
+    s.engine("rqbit", [torrent])
+    s.engine("lt", [torrent], [*lt(), "room 60"])
+    s.done(["rqbit", "lt"], twice=["rqbit"])
+
+
+def d(folder):
+    s = Scenario(folder, "D", 90)
+    peer = s.peer(0, 0, 0, 200_000, 50, 1)
+    main = s.make(512 * MB, MB, data=folder / "D" / "data" / "content")
+    s.write("seeds.txt", [f"out {folder / 'D' / 'data'}", f"listen {peer}", f"torrent {main}", *(f"bool {n} 0" for n in QUIET)])
+    for name, off in (("tcp", TCP_ONLY), ("utp", UTP_ONLY), ("both", ())):
+        s.engine(f"lt-{name}", [("torrent", main, peer)], [*lt(off), "details"])
+    s.done(["lt-tcp", "lt-utp", "lt-both"])
+
+
+def e(folder):
+    """The handshake's cost is what 50 encrypted peers take more than 50 plain ones."""
+    main_size = 64 * MB
+    for name, policy, own in (("E-encrypted", 0, 1), ("E-plain", 2, 2)):
+        s = Scenario(folder, name, 60)
+        peers = [s.peer(n, 0, 0, 20_000, 20) for n in range(50)]
+        main = s.make(main_size, MB, data=folder / name / "data" / "content")
+        s.write("seeds.txt", [f"out {folder / name / 'data'}", *(f"listen {p}" for p in peers), f"torrent {main}",
+                              f"int in_enc_policy {policy}", f"int out_enc_policy {policy}", "int allowed_enc_level 2",
+                              *(f"bool {n} 0" for n in [*QUIET, *TCP_ONLY])])
+        s.engine("lt", [("torrent", main, *peers)],
+                 [*lt(TCP_ONLY, in_enc_policy=own, out_enc_policy=own, allowed_enc_level=3), "details"])
+        s.done(["lt"])
+
+
+def g(folder):
+    for name, piece in (("G-small", 256 << 10), ("G-big", 8 * MB)):
+        s = Scenario(folder, name, 300)
+        s.net.append((address(0), "0", "0", "0"))
+        torrent = ("torrent", s.make(4096 * MB, piece, data=folder / name / "data" / "content"))
+        s.engine("rqbit", [torrent], ["present"])
+        s.engine("lt", [torrent], lt())
+        s.done(["rqbit", "lt"])
+
+
+def h(folder):
+    s = Scenario(folder, "H", 90)
+    torrents = [("torrent", s.make(MB, 256 << 10, SEED + n, f"idle-{n}.torrent")) for n in range(1, 1001)]
+    for n in range(5):
+        size, seed, name = 1024 * MB, SEED + 2000 + n, f"active-{n}.torrent"
+        torrents.append(("torrent", s.make(size, MB, seed, name), s.peer(n, size, MB, 8000, 20, seed=seed)))
+    s.engine("rqbit", torrents, ["stays"])
+    s.engine("lt", torrents, [*lt(), "stays"])
+    s.done(["rqbit", "lt"])
+
+
+if __name__ == "__main__":
+    target = Path(sys.argv[1]).resolve()
+    wanted = sys.argv[2:] or list("ABCDEGH")
+    for letter in wanted:
+        {"A": a, "B": b, "C": c, "D": d, "E": e, "G": g, "H": h}[letter](target)

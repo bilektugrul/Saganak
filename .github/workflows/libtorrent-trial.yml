@@ -1,0 +1,87 @@
+name: libtorrent trial
+
+# Measures today's torrent engine against libtorrent in a swarm of this machine's own; goes away with the old engine.
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Only these, as letters, e.g. "B C"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  swarm:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { scenarios: A G, os: ubuntu-22.04 }
+          - { scenarios: B, os: ubuntu-22.04 }
+          - { scenarios: C, os: ubuntu-22.04 }
+          - { scenarios: D, os: ubuntu-22.04 }
+          - { scenarios: H, os: ubuntu-22.04 }
+          - { scenarios: E, os: ubuntu-22.04-arm }
+    name: swarm ${{ matrix.scenarios }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - name: Choose the scenarios
+        id: choose
+        env:
+          ASKED: ${{ inputs.scenarios }}
+          HERE: ${{ matrix.scenarios }}
+        run: |
+          chosen=
+          for letter in $HERE; do
+            [ -z "$ASKED" ] || [[ " $ASKED " == *" $letter "* ]] || continue
+            chosen="$chosen $letter"
+          done
+          echo "run=${chosen# }" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.choose.outputs.run != ''
+      - name: Install build tools
+        if: steps.choose.outputs.run != ''
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build iproute2 iptables
+          sudo modprobe sch_netem || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          sudo modprobe -a sch_netem sch_htb cls_u32 veth
+      - name: Keep libtorrent
+        if: steps.choose.outputs.run != ''
+        id: kept
+        uses: actions/cache@v4
+        with:
+          path: target/libtorrent/libtorrent-*/*-unknown-linux-gnu
+          key: libtorrent-${{ runner.arch }}-${{ hashFiles('native/libtorrent/**', 'scripts/libtorrent.py') }}
+      - name: Build libtorrent
+        if: steps.choose.outputs.run != '' && steps.kept.outputs.cache-hit != 'true'
+        run: python3 scripts/libtorrent.py build "$(uname -m)-unknown-linux-gnu"
+      - name: Build the programs
+        if: steps.choose.outputs.run != ''
+        run: |
+          rustup toolchain install
+          cp Cargo.lock trial/Cargo.lock
+          cargo build --release --manifest-path trial/Cargo.toml
+          cmake -G Ninja -S trial/lt -B trial/lt/build -DCMAKE_BUILD_TYPE=Release \
+            -DLIBTORRENT="$(echo "$PWD"/target/libtorrent/libtorrent-*/"$(uname -m)"-unknown-linux-gnu)"
+          cmake --build trial/lt/build
+      - name: Measure
+        if: steps.choose.outputs.run != ''
+        env:
+          RUN: ${{ steps.choose.outputs.run }}
+        run: |
+          python3 trial/scenarios.py "$RUNNER_TEMP/plans" $RUN
+          sudo bash trial/run.sh "$RUNNER_TEMP/plans" results trial/target/release/trial trial/lt/build/lt
+      - name: Sum up
+        if: always() && steps.choose.outputs.run != ''
+        run: python3 trial/sum.py results | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.choose.outputs.run != ''
+        with:
+          name: trial ${{ matrix.scenarios }}
+          path: results
+          retention-days: 30
