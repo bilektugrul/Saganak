@@ -5380,11 +5380,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
-msgid "Lets players open a video before it is complete"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:BitTorrent"
 msgid "Shared at once"
 msgstr ""
 
@@ -6949,6 +6944,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Encryption"
 msgid "Never"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Lets players open a video before it is complete"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

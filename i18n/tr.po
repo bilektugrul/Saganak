@@ -5417,11 +5417,6 @@ msgstr "Önce ilk ve son parçalar"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
-msgid "Lets players open a video before it is complete"
-msgstr "Oynatıcılar videoyu bitmeden açabilir"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:BitTorrent"
 msgid "Shared at once"
 msgstr "Aynı anda paylaşılan"
 
@@ -6990,6 +6985,11 @@ msgstr "Her zaman"
 msgctxt "desktop:Encryption"
 msgid "Never"
 msgstr "Hiçbir zaman"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Lets players open a video before it is complete"
+msgstr "Oynatıcılar videoyu bitmeden açabilir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
