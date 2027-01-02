@@ -2,6 +2,8 @@ name: Torrents from 0.9.0
 
 # Leaves torrents behind with version 0.9.0 itself and goes on with them in this one.
 on:
+  push:
+    branches: [lt-update]
   workflow_dispatch:
 
 concurrency:
