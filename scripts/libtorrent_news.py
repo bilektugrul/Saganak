@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -18,11 +19,16 @@ SECURITY = re.compile(r"\bCVE-\d{4}-\d+|\bGHSA-|\bvulnerabilit|\bsecurity (fix|i
 
 
 def ask(what):
-    request = urllib.request.Request(f"{REPOSITORY}/{what}", headers={"Accept": "application/vnd.github+json"})
-    if token := os.environ.get("GH_TOKEN"):
-        request.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        return json.load(answer)
+    plain = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GH_TOKEN")
+    # A workflow's token may be refused what anybody can read in another repository.
+    for headers in [{**plain, "Authorization": f"Bearer {token}"}, plain] if token else [plain]:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{REPOSITORY}/{what}", headers=headers), timeout=60) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as error:
+            if headers is plain or error.code not in (401, 403):
+                raise
 
 
 def numbers(version):
@@ -61,11 +67,12 @@ def look():
     if found:
         version, release = found[0]
         if urgent:
-            return f"libtorrent {version} is out and fixes a vulnerability", f"{version}-urgent", pins(version, release)
+            key = f"{version}-{warnings[0]['ghsa_id'] if warnings else 'urgent'}"
+            return f"libtorrent {version} is out and may fix a vulnerability", key, pins(version, release)
         return f"libtorrent {version} is out", version, pins(version, release)
     if warnings:
         name = warnings[0]["ghsa_id"]
-        return f"libtorrent has a vulnerability, {name}, and no new version in our line", name, ""
+        return f"libtorrent published a warning, {name}; see whether our version has it", name, ""
     return "", "", ""
 
 
