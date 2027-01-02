@@ -310,6 +310,51 @@ async fn a_finished_torrent_stays_quiet_until_told() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sharing_renames_nothing_while_the_other_app_is_open() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let theirs = Theirs::new(dir.path());
+    let profile = QbProfile::new(&theirs.dir);
+    let content = make_content(&[("a.bin", 100_000), ("b.bin", 50_000)], PIECE, &[]);
+    theirs.put("content/a.bin", &content.bytes_of(0));
+    // b.bin wasn't selected; only its start is there, in the piece it shares with a.bin.
+    let mut other = content.bytes_of(1);
+    other[7 * PIECE as usize - 100_000..].fill(0);
+    theirs.put("content/.unwanted/b.bin.!qB", &other);
+    let resume = Resume::of(&content, &theirs.dir)
+        .have(&[true, true, true, true, true, true, true, false, false, false])
+        .ints("file_priority", &[1, 0])
+        .int("completed_time", 1_700_000_000)
+        .texts("mapped_files", &["content/a.bin", "content/.unwanted/b.bin.!qB"]);
+    profile.add(&content, &resume);
+    let app = open(dir.path(), Some(&quiet_settings()), true);
+    bring(&app, &read(&app, &profile.base), everything()).await;
+    let d = only(&app);
+    assert_eq!((d.status, d.downloaded_bytes), (Status::Completed, 100_000));
+
+    let before = all_of(&theirs.dir);
+    app.other_app.store(true, Ordering::SeqCst);
+    app.service.resume(&[d.id]);
+    let stop = |d: &Download| d.torrent.as_ref().and_then(|t| t.seed_stop);
+    let d = app
+        .wait_for(d.id, "the other app", |d| stop(d) == Some(SeedStop::OtherAppOpen))
+        .await;
+    assert_eq!(d.status, Status::Completed);
+    assert!(d.adopt.is_some());
+    assert_eq!(all_of(&theirs.dir), before);
+
+    app.other_app.store(false, Ordering::SeqCst);
+    app.service.resume(&[d.id]);
+    let d = app
+        .wait_for(d.id, "sharing", |d| {
+            d.adopt.is_none() || d.status == Status::Failed || stop(d) == Some(SeedStop::FilesChanged)
+        })
+        .await;
+    assert!(d.status.is_seeding(), "{d:?}");
+    assert!(theirs.dir.join("content/b.bin.part").is_file());
+    assert!(!theirs.dir.join("content/.unwanted").exists());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_partial_file_asks_only_for_the_rest() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let theirs = Theirs::new(dir.path());

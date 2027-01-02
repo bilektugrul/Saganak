@@ -290,6 +290,24 @@ fn dates_are_in_this_computers_time() {
     );
 }
 
+#[test]
+fn an_id_that_comes_twice_gives_two_keys() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let magnet = format!("magnet:?xt=urn:btih:{}", "a".repeat(40));
+    let list = format!(
+        r#"{{"version":3,"items":[
+            {{"id":1,"url":"https://files.example/a.zip","file_name":"a.zip"}},
+            {{"id":"1","url":"https://files.example/b.zip","file_name":"b.zip",
+                "own":{{"headers":{{"Cookie":"b=gizli"}}}}}},
+            {{"id":1,"url":"{magnet}","file_name":"c","torrent":{{"files":null}}}}]}}"#
+    );
+    let all = mister(&dir, &list).unwrap();
+    let keys: Vec<&str> = all.downloads.iter().map(|d| d.key.as_str()).collect();
+    assert_eq!(keys, ["1", "1 #1"]);
+    assert_eq!(all.torrents[0].key, "1 #2");
+    assert_eq!(all.secrets[0].of, "1 #1", "the cookies stay with their download");
+}
+
 /// A download with 1000 of its 3000 bytes, in two parts.
 fn partly(dir: &TempDir, more: &str) -> Bundle {
     let file = written(&dir.path().join("a.zip"));
