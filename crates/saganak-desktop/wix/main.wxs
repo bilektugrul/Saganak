@@ -57,12 +57,24 @@
         <File Id="HostExe" Name="saganak-nmhost.exe" Source="$(var.BinDir)\saganak-nmhost.exe" />
         <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
       </Component>
+      <!-- The Visual C++ runtime, which isn't on every computer. -->
+      <Component Id="Runtime" Guid="5D2C7A14-9E63-4B0F-8C51-3A7F60B9D4E2">
+        <RegistryValue Root="HKCU" Key="Software\Saganak" Name="Runtime" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="Msvcp140" Name="msvcp140.dll" Source="$(var.BinDir)\msvcp140.dll" />
+        <File Id="Vcruntime140" Name="vcruntime140.dll" Source="$(var.BinDir)\vcruntime140.dll" />
+        <?ifdef Runtime1 ?>
+          <File Id="Vcruntime1401" Name="vcruntime140_1.dll" Source="$(var.BinDir)\vcruntime140_1.dll" />
+        <?endif ?>
+      </Component>
       <!-- The programs of an install that goes into another folder now; the app brings the data along. -->
       <Component Id="Moved" Guid="0B7F3C52-6C0D-4C0B-9B0E-6E1D3E3B8A47">
         <Condition><![CDATA[PREVIOUSDIR AND NOT (PREVIOUSDIR ~= INSTALLDIR)]]></Condition>
         <RegistryValue Root="HKCU" Key="Software\Saganak" Name="Moved" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFile Id="MovedExe" Property="PREVIOUSDIR" Name="Saganak.exe" On="install" />
         <RemoveFile Id="MovedHost" Property="PREVIOUSDIR" Name="saganak-nmhost.exe" On="install" />
+        <RemoveFile Id="MovedMsvcp" Property="PREVIOUSDIR" Name="msvcp140.dll" On="install" />
+        <RemoveFile Id="MovedVcruntime" Property="PREVIOUSDIR" Name="vcruntime140.dll" On="install" />
+        <RemoveFile Id="MovedVcruntime1" Property="PREVIOUSDIR" Name="vcruntime140_1.dll" On="install" />
         <RemoveFolder Id="MovedDir" Property="PREVIOUSDIR" On="install" />
       </Component>
       <!-- Lists the app under "Open with" and Windows' default apps without taking anything over. -->
@@ -132,6 +144,7 @@
 
     <Feature Id="Main" Level="1">
       <ComponentRef Id="App" />
+      <ComponentRef Id="Runtime" />
       <ComponentRef Id="Moved" />
       <ComponentRef Id="TorrentTypes" />
       <ComponentRef Id="AppsEntry" />

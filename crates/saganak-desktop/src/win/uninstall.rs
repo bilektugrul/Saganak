@@ -69,6 +69,12 @@ fn go_on_from_copy() -> std::io::Result<()> {
     std::fs::create_dir_all(&copy)?;
     let program = copy.join(PROGRAM);
     std::fs::copy(&exe, &program)?;
+    for name in place::RUNTIME {
+        let library = exe.with_file_name(name);
+        if library.exists() {
+            std::fs::copy(library, copy.join(name))?;
+        }
+    }
     Command::new(program)
         .arg(ASK_FROM_COPY)
         .arg(exe.parent().unwrap_or(&copy))

@@ -25,11 +25,26 @@ $output = if ($Arch -eq 'x86_64') { "$root\target\$profileName" } else { "$root\
 $cross = if ($Arch -eq 'x86_64') { @() } else { @('--target', $target) }
 cargo build --profile $profileName @cross -p saganak-desktop -p saganak-nmhost
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# What the programs need of the Visual C++ runtime goes beside them; x86 has no vcruntime140_1.dll.
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$redist = @{ x86_64 = 'x64'; arm64 = 'arm64'; x86 = 'x86' }[$Arch]
+$found = & $vswhere -latest -products '*' -find "VC\Redist\MSVC\*\$redist\Microsoft.VC*.CRT\msvcp140.dll" |
+    Where-Object { $_ -match '\\MSVC\\\d[\d.]+\\' } |
+    Sort-Object { [version]([regex]::Match($_, '\\MSVC\\([\d.]+)\\').Groups[1].Value) } | Select-Object -Last 1
+if (-not $found) { throw "The Visual C++ runtime for $redist isn't here" }
+$runtime = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' |
+    ForEach-Object { Join-Path (Split-Path $found -Parent) $_ } | Where-Object { Test-Path $_ })
+if ($runtime.Count -eq 3) { $marks += '-dRuntime1=1' }
+$package = Join-Path $root 'target\package'
+if (Test-Path $package) { Remove-Item -Recurse -Force $package }
+New-Item -ItemType Directory -Force $package | Out-Null
+Copy-Item "$output\saganak.exe", "$output\saganak-nmhost.exe" $package
+Copy-Item $runtime $package
 $wix = if ($env:WIX_BIN) { $env:WIX_BIN } else { Split-Path (Get-Command candle.exe).Source -Parent }
 $obj = Join-Path $root 'target\wix'
 New-Item -ItemType Directory -Force $obj | Out-Null
-$size = [int]((Get-Item "$output\saganak.exe", "$output\saganak-nmhost.exe" | Measure-Object Length -Sum).Sum / 1KB)
-& "$wix\candle.exe" -nologo -arch ($Arch -replace 'x86_64', 'x64') "-dVersion=$version" "-dBinDir=$output" "-dSizeKb=$size" $marks `
+$size = [int]((Get-ChildItem $package -File | Measure-Object Length -Sum).Sum / 1KB)
+& "$wix\candle.exe" -nologo -arch ($Arch -replace 'x86_64', 'x64') "-dVersion=$version" "-dBinDir=$package" "-dSizeKb=$size" $marks `
     "-dAssets=$root\crates\saganak-desktop\assets" "-dPictures=$root\crates\saganak-desktop\wix" -out "$obj\main.wixobj" crates\saganak-desktop\wix\main.wxs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$wix\light.exe" -nologo -sval -ext WixUIExtension -cultures:en-us -loc crates\saganak-desktop\wix\en-us.wxl `

@@ -26,6 +26,9 @@ fn choose(home: PathBuf, earlier: &[PathBuf]) -> PathBuf {
         .unwrap_or(home)
 }
 
+/// The libraries the installer puts beside the program.
+pub const RUNTIME: [&str; 3] = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"];
+
 /// In an install folder that is the data folder too.
 const PROGRAM: [&str; 4] = [FOLDER, "Saganak.exe", "saganak-nmhost.exe", crate::HOST_TARGET_FILE];
 
@@ -36,7 +39,7 @@ pub fn move_data(from: &Path, to: &Path) -> io::Result<()> {
     for entry in std::fs::read_dir(from)? {
         let name = entry?.file_name();
         let stays = |other: &&str| name.eq_ignore_ascii_case(other);
-        if name != EXTENSION && !PROGRAM.iter().any(stays) {
+        if name != EXTENSION && !PROGRAM.iter().chain(&RUNTIME).any(stays) {
             names.push(name);
         }
     }
