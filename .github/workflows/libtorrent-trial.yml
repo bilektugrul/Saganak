@@ -182,3 +182,21 @@ jobs:
         if: matrix.tests
         timeout-minutes: 20
         run: cargo test -p saganak-lt
+      - name: Lint the new engine
+        if: matrix.tests
+        timeout-minutes: 40
+        run: |
+          rustup component add clippy
+          cargo clippy -p saganak-torrent --no-default-features --features libtorrent --lib -- -D warnings
+      - name: Test its disk layer and its figures
+        if: matrix.tests
+        timeout-minutes: 30
+        run: cargo test -p saganak-torrent --no-default-features --features libtorrent --lib -- lt::
+      - name: Build the new engine for Android
+        if: matrix.abi
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          sysroot="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          export "BINDGEN_EXTRA_CLANG_ARGS_$TARGET=--sysroot=$sysroot -isystem $sysroot/usr/include/${TARGET/armv7/arm}"
+          cargo ndk -t "$ABI" -P 26 build -p saganak-torrent --no-default-features --features libtorrent
