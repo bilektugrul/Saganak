@@ -1,0 +1,99 @@
+name: libtorrent
+
+# Builds the libtorrent every target is linked with. With "publish" the archives become a prerelease of their own,
+# once all of them are built; their hashes, printed in the summary, then go into native/libtorrent/libtorrent.json.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Keep the archives as a prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 25.2.9519653
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, os: windows-2025 }
+          - { target: aarch64-pc-windows-msvc, os: windows-2025 }
+          - { target: i686-pc-windows-msvc, os: windows-2025 }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: i686-unknown-linux-gnu, os: ubuntu-22.04, cross: i386 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04-arm, cross: armhf }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-linux-android, os: ubuntu-22.04 }
+          - { target: armv7-linux-androideabi, os: ubuntu-22.04 }
+          - { target: x86_64-linux-android, os: ubuntu-22.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        env:
+          CROSS: ${{ matrix.cross }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ${CROSS:+crossbuild-essential-$CROSS}
+      - name: Install the NDK
+        if: endsWith(matrix.target, 'android') || endsWith(matrix.target, 'androideabi')
+        timeout-minutes: 10
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Install Ninja
+        if: runner.os == 'macOS'
+        run: brew install ninja
+      - name: Show the tools
+        shell: bash
+        run: cmake --version && ninja --version
+      - name: Build
+        shell: bash
+        run: |
+          start=$(date +%s)
+          python=$(command -v python3 || command -v python)
+          "$python" scripts/libtorrent.py build ${{ matrix.target }} | tee built.txt
+          { echo '```'; tail -n 2 built.txt; echo "$(( $(date +%s) - start )) s"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libtorrent-${{ matrix.target }}
+          path: target/libtorrent/libtorrent-*/archives/*.tar.xz
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: libtorrent-*
+          merge-multiple: true
+          path: files
+      - name: Publish the libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(python3 -c 'import json; print(json.load(open("native/libtorrent/libtorrent.json"))["release"])')
+          count=$(find files -name '*.tar.xz' | wc -l)
+          [ "$count" = 12 ] || { echo "$count libraries instead of 12"; exit 1; }
+          { echo '```'; find files -name '*.tar.xz' -exec sha256sum {} + | sort -k2; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release create "$tag" --prerelease --latest=false --target "$GITHUB_SHA" --title "Build files: $tag" \
+            --notes "The libtorrent libraries Sağanak's builds are linked with, kept here so that each build doesn't have to make them again. This is not a version of Sağanak, and there is nothing here to install." \
+            $(find files -name '*.tar.xz')
