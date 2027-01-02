@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io;
 use std::sync::{Arc, PoisonError};
 
-use saganak_domain::torrent::{FileDone, FileReceipt};
+use saganak_domain::torrent::{FileDone, FileReceipt, RelPath};
 
 use super::{OpenMode, StorageNote, StorageRegistry, TorrentPlacement};
 use crate::status::HashKey;
@@ -18,6 +18,23 @@ fn is_wanted(p: &TorrentPlacement, file: u32) -> bool {
 fn is_finished(p: &TorrentPlacement, file: u32) -> bool {
     let files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
     files.done.get(file as usize) == Some(&FileDone::Done)
+}
+
+/// The name an engine reads and writes the file under.
+#[cfg(feature = "libtorrent")]
+pub(crate) fn name_in_use(p: &TorrentPlacement, file: u32) -> Option<RelPath> {
+    name(p, file, is_finished(p, file))
+}
+
+fn name(p: &TorrentPlacement, file: u32, finished: bool) -> Option<RelPath> {
+    let rel = p.paths.get(file as usize).and_then(Option::as_ref)?;
+    Some(if !p.part_ext || finished {
+        rel.clone()
+    } else if p.use_existing {
+        super::current_name(rel, FileDone::NotDone, true, p.backend.as_ref())
+    } else {
+        super::part_name(rel)
+    })
 }
 
 impl StorageRegistry {
@@ -74,6 +91,12 @@ impl StorageRegistry {
         Ok(())
     }
 
+    /// Whether nothing was ever kept of a file nobody wants.
+    #[cfg(feature = "libtorrent")]
+    pub(crate) fn nowhere(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
+        !self.at_home(key, p, file) && !p.parts.has(file)
+    }
+
     /// # Errors
     /// The file is missing, ends before the buffer is full, or reading failed.
     pub(crate) fn read_at(
@@ -85,7 +108,13 @@ impl StorageRegistry {
         buf: &mut [u8],
     ) -> io::Result<()> {
         if self.at_home(key, p, file) {
-            let handle = self.handle(key, p, file, false)?;
+            let handle = match self.handle(key, p, file, false) {
+                // It may have got its final name just now.
+                Err(e) if e.kind() == io::ErrorKind::NotFound && is_finished(p, file) => {
+                    self.handle(key, p, file, false)?
+                }
+                other => other?,
+            };
             return p.backend.read(&handle, buf, offset);
         }
         p.parts.read(file, offset, buf);
@@ -135,9 +164,6 @@ impl StorageRegistry {
     /// The file's handle: read-only once it is finished. A finished file is written again only when a check found it
     /// damaged.
     fn handle(&self, key: &HashKey, p: &TorrentPlacement, file: u32, write: bool) -> io::Result<Arc<File>> {
-        let Some(path) = p.paths.get(file as usize).and_then(Option::as_ref) else {
-            return Err(io::Error::other("no such file"));
-        };
         let mut finished = is_finished(p, file);
         if finished && write {
             self.reopen_file(key, p, file)?;
@@ -146,14 +172,11 @@ impl StorageRegistry {
         let mode = if finished { OpenMode::Read } else { OpenMode::Create };
         self.handles.get((*key, file as usize, !finished), || {
             let backend = p.backend.as_ref();
-            let path = if finished || !p.part_ext {
-                path.clone()
-            } else if p.use_existing {
-                super::current_name(path, FileDone::NotDone, true, backend)
-            } else {
-                super::part_name(path)
-            };
+            let path = name(p, file, finished).ok_or_else(|| io::Error::other("no such file"))?;
             let created = !backend.exists(&path);
+            if created && !write {
+                return Err(io::ErrorKind::NotFound.into());
+            }
             let opened = backend.open(&path, mode)?;
             if created {
                 if !p.preallocate {
@@ -167,5 +190,74 @@ impl StorageRegistry {
             }
             Ok(opened)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::storage::{HandleBudget, Parts, PathBackend};
+
+    const KEY: HashKey = [3; 20];
+
+    fn registered(root: &Path, wanted: &[u32]) -> (Arc<StorageRegistry>, Arc<TorrentPlacement>) {
+        let registry = StorageRegistry::new(HandleBudget::new(8));
+        let path = |name| Some(RelPath::from_parts(&[name]));
+        registry.register(
+            KEY,
+            TorrentPlacement {
+                backend: Arc::new(PathBackend::new(root.join("out"))),
+                paths: vec![path("a.bin"), path("b.bin")],
+                wanted: Arc::new(wanted.iter().copied().collect::<BTreeSet<_>>().into()),
+                files: Arc::default(),
+                parts: Parts::new(root.join("parts")),
+                part_ext: true,
+                use_existing: false,
+                preallocate: false,
+            },
+        );
+        let p = registry.get(&KEY).unwrap();
+        (registry, p)
+    }
+
+    fn read(registry: &StorageRegistry, p: &TorrentPlacement, file: u32) -> [u8; 4] {
+        let mut buf = [0; 4];
+        registry.read_at(&KEY, p, file, 0, &mut buf).unwrap();
+        buf
+    }
+
+    #[test]
+    fn a_file_deselected_halfway_stays_where_it_is() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let (registry, p) = registered(dir.path(), &[0, 1]);
+        registry.write_at(&KEY, &p, 0, 0, b"abcd").unwrap();
+        registry.select(&KEY, &BTreeSet::from([1])).unwrap();
+        assert_eq!(&read(&registry, &p, 0), b"abcd");
+        registry.write_at(&KEY, &p, 0, 4, b"efgh").unwrap();
+        assert_eq!(std::fs::read(dir.path().join("out/a.bin.part")).unwrap(), b"abcdefgh");
+        assert!(!dir.path().join("parts/0").exists());
+    }
+
+    #[test]
+    fn a_file_selected_later_takes_over_what_was_kept_for_it() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let (registry, p) = registered(dir.path(), &[1]);
+        registry.write_at(&KEY, &p, 0, 0, b"abcd").unwrap();
+        assert!(dir.path().join("parts/0").exists());
+        assert!(!dir.path().join("out/a.bin.part").exists());
+        registry.select(&KEY, &BTreeSet::from([0, 1])).unwrap();
+        assert_eq!(&read(&registry, &p, 0), b"abcd");
+        assert!(!dir.path().join("parts/0").exists());
+    }
+
+    #[test]
+    fn a_missing_file_is_not_made_by_reading_it() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let (registry, p) = registered(dir.path(), &[0, 1]);
+        let read = registry.read_at(&KEY, &p, 0, 0, &mut [0; 4]);
+        assert_eq!(read.unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(!dir.path().join("out/a.bin.part").exists());
     }
 }

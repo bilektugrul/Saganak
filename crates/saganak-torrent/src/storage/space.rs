@@ -9,7 +9,7 @@ use super::StorageNote;
 pub const RETRY_EVERY: Duration = Duration::from_secs(1);
 pub const GIVE_UP_AFTER: Duration = Duration::from_secs(600);
 
-fn space_problem(error: &io::Error) -> Option<StorageNote> {
+pub(crate) fn space_problem(error: &io::Error) -> Option<StorageNote> {
     match (error.kind(), error.raw_os_error()) {
         (io::ErrorKind::StorageFull, _) => Some(StorageNote::NoSpace),
         (_, Some(code)) if cfg!(windows) && (code == 112 || code == 39) => Some(StorageNote::NoSpace),

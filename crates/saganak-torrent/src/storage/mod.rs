@@ -30,6 +30,11 @@ pub use parts::Parts;
 pub use registry::StorageRegistry;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
 pub use space::with_space;
+#[cfg(feature = "libtorrent")]
+pub(crate) use {
+    access::name_in_use,
+    space::{GIVE_UP_AFTER, RETRY_EVERY, space_problem},
+};
 
 /// Where one torrent's files are, as the app registered it.
 pub struct TorrentPlacement {

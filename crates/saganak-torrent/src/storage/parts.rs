@@ -32,6 +32,11 @@ impl Parts {
         self.last.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(feature = "libtorrent")]
+    pub(super) fn has(&self, file: u32) -> bool {
+        self.last().as_ref().is_some_and(|(open, _)| *open == file) || self.path(file).exists()
+    }
+
     pub(super) fn close(&self) {
         *self.last() = None;
     }
