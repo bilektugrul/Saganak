@@ -21,6 +21,7 @@ pub fn release(file: &File) -> io::Result<()> {
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
+#[allow(clippy::unnecessary_wraps)]
 pub fn release(file: &File) -> io::Result<()> {
     let _ = (file, WORTH);
     Ok(())
