@@ -8,11 +8,8 @@ use crate::TorrentError;
 use crate::command::Command;
 use crate::config::EngineConfig;
 use crate::lease::{Lease, LeaseKind, Leases};
-#[cfg(feature = "libtorrent")]
 use crate::lt::Actor;
 use crate::pauses::PendingPauses;
-#[cfg(feature = "librqbit")]
-use crate::rqbit::Actor;
 use crate::snapshot::Snapshots;
 use crate::status::{EngineEvent, EngineStatus, HashKey};
 use crate::storage::StorageRegistry;
@@ -168,7 +165,6 @@ mod tests {
         let addr = status.listen.expect("listening");
         assert!(TcpListener::bind(addr).is_err(), "the port is taken by the engine");
         assert_eq!(events.recv().await.unwrap(), EngineEvent::Started);
-        assert!(dir.path().join("torrent/session/session.json").exists());
         drop(lease);
         wait_for(&engine, |s| !s.running).await;
         assert_eq!(events.recv().await.unwrap(), EngineEvent::Stopped);
@@ -206,27 +202,32 @@ mod tests {
             peer_limit: 3,
             ..config.clone()
         };
-        let quiet = EngineConfig {
-            max_checking: 3,
+        let threads = EngineConfig {
+            blocking_permits: config.blocking_permits + 1,
             ..fewer.clone()
         };
-        for (next, expected) in [
-            (&fewer, Reconfigured::Followed),
-            (&quiet, Reconfigured::WhenIdle),
-            (&fewer, Reconfigured::Unchanged),
-            (&quiet, Reconfigured::WhenIdle),
+        for (next, expected, pending) in [
+            (&fewer, Reconfigured::Followed, false),
+            (&threads, Reconfigured::Followed, true),
+            (&threads, Reconfigured::Unchanged, true),
+            (&fewer, Reconfigured::Followed, false),
         ] {
             let answer = engine
                 .call(|r| Command::Reconfigure(Box::new(next.clone()), r))
                 .await
                 .unwrap();
             assert_eq!(answer, expected);
-            let pending = engine.status().borrow().pending_reconfigure;
-            assert_eq!(pending, expected == Reconfigured::WhenIdle);
+            assert_eq!(engine.status().borrow().pending_reconfigure, pending);
         }
         assert!(engine.pauses.is_empty());
-        let loud = EngineConfig { lsd: true, ..config };
-        let answer = engine.call(|r| Command::Reconfigure(Box::new(loud), r)).await.unwrap();
+        let nameless = EngineConfig {
+            peer_id_prefix: String::new(),
+            ..config
+        };
+        let answer = engine
+            .call(|r| Command::Reconfigure(Box::new(nameless), r))
+            .await
+            .unwrap();
         assert_eq!(answer, Reconfigured::Restarted);
         wait_for(&engine, |s| s.running && !s.pending_reconfigure).await;
         engine.call(Command::Stop).await.unwrap();

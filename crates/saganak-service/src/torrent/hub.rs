@@ -85,7 +85,7 @@ pub(crate) struct TorrentHub {
     pub dirty: Dirty,
     pub blobs: Mutex<HashMap<String, Arc<Vec<u8>>>>,
     pub lookups: Mutex<HashMap<u64, (Option<HashKey>, tokio::task::AbortHandle)>>,
-    pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
+    pub announcer: tokio::sync::OnceCell<Arc<saganak_torrent::announce::Announcer>>,
     /// Torrents running only to be checked again; an unfinished one is paused afterwards, a finished one
     /// repaired.
     pub check_only: Mutex<std::collections::HashSet<DownloadId>>,
@@ -97,6 +97,8 @@ pub(crate) struct TorrentHub {
     /// Files to open once they are finished; only for this run.
     pub open_when_done: Mutex<std::collections::BTreeSet<(DownloadId, u32)>>,
     pub proxy_noted: std::sync::atomic::AtomicBool,
+    /// The app didn't end properly last time.
+    pub doubted: std::sync::atomic::AtomicBool,
     /// What the engine was last told to run with.
     pub config: tokio::sync::Mutex<Option<EngineConfig>>,
     pub seeding: Mutex<BTreeMap<DownloadId, super::seeding::Seeder>>,
@@ -132,7 +134,7 @@ impl TorrentHub {
             dirty: Dirty::default(),
             blobs: Mutex::default(),
             lookups: Mutex::default(),
-            relay: tokio::sync::OnceCell::new(),
+            announcer: tokio::sync::OnceCell::new(),
             check_only: Mutex::default(),
             splitter: OnceLock::new(),
             tracker_splitter: OnceLock::new(),
@@ -140,6 +142,7 @@ impl TorrentHub {
             finished: Mutex::default(),
             open_when_done: Mutex::default(),
             proxy_noted: std::sync::atomic::AtomicBool::new(false),
+            doubted: std::sync::atomic::AtomicBool::new(false),
             config: tokio::sync::Mutex::default(),
             seeding: Mutex::default(),
             seed_timer: std::sync::atomic::AtomicBool::new(false),
@@ -512,7 +515,6 @@ mod tests {
             unfinished: 0,
             peers: PeerCounts::default(),
             finished: false,
-            open_done: false,
             checked: 0,
             pieces_done: 0,
             buckets: None,

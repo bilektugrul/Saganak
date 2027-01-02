@@ -24,15 +24,8 @@ impl From<saganak_domain::bencode::Damaged> for TorrentError {
     }
 }
 
-#[cfg(feature = "libtorrent")]
 impl From<saganak_lt::Exception> for TorrentError {
     fn from(e: saganak_lt::Exception) -> Self {
         Self::Engine(e.to_string())
-    }
-}
-
-impl From<anyhow::Error> for TorrentError {
-    fn from(e: anyhow::Error) -> Self {
-        Self::Engine(format!("{e:#}"))
     }
 }

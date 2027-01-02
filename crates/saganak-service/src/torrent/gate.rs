@@ -235,21 +235,25 @@ impl Inner {
         trackers_only || peers_use_proxy(&settings, proxy) == Ok(true)
     }
 
-    /// The address the engine sends everything through while torrents are proxied or held to a device. Without the
-    /// splitter it is one that leads nowhere, so nothing goes out directly.
+    /// The proxy the engine reaches peers through. Held to a device it goes through the splitter, and without that
+    /// through an address that leads nowhere, so nothing goes out directly.
     pub(super) fn torrent_proxy_address(&self) -> Option<String> {
-        let way = Way {
-            proxy: self.torrents_proxied().then(|| self.torrent_upstream()),
-            device: self.torrent_device().map(|d| d.name),
-        };
-        if way == Way::default() {
+        if !self.torrents_proxied() {
             return None;
         }
+        let Some(device) = self.torrent_device() else {
+            let mut parts = ProxyParts::parse(&self.settings().proxy_url);
+            parts.port = self.torrent_upstream().port.to_string();
+            return Some(parts.connect_address(true));
+        };
         let splitter = self.torrent.splitter.get().or_else(|| {
             let _ = self.torrent.splitter.set(Splitter::start().ok()?);
             self.torrent.splitter.get()
         });
-        self.link_relay();
+        let way = Way {
+            proxy: Some(self.torrent_upstream()),
+            device: Some(device.name),
+        };
         Some(splitter.map_or_else(|| NOWHERE.to_owned(), |s| s.through(&way)))
     }
 
@@ -284,13 +288,6 @@ impl Inner {
             port: parts.port.parse().unwrap_or(port),
             login: (!parts.user.is_empty()).then_some((parts.user, parts.password)),
             host: parts.host.trim_matches(['[', ']']).to_owned(),
-        }
-    }
-
-    /// Tells the splitter where the relay is, whichever of the two came last.
-    pub(super) fn link_relay(&self) {
-        if let (Some(splitter), Some(relay)) = (self.torrent.splitter.get(), self.torrent.relay.get()) {
-            splitter.reach_directly(relay.addr());
         }
     }
 

@@ -41,7 +41,7 @@ async fn peers_and_trackers_go_through_a_socks5_proxy() {
     assert!(seen.contains(&peer) && seen.contains(&tracker), "{seen:?}");
     assert!(
         seen.iter().all(|t| *t == peer || *t == tracker),
-        "the relay is never asked through the proxy: {seen:?}"
+        "nobody else is asked: {seen:?}"
     );
     assert!(app.log_text().await.contains("UdpBehindProxy"));
     app.service.shutdown().await;

@@ -206,9 +206,6 @@ impl Actor {
         self.rest_all().await;
         self.close().await;
         self.mail.registry.clear();
-        if let Some(config) = self.pending.take() {
-            self.config = config;
-        }
         self.idle_since = None;
         self.mail.status.send_modify(|s| {
             s.running = false;

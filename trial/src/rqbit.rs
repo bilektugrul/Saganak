@@ -1,4 +1,4 @@
-//! Today's engine, with the settings the app gives it.
+//! The app's engine, with the settings the app gives it.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -38,7 +38,6 @@ fn spec(path: &str, peers: &[String], plan: &Plan, number: usize) -> AddSpec {
             preallocate: false,
         },
         wanted,
-        open: None,
         priorities: Vec::new(),
         order: saganak_domain::torrent::PieceOrder::Default,
         paused: false,

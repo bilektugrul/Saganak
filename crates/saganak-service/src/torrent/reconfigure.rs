@@ -10,10 +10,11 @@ use saganak_domain::settings::Settings;
 use saganak_domain::torrent::TorrentProxy;
 use saganak_domain::torrent::trackers::announce_address;
 use saganak_net::{ClientConfig, HttpClient, ProxyChoice};
-use saganak_torrent::command::Command;
-use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
+use saganak_torrent::announce::{Announcer, Reach, Way};
+use saganak_torrent::command::{Command, Reconfigured};
+use saganak_torrent::config::{EngineConfig, NetFacts, config_from};
 use saganak_torrent::meta::ReadLimits;
-use saganak_torrent::relay::{Reach, Relay};
+use saganak_torrent::{Plan, plan};
 
 use super::machine;
 use crate::run::StopReason;
@@ -31,7 +32,6 @@ impl Inner {
         let listens = !proxied && settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
         let facts = NetFacts {
             port: listens.then(|| self.torrent_port()).flatten(),
-            dht_port: machine::port(&self.db, machine::DHT_PORT),
             bind_device: self.torrent_device(),
             proxy,
             proxied,
@@ -41,7 +41,7 @@ impl Inner {
             android,
             test,
             firewall_answered,
-            doubted: false,
+            doubted: self.torrent.doubted.load(Ordering::Relaxed),
         };
         config_from(&settings, &facts, &self.platform.data_dir())
     }
@@ -55,7 +55,7 @@ impl Inner {
 
     /// How trackers are asked: with the app's connection settings, but from the same address as peers when torrents
     /// may go around the chosen adapter, and without the proxy when torrents are never to use it.
-    pub(crate) fn relay_config(&self) -> ClientConfig {
+    pub(crate) fn tracker_config(&self) -> ClientConfig {
         let settings = self.settings();
         let mut base = client_config(&settings, self.platform.as_ref());
         base.device = self.torrent_device().map(|d| d.name);
@@ -74,10 +74,19 @@ impl Inner {
         if settings.torrent_anonymous {
             base.default_user_agent.clear();
         }
-        Relay::client_config(&base, &self.relay_reach())
+        Announcer::client_config(&base, &self.tracker_reach())
     }
 
-    pub(super) fn relay_reach(&self) -> Reach {
+    pub(crate) fn tracker_way(&self) -> Way {
+        Way {
+            reach: self.tracker_reach(),
+            device: self.torrent_device().map(|d| d.name),
+            udp: !self.udp_trackers_left_out(),
+            ipv4_only: self.settings().torrent_ipv4_only,
+        }
+    }
+
+    pub(super) fn tracker_reach(&self) -> Reach {
         let settings = self.settings();
         Reach {
             lan: settings.torrent_lan_peers,
@@ -105,13 +114,13 @@ impl Inner {
             .store(settings.torrent_release_cache, Ordering::Relaxed);
     }
 
-    /// What the relay does without a new client.
-    pub(super) fn tune_relay(&self) {
+    /// What the announcer does without a new client.
+    pub(super) fn tune_announcer(&self) {
         let settings = self.settings();
-        if let Some(relay) = self.torrent.relay.get() {
+        if let Some(announcer) = self.torrent.announcer.get() {
             let ip = announce_address(&settings.torrent_announce_ip).filter(|_| !settings.torrent_anonymous);
-            relay.set_announce_ip(ip);
-            relay.set_most_at_once(usize::from(settings.torrent_max_http_announces));
+            announcer.set_announce_ip(ip);
+            announcer.set_most_at_once(usize::from(settings.torrent_max_http_announces));
         }
     }
 
@@ -127,11 +136,12 @@ impl Inner {
             self.recheck_torrent_gate();
         }
         self.lists_changed(before, after);
-        self.tune_relay();
+        self.tune_announcer();
         self.tune_storage();
         self.reconfigure_torrents(
             connection
                 || before.torrent_lan_peers != after.torrent_lan_peers
+                || before.torrent_ipv4_only != after.torrent_ipv4_only
                 || before.torrent_allow_direct != after.torrent_allow_direct
                 || before.torrent_proxy != after.torrent_proxy
                 || before.torrent_bind_adapter != after.torrent_bind_adapter
@@ -144,10 +154,10 @@ impl Inner {
     /// `network` says the settings trackers are asked with have changed.
     pub(crate) fn reconfigure_torrents(self: &Arc<Self>, network: bool) {
         if network
-            && let Some(relay) = self.torrent.relay.get()
-            && let Ok(client) = HttpClient::new(&self.relay_config())
+            && let Some(announcer) = self.torrent.announcer.get()
+            && let Ok(client) = HttpClient::new(&self.tracker_config())
         {
-            relay.set_client(client, self.relay_reach());
+            announcer.set_client(client, self.tracker_way());
         }
         if self.torrent.engine().is_none() {
             return;
@@ -159,21 +169,23 @@ impl Inner {
     async fn apply_torrent_config(self: &Arc<Self>) {
         let mut current = self.torrent.config.lock().await;
         let config = self.torrent_config();
-        let (Some(engine), Some(change)) = (self.torrent.engine(), current.as_ref().map(|c| classify(c, &config)))
-        else {
+        let (Some(engine), Some(change)) = (self.torrent.engine(), current.as_ref().map(|c| plan(c, &config))) else {
             return;
         };
-        if change == ConfigChange::Unchanged {
+        if change == Plan::Same {
             return;
         }
-        let stopped = if change == ConfigChange::RestartNow {
-            self.stop_running_torrents().await
-        } else {
-            Vec::new()
-        };
-        let _ = engine
+        let mut stopped = Vec::new();
+        if change == Plan::Reopen {
+            stopped = self.stop_running_torrents().await;
+        }
+        let done = engine
             .call(|reply| Command::Reconfigure(Box::new(config.clone()), reply))
             .await;
+        // It couldn't listen the new way, so its torrents are gone.
+        if matches!(done, Ok(Reconfigured::Restarted)) && change != Plan::Reopen {
+            stopped = self.stop_running_torrents().await;
+        }
         *current = Some(config);
         if stopped.is_empty() {
             return;

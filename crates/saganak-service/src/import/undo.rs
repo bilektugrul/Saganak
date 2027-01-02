@@ -129,7 +129,9 @@ impl Inner {
             for hash in gone.iter().filter_map(|d| d.torrent.as_ref()?.hash) {
                 let still = |d: &Download| d.torrent.as_ref().and_then(|t| t.hash) == Some(hash);
                 if !self.repo.any(still) {
-                    let _ = std::fs::remove_file(self.session_map(&hash.key()));
+                    if let Some(key) = hash.v1 {
+                        saganak_torrent::forget_map(&self.platform.data_dir(), &key);
+                    }
                 }
             }
         }

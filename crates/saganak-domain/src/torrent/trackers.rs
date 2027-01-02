@@ -2,8 +2,7 @@
 
 use std::collections::HashSet;
 
-/// librqbit announces to every tracker at once, so a public torrent's list is cut here; each announce shows the
-/// user's address to that tracker.
+/// Every tracker is asked, and each request shows the user's address to it, so a public torrent's list is cut here.
 pub const MAX_TRACKERS: usize = 50;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

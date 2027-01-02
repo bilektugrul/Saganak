@@ -41,9 +41,9 @@ impl Drop for LookupRoutes {
         let shared = lock(&hub.lookups).values().any(|(key, _)| *key == Some(self.key));
         if !shared
             && hub.id_of(&self.key).is_none()
-            && let Some(relay) = hub.relay.get()
+            && let Some(announcer) = hub.announcer.get()
         {
-            relay.forget(self.key);
+            announcer.forget_lookup(self.key);
         }
     }
 }
@@ -149,7 +149,7 @@ impl Inner {
                 key,
             });
             let trackers = magnet.trackers.clone();
-            let magnet = inner.relayed_magnet(magnet).await;
+            let magnet = inner.ask_for_magnet(magnet).await;
             let found = engine
                 .call(|reply| Command::Lookup {
                     request,
@@ -263,8 +263,8 @@ mod tests {
     async fn routed(service: &DownloadService, key: [u8; 20], count: usize) {
         let there = async {
             loop {
-                let relay = service.inner.torrent.relay.get();
-                if relay.is_some_and(|r| r.trackers_of(key).len() == count) {
+                let announcer = service.inner.torrent.announcer.get();
+                if announcer.is_some_and(|a| a.trackers_of(key).len() == count) {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(20)).await;

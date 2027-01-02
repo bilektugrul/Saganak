@@ -9,21 +9,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[features]
-default = ["librqbit"]
-librqbit = ["dep:librqbit", "dep:librqbit-core", "dep:librqbit-sha1-wrapper", "dep:librqbit-http"]
-libtorrent = ["dep:saganak-lt"]
-
 [dependencies]
 tokio.workspace = true
 thiserror.workspace = true
-serde.workspace = true
-bytes.workspace = true
-anyhow.workspace = true
-librqbit = { workspace = true, optional = true }
-librqbit-core = { workspace = true, optional = true }
-librqbit-sha1-wrapper = { workspace = true, optional = true }
-saganak-lt = { workspace = true, optional = true }
+saganak-lt.workspace = true
 saganak-domain.workspace = true
 saganak-net.workspace = true
 saganak-engine.workspace = true
@@ -35,7 +24,6 @@ bitvec.workspace = true
 getrandom.workspace = true
 futures-util.workspace = true
 tokio-socks.workspace = true
-librqbit-http = { workspace = true, optional = true }
 flate2.workspace = true
 base64.workspace = true
 
@@ -46,10 +34,8 @@ rustix = { version = "1", features = ["fs"] }
 rustix = { version = "1", features = ["process"] }
 
 [target.'cfg(windows)'.dependencies]
-aws-lc-sys.workspace = true
 windows-sys.workspace = true
 
 [dev-dependencies]
 saganak-testkit.workspace = true
 saganak-tempdir.workspace = true
-serde_json.workspace = true

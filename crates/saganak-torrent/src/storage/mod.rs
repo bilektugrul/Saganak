@@ -3,15 +3,11 @@
 
 mod access;
 mod backend;
-#[cfg(feature = "librqbit")]
-mod factory;
 mod finish;
 mod handles;
 mod motw;
 mod notes;
 mod parts;
-#[cfg(feature = "librqbit")]
-mod pending;
 mod registry;
 mod space;
 
@@ -19,8 +15,6 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 pub use backend::{FileBackend, OpenMode, PathBackend};
-#[cfg(feature = "librqbit")]
-pub use factory::{SaganakStorage, SaganakStorageFactory};
 pub use finish::{FinishError, current_name, part_name};
 pub use handles::HandleBudget;
 mod cache;
@@ -29,8 +23,6 @@ pub use notes::{Notes, StorageNote};
 pub use parts::Parts;
 pub use registry::StorageRegistry;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
-pub use space::with_space;
-#[cfg(feature = "libtorrent")]
 pub(crate) use {
     access::name_in_use,
     space::{GIVE_UP_AFTER, RETRY_EVERY, space_problem},

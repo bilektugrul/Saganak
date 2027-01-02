@@ -75,7 +75,6 @@ pub(super) fn of(known: &mut Known, before: Option<&TorrentSnapshot>) -> Torrent
             seen: small(now.known),
         },
         finished: known.checked && now.finished && known.reconciled == Some(now.pieces),
-        open_done: false,
         checked: if state == EngineTorrentState::Initializing && now.state == CHECKING_FILES {
             u64::try_from(u128::from(known.shape.total) * u128::from(small(now.progress_ppm)) / 1_000_000).unwrap_or(0)
         } else {

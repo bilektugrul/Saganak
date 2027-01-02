@@ -11,10 +11,11 @@ use saganak_domain::torrent::trackers::{BadLine, TrackerScheme, parse_text, sche
 use saganak_domain::torrent::{
     FileDone, FilePriority, SeedStop, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
+use saganak_torrent::announce::{DropReason, Heard, refusal};
 use saganak_torrent::change::Change;
 use saganak_torrent::command::Command;
 use saganak_torrent::details::{PeerRow, PieceMap};
-use saganak_torrent::relay::{DropReason, Heard, TrackerPlan, plan};
+use saganak_torrent::level;
 use saganak_torrent::snapshot::Detail;
 use saganak_torrent::status::HashKey;
 
@@ -263,12 +264,17 @@ impl Inner {
             }
         }
         let wanted = wanted_files(&parts.meta, &files.priorities);
+        let finished = matches!(parts.d.status, Status::Completed | Status::Seeding);
         if let Some(bound) = self.torrent.files_of(id) {
             lock(&bound).priorities.clone_from(&files.priorities);
         }
         let _ = self.db.torrents().put_files(id, &files);
         if wanted == before {
-            return Ok(());
+            return if finished || wanted.is_empty() {
+                Ok(())
+            } else {
+                self.tell_files(id, parts.key, wanted, &files.priorities).await
+            };
         }
         let size = |i: &u32| parts.meta.files.get(*i as usize).map_or(0, |f| f.size);
         let total: u64 = wanted.iter().map(size).sum();
@@ -277,7 +283,6 @@ impl Inner {
             self.rest_without_files(id).await;
             return Ok(());
         }
-        let finished = matches!(parts.d.status, Status::Completed | Status::Seeding);
         if finished && !wanted.is_subset(&before) {
             self.pause_seeding(id, SeedStop::Waiting);
             self.repo.update(id, |d| {
@@ -293,7 +298,7 @@ impl Inner {
         if finished {
             self.repo.update(id, |d| d.downloaded_bytes = total);
         }
-        let told = self.tell_files(id, parts.key, wanted).await;
+        let told = self.tell_files(id, parts.key, wanted, &files.priorities).await;
         if told.is_err() {
             self.take_selection_back(&parts.d, chosen_before);
         } else if parts.spec.wait == Some(WaitReason::NoFilesSelected) {
@@ -322,7 +327,14 @@ impl Inner {
         });
     }
 
-    async fn tell_files(&self, id: DownloadId, key: HashKey, wanted: BTreeSet<u32>) -> Result<(), TorrentCallError> {
+    async fn tell_files(
+        &self,
+        id: DownloadId,
+        key: HashKey,
+        wanted: BTreeSet<u32>,
+        priorities: &[FilePriority],
+    ) -> Result<(), TorrentCallError> {
+        let priorities = priorities.iter().map(|p| level(*p)).collect();
         let Some(engine) = self.torrent.engine().filter(|_| self.torrent.id_of(&key) == Some(id)) else {
             return Ok(());
         };
@@ -330,7 +342,7 @@ impl Inner {
             .call(|reply| Command::SetFiles {
                 key,
                 wanted,
-                priorities: Vec::new(),
+                priorities,
                 reply,
             })
             .await
@@ -358,19 +370,13 @@ impl Inner {
     }
 
     fn tracker_rows(&self, parts: &Parts) -> Vec<TrackerRow> {
-        let reach = self.relay_reach();
-        let proxied = self.udp_trackers_left_out();
-        let heard = self.torrent.relay.get().map_or_default(|relay| relay.heard(parts.key));
-        // Names are looked up when the torrent starts; here they count as reachable.
-        let anywhere = |_: &str| vec![IpAddr::from([1, 1, 1, 1])];
+        let (reach, udp) = (self.tracker_reach(), !self.udp_trackers_left_out());
+        let heard = self.torrent.announcer.get().map_or_default(|a| a.heard(parts.key));
         let mut rows = Vec::new();
         for (tier, urls) in (0u32..).zip(tiers_of(&parts.meta, &parts.spec)) {
             for url in urls {
-                let dropped = match plan(&url, &reach, proxied, &anywhere) {
-                    TrackerPlan::Drop(reason) => Some(reason),
-                    TrackerPlan::Relay(_) | TrackerPlan::UdpLiterals(_) => None,
-                };
-                rows.push(row_of(tier, &url, dropped, heard.get(url.trim())));
+                let dropped = refusal(&url, &reach, udp);
+                rows.push(row_of(tier, &url, dropped, heard.get(&url)));
             }
         }
         rows
@@ -400,7 +406,7 @@ impl Inner {
         if let Some(engine) = self.torrent.engine() {
             let _ = engine.call(|reply| Command::Remove(key, reply)).await;
         }
-        let _ = std::fs::remove_file(self.session_map(&saganak_torrent::bitv::hex(&key)));
+        saganak_torrent::forget_map(&self.platform.data_dir(), &key);
         lock(&self.torrent.check_only).insert(id);
         self.repo.update(id, |d| {
             d.status = Status::Queued;
@@ -510,11 +516,7 @@ impl DownloadService {
             }
         });
         if inner.torrent.id_of(&parts.key) == Some(id) {
-            let bytes = inner
-                .relayed_bytes(&parts.d, parts.key, &parts.bytes, &parts.meta, &parts.spec)
-                .await;
-            let change = Change::SetTorrent(Arc::new(bytes));
-            inner.change_torrent(id, parts.key, vec![change]).await;
+            inner.tell_trackers(&parts.d, parts.key, &parts.meta, &parts.spec).await;
         }
         Ok(())
     }
@@ -582,7 +584,7 @@ impl DownloadService {
             && inner.torrent.engine().is_some()
             && inner.settings().torrent_incoming
             && !inner.platform.loopback_torrents()
-            && inner.torrent_proxy_address().is_none()
+            && !inner.torrents_proxied()
             && !machine::flag(&inner.db, machine::FIREWALL_ASKED)
     }
 
@@ -603,7 +605,7 @@ impl DownloadService {
         machine::banned(&self.inner.db)
     }
 
-    /// Never connects to these addresses again; the engine starts anew to close what is open.
+    /// Never connects to these addresses again, and closes what is open to them.
     pub fn ban_peers(&self, ips: &[IpAddr]) {
         let mut all = self.banned_peers();
         all.extend_from_slice(ips);
@@ -641,8 +643,8 @@ impl DownloadService {
     /// Asks the trackers for peers now, at most once a minute per torrent.
     pub async fn reannounce(&self, ids: &[DownloadId]) {
         for &id in ids {
-            if let (Some(key), Some(engine)) = (self.inner.torrent_key(id), self.inner.torrent.engine()) {
-                let _ = engine.call(|reply| Command::Reannounce(key, reply)).await;
+            if let Some(key) = self.inner.torrent_key(id) {
+                self.inner.ask_trackers_again(key).await;
             }
         }
     }
@@ -654,9 +656,9 @@ impl DownloadService {
         let weak = Weak::clone(&inner);
         let task = tokio::spawn(async move {
             if tab == DetailTab::Trackers {
-                let relay = weak.upgrade().and_then(|i| i.torrent.relay.get().cloned());
-                if let Some(relay) = relay {
-                    relay.refresh_counts(key).await;
+                let announcer = weak.upgrade().and_then(|i| i.torrent.announcer.get().cloned());
+                if let Some(announcer) = announcer {
+                    announcer.refresh_counts(key).await;
                 }
                 return;
             }

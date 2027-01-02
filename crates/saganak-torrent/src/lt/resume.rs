@@ -81,6 +81,11 @@ impl Memory {
     }
 }
 
+/// Forgets which pieces of a torrent are here, for one that isn't in the engine.
+pub fn forget_map(data_dir: &Path, key: &HashKey) {
+    let _ = Memory::new(data_dir).forget(key);
+}
+
 fn gone(path: &Path) -> io::Result<()> {
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),

@@ -2,8 +2,8 @@
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_engine::now_ms;
+use saganak_torrent::announce::Heard;
 use saganak_torrent::details::PieceMap;
-use saganak_torrent::relay::Heard;
 use saganak_torrent::snapshot::{EngineTorrentState, PeerCounts};
 use saganak_torrent::status::HashKey;
 
@@ -67,7 +67,7 @@ impl DownloadService {
         let key = inner.torrent_key(id);
         let peers = key.and_then(|key| inner.connected_peers(key, d.status));
         let heard: Vec<Heard> = key
-            .and_then(|key| Some(inner.torrent.relay.get()?.heard(key)))
+            .and_then(|key| Some(inner.torrent.announcer.get()?.heard(key)))
             .map_or_default(|heard| heard.into_values().collect());
         let (swarm_seeds, swarm_leechers) = swarm(&heard);
         Some(TorrentGeneral {

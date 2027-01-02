@@ -17,17 +17,15 @@ pub struct EngineConfig {
     pub data_dir: PathBuf,
     /// `None` takes no incoming connections.
     pub listen: Option<SocketAddr>,
-    pub dht_port: Option<u16>,
     pub protocol: PeerProtocol,
     pub encryption: Encryption,
     pub upnp: bool,
     pub dht: bool,
     pub lsd: bool,
     pub ipv4_only: bool,
-    /// The local SOCKS5 proxy peers are reached through.
+    /// The proxy peers are reached through.
     pub proxy: Option<String>,
     pub bind_device: Option<BoundDevice>,
-    pub blocklist: PathBuf,
     /// Peers in the local network are never connected to.
     pub block_local: bool,
     pub banned: Vec<IpAddr>,
@@ -44,8 +42,6 @@ pub struct EngineConfig {
     pub workers: usize,
     /// How long the engine stays up with nothing to do.
     pub idle: Duration,
-    /// How long the first attempt of a lookup runs.
-    pub first_attempt: Duration,
     pub read_limits: ReadLimits,
     pub android: bool,
     pub test: bool,
@@ -65,11 +61,9 @@ pub struct BoundDevice {
 pub struct NetFacts {
     /// The port kept from an earlier run.
     pub port: Option<u16>,
-    pub dht_port: Option<u16>,
     pub bind_device: Option<BoundDevice>,
     pub proxy: Option<String>,
-    /// `proxy` leads to a proxy of the user's, so nothing that can't use one runs beside it; otherwise it only
-    /// holds connections to `bind_device`.
+    /// Torrents are to use the user's proxy, so nothing that can't use one runs beside it.
     pub proxied: bool,
     pub banned: Vec<IpAddr>,
     pub filter: Option<Arc<Ranges>>,
@@ -81,13 +75,6 @@ pub struct NetFacts {
     pub firewall_answered: bool,
     /// The app didn't end properly last time.
     pub doubted: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ConfigChange {
-    Unchanged,
-    RestartNow,
-    WhenIdle,
 }
 
 /// `"0.6.0"` → `"-SG0600-"`.
@@ -132,12 +119,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
     EngineConfig {
         data_dir: data_dir.to_path_buf(),
         listen,
-        dht_port: if facts.test { None } else { facts.dht_port },
-        protocol: if facts.bind_device.is_some() || !direct {
-            PeerProtocol::Tcp
-        } else {
-            s.torrent_protocol
-        },
+        protocol: if direct { s.torrent_protocol } else { PeerProtocol::Tcp },
         encryption: s.torrent_encryption,
         upnp: s.torrent_upnp && open && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
         dht: s.torrent_dht && open,
@@ -145,7 +127,6 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         ipv4_only: s.torrent_ipv4_only || facts.test,
         proxy: facts.proxy.clone(),
         bind_device: facts.bind_device.clone(),
-        blocklist: data_dir.join("torrent").join("blocklist.p2p"),
         block_local: !s.torrent_lan_peers && !facts.test,
         banned: facts.banned.clone(),
         filter: facts.filter.clone(),
@@ -173,11 +154,6 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             Duration::MAX
         },
-        first_attempt: if facts.test {
-            Duration::from_secs(2)
-        } else {
-            crate::lookup::FIRST_ATTEMPT
-        },
         read_limits: ReadLimits::from_settings(s),
         android: facts.android,
         test: facts.test,
@@ -185,41 +161,14 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
     }
 }
 
-/// Anything that changes what other peers or the network learn about the user needs a restart now; the rest waits
-/// until the engine is idle.
-pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
-    if old == new {
-        return ConfigChange::Unchanged;
-    }
-    let privacy = old.proxy != new.proxy
-        || old.bind_device != new.bind_device
-        || old.dht != new.dht
-        || old.lsd != new.lsd
-        || old.upnp != new.upnp
-        || old.listen != new.listen
-        || old.protocol != new.protocol
-        || old.ipv4_only != new.ipv4_only
-        || old.blocklist != new.blocklist
-        || old.block_local != new.block_local
-        || old.banned != new.banned
-        || old.filter != new.filter
-        || old.client != new.client
-        || old.peer_id_prefix != new.peer_id_prefix;
-    if privacy {
-        ConfigChange::RestartNow
-    } else {
-        ConfigChange::WhenIdle
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Plan, plan};
 
     fn facts() -> NetFacts {
         NetFacts {
             port: Some(30_000),
-            dht_port: Some(30_001),
             firewall_answered: true,
             ..NetFacts::default()
         }
@@ -255,7 +204,6 @@ mod tests {
             ..facts()
         };
         assert!(!config_from(&asks, &public, dir).upnp);
-        assert_eq!(c.blocklist, dir.join("torrent").join("blocklist.p2p"));
         assert_eq!(c.idle, Duration::from_secs(60));
 
         let own = Settings {
@@ -315,94 +263,34 @@ mod tests {
         assert!(!c.dht && !c.lsd && !c.upnp && c.listen.is_some());
         assert_eq!((c.client.as_str(), c.peer_id_prefix.as_str()), ("", ""));
         let named = config_from(&Settings::default(), &facts(), Path::new("/d"));
-        assert_eq!(classify(&named, &c), ConfigChange::RestartNow);
+        assert_eq!(plan(&named, &c), Plan::Reopen);
     }
 
     #[test]
-    fn a_bound_engine_speaks_tcp_only() {
+    fn only_a_proxy_turns_utp_off() {
+        let s = Settings::default();
         let bound = NetFacts {
             bind_device: Some(tunnel()),
-            proxy: Some("socks5h://127.0.0.1:9".into()),
             ..facts()
         };
-        let s = Settings {
-            torrent_protocol: PeerProtocol::TcpAndUtp,
-            ..Settings::default()
-        };
-        assert_eq!(
-            config_from(&s, &facts(), Path::new("/d")).protocol,
-            PeerProtocol::TcpAndUtp
-        );
         let c = config_from(&s, &bound, Path::new("/d"));
-        assert_eq!((c.bind_device.clone(), c.protocol), (Some(tunnel()), PeerProtocol::Tcp));
+        assert_eq!(
+            (c.bind_device.clone(), c.protocol),
+            (Some(tunnel()), PeerProtocol::TcpAndUtp)
+        );
         assert!(c.listen.is_some() && c.dht && !c.upnp);
-        let proxied = NetFacts { proxied: true, ..bound };
+        let proxied = NetFacts {
+            proxy: Some("socks5h://127.0.0.1:9".into()),
+            proxied: true,
+            ..bound
+        };
         let c = config_from(&s, &proxied, Path::new("/d"));
+        assert_eq!(c.protocol, PeerProtocol::Tcp);
         assert!(c.listen.is_none() && !c.dht);
         let back = EngineConfig {
             bind_device: Some(BoundDevice { index: 8, ..tunnel() }),
             ..c.clone()
         };
-        assert_eq!(classify(&c, &back), ConfigChange::RestartNow);
-    }
-
-    #[test]
-    fn which_changes_restart() {
-        let base = config_from(&Settings::default(), &facts(), Path::new("/d"));
-        assert_eq!(classify(&base, &base.clone()), ConfigChange::Unchanged);
-        let quiet = EngineConfig {
-            peer_limit: 7,
-            max_checking: 3,
-            ..base.clone()
-        };
-        assert_eq!(classify(&base, &quiet), ConfigChange::WhenIdle);
-        for changed in [
-            EngineConfig {
-                dht: false,
-                ..base.clone()
-            },
-            EngineConfig {
-                lsd: true,
-                ..base.clone()
-            },
-            EngineConfig {
-                upnp: true,
-                ..base.clone()
-            },
-            EngineConfig {
-                listen: None,
-                ..base.clone()
-            },
-            EngineConfig {
-                protocol: PeerProtocol::Tcp,
-                ..base.clone()
-            },
-            EngineConfig {
-                block_local: false,
-                ..base.clone()
-            },
-            EngineConfig {
-                banned: vec![Ipv4Addr::new(9, 9, 9, 9).into()],
-                ..base.clone()
-            },
-            EngineConfig {
-                filter: Some(Arc::default()),
-                ..base.clone()
-            },
-            EngineConfig {
-                ipv4_only: true,
-                ..base.clone()
-            },
-            EngineConfig {
-                proxy: Some("socks5://x".into()),
-                ..base.clone()
-            },
-            EngineConfig {
-                bind_device: Some(tunnel()),
-                ..base.clone()
-            },
-        ] {
-            assert_eq!(classify(&base, &changed), ConfigChange::RestartNow, "{changed:?}");
-        }
+        assert_eq!(plan(&c, &back), Plan::Sockets);
     }
 }

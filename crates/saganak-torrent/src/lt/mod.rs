@@ -1,4 +1,4 @@
-//! Torrents on top of libtorrent.
+//! The engine itself, on top of libtorrent.
 
 mod actor;
 mod check;
@@ -14,6 +14,8 @@ mod told;
 
 pub(crate) use actor::Actor;
 pub use convert::level;
+pub use resume::forget_map;
+pub use settings::{Plan, plan};
 
 #[cfg(test)]
 mod tests;

@@ -31,7 +31,6 @@ fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
             preallocate: false,
         },
         wanted,
-        open: None,
         priorities: Vec::new(),
         order: saganak_domain::torrent::PieceOrder::Default,
         paused,

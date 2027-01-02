@@ -32,13 +32,11 @@ impl Parts {
         self.last.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    #[cfg(feature = "libtorrent")]
     pub(super) fn has(&self, file: u32) -> bool {
         self.last().as_ref().is_some_and(|(open, _)| *open == file) || self.path(file).exists()
     }
 
     /// The files something was kept of.
-    #[cfg(feature = "libtorrent")]
     pub(super) fn kept(&self) -> Vec<u32> {
         let entries = std::fs::read_dir(&self.dir).into_iter().flatten().flatten();
         entries.filter_map(|e| e.file_name().to_str()?.parse().ok()).collect()

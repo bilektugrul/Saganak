@@ -1,11 +1,6 @@
-//! The addresses peers may not come from, written in the P2P format the engine reads when a session starts.
+//! The addresses peers may not come from.
 
-use std::io::{self, Write as _};
 use std::net::{IpAddr, Ipv4Addr};
-use std::path::Path;
-
-/// What an empty list is written as: the engine can't read an empty file, and no peer has address 0.0.0.0.
-pub const EMPTY: &str = "blocked:0.0.0.0-0.0.0.0\n";
 
 /// Sorted, merged and inclusive.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -23,7 +18,6 @@ impl Ranges {
         self.v4.len() + self.v6.len()
     }
 
-    #[cfg(feature = "libtorrent")]
     pub(crate) fn each(&self) -> impl Iterator<Item = (IpAddr, IpAddr)> {
         let v4 = self.v4.iter().map(|(s, e)| {
             let of = |bits| IpAddr::V4(Ipv4Addr::from_bits(bits));
@@ -110,33 +104,6 @@ pub fn build(local: bool, banned: &[IpAddr], user: Option<&Ranges>) -> Ranges {
     out
 }
 
-pub fn to_p2p(r: &Ranges) -> String {
-    use std::fmt::Write as _;
-    use std::net::Ipv6Addr;
-    if r.is_empty() {
-        return EMPTY.to_owned();
-    }
-    let mut out = String::with_capacity((r.v4.len() + r.v6.len()) * 40);
-    for (s, e) in &r.v4 {
-        let _ = writeln!(out, "blocked:{}-{}", Ipv4Addr::from_bits(*s), Ipv4Addr::from_bits(*e));
-    }
-    for (s, e) in &r.v6 {
-        let _ = writeln!(out, "blocked:{}-{}", Ipv6Addr::from_bits(*s), Ipv6Addr::from_bits(*e));
-    }
-    out
-}
-
-/// Written beside the target and renamed over it, so the engine never reads half a list.
-pub fn write(path: &Path, r: &Ranges) -> io::Result<()> {
-    let temp = path.with_extension("tmp");
-    {
-        let mut file = std::fs::File::create(&temp)?;
-        file.write_all(to_p2p(r).as_bytes())?;
-        file.sync_all()?;
-    }
-    std::fs::rename(&temp, path)
-}
-
 #[cfg(test)]
 mod tests {
     use std::net::Ipv6Addr;
@@ -180,18 +147,8 @@ mod tests {
         assert!(r.contains("1.0.0.15".parse().unwrap()));
         assert!(!r.contains("1.0.0.21".parse().unwrap()));
         assert!(r.contains("9.9.9.9".parse().unwrap()));
-        let text = to_p2p(&r);
-        assert_eq!(text.lines().next(), Some("blocked:1.0.0.0-1.0.0.20"));
-        assert!(text.contains("blocked:::1-::1"));
-    }
-
-    #[test]
-    fn written_atomically() {
-        let dir = saganak_tempdir::tempdir().unwrap();
-        let path = dir.path().join("blocklist.p2p");
-        write(&path, &build(true, &[], None)).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.lines().count() > 20);
-        assert!(!path.with_extension("tmp").exists());
+        let all: Vec<String> = r.each().map(|(first, last)| format!("{first}-{last}")).collect();
+        assert_eq!(all[0], "1.0.0.0-1.0.0.20");
+        assert!(all.contains(&"::1-::1".to_owned()));
     }
 }

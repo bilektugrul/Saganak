@@ -63,7 +63,6 @@ impl StorageRegistry {
     }
 
     /// Whether the file's own place is where its data belongs, and not the parts folder.
-    #[cfg(feature = "libtorrent")]
     fn at_home(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
         self.is_home(key, p, &selection(p), file)
     }
@@ -73,7 +72,6 @@ impl StorageRegistry {
     }
 
     /// The files with something in the parts folder that belongs in their own place, when `wanted` are wanted.
-    #[cfg(feature = "libtorrent")]
     fn misplaced(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>) -> Vec<u32> {
         let here = self.here.lock().unwrap_or_else(PoisonError::into_inner);
         let at_home = |file: &u32| {
@@ -88,7 +86,6 @@ impl StorageRegistry {
 
     /// Whether the data of a file is in both places, as older versions left it when it was deselected halfway. Which
     /// bytes hold then only a check can tell.
-    #[cfg(feature = "libtorrent")]
     pub(crate) fn torn(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>) -> bool {
         let there = |file| name_in_use(p, file).is_some_and(|name| p.backend.exists(&name));
         self.misplaced(key, p, wanted).into_iter().any(there)
@@ -98,7 +95,6 @@ impl StorageRegistry {
     ///
     /// # Errors
     /// Something couldn't be moved.
-    #[cfg(feature = "libtorrent")]
     pub(crate) fn gather(&self, key: &HashKey, p: &TorrentPlacement, wanted: &BTreeSet<u32>) -> io::Result<()> {
         let misplaced = self.misplaced(key, p, wanted);
         misplaced
@@ -107,7 +103,6 @@ impl StorageRegistry {
     }
 
     /// Whether something else has the name of a file whose data is in the parts folder, if anywhere.
-    #[cfg(feature = "libtorrent")]
     pub(crate) fn elsewhere(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
         let rel = p.paths.get(file as usize).and_then(Option::as_ref);
         rel.is_some_and(|rel| !self.at_home(key, p, file) && p.backend.exists(rel))
@@ -152,7 +147,6 @@ impl StorageRegistry {
     }
 
     /// Whether nothing was ever kept of a file nobody wants.
-    #[cfg(feature = "libtorrent")]
     pub(crate) fn nowhere(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> bool {
         !self.at_home(key, p, file) && !p.parts.has(file)
     }
@@ -314,7 +308,6 @@ mod tests {
         assert_eq!(&all, b"abcdefgh", "what came after it was deselected counts too");
     }
 
-    #[cfg(feature = "libtorrent")]
     #[test]
     fn a_file_an_older_version_tore_apart_is_put_together() {
         for wanted in [[0, 1].as_slice(), &[1]] {
@@ -369,7 +362,6 @@ mod tests {
         assert_eq!(std::fs::read(&place).unwrap(), b"mine");
     }
 
-    #[cfg(feature = "libtorrent")]
     #[test]
     fn a_name_taken_by_something_else_is_noticed() {
         let dir = saganak_tempdir::tempdir().unwrap();

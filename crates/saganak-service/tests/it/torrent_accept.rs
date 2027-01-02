@@ -57,7 +57,7 @@ async fn files_links_and_magnets_all_finish() {
         };
         let id = app.service.add_torrent(item(source, &out)).await.unwrap().id;
         app.wait_for(id, name, |d| d.status == Status::Completed).await;
-        assert!(!app.known_file(id).contains("/t/"), "the relay's address was kept");
+        assert!(app.known_file(id).contains(&swarm.tracker.url()), "the tracker is kept");
         assert_eq!(
             std::fs::read(out.join("content").join(name)).unwrap(),
             swarm.content.bytes_of(0)

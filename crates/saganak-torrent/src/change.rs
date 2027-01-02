@@ -1,4 +1,4 @@
-//! Changes to a running torrent's limits, peers or trackers.
+//! Changes to a running torrent's limits or peers.
 
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
@@ -13,18 +13,12 @@ pub enum Change {
     /// 0 follows the settings.
     PeerLimit(u16),
     AddPeers(Vec<SocketAddr>),
-    /// The `.torrent` rewritten with other trackers or web seeds.
-    SetTorrent(Arc<Vec<u8>>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Applied {
     Unchanged,
-    Readded,
-    /// The files are being checked; it follows by itself afterwards.
-    Deferred,
-    /// The torrent is paused and takes the change along when it resumes.
-    AfterResume,
+    Live,
 }
 
 /// What a torrent is added with, kept so it can be added again.
@@ -54,7 +48,6 @@ impl Terms {
                     }
                 }
             }
-            Change::SetTorrent(bytes) => self.bytes = bytes,
         }
         *self != before
     }
@@ -77,8 +70,6 @@ mod tests {
         assert!(!terms.take(Change::AddPeers(vec![peer(1)])));
         assert!(terms.take(Change::AddPeers(vec![peer(1), peer(2), peer(2)])));
         assert_eq!(terms.peers, [peer(1), peer(2)]);
-        assert!(!terms.take(Change::SetTorrent(Arc::new(vec![1]))));
-        assert!(terms.take(Change::SetTorrent(Arc::new(vec![2]))));
         assert!(!terms.take(Change::PeerLimit(0)));
         let down = NonZeroU32::new(5);
         assert!(terms.take(Change::Limits { down, up: None }));

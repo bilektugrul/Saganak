@@ -78,7 +78,6 @@ pub struct Announcer {
     ways: watch::Sender<u64>,
     /// What trackers are told instead of the address they see.
     announce_ip: Mutex<Option<String>>,
-    mapped_port: Mutex<Option<u16>>,
     /// How many requests are under way at once, and what counts them.
     busy: Mutex<(usize, Arc<Semaphore>)>,
     udp_busy: Arc<Semaphore>,
@@ -180,7 +179,6 @@ impl Announcer {
             reached: RwLock::new(Reached::new(client, way)),
             ways: watch::channel(0).0,
             announce_ip: Mutex::default(),
-            mapped_port: Mutex::default(),
             busy: Mutex::new((MOST_AT_ONCE, Arc::new(Semaphore::new(MOST_AT_ONCE)))),
             udp_busy: Arc::new(Semaphore::new(MOST_UDP_AT_ONCE)),
             wake: Arc::clone(&wake),
@@ -335,12 +333,6 @@ impl Announcer {
         *locked(&self.announce_ip) = ip;
     }
 
-    /// The router's port that leads here when the app itself asked for it.
-    pub fn set_mapped_port(&self, port: Option<u16>) {
-        *locked(&self.mapped_port) = port;
-        self.wake.notify_one();
-    }
-
     pub fn set_most_at_once(&self, most: usize) {
         let mut busy = locked(&self.busy);
         if busy.0 != most.max(1) {
@@ -348,13 +340,10 @@ impl Announcer {
         }
     }
 
-    fn port(&self, status: &EngineStatus) -> u16 {
+    fn port(status: &EngineStatus) -> u16 {
         let listening = status.listen.map(|a| a.port()).filter(|p| *p != 0);
         // Trackers refuse a port of zero; nobody reaches us then anyway.
-        locked(&self.mapped_port)
-            .or(status.external_port)
-            .or(listening)
-            .unwrap_or(1)
+        status.external_port.or(listening).unwrap_or(1)
     }
 
     /// A place among the requests that may be under way at once.
@@ -436,7 +425,7 @@ impl Announcer {
         let status = self.engine.status().borrow().clone();
         let us = Us {
             peer_id: status.peer_id,
-            port: self.port(&status),
+            port: Self::port(&status),
             secret,
         };
         let asking = async {
@@ -444,7 +433,7 @@ impl Announcer {
                 over_udp(&reached, key, ask, us, private).await
             } else {
                 let ip = locked(&self.announce_ip).clone();
-                let url = forward_url(&ask.url, &http::query(ask, &key, us), None, ip.as_deref());
+                let url = forward_url(&ask.url, &http::query(ask, &key, us), ip.as_deref());
                 let fetched = http::fetch(&reached.client, &reached.way.reach, &url);
                 let answer = tokio::time::timeout(HTTP_WAIT, fetched).await.ok().flatten();
                 http::said(answer.as_ref(), now_ms())
@@ -476,7 +465,7 @@ async fn run(
             let now = Arc::clone(&snapshots.borrow_and_update());
             let status = status.borrow_and_update().clone();
             if status.running {
-                let known_by = (status.sockets, announcer.port(&status));
+                let known_by = (status.sockets, Announcer::port(&status));
                 if before.replace(known_by).is_some_and(|b| b != known_by) {
                     announcer.moved();
                 }

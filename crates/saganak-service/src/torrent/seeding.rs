@@ -139,7 +139,7 @@ impl Inner {
 
     /// How many others share the torrent, as far as its trackers said.
     fn other_seeds(&self, key: HashKey) -> Option<u32> {
-        let heard = self.torrent.relay.get()?.heard(key);
+        let heard = self.torrent.announcer.get()?.heard(key);
         // Trackers count this computer too once it finished.
         let history: Vec<(u64, u32)> = heard
             .values()
@@ -320,6 +320,7 @@ impl Inner {
                 Takeover::Waits(_) => return Err(NotSharing::Stop(SeedStop::FilesChanged)),
             }
         }
+        self.tell_trackers(&d, key, &meta, &spec).await;
         let engine = self.torrent_engine().clone();
         if engine.call(|r| Command::Resume(key, r)).await.is_ok() {
             return Ok(());
@@ -329,14 +330,13 @@ impl Inner {
             self.torrent.bind(id, key, Arc::clone(&files), counters);
             files
         });
-        let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
         let placing = Placing {
             backend,
             paths,
             wanted,
             files,
         };
-        let add = self.add_spec(&d, &spec, key, relayed, placing);
+        let add = self.add_spec(&d, &spec, key, bytes, placing);
         engine
             .call(|reply| Command::Add(Box::new(add), reply))
             .await
@@ -355,9 +355,9 @@ impl Inner {
         });
         self.note_seed_stop(id, Some(why));
         self.flush_torrent_counters();
-        if let Some(relay) = self.torrent.relay.get().cloned() {
+        if let Some(announcer) = self.torrent.announcer.get().cloned() {
             let time = self.stop_time();
-            tokio::spawn(async move { relay.announce_stopped(seeder.key, time).await });
+            tokio::spawn(async move { announcer.announce_stopped(seeder.key, time).await });
         }
     }
 

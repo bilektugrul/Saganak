@@ -45,8 +45,6 @@ pub const HINT_AFTER: Duration = Duration::from_secs(30);
 pub const DHT_AFTER: Duration = Duration::from_secs(10);
 pub const GIVE_UP_AFTER: Duration = Duration::from_secs(600);
 
-pub const FIRST_ATTEMPT: Duration = Duration::from_secs(10);
-
 const MET_LOOKUPS: usize = 32;
 const MET_PEERS: usize = 200;
 const MET_FRESH: Duration = Duration::from_mins(10);
@@ -71,12 +69,6 @@ impl Met {
             .filter(|(at, _)| at.elapsed() < MET_FRESH)
             .map_or_default(|(_, peers)| peers)
     }
-}
-
-/// How long the `n`th attempt runs. librqbit asks each peer only once in an attempt, so one that didn't answer
-/// at first gets another chance in the next.
-pub fn attempt_time(first: Duration, n: u32) -> Duration {
-    first * (1 << n.min(4))
 }
 
 /// How often a magnet that names its peers is tried again when all of them failed at once.
@@ -106,12 +98,6 @@ pub fn lookup_hint(p: &LookupProgress, facts: &HintFacts, after: Duration) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn attempts_grow_up_to_a_limit() {
-        let seconds: Vec<u64> = (0..7).map(|n| attempt_time(FIRST_ATTEMPT, n).as_secs()).collect();
-        assert_eq!(seconds, [10, 20, 40, 80, 160, 160, 160]);
-    }
 
     #[test]
     fn hints_by_what_is_missing() {

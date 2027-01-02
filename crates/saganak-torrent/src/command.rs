@@ -26,7 +26,6 @@ pub enum Reconfigured {
     /// Running torrents follow without a restart.
     Followed,
     Restarted,
-    WhenIdle,
 }
 
 pub struct AddSpec {
@@ -34,8 +33,6 @@ pub struct AddSpec {
     pub bytes: Arc<Vec<u8>>,
     pub placement: TorrentPlacement,
     pub wanted: BTreeSet<u32>,
-    /// The wanted files to ask for first; `None` for all.
-    pub open: Option<BTreeSet<u32>>,
     /// The engine's own number for each file's priority; without one a wanted file gets the normal one.
     pub priorities: Vec<u8>,
     pub order: PieceOrder,
@@ -78,7 +75,7 @@ pub enum Command {
         down: u64,
         up: u64,
     },
-    /// Changes limits, peers or trackers; several within two seconds are applied at once.
+    /// Changes limits or peers.
     Apply {
         key: HashKey,
         changes: Vec<Change>,
@@ -93,12 +90,6 @@ pub enum Command {
     SetOrder {
         key: HashKey,
         order: PieceOrder,
-        reply: Reply<()>,
-    },
-    /// Which of the wanted files are asked for now; `None` for all.
-    SetOpen {
-        key: HashKey,
-        open: Option<BTreeSet<u32>>,
         reply: Reply<()>,
     },
     Watch {

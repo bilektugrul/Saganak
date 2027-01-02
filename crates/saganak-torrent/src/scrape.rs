@@ -1,12 +1,9 @@
-//! Asking HTTP trackers how many share a torrent, through the relay like every other tracker request.
-
-use std::collections::BTreeMap;
+//! Asking HTTP trackers how many share a torrent.
 
 use saganak_domain::bencode;
 use saganak_net::HttpClient;
 
 use crate::announce::{Reach, http};
-use crate::relay::Relay;
 use crate::status::HashKey;
 
 /// Torrents asked for in one request.
@@ -87,34 +84,6 @@ pub(crate) async fn over_http(
         out.extend(read(&body).into_iter().filter(|(key, _)| some.contains(key)));
     }
     out
-}
-
-impl Relay {
-    /// What each tracker of these torrents says, by the tracker's address. Trackers that can't be asked or don't
-    /// answer are left out.
-    pub async fn scrape(&self, keys: &[HashKey]) -> Vec<(HashKey, String, ScrapeRow)> {
-        let mut by_tracker: BTreeMap<String, Vec<HashKey>> = BTreeMap::new();
-        for key in keys {
-            for tracker in self.trackers_of(*key) {
-                let asked = by_tracker.entry(tracker).or_default();
-                if !asked.contains(key) {
-                    asked.push(*key);
-                }
-            }
-        }
-        let mut out = Vec::new();
-        for (tracker, hashes) in by_tracker {
-            let Some(url) = scrape_url(&tracker) else { continue };
-            for some in hashes.chunks(TOGETHER) {
-                let Some((200, body)) = self.fetch(&with_hashes(&url, some)).await else {
-                    break;
-                };
-                let rows = read(&body).into_iter().filter(|(key, _)| some.contains(key));
-                out.extend(rows.map(|(key, row)| (key, tracker.clone(), row)));
-            }
-        }
-        out
-    }
 }
 
 /// How many others share a torrent: the median of what trackers said in the last six hours, so one that is wrong

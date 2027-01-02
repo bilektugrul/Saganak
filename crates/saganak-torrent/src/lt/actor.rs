@@ -42,8 +42,6 @@ const LOOKED_FOR: usize = 1000;
 pub(crate) struct Actor {
     pub(super) mail: Mailbox,
     pub(super) config: EngineConfig,
-    /// A change that waits for the engine to be idle.
-    pub(super) pending: Option<EngineConfig>,
     pub(super) open: Option<Open>,
     pub(super) identity: [u8; 20],
     pub(super) torrents: HashMap<HashKey, Known>,
@@ -86,7 +84,6 @@ impl Actor {
         Self {
             config: mail.config.clone(),
             mail,
-            pending: None,
             open: None,
             identity: [0; 20],
             torrents: HashMap::new(),
@@ -267,10 +264,6 @@ impl Actor {
             Command::SetOrder { key, order, reply } => {
                 let _ = reply.send(self.set_order(key, order));
             }
-            // libtorrent asks for files by their priorities itself.
-            Command::SetOpen { reply, .. } => {
-                let _ = reply.send(Ok(()));
-            }
             Command::AddPeers { key, peers, private } => {
                 let lookup = self.lookups.iter().find(|l| l.key == key).map(|l| l.id);
                 if let Some(id) = self.torrents.get(&key).map(|k| k.id).or(lookup) {
@@ -309,7 +302,6 @@ impl Actor {
             down_bps,
             up_bps,
             peer_limit,
-            open: _,
         } = spec;
         // A magnet's lookup would stand in its way.
         self.looked(key, &Ok(Arc::clone(&bytes)));
@@ -458,7 +450,6 @@ impl Actor {
                 },
                 Change::PeerLimit(terms.peer_limit),
                 Change::AddPeers(terms.peers),
-                Change::SetTorrent(terms.bytes),
             ],
         )?;
         let is_paused = self.torrents.get(&key).is_some_and(|k| k.paused_at.is_some());
@@ -492,7 +483,7 @@ impl Actor {
         }
         let new: Vec<_> = now.peers.into_iter().filter(|p| !before.peers.contains(p)).collect();
         self.connect(id, &new, true);
-        Ok(Applied::Readded)
+        Ok(Applied::Live)
     }
 
     async fn set_files(&mut self, key: HashKey, wanted: &BTreeSet<u32>, priorities: &[u8]) -> Result<(), TorrentError> {

@@ -257,7 +257,7 @@ pub(crate) fn settings(c: &EngineConfig, limits: (u64, u64), peer_id: &[u8; 20])
 
 /// What a change of the configuration takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Plan {
+pub enum Plan {
     Same,
     Live,
     /// The sockets open anew; torrents stay.
@@ -266,7 +266,7 @@ pub(crate) enum Plan {
     Reopen,
 }
 
-pub(crate) fn plan(old: &EngineConfig, new: &EngineConfig) -> Plan {
+pub fn plan(old: &EngineConfig, new: &EngineConfig) -> Plan {
     if old == new {
         Plan::Same
     } else if old.peer_id_prefix != new.peer_id_prefix || old.android != new.android || old.data_dir != new.data_dir {

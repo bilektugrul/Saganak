@@ -162,15 +162,15 @@ jobs:
         timeout-minutes: 40
         run: |
           rustup component add clippy
-          cargo clippy -p saganak-torrent --no-default-features --features libtorrent --lib --profile test --keep-going -- -D warnings
+          cargo clippy -p saganak-torrent --lib --profile test --keep-going -- -D warnings
       - name: Test its disk layer and its figures
         if: matrix.tests
         timeout-minutes: 30
         run: |
-          cargo test -p saganak-torrent --no-default-features --features libtorrent --lib -- lt::
+          cargo test -p saganak-torrent --lib -- lt::
       - name: Build the new engine for Android
         if: matrix.abi
         env:
           ABI: ${{ matrix.abi }}
         run: |
-          cargo ndk -t "$ABI" -P 26 build -p saganak-torrent --no-default-features --features libtorrent
+          cargo ndk -t "$ABI" -P 26 build -p saganak-torrent

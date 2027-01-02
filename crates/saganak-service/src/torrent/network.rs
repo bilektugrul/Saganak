@@ -7,6 +7,7 @@ use saganak_domain::network::NetworkState;
 use saganak_engine::now_ms;
 use saganak_torrent::command::Command;
 use saganak_torrent::snapshot::EngineTorrentState;
+use saganak_torrent::status::HashKey;
 
 use crate::service::Inner;
 
@@ -40,13 +41,22 @@ pub(crate) fn watch_network(inner: Weak<Inner>, mut rx: tokio::sync::watch::Rece
 }
 
 impl Inner {
+    pub(super) async fn ask_trackers_again(&self, key: HashKey) {
+        if let Some(announcer) = self.torrent.announcer.get() {
+            announcer.reannounce(key);
+        }
+        if let Some(engine) = self.torrent.engine() {
+            let _ = engine.call(|reply| Command::Reannounce(key, reply)).await;
+        }
+    }
+
     async fn reannounce_running(self: &Arc<Self>) {
         let Some(engine) = self.torrent.engine() else { return };
         engine.send(Command::ReopenSockets).await;
         let snapshots = Arc::clone(&engine.snapshots().borrow());
         for key in self.torrent.bound_keys() {
             if snapshots.get(&key).is_some_and(|s| s.state == EngineTorrentState::Live) {
-                let _ = engine.call(|reply| Command::Reannounce(key, reply)).await;
+                self.ask_trackers_again(key).await;
             }
         }
     }

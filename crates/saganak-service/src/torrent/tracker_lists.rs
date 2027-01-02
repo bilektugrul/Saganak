@@ -11,7 +11,7 @@ use saganak_domain::torrent::trackers::{MAX_TRACKERS, merge, parse_text};
 use saganak_domain::torrent::{TorrentMeta, TorrentSpec};
 use saganak_engine::now_ms;
 use saganak_store::keys;
-use saganak_torrent::relay::{Reach, host_allowed};
+use saganak_torrent::announce::{Reach, host_allowed};
 use serde::{Deserialize, Serialize};
 
 use super::lists::{DAY_MS, RETRY_MS};

@@ -1,8 +1,8 @@
-//! Speed limits in the form librqbit takes.
+//! Speed limits in the form the engine takes.
 
 use std::num::NonZeroU32;
 
-/// librqbit asks for a whole 16 KiB block at once, so nothing gets through a lower limit.
+/// Peers are asked for a whole 16 KiB block at once, so nothing gets through a lower limit.
 pub const LOWEST_LIMIT: u64 = 16 * 1024;
 
 /// 0 is no limit.

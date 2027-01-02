@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, Status};
@@ -18,8 +19,10 @@ use crate::service::{Inner, lock};
 /// All stopped torrents together keep the app from closing this long.
 const LEAST_STOP: Duration = Duration::from_secs(2);
 const MOST_STOP: Duration = Duration::from_secs(5);
-const ENGINE_STOP: Duration = Duration::from_secs(3);
-const REMOVE_WAIT: Duration = Duration::from_secs(5);
+/// It writes what it knows of every torrent first.
+const ENGINE_STOP: Duration = Duration::from_secs(15);
+/// Longer than the engine waits for the disk.
+const REMOVE_WAIT: Duration = Duration::from_secs(35);
 
 /// A file may be deleted only if it is still the one Sağanak created: same creation time, give or take 2 s, where the
 /// folder told one.
@@ -40,7 +43,9 @@ impl Inner {
     /// Torrents that were running are queued or paused like every other download; a missing clean-exit mark is noted.
     pub(crate) fn reconcile_torrents_at_start(&self) {
         let ran = self.repo.any(|d| d.torrent.is_some() && d.status.is_running());
-        if ran && !machine::flag(&self.db, machine::CLEAN_EXIT) {
+        let unclean = !machine::flag(&self.db, machine::CLEAN_EXIT);
+        self.torrent.doubted.store(unclean, Ordering::Relaxed);
+        if ran && unclean {
             self.log.say(
                 LogLevel::Warn,
                 LogCategory::Torrent,
@@ -88,9 +93,9 @@ impl Inner {
         self.report_finished_files();
         let each = self.stop_time();
         let all = each.clamp(LEAST_STOP, MOST_STOP);
-        if let Some(relay) = self.torrent.relay.get() {
+        if let Some(announcer) = self.torrent.announcer.get() {
             let keys = self.torrent.bound_keys();
-            let announces = keys.into_iter().map(|k| relay.announce_stopped(k, each));
+            let announces = keys.into_iter().map(|k| announcer.announce_stopped(k, each));
             let _ = tokio::time::timeout(all, futures_util::future::join_all(announces)).await;
         }
         let _ = tokio::time::timeout(LEAST_STOP, self.close_port()).await;
@@ -210,19 +215,20 @@ impl Inner {
         lock(&self.torrent.seeding).remove(&d.id);
         let key = hash.key();
         let removed = match (hash.v1, self.torrent.engine()) {
-            (Some(k), Some(engine)) => tokio::time::timeout(REMOVE_WAIT, engine.call(|r| Command::Remove(k, r)))
-                .await
-                .is_ok(),
+            (Some(k), Some(engine)) => {
+                let removal = engine.call(|r| Command::Remove(k, r));
+                matches!(tokio::time::timeout(REMOVE_WAIT, removal).await, Ok(Ok(())))
+            }
             _ => true,
         };
         self.take_storage_notes();
         if let Some(k) = hash.v1 {
             self.torrent.unbind(d.id);
-            if let Some(relay) = self.torrent.relay.get() {
-                relay.forget(k);
+            if let Some(announcer) = self.torrent.announcer.get() {
+                announcer.forget(k);
             }
+            saganak_torrent::forget_map(&self.platform.data_dir(), &k);
         }
-        let _ = std::fs::remove_file(self.session_map(&key));
         let _ = std::fs::remove_dir_all(self.torrent_parts_dir(&key));
         let left = if mode == DeleteMode::Record {
             Vec::new()

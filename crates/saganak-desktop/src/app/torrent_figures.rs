@@ -12,8 +12,8 @@ use saganak_i18n::texts;
 use saganak_service::torrent::{
     LiveMap, SharingState, TorrentCallError, TorrentGeneral, TorrentLive, TorrentOriginFacts, TrackerRow, TrackerState,
 };
+use saganak_torrent::announce::DropReason;
 use saganak_torrent::details::{PeerRow, PieceMap};
-use saganak_torrent::relay::DropReason;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 use super::details::show_cells;

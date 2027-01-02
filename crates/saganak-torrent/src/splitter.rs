@@ -1,7 +1,5 @@
-//! A local SOCKS5 proxy between librqbit and the user's one. librqbit sends everything through a single proxy, but
-//! its tracker requests have to reach the relay on this computer, where the user's proxy can't connect. It also
-//! speaks SOCKS4 and HTTP to the user's proxy, which librqbit doesn't, and holds connections to one network device,
-//! where librqbit would hold those to the relay too.
+//! A local SOCKS5 proxy in front of the user's one. It holds the connections to it to one network device where the
+//! engine or the HTTP client can't do that, and speaks SOCKS4 and HTTP to it for those that only know SOCKS5.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, PoisonError, RwLock};
@@ -55,7 +53,6 @@ struct Rules {
     way: Option<Way>,
     /// Keeps other programs on this computer from using the user's proxy through this one.
     password: String,
-    relay: Option<SocketAddr>,
 }
 
 pub struct Splitter {
@@ -99,7 +96,7 @@ impl Splitter {
         Ok(Self { addr, rules, accept })
     }
 
-    /// The address librqbit is given; it changes with the way, so the engine starts anew.
+    /// The address to connect through; it changes with the way.
     pub fn through(&self, way: &Way) -> String {
         let mut rules = self.rules.write().unwrap_or_else(PoisonError::into_inner);
         if rules.way.as_ref() != Some(way) {
@@ -115,10 +112,6 @@ impl Splitter {
     pub fn plainly(&self) -> String {
         let rules = self.rules.read().unwrap_or_else(PoisonError::into_inner);
         format!("socks5://{USER}:{}@{}", rules.password, self.addr)
-    }
-
-    pub fn reach_directly(&self, relay: SocketAddr) {
-        self.rules.write().unwrap_or_else(PoisonError::into_inner).relay = Some(relay);
     }
 }
 
@@ -191,12 +184,7 @@ async fn dial(host: &str, port: u16, device: Option<&str>) -> std::io::Result<Tc
     Err(last)
 }
 
-async fn connect(target: TargetAddr<'static>, way: &Way, relay: Option<SocketAddr>) -> Option<TcpStream> {
-    if let (TargetAddr::Ip(addr), Some(relay)) = (&target, relay)
-        && *addr == relay
-    {
-        return TcpStream::connect(relay).await.ok();
-    }
+async fn connect(target: TargetAddr<'static>, way: &Way) -> Option<TcpStream> {
     let device = way.device.as_deref();
     let Some(upstream) = &way.proxy else {
         return match &target {
@@ -254,12 +242,12 @@ async fn connect_http(
 }
 
 async fn serve(mut client: TcpStream, rules: &RwLock<Rules>) -> std::io::Result<()> {
-    let (way, password, relay) = {
+    let (way, password) = {
         let rules = rules.read().unwrap_or_else(PoisonError::into_inner);
         let Some(way) = rules.way.clone() else {
             return Ok(());
         };
-        (way, rules.password.clone(), rules.relay)
+        (way, rules.password.clone())
     };
     let opening = async {
         if !sign_in(&mut client, &password).await? {
@@ -269,7 +257,7 @@ async fn serve(mut client: TcpStream, rules: &RwLock<Rules>) -> std::io::Result<
             answer(&mut client, UNSUPPORTED).await?;
             return Ok(None);
         };
-        connect_or_refuse(&mut client, target, &way, relay).await
+        connect_or_refuse(&mut client, target, &way).await
     };
     let Some(mut server) = tokio::time::timeout(CONNECT_TIME, opening)
         .await
@@ -287,9 +275,8 @@ async fn connect_or_refuse(
     client: &mut TcpStream,
     target: TargetAddr<'static>,
     way: &Way,
-    relay: Option<SocketAddr>,
 ) -> std::io::Result<Option<TcpStream>> {
-    let server = connect(target, way, relay).await;
+    let server = connect(target, way).await;
     answer(client, if server.is_some() { 0 } else { FAILED }).await?;
     Ok(server)
 }
@@ -341,16 +328,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_device_that_is_not_there_carries_nothing() {
-        let (peer, relay) = (echo().await, echo().await);
+        let peer = echo().await;
         let splitter = Splitter::start().unwrap();
-        splitter.reach_directly(relay);
         let held = |name: &str| Way {
             proxy: None,
             device: Some(name.into()),
         };
         let url = splitter.through(&held("no-such-device"));
         assert_eq!(talk(&url, peer).await, None);
-        assert_eq!(talk(&url, relay).await, Some(*b"ping"), "the relay is always in reach");
         let loopback = saganak_net::iface::device_for_address(Ipv4Addr::LOCALHOST.into()).unwrap();
         assert_eq!(talk(&splitter.through(&held(&loopback)), peer).await, Some(*b"ping"));
         assert!(splitter.plainly().starts_with("socks5://"));
@@ -378,15 +363,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_the_relay_is_reached_directly() {
+    async fn nothing_goes_around_the_proxy() {
         let proxy = socks5().await;
-        let (peer, relay) = (echo().await, echo().await);
+        let peer = echo().await;
         let splitter = Splitter::start().unwrap();
         let upstream = through(&proxy, UpstreamKind::Socks5);
         let url = splitter.through(&upstream);
-        splitter.reach_directly(relay);
         assert_eq!(talk(&url, peer).await, Some(*b"ping"));
-        assert_eq!(talk(&url, relay).await, Some(*b"ping"));
         assert_eq!(proxy.seen(), [peer.to_string()]);
         assert_eq!(splitter.through(&upstream), url, "the same proxy keeps its address");
 

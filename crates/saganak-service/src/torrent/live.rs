@@ -70,7 +70,6 @@ mod tests {
                 seen: 9,
             },
             finished: false,
-            open_done: false,
             checked: 0,
             pieces_done: 4,
             buckets: None,

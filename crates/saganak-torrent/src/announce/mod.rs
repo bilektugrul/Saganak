@@ -10,7 +10,7 @@ pub mod udp;
 
 pub use announcer::{Announcer, Way};
 pub use heard::Heard;
-pub use plan::{DropReason, Reach, TrackerPlan, forward_url, host_allowed, plan, wanting_peers};
+pub use plan::{DropReason, Reach, forward_url, host_allowed, refusal};
 
 /// What a torrent just did, as its trackers are told it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
