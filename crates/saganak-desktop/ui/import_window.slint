@@ -407,6 +407,10 @@ export component ImportWindow inherits Window {
             EventResult.reject
         }
         VerticalLayout {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
             PageBar {
                 title: ImportState.step == 0 ? @tr("What to import") : ImportState.step == 1 ? @tr("Downloads")
                     : ImportState.step == 2 ? @tr("Settings") : ImportState.step == 3 ? @tr("Importing…")
