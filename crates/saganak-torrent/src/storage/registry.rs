@@ -45,7 +45,10 @@ impl StorageRegistry {
     }
 
     pub fn unregister(&self, key: &HashKey) {
-        self.map.write().unwrap_or_else(PoisonError::into_inner).remove(key);
+        let left = self.map.write().unwrap_or_else(PoisonError::into_inner).remove(key);
+        if let Some(p) = left {
+            p.parts.close();
+        }
         self.pending.write().unwrap_or_else(PoisonError::into_inner).remove(key);
         self.forget_places(key);
         self.handles.close(key);
@@ -59,7 +62,9 @@ impl StorageRegistry {
     }
 
     pub(crate) fn clear(&self) {
-        self.map.write().unwrap_or_else(PoisonError::into_inner).clear();
+        for (_, p) in self.map.write().unwrap_or_else(PoisonError::into_inner).drain() {
+            p.parts.close();
+        }
         self.pending.write().unwrap_or_else(PoisonError::into_inner).clear();
         self.here.lock().unwrap_or_else(PoisonError::into_inner).clear();
     }

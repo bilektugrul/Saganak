@@ -4,7 +4,7 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use saganak_domain::torrent::RelPath;
 
@@ -12,14 +12,15 @@ use super::{FileBackend, OpenMode};
 
 pub struct Parts {
     dir: PathBuf,
-    lock: Mutex<()>,
+    /// The file used last stays open.
+    last: Mutex<Option<(u32, File)>>,
 }
 
 impl Parts {
     pub fn new(dir: impl Into<PathBuf>) -> Self {
         Self {
             dir: dir.into(),
-            lock: Mutex::new(()),
+            last: Mutex::new(None),
         }
     }
 
@@ -27,10 +28,21 @@ impl Parts {
         self.dir.join(file.to_string())
     }
 
+    fn last(&self) -> MutexGuard<'_, Option<(u32, File)>> {
+        self.last.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn close(&self) {
+        *self.last() = None;
+    }
+
     /// # Errors
     /// The parts folder can't be written.
     pub fn write(&self, file: u32, offset: u64, data: &[u8]) -> io::Result<()> {
-        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = self.last();
+        if let Some((_, handle)) = last.as_ref().filter(|(open, _)| *open == file) {
+            return saganak_engine::write_all_at(handle, data, offset);
+        }
         std::fs::create_dir_all(&self.dir)?;
         let path = self.path(file);
         let created = !path.exists();
@@ -43,14 +55,21 @@ impl Parts {
         if created {
             saganak_engine::mark_sparse(&handle);
         }
-        saganak_engine::write_all_at(&handle, data, offset)
+        let (_, handle) = last.insert((file, handle));
+        saganak_engine::write_all_at(handle, data, offset)
     }
 
     /// Bytes never written read as zeros.
     pub fn read(&self, file: u32, offset: u64, buf: &mut [u8]) {
         buf.fill(0);
-        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let Ok(handle) = File::open(self.path(file)) else {
+        let mut last = self.last();
+        if last.as_ref().is_none_or(|(open, _)| *open != file) {
+            let Ok(handle) = OpenOptions::new().read(true).write(true).open(self.path(file)) else {
+                return;
+            };
+            *last = Some((file, handle));
+        }
+        let Some((_, handle)) = last.as_ref() else {
             return;
         };
         let len = handle.metadata().map_or(0, |m| m.len());
@@ -58,7 +77,7 @@ impl Parts {
             return;
         }
         let have = usize::try_from(len - offset).unwrap_or(usize::MAX).min(buf.len());
-        let _ = saganak_engine::read_exact_at(&handle, &mut buf[..have], offset);
+        let _ = saganak_engine::read_exact_at(handle, &mut buf[..have], offset);
     }
 
     /// Moves what was kept for a file that is now selected into its place, then forgets it. A file already in
@@ -69,7 +88,8 @@ impl Parts {
     /// # Errors
     /// Copying failed; the kept data stays.
     pub fn adopt(&self, file: u32, backend: &dyn FileBackend, rel: &RelPath) -> io::Result<bool> {
-        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = self.last();
+        *last = None;
         let path = self.path(file);
         let Ok(mut source) = File::open(&path) else {
             return Ok(false);
@@ -94,7 +114,8 @@ impl Parts {
 
     /// Only when the torrent itself is removed.
     pub fn clear(&self) {
-        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = self.last();
+        *last = None;
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }

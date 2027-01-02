@@ -154,6 +154,7 @@ impl TorrentStorage for SaganakStorage {
             .registry
             .get(&self.key)
             .unwrap_or_else(|| Arc::clone(&self.placement));
+        placement.parts.close();
         Ok(Box::new(Self {
             key: self.key,
             placement,

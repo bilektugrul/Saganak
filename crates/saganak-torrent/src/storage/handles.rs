@@ -1,5 +1,6 @@
 //! Open files shared by every torrent, least recently used closed first.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -12,6 +13,8 @@ pub type HandleKey = (HashKey, usize, bool);
 pub struct HandleBudget {
     capacity: AtomicUsize,
     open: Mutex<Vec<(HandleKey, Arc<File>)>>,
+    /// Files being opened, so that nobody opens one twice and nobody else waits for a slow disk.
+    opening: Mutex<HashMap<HandleKey, Arc<Mutex<()>>>>,
 }
 
 impl HandleBudget {
@@ -19,6 +22,7 @@ impl HandleBudget {
         Self {
             capacity: AtomicUsize::new(capacity.max(2)),
             open: Mutex::new(Vec::new()),
+            opening: Mutex::default(),
         }
     }
 
@@ -52,18 +56,36 @@ impl HandleBudget {
 
     /// The open handle, or a new one from `open`.
     pub fn get(&self, key: HandleKey, open: impl FnOnce() -> std::io::Result<File>) -> std::io::Result<Arc<File>> {
-        let mut list = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(i) = list.iter().position(|(k, _)| *k == key) {
-            let entry = list.remove(i);
-            let file = Arc::clone(&entry.1);
-            list.push(entry);
+        if let Some(file) = self.used(&key) {
             return Ok(file);
         }
-        let file = Arc::new(open()?);
-        let over = (list.len() + 1).saturating_sub(self.capacity.load(Ordering::Relaxed));
-        list.drain(..over);
-        list.push((key, Arc::clone(&file)));
-        Ok(file)
+        let turn = {
+            let mut opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
+            Arc::clone(opening.entry(key).or_default())
+        };
+        let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(file) = self.used(&key) {
+            return Ok(file);
+        }
+        let opened = open().map(Arc::new);
+        if let Ok(file) = &opened {
+            let mut list = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            let over = (list.len() + 1).saturating_sub(self.capacity.load(Ordering::Relaxed));
+            list.drain(..over);
+            list.push((key, Arc::clone(file)));
+        }
+        self.opening.lock().unwrap_or_else(PoisonError::into_inner).remove(&key);
+        opened
+    }
+
+    /// The handle, which now counts as the one used last.
+    fn used(&self, key: &HandleKey) -> Option<Arc<File>> {
+        let mut list = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let i = list.iter().position(|(k, _)| k == key)?;
+        let entry = list.remove(i);
+        let file = Arc::clone(&entry.1);
+        list.push(entry);
+        Some(file)
     }
 
     /// Closes both handles of one file.
