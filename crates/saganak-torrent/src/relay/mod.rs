@@ -13,13 +13,12 @@ use std::time::Duration;
 
 pub use events::{has_event, with_event};
 
-use saganak_domain::request::RequestOptions;
-use saganak_net::{AddressFilter, ClientConfig, HttpClient};
+use saganak_net::{ClientConfig, HttpClient};
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 
-use crate::announce::heard;
 pub use crate::announce::{DropReason, Heard, Reach, TrackerPlan, forward_url, host_allowed, plan, wanting_peers};
+use crate::announce::{heard, http};
 use crate::status::HashKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -67,21 +66,13 @@ pub struct Relay {
     busy: Mutex<(usize, Arc<Semaphore>)>,
 }
 
-pub const MAX_REDIRECTS: usize = 3;
 const MOST_AT_ONCE: usize = 64;
 
 impl Relay {
     /// The client settings the relay needs on top of the app's: no automatic redirects and only addresses within
     /// reach.
     pub fn client_config(base: &ClientConfig, reach: &Reach) -> ClientConfig {
-        ClientConfig {
-            redirects: false,
-            resolve_filter: (!reach.lan || reach.blocked.is_some()).then(|| {
-                let reach = reach.clone();
-                Arc::new(move |ip| reach.check(ip).is_ok()) as AddressFilter
-            }),
-            ..base.clone()
-        }
+        http::client_config(base, reach)
     }
 
     /// # Errors
@@ -310,27 +301,6 @@ impl Relay {
     /// Follows at most three redirects by hand, checking every host on the way.
     pub(crate) async fn fetch(&self, url: &str) -> Option<(u16, Vec<u8>)> {
         let client = self.client.read().unwrap_or_else(PoisonError::into_inner).clone();
-        let reach = self.reach();
-        let mut current = url::Url::parse(url).ok()?;
-        for _ in 0..=MAX_REDIRECTS {
-            host_allowed(current.host_str()?, &reach).ok()?;
-            let request = client.get(current.as_str(), &RequestOptions::default(), None);
-            let mut response = client.send(request).await.ok()?;
-            let status = response.status();
-            if status.is_redirection() {
-                let location = response.headers().get("location")?.to_str().ok()?;
-                current = current.join(location).ok()?;
-                continue;
-            }
-            let mut body = Vec::new();
-            while let Some(chunk) = response.chunk().await.ok()? {
-                body.extend_from_slice(&chunk);
-                if body.len() > server::MAX_BODY {
-                    return None;
-                }
-            }
-            return Some((status.as_u16(), body));
-        }
-        None
+        http::fetch(&client, &self.reach(), url).await
     }
 }

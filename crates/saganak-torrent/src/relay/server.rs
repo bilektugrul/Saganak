@@ -9,7 +9,6 @@ use tokio::net::TcpStream;
 use super::{Relay, RouteId};
 
 pub const MAX_HEAD: usize = 8 * 1024;
-pub const MAX_BODY: usize = 2 * 1024 * 1024;
 pub const REQUEST_TIME: Duration = Duration::from_secs(20);
 
 pub struct Head {

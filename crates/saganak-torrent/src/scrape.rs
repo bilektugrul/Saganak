@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use saganak_domain::bencode;
+use saganak_net::HttpClient;
 
+use crate::announce::{Reach, http};
 use crate::relay::Relay;
 use crate::status::HashKey;
 
@@ -68,6 +70,23 @@ fn read(body: &[u8]) -> Vec<(HashKey, ScrapeRow)> {
             Some((HashKey::try_from(e.key).ok()?, row))
         })
         .collect()
+}
+
+pub(crate) async fn over_http(
+    client: &HttpClient,
+    reach: &Reach,
+    tracker: &str,
+    keys: &[HashKey],
+) -> Vec<(HashKey, ScrapeRow)> {
+    let mut out = Vec::new();
+    let Some(url) = scrape_url(tracker) else { return out };
+    for some in keys.chunks(TOGETHER) {
+        let Some((200, body)) = http::fetch(client, reach, &with_hashes(&url, some)).await else {
+            break;
+        };
+        out.extend(read(&body).into_iter().filter(|(key, _)| some.contains(key)));
+    }
+    out
 }
 
 impl Relay {

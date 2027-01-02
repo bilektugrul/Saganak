@@ -50,7 +50,7 @@ pub struct Ask {
     pub facts: Facts,
     pub tracker_id: Option<String>,
     pub want: i32,
-    round: u32,
+    pub(super) round: u32,
 }
 
 /// What an answer said besides its peers.
@@ -545,7 +545,10 @@ mod tests {
         let asks = s.due(now + MINUTE, going(0));
         assert_eq!(names(&asks), [("a", Event::Started)]);
         s.answered(&asks[0], Ok(said(1800)), now + MINUTE, 0.0);
-        assert!(s.due(now + MINUTE, going(0)).is_empty(), "it heard of a complete torrent");
+        assert!(
+            s.due(now + MINUTE, going(0)).is_empty(),
+            "it heard of a complete torrent"
+        );
     }
 
     #[test]

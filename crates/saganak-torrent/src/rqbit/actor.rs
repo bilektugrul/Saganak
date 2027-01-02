@@ -849,6 +849,7 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     let mut snap = TorrentSnapshot {
         state,
         have: 0,
+        done: 0,
         arriving: 0,
         total,
         selected: total,
@@ -869,6 +870,7 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     if let Some(live) = handle.live() {
         if let Some(hns) = live.get_hns() {
             snap.have = hns.have_bytes;
+            snap.done = hns.have_bytes;
             snap.selected = hns.selected_bytes;
             snap.finished = hns.needed_bytes == 0;
         }

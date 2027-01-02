@@ -58,6 +58,7 @@ pub(super) fn of(known: &mut Known, before: Option<&TorrentSnapshot>) -> Torrent
     let connecting = small(now.connections - now.peers);
     TorrentSnapshot {
         have,
+        done: count(now.done),
         arriving: unfinished.min((selected - have).saturating_sub(BLOCK)),
         total: known.shape.total,
         selected,

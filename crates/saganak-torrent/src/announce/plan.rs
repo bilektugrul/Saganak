@@ -64,6 +64,25 @@ pub fn host_allowed(host: &str, reach: &Reach) -> Result<(), DropReason> {
     }
 }
 
+/// Why a tracker is never asked; where a name leads is looked at when it is asked.
+pub(super) fn refusal(url: &str, reach: &Reach, udp: bool) -> Option<DropReason> {
+    let Ok(parsed) = url::Url::parse(url.trim()) else {
+        return Some(DropReason::Unsupported);
+    };
+    let Some(host) = parsed.host_str() else {
+        return Some(DropReason::Unsupported);
+    };
+    if let Err(reason) = host_allowed(host, reach) {
+        return Some(reason);
+    }
+    match scheme(url) {
+        TrackerScheme::Http | TrackerScheme::Https => None,
+        TrackerScheme::Udp if !udp => Some(DropReason::UdpBehindProxy),
+        TrackerScheme::Udp if parsed.port().is_some() => None,
+        TrackerScheme::Udp | TrackerScheme::Other => Some(DropReason::Unsupported),
+    }
+}
+
 pub fn plan(url: &str, reach: &Reach, proxy: bool, resolve: &dyn Fn(&str) -> Vec<IpAddr>) -> TrackerPlan {
     let Ok(parsed) = url::Url::parse(url.trim()) else {
         return TrackerPlan::Drop(DropReason::Unsupported);
