@@ -22,6 +22,7 @@ use crate::counted::{Counted, Fetched};
 use crate::details::PeerMarks;
 use crate::lease::{Lease, LeaseKind, Leases};
 use crate::limits::limit;
+use crate::lookup::Met;
 use crate::pauses::PendingPauses;
 use crate::readd::{Terms, Waiting};
 use crate::snapshot::{BUCKETS, Detail, EngineTorrentState, PeerCounts, Snapshots, TorrentSnapshot};
@@ -58,6 +59,7 @@ impl EngineHandle {
             tick: 0,
             budget: PausedBudget::default(),
             lookups: HashMap::new(),
+            met: Arc::default(),
             stopped: false,
             session: None,
             rx,
@@ -150,6 +152,7 @@ pub(crate) struct Actor {
     pub(crate) tick: u64,
     budget: PausedBudget,
     lookups: HashMap<u64, tokio::task::AbortHandle>,
+    met: Arc<Met>,
     /// The app is closing; leases still held don't bring the session back.
     stopped: bool,
 }
@@ -367,7 +370,8 @@ impl Actor {
         self.registry.register(spec.key, spec.placement);
         let asked = spec.open.as_ref().unwrap_or(&spec.wanted);
         let was_here = self.torrents.get(&spec.key).is_some_and(|k| k.open != spec.open);
-        let handle = match self.join_session(&terms, Vec::new(), asked, spec.paused).await {
+        let met = self.met.take(&spec.key);
+        let handle = match self.join_session(&terms, met, asked, spec.paused).await {
             Ok(handle) => handle,
             Err(e) => {
                 self.registry.unregister(&spec.key);
@@ -434,6 +438,7 @@ impl Actor {
             initial_peers: names_peers.then(|| magnet.peers.clone()),
             ..AddTorrentOptions::default()
         };
+        let met = Arc::clone(&self.met);
         let task = tokio::spawn(async move {
             let started = Instant::now();
             let ticker = {
@@ -485,7 +490,12 @@ impl Actor {
                 Ok(Err(e)) => Err(e.into()),
                 Ok(Ok(AddTorrentResponse::ListOnly(listed))) => {
                     let bytes = listed.torrent_bytes.to_vec();
-                    crate::meta::read(&bytes, &crate::meta::ReadLimits::default()).map(|_| Arc::new(bytes))
+                    crate::meta::read(&bytes, &crate::meta::ReadLimits::default()).map(|meta| {
+                        if !meta.private {
+                            met.keep(listed.info_hash.0, listed.seen_peers);
+                        }
+                        Arc::new(bytes)
+                    })
                 }
                 Ok(Ok(_)) => Err(TorrentError::Engine("the torrent is already in the engine".into())),
             };

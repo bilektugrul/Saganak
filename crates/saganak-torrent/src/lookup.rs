@@ -1,6 +1,11 @@
 //! Fetching a magnet's metadata from peers, with progress and a hint when it takes long.
 
-use std::time::Duration;
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use crate::status::HashKey;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LookupPhase {
@@ -41,6 +46,32 @@ pub const DHT_AFTER: Duration = Duration::from_secs(10);
 pub const GIVE_UP_AFTER: Duration = Duration::from_secs(600);
 
 pub const FIRST_ATTEMPT: Duration = Duration::from_secs(10);
+
+const MET_LOOKUPS: usize = 32;
+const MET_PEERS: usize = 200;
+const MET_FRESH: Duration = Duration::from_mins(10);
+
+/// The peers a lookup heard of, so the torrent it becomes doesn't have to find them again.
+#[derive(Default)]
+pub(crate) struct Met(Mutex<HashMap<HashKey, (Instant, Vec<SocketAddr>)>>);
+
+impl Met {
+    pub(crate) fn keep(&self, key: HashKey, mut peers: Vec<SocketAddr>) {
+        peers.truncate(MET_PEERS);
+        let mut met = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        met.retain(|_, (at, _)| at.elapsed() < MET_FRESH);
+        if met.len() < MET_LOOKUPS {
+            met.insert(key, (Instant::now(), peers));
+        }
+    }
+
+    pub(crate) fn take(&self, key: &HashKey) -> Vec<SocketAddr> {
+        let found = self.0.lock().unwrap_or_else(PoisonError::into_inner).remove(key);
+        found
+            .filter(|(at, _)| at.elapsed() < MET_FRESH)
+            .map_or_default(|(_, peers)| peers)
+    }
+}
 
 /// How long the `n`th attempt runs. librqbit asks each peer only once in an attempt, so one that didn't answer
 /// at first gets another chance in the next.
