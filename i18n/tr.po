@@ -18893,9 +18893,59 @@ msgid "Peer connections"
 msgstr "Eş bağlantıları"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_torrent_utp_warning"
-msgid "µTP is experimental"
-msgstr "µTP deneysel"
+msgctxt "android:settings_torrent_encryption"
+msgid "Encryption"
+msgstr "Şifreleme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_prefer"
+msgid "When needed"
+msgstr "Gerektiğinde"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_prefer_desc"
+msgid "Connects plainly first, and encrypted to peers that refuse that"
+msgstr "Önce şifresiz bağlanır, bunu reddeden eşlere şifreli"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_require"
+msgid "Always"
+msgstr "Her zaman"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_require_desc"
+msgid "No plain connections at all, so fewer peers can be reached. Helps where the provider slows torrents down, but doesn't hide your IP address."
+msgstr "Şifresiz bağlantı hiç kurulmaz; bu yüzden daha az eşe ulaşılır. Sağlayıcının torrentleri yavaşlattığı yerde işe yarar ama IP adresinizi gizlemez."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_off"
+msgid "Never"
+msgstr "Hiçbir zaman"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_off_desc"
+msgid "Encrypted connections are neither made nor accepted"
+msgstr "Şifreli bağlantı ne kurulur ne kabul edilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_sequential"
+msgid "Download in order"
+msgstr "Sırayla indir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_sequential_desc"
+msgid "For new torrents. Slower when few peers have the files."
+msgstr "Yeni torrentler için. Dosyalar az sayıda eşte varsa daha yavaştır."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_first_last"
+msgid "First and last pieces first"
+msgstr "Önce ilk ve son parçalar"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_first_last_desc"
+msgid "Lets players open a video before it is complete"
+msgstr "Oynatıcılar videoyu bitmeden açabilir"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_incoming"
@@ -19476,6 +19526,16 @@ msgstr "Parçalar"
 msgctxt "android:torrent_tab_sharing"
 msgid "Sharing"
 msgstr "Paylaşım"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_in_order"
+msgid "Download in order"
+msgstr "Sırayla indir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_any_order"
+msgid "Download in any order"
+msgstr "Karışık sırayla indir"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_force_start"
@@ -22605,6 +22665,10 @@ msgstr "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → 
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "android:settings_torrent_utp_warning"
+#~ msgid "µTP is experimental"
+#~ msgstr "µTP deneysel"
 
 #~ msgctxt "core:torrent_tracker_udp"
 #~ msgid "Asked over UDP"

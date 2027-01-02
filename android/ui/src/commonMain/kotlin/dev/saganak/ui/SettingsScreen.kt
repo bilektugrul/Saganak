@@ -172,6 +172,7 @@ import dev.saganak.data.PeerProtocol
 import dev.saganak.data.SessionFrom
 import dev.saganak.data.ShareAfter
 import dev.saganak.data.ShareLimits
+import dev.saganak.data.TorrentEncryption
 import dev.saganak.data.TorrentProxy
 import dev.saganak.data.Settings
 import dev.saganak.data.SiteRule
@@ -1426,8 +1427,26 @@ private fun BitTorrentSection(s: Settings, update: Update) {
     Column {
         Label(stringResource(Res.string.settings_torrent_protocol))
         ChoiceRow("TCP", "", s.torrentProtocol == PeerProtocol.TCP) { update { it.copy(torrentProtocol = PeerProtocol.TCP) } }
-        ChoiceRow("TCP + µTP", stringResource(Res.string.settings_torrent_utp_warning), s.torrentProtocol == PeerProtocol.TCP_AND_UTP) {
+        ChoiceRow("TCP + µTP", "", s.torrentProtocol == PeerProtocol.TCP_AND_UTP) {
             update { it.copy(torrentProtocol = PeerProtocol.TCP_AND_UTP) }
+        }
+    }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_encryption))
+        for ((choice, title, about) in listOf(
+            Triple(TorrentEncryption.PREFER, Res.string.settings_torrent_encryption_prefer, Res.string.settings_torrent_encryption_prefer_desc),
+            Triple(TorrentEncryption.REQUIRE, Res.string.settings_torrent_encryption_require, Res.string.settings_torrent_encryption_require_desc),
+            Triple(TorrentEncryption.OFF, Res.string.settings_torrent_encryption_off, Res.string.settings_torrent_encryption_off_desc),
+        )) {
+            ChoiceRow(stringResource(title), stringResource(about), s.torrentEncryption == choice) { update { it.copy(torrentEncryption = choice) } }
+        }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_sequential), s.torrentSequential, stringResource(Res.string.settings_torrent_sequential_desc)) { v ->
+        update { it.copy(torrentSequential = v) }
+    }
+    if (s.torrentSequential) {
+        ToggleRow(stringResource(Res.string.settings_torrent_first_last), s.torrentFirstLast, stringResource(Res.string.settings_torrent_first_last_desc)) { v ->
+            update { it.copy(torrentFirstLast = v) }
         }
     }
     TorrentTraffic(s, update)

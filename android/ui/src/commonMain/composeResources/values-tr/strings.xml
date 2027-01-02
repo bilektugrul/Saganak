@@ -1188,7 +1188,17 @@
     <string name="settings_torrent_idle_stop">Torrent çalışmıyorken motoru durdur</string>
     <string name="settings_torrent_ipv4">Yalnızca IPv4 kullan</string>
     <string name="settings_torrent_protocol">Eş bağlantıları</string>
-    <string name="settings_torrent_utp_warning">µTP deneysel</string>
+    <string name="settings_torrent_encryption">Şifreleme</string>
+    <string name="settings_torrent_encryption_prefer">Gerektiğinde</string>
+    <string name="settings_torrent_encryption_prefer_desc">Önce şifresiz bağlanır, bunu reddeden eşlere şifreli</string>
+    <string name="settings_torrent_encryption_require">Her zaman</string>
+    <string name="settings_torrent_encryption_require_desc">Şifresiz bağlantı hiç kurulmaz; bu yüzden daha az eşe ulaşılır. Sağlayıcının torrentleri yavaşlattığı yerde işe yarar ama IP adresinizi gizlemez.</string>
+    <string name="settings_torrent_encryption_off">Hiçbir zaman</string>
+    <string name="settings_torrent_encryption_off_desc">Şifreli bağlantı ne kurulur ne kabul edilir</string>
+    <string name="settings_torrent_sequential">Sırayla indir</string>
+    <string name="settings_torrent_sequential_desc">Yeni torrentler için. Dosyalar az sayıda eşte varsa daha yavaştır.</string>
+    <string name="settings_torrent_first_last">Önce ilk ve son parçalar</string>
+    <string name="settings_torrent_first_last_desc">Oynatıcılar videoyu bitmeden açabilir</string>
     <string name="settings_torrent_incoming">Gelen eş bağlantılarını kabul et</string>
     <string name="settings_torrent_incoming_desc">Daha çok eş ve daha hızlı indirme</string>
     <string name="settings_torrent_upnp">Portu yönlendiricide aç (UPnP)</string>
@@ -1305,6 +1315,8 @@
     <string name="torrent_tab_peers">Eşler</string>
     <string name="torrent_tab_pieces">Parçalar</string>
     <string name="torrent_tab_sharing">Paylaşım</string>
+    <string name="torrent_in_order">Sırayla indir</string>
+    <string name="torrent_any_order">Karışık sırayla indir</string>
     <string name="torrent_force_start">Sınırları aşarak başlat</string>
     <string name="torrent_recheck">Dosyaları yeniden denetle</string>
     <string name="torrent_recheck_title">Dosyalar yeniden denetlensin mi?</string>

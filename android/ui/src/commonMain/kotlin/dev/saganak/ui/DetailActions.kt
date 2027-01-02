@@ -17,7 +17,9 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +84,8 @@ enum class DetailAction(val title: StringResource, val icon: ImageVector) {
     TORRENT_LIMITS(Res.string.torrent_limits, Icons.Outlined.Speed),
     RECHECK(Res.string.diag_again, Icons.Outlined.VerifiedUser),
     FORCE_START(Res.string.torrent_force_start, Icons.Outlined.Bolt),
+    IN_ORDER(Res.string.torrent_in_order, Icons.Outlined.LinearScale),
+    ANY_ORDER(Res.string.torrent_any_order, Icons.Outlined.Shuffle),
     REANNOUNCE(Res.string.torrent_reannounce, Icons.Outlined.Podcasts),
     SHARE_LIMITS(Res.string.torrent_share_limits, Icons.Outlined.DataUsage),
     RENAME(Res.string.torrent_rename, Icons.Outlined.Edit),
@@ -154,6 +158,8 @@ fun torrentActions(item: DownloadItem, missing: Boolean, paired: Boolean): PageA
         DetailAction.SHOW_IN_FOLDER.takeIf { whole },
         DetailAction.REANNOUNCE.takeIf { status.canPause },
         DetailAction.FORCE_START.takeUnless { status.isSeeding },
+        (if (item.torrent?.inOrder == true) DetailAction.ANY_ORDER else DetailAction.IN_ORDER)
+            .takeUnless { status.isSeeding || status == DownloadStatus.COMPLETED },
         DetailAction.SHARE_LIMITS, DetailAction.RENAME, DetailAction.MOVE, DetailAction.COPY_MAGNET,
     )
     return if (missing) PageActions(emptyList(), all) else PageActions(all)

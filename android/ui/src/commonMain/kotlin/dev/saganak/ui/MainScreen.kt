@@ -66,6 +66,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SyncDisabled
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Delete as DeleteOutlined
@@ -1097,6 +1098,12 @@ private fun ColumnScope.RowMenu(
     if (item.isTorrent) {
         if (item.status == DownloadStatus.COMPLETED) entry(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
         if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { vm.forceTorrents(listOf(item.id)) }
+        if (!item.status.isSeeding && item.status != DownloadStatus.COMPLETED) {
+            val inOrder = item.torrent?.inOrder == true
+            entry(if (inOrder) Res.string.torrent_any_order else Res.string.torrent_in_order, if (inOrder) Icons.Outlined.Shuffle else Icons.Outlined.LinearScale) {
+                torrents.setTorrentsInOrder(listOf(item.id), !inOrder)
+            }
+        }
         entry(Res.string.torrent_recheck, Icons.Default.Refresh) { vm.recheckConfirm.value = item.id }
         entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
     } else {

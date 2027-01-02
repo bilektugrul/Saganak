@@ -123,8 +123,8 @@ class DetailPagesTest {
         assertEquals(
             actions(
                 listOf(DetailAction.PAUSE, DetailAction.TORRENT_LIMITS, DetailAction.RECHECK, DetailAction.SEND),
-                DetailAction.REANNOUNCE, DetailAction.FORCE_START, DetailAction.SHARE_LIMITS, DetailAction.RENAME, DetailAction.MOVE,
-                DetailAction.COPY_MAGNET,
+                DetailAction.REANNOUNCE, DetailAction.FORCE_START, DetailAction.IN_ORDER, DetailAction.SHARE_LIMITS, DetailAction.RENAME,
+                DetailAction.MOVE, DetailAction.COPY_MAGNET,
             ),
             torrentActions(torrent, missing = false, paired = true),
         )

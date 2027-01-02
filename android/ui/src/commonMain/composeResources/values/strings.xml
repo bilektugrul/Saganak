@@ -1199,7 +1199,17 @@
     <string name="settings_torrent_idle_stop">Stop the torrent engine when no torrent runs</string>
     <string name="settings_torrent_ipv4">Use IPv4 only</string>
     <string name="settings_torrent_protocol">Peer connections</string>
-    <string name="settings_torrent_utp_warning">µTP is experimental</string>
+    <string name="settings_torrent_encryption">Encryption</string>
+    <string name="settings_torrent_encryption_prefer">When needed</string>
+    <string name="settings_torrent_encryption_prefer_desc">Connects plainly first, and encrypted to peers that refuse that</string>
+    <string name="settings_torrent_encryption_require">Always</string>
+    <string name="settings_torrent_encryption_require_desc">No plain connections at all, so fewer peers can be reached. Helps where the provider slows torrents down, but doesn't hide your IP address.</string>
+    <string name="settings_torrent_encryption_off">Never</string>
+    <string name="settings_torrent_encryption_off_desc">Encrypted connections are neither made nor accepted</string>
+    <string name="settings_torrent_sequential">Download in order</string>
+    <string name="settings_torrent_sequential_desc">For new torrents. Slower when few peers have the files.</string>
+    <string name="settings_torrent_first_last">First and last pieces first</string>
+    <string name="settings_torrent_first_last_desc">Lets players open a video before it is complete</string>
     <string name="settings_torrent_incoming">Accept incoming peer connections</string>
     <string name="settings_torrent_incoming_desc">More peers and faster downloads</string>
     <string name="settings_torrent_upnp">Open the port on the router (UPnP)</string>
@@ -1316,6 +1326,8 @@
     <string name="torrent_tab_peers">Peers</string>
     <string name="torrent_tab_pieces">Pieces</string>
     <string name="torrent_tab_sharing">Sharing</string>
+    <string name="torrent_in_order">Download in order</string>
+    <string name="torrent_any_order">Download in any order</string>
     <string name="torrent_force_start">Start past the limits</string>
     <string name="torrent_recheck">Check files again</string>
     <string name="torrent_recheck_title">Check the files again?</string>

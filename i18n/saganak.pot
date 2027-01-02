@@ -18796,8 +18796,58 @@ msgid "Peer connections"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
-msgctxt "android:settings_torrent_utp_warning"
-msgid "µTP is experimental"
+msgctxt "android:settings_torrent_encryption"
+msgid "Encryption"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_prefer"
+msgid "When needed"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_prefer_desc"
+msgid "Connects plainly first, and encrypted to peers that refuse that"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_require"
+msgid "Always"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_require_desc"
+msgid "No plain connections at all, so fewer peers can be reached. Helps where the provider slows torrents down, but doesn't hide your IP address."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_off"
+msgid "Never"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_encryption_off_desc"
+msgid "Encrypted connections are neither made nor accepted"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_sequential"
+msgid "Download in order"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_sequential_desc"
+msgid "For new torrents. Slower when few peers have the files."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_first_last"
+msgid "First and last pieces first"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_first_last_desc"
+msgid "Lets players open a video before it is complete"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -19378,6 +19428,16 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_tab_sharing"
 msgid "Sharing"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_in_order"
+msgid "Download in order"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_any_order"
+msgid "Download in any order"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
