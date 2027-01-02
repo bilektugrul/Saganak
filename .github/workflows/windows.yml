@@ -52,6 +52,9 @@ jobs:
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
         run: ./scripts/msi.ps1 -Quick:(-not $env:SAGANAK_RELEASE) -Arch ${{ matrix.arch }}
+      - name: Check the libraries the files ask for
+        shell: pwsh
+        run: python scripts/windows_imports.py target/package target/package-setup (Get-Item target/Saganak-Setup-*.exe).FullName
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.arch == 'x86_64' && 'windows' || format('windows-{0}', matrix.arch) }}
