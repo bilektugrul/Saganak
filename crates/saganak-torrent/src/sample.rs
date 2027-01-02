@@ -2,11 +2,11 @@
 
 use std::fs::File;
 
+use saganak_domain::bencode::{self, Value};
 use saganak_domain::torrent::{RelPath, TorrentMeta};
 use sha1::{Digest as _, Sha1};
 
 use crate::TorrentError;
-use crate::bencode::{self, Value};
 use crate::storage::{FileBackend, OpenMode};
 
 /// How many pieces are compared at most.

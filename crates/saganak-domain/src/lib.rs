@@ -2,6 +2,7 @@
 mod text_enum;
 
 pub mod agents;
+pub mod bencode;
 pub mod checksum;
 pub mod dns;
 pub mod download;

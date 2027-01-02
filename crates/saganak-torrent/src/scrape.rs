@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::bencode;
+use saganak_domain::bencode;
+
 use crate::relay::Relay;
 use crate::status::HashKey;
 

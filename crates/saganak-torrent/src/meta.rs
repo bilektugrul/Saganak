@@ -1,12 +1,12 @@
 //! Reading `.torrent` files and rewriting their tracker lists.
 
+use saganak_domain::bencode::{self, Value};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{InfoHash, RelPath, TorrentFile, TorrentMeta};
 use sha1::{Digest as _, Sha1};
 use sha2::Sha256;
 
 use crate::TorrentError;
-use crate::bencode::{self, Value};
 
 const MIN_PIECE: i64 = 16 * 1024;
 const MAX_PIECE: i64 = 256 * 1024 * 1024;

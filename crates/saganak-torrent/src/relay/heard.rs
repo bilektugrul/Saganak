@@ -1,6 +1,6 @@
 //! What a tracker answered last.
 
-use crate::bencode;
+use saganak_domain::bencode;
 
 const WEEK_SECS: i64 = 604_800;
 

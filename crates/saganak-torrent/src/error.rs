@@ -18,6 +18,12 @@ pub enum TorrentError {
     NothingSelected,
 }
 
+impl From<saganak_domain::bencode::Damaged> for TorrentError {
+    fn from(e: saganak_domain::bencode::Damaged) -> Self {
+        Self::Damaged(e.0)
+    }
+}
+
 impl From<anyhow::Error> for TorrentError {
     fn from(e: anyhow::Error) -> Self {
         Self::Engine(format!("{e:#}"))

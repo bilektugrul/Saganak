@@ -2,7 +2,10 @@
 
 use std::ops::Range;
 
-use crate::TorrentError;
+/// What is wrong with the data.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct Damaged(pub String);
 
 #[derive(Debug)]
 pub enum Value<'a> {
@@ -66,12 +69,12 @@ struct Reader<'a> {
     max_depth: u32,
 }
 
-fn damaged(what: &str) -> TorrentError {
-    TorrentError::Damaged(what.to_owned())
+fn damaged(what: &str) -> Damaged {
+    Damaged(what.to_owned())
 }
 
 impl<'a> Reader<'a> {
-    fn value(&mut self, depth: u32) -> Result<Value<'a>, TorrentError> {
+    fn value(&mut self, depth: u32) -> Result<Value<'a>, Damaged> {
         self.tokens += 1;
         if self.tokens > self.max_tokens {
             return Err(damaged("too many bencode items"));
@@ -118,7 +121,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn string(&mut self) -> Result<&'a [u8], TorrentError> {
+    fn string(&mut self) -> Result<&'a [u8], Damaged> {
         let colon = self.find(b':')?;
         let len: usize = std::str::from_utf8(&self.data[self.pos..colon])
             .ok()
@@ -133,7 +136,7 @@ impl<'a> Reader<'a> {
         Ok(&self.data[start..end])
     }
 
-    fn find(&self, byte: u8) -> Result<usize, TorrentError> {
+    fn find(&self, byte: u8) -> Result<usize, Damaged> {
         self.data[self.pos..]
             .iter()
             .take(24)
@@ -144,7 +147,7 @@ impl<'a> Reader<'a> {
 }
 
 /// Reads one value that must fill `data` exactly.
-pub fn parse(data: &[u8], max_depth: u32, max_tokens: u32) -> Result<Value<'_>, TorrentError> {
+pub fn parse(data: &[u8], max_depth: u32, max_tokens: u32) -> Result<Value<'_>, Damaged> {
     let mut reader = Reader {
         data,
         pos: 0,

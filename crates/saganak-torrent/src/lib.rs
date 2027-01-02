@@ -7,7 +7,6 @@ use librqbit_http as _;
 use librqbit_sha1_wrapper as _;
 
 mod arriving;
-mod bencode;
 pub mod bitv;
 pub mod blocklist;
 pub mod blocklist_file;
