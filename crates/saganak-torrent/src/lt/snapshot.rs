@@ -54,7 +54,7 @@ pub(super) fn of(known: &mut Known, before: Option<&TorrentSnapshot>) -> Torrent
         .sum();
     let selected = if now.wanted > 0 { count(now.wanted) } else { wanted };
     let have = count(now.wanted_done).min(selected);
-    let unfinished = known.parts.iter().map(|p| u64::from(p.bytes)).sum();
+    let unfinished: u64 = known.parts.iter().map(|p| u64::from(p.bytes)).sum();
     let connecting = small(now.connections - now.peers);
     TorrentSnapshot {
         have,

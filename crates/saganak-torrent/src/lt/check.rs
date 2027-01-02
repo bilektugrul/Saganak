@@ -141,7 +141,7 @@ fn samples_match(shared: &Shared, seen: &Seen, have: &[u8], files: &[Here]) -> b
     let Some(expected) = shared.expected(&seen.key) else {
         return true;
     };
-    let same = |piece: u32| {
+    let matches = |piece: u32| {
         let mut data = vec![0; seen.piece_len(piece) as usize];
         let at = piece as usize * HASH;
         shared.read_span(seen, seen.start(piece), &mut data).is_ok()
@@ -158,7 +158,7 @@ fn samples_match(shared: &Shared, seen: &Seen, have: &[u8], files: &[Here]) -> b
     some.sort_unstable();
     some.dedup();
     let most = usize::try_from(MOST_READ / u64::from(seen.layout.piece_len.max(1))).unwrap_or(usize::MAX);
-    if !some.into_iter().take(most.max(1)).all(same) {
+    if !some.into_iter().take(most.max(1)).all(matches) {
         return false;
     }
     let Some(since) = expected.doubted_since.and_then(millis) else {
@@ -171,7 +171,7 @@ fn samples_match(shared: &Shared, seen: &Seen, have: &[u8], files: &[Here]) -> b
         .collect();
     doubted.sort_unstable();
     doubted.dedup();
-    doubted.into_iter().all(same)
+    doubted.into_iter().all(matches)
 }
 
 fn millis(at: SystemTime) -> Option<i64> {

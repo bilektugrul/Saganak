@@ -437,6 +437,22 @@ impl Desk {
         self.wake(id, piece);
     }
 
+    /// A block that still waits to be written is answered at once, however slow the disk is.
+    fn read(&mut self, storage: u32, job: u64, (piece, start, len): (u32, u32, u32)) {
+        let waiting = self.meant(storage).and_then(|id| self.in_memory(id, piece, start, len));
+        if let Some(data) = waiting {
+            self.answers.push(LtAnswer { data, ..answer(job) });
+            return;
+        }
+        self.add(storage, job, |store| Work::Read {
+            store,
+            job,
+            piece,
+            start,
+            len,
+        });
+    }
+
     /// For work that is one job.
     fn add(&mut self, storage: u32, job: u64, make: impl FnOnce(u64) -> Work) {
         match self.meant(storage) {
@@ -1185,14 +1201,7 @@ impl saganak_lt::Disk for Served {
     }
 
     fn read(&self, job: u64, storage: u32, piece: u32, start: u32, len: u32) {
-        let read = |store| Work::Read {
-            store,
-            job,
-            piece,
-            start,
-            len,
-        };
-        self.0.shared.with(|d| d.add(storage, job, read));
+        self.0.shared.with(|d| d.read(storage, job, (piece, start, len)));
     }
 
     fn write(&self, job: u64, storage: u32, piece: u32, start: u32, data: &[u8]) -> bool {

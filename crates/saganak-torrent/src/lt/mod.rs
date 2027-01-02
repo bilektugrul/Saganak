@@ -14,3 +14,6 @@ mod told;
 
 pub(crate) use actor::Actor;
 pub use convert::level;
+
+#[cfg(test)]
+mod tests;

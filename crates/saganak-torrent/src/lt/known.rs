@@ -54,7 +54,7 @@ pub(super) enum Ask {
 }
 
 impl Ask {
-    fn dismiss(self) {
+    pub(super) fn dismiss(self) {
         match self {
             Self::Pieces { reply, .. } => drop(reply.send(Err(TorrentError::NotLoaded))),
             Self::Peers(reply) => drop(reply.send(Err(TorrentError::NotLoaded))),

@@ -134,7 +134,7 @@ impl Actor {
             return;
         };
         let key = l.key;
-        let bytes = [b"d4:info", info, b"e"].concat();
+        let bytes = [b"d4:info".as_slice(), info, b"e"].concat();
         let found = match crate::meta::read(&bytes, &ReadLimits::default()) {
             Ok(meta) => {
                 if !meta.private {

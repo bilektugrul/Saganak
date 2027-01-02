@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc as std_mpsc;
-use std::sync::{RwLock, Weak};
+use std::sync::{LazyLock, RwLock, Weak};
 
 use saganak_domain::torrent::RelPath;
 use saganak_lt::Disk as _;
@@ -116,8 +116,10 @@ const fn key(storage: u32) -> HashKey {
     [storage as u8 + 1; 20]
 }
 
-fn content() -> Vec<u8> {
-    (0..TOTAL).map(|i| (i * 7 + i / 251) as u8).collect()
+static CONTENT: LazyLock<Vec<u8>> = LazyLock::new(|| (0..TOTAL).map(|i| (i * 7 + i / 251) as u8).collect());
+
+fn content() -> &'static [u8] {
+    &CONTENT
 }
 
 fn blocks(piece: u32) -> Vec<(u32, usize, usize)> {
@@ -383,21 +385,14 @@ fn a_cleared_piece_starts_over() {
     assert_eq!(jobs(&answers), [1, 2]);
     assert!(answers.iter().all(|a| a.problem.kind == LtDiskError::Aborted));
     kit.gates[0].hold(false);
-    let mut later = vec![10, 11, 12, 13, 20, 3];
+    assert_eq!(kit.answer().job, 3, "once the worker has let go");
     for (job, block) in (10..).zip(blocks(0)) {
         kit.write(job, 0, 0, block);
     }
     kit.disk.hash(20, 0, 0, true, 0);
-    let answers = kit.answers(6);
-    let refused: Vec<u64> = answers.iter().filter(|a| !fine(a)).map(|a| a.job).collect();
-    later.sort_unstable();
-    let mut all = jobs(&answers);
-    all.sort_unstable();
-    assert_eq!(all, later);
-    if refused.is_empty() {
-        let hash = answers.iter().find(|a| a.job == 20).unwrap();
-        assert_eq!(hash.data, sha(0));
-    }
+    let answers = kit.answers(5);
+    assert!(answers.iter().all(fine));
+    assert_eq!((answers[4].job, &answers[4].data), (20, &sha(0)));
 }
 
 #[test]
@@ -432,7 +427,7 @@ fn every_job_is_answered_once() {
         state ^= state << 17;
         state % below
     };
-    let kit = Kit::new(2, 4, 64 * 1024);
+    let mut kit = Kit::new(2, 4, 64 * 1024);
     let count: u64 = 2000;
     for job in 1..=count {
         let (storage, piece) = (random(2) as u32, random(u64::from(PIECES)) as u32);
@@ -450,10 +445,17 @@ fn every_job_is_answered_once() {
     let mut all = jobs(&kit.answers(usize::try_from(count).unwrap()));
     all.sort_unstable();
     assert!(all.into_iter().eq(1..=count), "seed {seed}");
-    kit.no_answer();
-    let desk = lock(&kit.disk.0.shared.desk);
-    assert_eq!(desk.queued, 0, "seed {seed}");
-    assert!(desk.stores.values().all(|s| s.bytes == 0), "seed {seed}");
+    {
+        let desk = lock(&kit.disk.0.shared.desk);
+        assert_eq!(desk.queued, 0, "seed {seed}");
+        assert!(desk.stores.values().all(|s| s.bytes == 0), "seed {seed}");
+    }
+    for storage in 0..2 {
+        kit.disk.close(storage);
+        assert!(kit.left.blocking_recv().is_some());
+    }
+    let more = kit.said.try_iter().filter(|s| matches!(s, Said::Answer(_))).count();
+    assert_eq!(more, 0, "seed {seed}");
 }
 
 #[test]

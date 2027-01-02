@@ -106,7 +106,7 @@ fn incoming_tcp(c: &EngineConfig) -> bool {
     c.listen.is_some() && c.protocol != PeerProtocol::Utp
 }
 
-/// The interfaces to listen on; without incoming connections they still carry the DHT and outgoing µTP.
+/// The interfaces to listen on; without incoming connections they still carry the DHT and outgoing `µTP`.
 fn interfaces(c: &EngineConfig) -> String {
     let port = c.listen.map_or(0, |a| a.port());
     match (&c.proxy, &c.bind_device, c.listen) {
@@ -155,18 +155,18 @@ pub(crate) fn speed_limits(c: &EngineConfig, limits: (u64, u64)) -> LtSettings {
 }
 
 fn sizes(c: &EngineConfig, pack: &mut Pack) {
-    let pick = |desktop: i32, android: i32| if c.android { android } else { desktop };
-    pack.int("connections_limit", pick(500, 200) + half_open_room(c.android));
+    let by_device = |desktop: i32, android: i32| if c.android { android } else { desktop };
+    pack.int("connections_limit", by_device(500, 200) + half_open_room(c.android));
     pack.int("peer_connect_timeout", if c.proxy.is_some() { 15 } else { 4 });
-    pack.int("connection_speed", pick(30, 15));
-    pack.int("torrent_connect_boost", pick(60, 30));
+    pack.int("connection_speed", by_device(30, 15));
+    pack.int("torrent_connect_boost", by_device(60, 30));
     pack.int("choking_algorithm", 0);
     pack.int("request_queue_time", 3);
-    pack.int("max_out_request_queue", pick(1500, 500));
+    pack.int("max_out_request_queue", by_device(1500, 500));
     pack.int("max_queued_disk_bytes", most_queued(c.android));
     pack.int("hashing_threads", c.blocking_permits.into());
-    pack.int("checking_mem_usage", pick(1024, 256));
-    pack.int("alert_queue_size", pick(10_000, 4_000));
+    pack.int("checking_mem_usage", by_device(1024, 256));
+    pack.int("alert_queue_size", by_device(10_000, 4_000));
     pack.int("alert_mask", ALERTS);
     for name in [
         "active_downloads",
@@ -183,7 +183,7 @@ fn sizes(c: &EngineConfig, pack: &mut Pack) {
     pack.int("mixed_mode_algorithm", 1);
     pack.int("dht_upload_rate_limit", 8000);
     pack.int("max_piece_count", 2 << 20);
-    pack.int("max_peerlist_size", pick(3000, 1000));
+    pack.int("max_peerlist_size", by_device(3000, 1000));
     let most = |wanted: usize, most: usize| i32::try_from(wanted.min(most)).unwrap_or(i32::MAX);
     pack.int("max_metadata_size", most(c.read_limits.max_bytes, 30 << 20));
     let tokens = usize::try_from(c.read_limits.max_tokens).unwrap_or(usize::MAX);
