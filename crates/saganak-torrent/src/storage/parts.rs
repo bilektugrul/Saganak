@@ -2,7 +2,7 @@
 //! torrent is removed or the file is selected after all.
 
 use std::fs::{File, OpenOptions};
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read as _};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
@@ -61,8 +61,8 @@ impl Parts {
         let _ = saganak_engine::read_exact_at(&handle, &mut buf[..have], offset);
     }
 
-    /// Moves what was kept for a file that is now selected into its place, then forgets it. A file already in
-    /// place is left as it is.
+    /// Moves what was kept for a file that is now selected into its place, then forgets it. A file already
+    /// there keeps what it has where nothing was kept.
     ///
     /// Returns whether it made the file.
     ///
@@ -75,17 +75,31 @@ impl Parts {
             return Ok(false);
         };
         let creates = !backend.exists(rel);
+        let target = backend.open(rel, OpenMode::Create)?;
         if creates {
-            let mut target = backend.open(rel, OpenMode::Create)?;
             saganak_engine::mark_sparse(&target);
-            let mut buf = vec![0; 1 << 16];
-            loop {
-                let n = source.read(&mut buf)?;
-                if n == 0 {
-                    break;
-                }
-                target.write_all(&buf[..n])?;
+        }
+        let len = target.metadata()?.len();
+        let mut buf = vec![0; 1 << 16];
+        let mut there = vec![0; 1 << 16];
+        let mut at = 0;
+        loop {
+            let n = source.read(&mut buf)?;
+            if n == 0 {
+                break;
             }
+            let kept = &mut buf[..n];
+            if creates || kept.iter().any(|b| *b != 0) {
+                let have = usize::try_from(len.saturating_sub(at)).unwrap_or(usize::MAX).min(n);
+                backend.read(&target, &mut there[..have], at)?;
+                for (kept, there) in kept.iter_mut().zip(&there[..have]) {
+                    if *kept == 0 {
+                        *kept = *there;
+                    }
+                }
+                backend.write(&target, kept, at)?;
+            }
+            at += n as u64;
         }
         drop(source);
         std::fs::remove_file(path)?;
@@ -121,6 +135,16 @@ mod tests {
         assert_eq!(
             std::fs::read(dir.path().join("out/Pack/c.bin")).unwrap(),
             b"\0\0\0\0abcd"
+        );
+        assert!(!dir.path().join("parts/3").exists());
+
+        std::fs::write(dir.path().join("out/Pack/c.bin"), b"0123\0\0\0\089").unwrap();
+        parts.write(3, 4, b"abcd").unwrap();
+        parts.write(3, 10, b"ef").unwrap();
+        assert!(!parts.adopt(3, &backend, &rel).unwrap());
+        assert_eq!(
+            std::fs::read(dir.path().join("out/Pack/c.bin")).unwrap(),
+            b"0123abcd89ef"
         );
         assert!(!dir.path().join("parts/3").exists());
         parts.write(4, 0, b"x").unwrap();

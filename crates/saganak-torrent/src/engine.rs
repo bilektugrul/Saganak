@@ -354,9 +354,6 @@ impl Actor {
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&spec.wanted);
-        for &file in &spec.wanted {
-            self.registry.take_over_parts(spec.key, &spec.placement, file)?;
-        }
         let terms = Terms {
             bytes: spec.bytes,
             peers: spec.peers,
@@ -366,6 +363,9 @@ impl Actor {
         };
         if self.outdated(&spec.key, &terms, &spec.placement.paths, &spec.wanted) {
             self.release(spec.key).await?;
+        }
+        for &file in &spec.wanted {
+            self.registry.take_over_parts(spec.key, &spec.placement, file)?;
         }
         self.registry.register(spec.key, spec.placement);
         let asked = spec.open.as_ref().unwrap_or(&spec.wanted);

@@ -85,7 +85,12 @@ impl StorageRegistry {
             return Ok(());
         };
         let backend = p.backend.as_ref();
-        let name = super::current_name(rel, FileDone::NotDone, p.part_ext, backend);
+        let finished = SaganakStorage::finished(p, file as usize);
+        let name = if p.part_ext && !p.use_existing && !finished {
+            super::part_name(rel)
+        } else {
+            super::current_name(rel, FileDone::NotDone, p.part_ext, backend)
+        };
         if p.parts.adopt(file, backend, &name)? {
             let receipt = FileReceipt {
                 index: file,
@@ -326,5 +331,37 @@ impl TorrentStorage for SaganakStorage {
             registry: Arc::clone(&self.registry),
             alive: Arc::new(AtomicBool::new(true)),
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::torrent::RelPath;
+
+    use super::super::{Parts, PathBackend};
+    use super::*;
+
+    #[test]
+    fn kept_pieces_never_go_into_somebody_elses_file() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("b.bin"), b"mine").unwrap();
+        let placement = TorrentPlacement {
+            backend: Arc::new(PathBackend::new(&out)),
+            paths: ["a.bin", "b.bin"].map(|n| Some(RelPath::from_parts(&[n]))).into(),
+            wanted: Arc::default(),
+            files: Arc::default(),
+            parts: Parts::new(dir.path().join("parts")),
+            part_ext: true,
+            use_existing: false,
+            preallocate: false,
+        };
+        placement.parts.write(1, 0, b"abcd").unwrap();
+        let registry = StorageRegistry::new(HandleBudget::new(8));
+        registry.take_over_parts([7; 20], &placement, 1).unwrap();
+        assert_eq!(std::fs::read(out.join("b.bin")).unwrap(), b"mine");
+        assert_eq!(std::fs::read(out.join("b.bin.part")).unwrap(), b"abcd");
+        assert!(!dir.path().join("parts/1").exists());
     }
 }
