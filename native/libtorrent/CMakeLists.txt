@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.20)
+project(saganak-libtorrent LANGUAGES C CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_subdirectory("${LIBTORRENT_SOURCE}" libtorrent)
+target_sources(torrent-rasterbar PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/layout.cpp")
+# Only shows which headers of Boost the bridge needs.
+add_library(cover OBJECT cover.cpp)
+target_link_libraries(cover PRIVATE torrent-rasterbar)
+if (WIN32)
+	target_compile_definitions(cover PRIVATE _WIN32_WINNT=0x0A00)
+	target_compile_options(cover PRIVATE /bigobj /permissive- /utf-8 /Zc:__cplusplus)
+endif()

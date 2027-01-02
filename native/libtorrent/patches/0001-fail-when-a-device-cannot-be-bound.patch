@@ -1,0 +1,60 @@
+diff --git a/include/libtorrent/aux_/enum_net.hpp b/include/libtorrent/aux_/enum_net.hpp
+index 42a6fc1..16bc646 100644
+--- a/include/libtorrent/aux_/enum_net.hpp
++++ b/include/libtorrent/aux_/enum_net.hpp
+@@ -165,11 +165,10 @@ enum class if_state : std::uint8_t {
+ 		ec.clear();
+ 
+ #if TORRENT_HAS_BINDTODEVICE
+-		// try to use SO_BINDTODEVICE here, if that exists. If it fails,
+-		// fall back to the mechanism we have below
++		// traffic must not leave through another device
+ 		aux::bind_device(sock, device_name, ec);
+-		if (ec)
+-#endif
++		if (ec) return bind_ep.address();
++#else
+ 		{
+ 			ec.clear();
+ 			// TODO: 2 this could be done more efficiently by just looking up
+@@ -199,6 +198,7 @@ enum class if_state : std::uint8_t {
+ 				return bind_ep.address();
+ 			}
+ 		}
++#endif
+ 		sock.bind(bind_ep, ec);
+ 		return bind_ep.address();
+ 	}
+diff --git a/src/session_impl.cpp b/src/session_impl.cpp
+index 5d26ace..1f8dda4 100644
+--- a/src/session_impl.cpp
++++ b/src/session_impl.cpp
+@@ -1739,6 +1739,14 @@ retry:
+ 						, lep.device.c_str(), ec.message().c_str());
+ 				}
+ #endif // TORRENT_DISABLE_LOGGING
++				if (ec && !m_outgoing_interfaces.empty())
++				{
++					if (m_alerts.should_post<listen_failed_alert>())
++						m_alerts.emplace_alert<listen_failed_alert>(lep.device, bind_ep
++							, operation_t::sock_bind_to_device, ec, sock_type);
++					ret->sock.reset();
++					return ret;
++				}
+ 				ec.clear();
+ #endif // TORRENT_HAS_BINDTODEVICE
+ 			}
+@@ -1884,6 +1892,13 @@ retry:
+ 						, lep.device.c_str(), ec.message().c_str());
+ 				}
+ #endif // TORRENT_DISABLE_LOGGING
++				if (ec && !m_outgoing_interfaces.empty())
++				{
++					if (m_alerts.should_post<listen_failed_alert>())
++						m_alerts.emplace_alert<listen_failed_alert>(lep.device
++							, udp_bind_ep, operation_t::sock_bind_to_device, ec, udp_sock_type);
++					return ret;
++				}
+ 				ec.clear();
+ 			}
+ #endif

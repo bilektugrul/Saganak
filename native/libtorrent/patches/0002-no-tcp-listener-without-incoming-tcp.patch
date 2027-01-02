@@ -1,0 +1,15 @@
+diff --git a/src/session_impl.cpp b/src/session_impl.cpp
+index 1f8dda4..a793cfc 100644
+--- a/src/session_impl.cpp
++++ b/src/session_impl.cpp
+@@ -2176,7 +2176,9 @@ retry:
+ 				// IP address or a device name. In case it's a device name, we want to
+ 				// (potentially) end up binding a socket for each IP address associated
+ 				// with that device.
+-				interface_to_endpoints(iface, listen_socket_t::accept_incoming, ifs, eps);
++				interface_to_endpoints(iface
++					, m_settings.get_bool(settings_pack::enable_incoming_tcp)
++						? listen_socket_t::accept_incoming : listen_socket_flags_t{}, ifs, eps);
+ 			}
+ 
+ 			if (eps.empty())

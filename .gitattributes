@@ -3,3 +3,4 @@ crates/saganak-helpers/keys/** -text
 crates/saganak-ytdlp/tests/data/** -text
 crates/saganak-net/data/countries.bin binary
 crates/saganak-desktop/wix/*.bmp binary
+native/libtorrent/patches/*.patch -text
