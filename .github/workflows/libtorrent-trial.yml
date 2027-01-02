@@ -3,6 +3,8 @@ name: libtorrent trial
 # Measures today's torrent engine against libtorrent in a swarm of this machine's own, and links the bridge to
 # libtorrent for every target; goes away with the old engine.
 on:
+  push:
+    branches: [lt-trial]
   workflow_dispatch:
     inputs:
       scenarios:
