@@ -1,7 +1,7 @@
-# Installs the latest release, updates it with the MSI in target, then with a copy of that under another product code,
+# Installs 0.9.0, updates it with the MSI in target, then with a copy of that under another product code,
 # and checks that the second update leaves the shortcuts alone and that the data goes into the app's folder. Then
 # installs it into another folder and uninstalls it, once keeping the data and once deleting it, and uses the setup
-# program for a new install, an update and the same version again. Leaves pictures of the windows in target\pictures. Changes the user's installed Sağanak: only for GitHub's machines.
+# program for a new install, an update, the same version again and as the app starts it to update itself. Leaves pictures of the windows in target\pictures. Changes the user's installed Sağanak: only for GitHub's machines.
 param([switch]$OnlyCopy)
 $ErrorActionPreference = 'Stop'
 if (-not $OnlyCopy -and -not $env:GITHUB_ACTIONS) { throw 'Only for GitHub Actions' }
@@ -29,7 +29,8 @@ function New-Update($from, $to) {
 
 New-Update $new $again
 if ($OnlyCopy) { return }
-gh release download --repo $env:GITHUB_REPOSITORY --pattern 'Saganak-*-x86_64.msi' --dir "$root\target\old"
+# The last release that came as an MSI.
+gh release download v0.9.0 --repo $env:GITHUB_REPOSITORY --pattern 'Saganak-*-x86_64.msi' --dir "$root\target\old"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $old = @(Get-Item "$root\target\old\*.msi")[0].FullName
 $folder = "$env:LOCALAPPDATA\Saganak"
@@ -280,3 +281,22 @@ if ($installed -ne $first) { throw 'The setup did not replace the other build' }
 if (Test-Path $desktop) { throw 'The setup brought the shortcut back in an update' }
 if (-not (Test-Path "$folder\UserData\saganak.db")) { throw 'The data is gone' }
 'The setup updated a running Saganak'
+
+Get-Process Saganak | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+Start-Sleep 2
+New-Update $new $other
+$setup = Start-Process msiexec -ArgumentList '/i', "`"$other`"", '/qn' -Wait -PassThru
+if ($setup.ExitCode -ne 0) { throw "The update ended with $($setup.ExitCode)" }
+$running = Start-Process $exe -PassThru
+Start-Sleep 8
+$setup = Start-Process $program -ArgumentList '--update', 'tr', 'AMOLED' -PassThru
+$null = Wait-For 'the setup window' 60 { $setup.Refresh(); $setup.HasExited -or $setup.MainWindowHandle -ne 0 }
+foreach ($shot in 1..4) { Start-Sleep -Milliseconds 600; Save-Screen "self-update-$shot" }
+if (-not $setup.WaitForExit(120000)) { Save-Screen 'self-update-stuck'; throw 'The setup did not go by itself' }
+if (-not $running.HasExited) { throw 'The old copy is still running' }
+$null = Wait-For 'the app' 30 { Get-Process Saganak -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 } }
+Save-Screen 'self-update-5'
+$codes = @($installer.RelatedProducts('{118c6827-548b-415d-b37f-7cf07d4f5857}'))
+if ("$codes" -ne $first) { throw "Installed after the update: $codes" }
+if (-not (Test-Path "$folder\UserData\saganak.db")) { throw 'The data is gone' }
+'The setup updated by itself and opened Saganak again'
